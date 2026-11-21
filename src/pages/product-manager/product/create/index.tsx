@@ -6,7 +6,6 @@ import {
   DeleteOutlined,
   PlusOutlined,
 } from '@ant-design/icons';
-import { useQueryClient } from '@tanstack/react-query';
 import { history, Link, useAccess } from '@umijs/max';
 import {
   Alert,
@@ -15,10 +14,12 @@ import {
   Form,
   Input,
   InputNumber,
+  Modal,
   Radio,
   Select,
   Space,
 } from 'antd';
+import { Layers3, ListPlus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { createProduct } from '@/services/product/product';
 import { useStyles } from '../../index.style';
@@ -40,6 +41,9 @@ import {
   normalizeSku,
   validDecimal,
 } from '../../utils';
+import BatchFillModal from '../BatchFillModal';
+import { validateDraftSku } from '../batchFill';
+import CombinationPicker from '../CombinationPicker';
 import ImageEditor from '../ImageEditor';
 import SkuDraftRows from '../SkuDraftRows';
 
@@ -55,7 +59,6 @@ export default function CreateProduct() {
   const t = useProductText();
   const { styles } = useStyles();
   const { message } = App.useApp();
-  const client = useQueryClient();
   const { hasPermission } = useAccess();
   const categories = useProductCategories();
   const units = useProductUnits();
@@ -73,12 +76,40 @@ export default function CreateProduct() {
     );
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const [combinations, setCombinations] = useState<Combination[]>([]);
+  const [{ specs: generatedSpecs, combinations }, setGenerated] = useState<{
+    specs: Product.SpecInput[];
+    combinations: Combination[];
+  }>({ specs: [], combinations: [] });
   const [selected, setSelected] = useState<React.Key[]>([]);
+  const [batchOpen, setBatchOpen] = useState(false);
+  const [adjustedSelection, setAdjustedSelection] = useState<React.Key[]>();
+  const [dialogTop, setDialogTop] = useState(16);
+  const positionDialog = (trigger: HTMLElement) => {
+    const space = Math.min(640, window.innerHeight * 0.84);
+    setDialogTop(
+      Math.max(
+        12,
+        Math.min(
+          trigger.getBoundingClientRect().top - 150,
+          window.innerHeight - space - 12,
+          160,
+        ),
+      ),
+    );
+  };
   const nextSpecKey = useRef(0);
   const allowNavigation = useUnsavedChanges(dirty);
   const mode = Form.useWatch('mode', form) ?? 'single';
   const drafts: DraftSpec[] = Form.useWatch('specs', form) ?? [];
+  const editing = step === (mode === 'multiple' ? 3 : 2);
+  const choosing = mode === 'multiple' && step === 2;
+  const activeCombinations = combinations.filter((row) =>
+    selected.includes(row.key),
+  );
+  const changeSelection = (keys: React.Key[]) => {
+    setSelected(keys);
+    setDirty(true);
+  };
   const newSku = (): Product.SkuValues => ({
     code: '',
     model: '',
@@ -110,11 +141,11 @@ export default function CreateProduct() {
           await form.validateFields([['specs']], {
             recursive: true,
           });
-        const nextRows = draftCombinations(
+        const specs =
           mode === 'multiple'
             ? buildDraftSpecs(form.getFieldValue('specs') ?? [])
-            : [],
-        );
+            : [];
+        const nextRows = draftCombinations(specs);
         const previous = form.getFieldValue('skus') ?? [];
         form.setFieldValue(
           'skus',
@@ -123,13 +154,15 @@ export default function CreateProduct() {
             return index >= 0 ? previous[index] : newSku();
           }),
         );
-        setCombinations(nextRows);
+        setGenerated({ specs, combinations: nextRows });
         setSelected(
-          nextRows.length === 1
+          mode === 'single'
             ? [nextRows[0].key]
             : selected.filter((key) => nextRows.some((row) => row.key === key)),
         );
         setStep(2);
+      } else if (choosing) {
+        if (selected.length) setStep(3);
       } else {
         if (!selected.length) {
           message.error(t('skuRequired'));
@@ -138,13 +171,25 @@ export default function CreateProduct() {
         const indexes = combinations.flatMap((row, index) =>
           selected.includes(row.key) ? [index] : [],
         );
-        await form.validateFields(
-          indexes.map((index) => ['skus', index]),
-          {
-            recursive: true,
-          },
-        );
+        if (mode === 'single')
+          await form.validateFields(
+            indexes.map((index) => ['skus', index]),
+            { recursive: true },
+          );
         const values = form.getFieldsValue(true);
+        for (const index of indexes) {
+          const error = validateDraftSku(
+            values.skus[index],
+            units.data ?? [],
+            true,
+          )[0];
+          if (error) {
+            message.error(
+              `${combinations[index].label || t('defaultSpec')}: ${t(error.key, error.values)}`,
+            );
+            return;
+          }
+        }
         const skus = indexes.map((index) => ({
           ...normalizeSku(values.skus[index]),
           selections: combinations[index].selections,
@@ -166,16 +211,14 @@ export default function CreateProduct() {
             attachmentId,
             isCover,
           })),
-          specs: mode === 'multiple' ? buildDraftSpecs(values.specs) : [],
+          specs: generatedSpecs,
           skus,
         });
         message.success(t('saved'));
         setDirty(false);
         allowNavigation();
-        await client.invalidateQueries({
-          queryKey: ['products'],
-        });
-        history.replace(
+        // Load a fresh document so a stale bundle cannot stall the detail route.
+        window.location.replace(
           `/product-manager/product/${encodeURIComponent(String(result.id))}`,
         );
       }
@@ -183,7 +226,6 @@ export default function CreateProduct() {
       if (error instanceof Error && error.message === 'combinationLimit')
         message.error(t('combinationLimit'));
       // Form and request handlers present other validation failures; retain the draft.
-    } finally {
       setSaving(false);
     }
   };
@@ -211,21 +253,27 @@ export default function CreateProduct() {
       }
       steps={
         <ol className={styles.steps} aria-label={t('createSteps')}>
-          {(['newSteps.info', 'newSteps.specs', 'newSteps.skus'] as const).map(
-            (key, index) => (
-              <li
-                key={key}
-                className={styles.step}
-                aria-current={index === step ? 'step' : undefined}
-                data-complete={index < step}
-              >
-                <span aria-hidden="true">
-                  {index < step ? <CheckOutlined /> : index + 1}
-                </span>
-                {t(key)}
-              </li>
-            ),
-          )}
+          {(mode === 'multiple'
+            ? ([
+                'newSteps.info',
+                'newSteps.specs',
+                'newSteps.choose',
+                'newSteps.skus',
+              ] as const)
+            : (['newSteps.info', 'newSteps.specs', 'newSteps.skus'] as const)
+          ).map((key, index) => (
+            <li
+              key={key}
+              className={styles.step}
+              aria-current={index === step ? 'step' : undefined}
+              data-complete={index < step}
+            >
+              <span aria-hidden="true">
+                {index < step ? <CheckOutlined /> : index + 1}
+              </span>
+              {t(key)}
+            </li>
+          ))}
         </ol>
       }
     >
@@ -502,58 +550,137 @@ export default function CreateProduct() {
                 </Form.List>
               )}
             </section>
+            {mode === 'multiple' && (
+              <section
+                hidden={!choosing}
+                aria-label={t('chooseCombinations')}
+                className={styles.panel}
+              >
+                <CombinationPicker
+                  heading={t('chooseCombinations')}
+                  rows={combinations}
+                  specs={generatedSpecs}
+                  units={units.data ?? []}
+                  selected={selected}
+                  disabled={saving || uploading}
+                  onChange={changeSelection}
+                />
+              </section>
+            )}
             <section
-              hidden={step !== 2}
-              className={`${styles.panel} ${styles.content}`}
+              hidden={!editing}
+              aria-label={t(
+                mode === 'multiple' ? 'newSteps.skus' : 'defaultSku',
+              )}
+              className={
+                mode === 'multiple'
+                  ? styles.panel
+                  : `${styles.panel} ${styles.content}`
+              }
             >
-              <header className="flex flex-wrap items-center justify-between gap-2">
+              <header
+                className={`${mode === 'multiple' ? `${styles.content} ${styles.draftHeading}` : 'mb-3'} flex flex-wrap items-center justify-between gap-2`}
+              >
                 <div>
                   <h2 className="m-0 text-[19px] font-semibold">
-                    {t(mode === 'multiple' ? 'combinationSkus' : 'defaultSku')}
+                    {t(mode === 'multiple' ? 'newSteps.skus' : 'defaultSku')}
                   </h2>
-                  <p className={styles.muted}>
-                    {t('selectedOf', {
-                      count: selected.length,
-                      total: combinations.length,
-                    })}
-                  </p>
+                  {mode === 'multiple' && (
+                    <p className={styles.muted}>
+                      {t('addedSkus', { count: selected.length })}
+                    </p>
+                  )}
                 </div>
                 {mode === 'multiple' && (
                   <Space wrap>
                     <Button
-                      type="text"
                       disabled={saving || uploading}
-                      onClick={() =>
-                        setSelected(combinations.map((row) => row.key))
-                      }
+                      icon={<Layers3 size={16} aria-hidden />}
+                      onClick={(event) => {
+                        positionDialog(event.currentTarget);
+                        setAdjustedSelection([...selected]);
+                      }}
                     >
-                      {t('selectAll')}
+                      {t('adjustCombinations')}
                     </Button>
                     <Button
-                      type="text"
-                      disabled={saving || uploading}
-                      onClick={() => setSelected([])}
+                      type="primary"
+                      disabled={saving || uploading || !selected.length}
+                      icon={<ListPlus size={16} aria-hidden />}
+                      onClick={(event) => {
+                        positionDialog(event.currentTarget);
+                        setBatchOpen(true);
+                      }}
                     >
-                      {t('deselectAll')}
+                      {t('batchFill')}
                     </Button>
                   </Space>
                 )}
               </header>
               <SkuDraftRows
+                compact={mode === 'multiple'}
                 rows={combinations}
                 selected={selected}
                 units={units.data ?? []}
-                selectable={mode === 'multiple'}
+                selectable={false}
                 disabled={saving || uploading}
-                onSelect={(keys) => {
-                  setSelected(keys);
-                  setDirty(true);
-                }}
+                onSelect={changeSelection}
                 onUploadingChange={setUploading}
               />
             </section>
           </Form>
-          <div className="mt-7 flex justify-between gap-3">
+          {adjustedSelection && (
+            <Modal
+              open
+              width={850}
+              style={{ top: dialogTop }}
+              title={t('adjustCombinations')}
+              okText={t('confirmCombinations')}
+              cancelText={t('cancel')}
+              mask={{ closable: false }}
+              onCancel={() => setAdjustedSelection(undefined)}
+              onOk={() => {
+                changeSelection(adjustedSelection);
+                setAdjustedSelection(undefined);
+              }}
+            >
+              <CombinationPicker
+                hint={t('adjustCombinationsHint')}
+                rows={combinations}
+                specs={generatedSpecs}
+                units={units.data ?? []}
+                selected={adjustedSelection}
+                onChange={setAdjustedSelection}
+              />
+            </Modal>
+          )}
+          {batchOpen && (
+            <BatchFillModal
+              top={dialogTop}
+              specs={generatedSpecs}
+              combinations={activeCombinations}
+              drafts={activeCombinations.map((row) =>
+                form.getFieldValue([
+                  'skus',
+                  combinations.findIndex((item) => item.key === row.key),
+                ]),
+              )}
+              units={units.data ?? []}
+              onClose={() => setBatchOpen(false)}
+              onApply={(rows) => {
+                const values = [...form.getFieldValue('skus')];
+                for (const row of rows)
+                  values[
+                    combinations.findIndex((item) => item.key === row.key)
+                  ] = row.after;
+                form.setFieldValue('skus', values);
+                setDirty(true);
+                setBatchOpen(false);
+                message.success(t('batchApplied', { count: rows.length }));
+              }}
+            />
+          )}
+          <div className="mt-4 flex justify-between gap-3 pt-[13px]">
             <div>
               {step > 0 && (
                 <Button
@@ -568,19 +695,24 @@ export default function CreateProduct() {
             <Button
               type="primary"
               loading={saving}
-              icon={step === 2 ? <CheckOutlined /> : <ArrowRightOutlined />}
+              icon={editing ? <CheckOutlined /> : <ArrowRightOutlined />}
               iconPlacement="end"
               disabled={
-                uploading || !categories.data?.length || !units.data?.length
+                uploading ||
+                !categories.data?.length ||
+                !units.data?.length ||
+                ((choosing || editing) && !selected.length)
               }
               onClick={() => void next()}
             >
               {t(
-                step === 2
+                editing
                   ? 'saveProduct'
                   : step === 1 && mode === 'multiple'
-                    ? 'preview'
-                    : 'next',
+                    ? 'generateCombinations'
+                    : choosing
+                      ? 'nextToSkus'
+                      : 'next',
               )}
             </Button>
           </div>

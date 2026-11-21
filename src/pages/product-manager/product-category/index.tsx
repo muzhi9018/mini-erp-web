@@ -135,6 +135,7 @@ export default function ProductCategories() {
               <div className="p-[9px]">
                 {flat.length ? (
                   <Tree
+                    className={styles.categoryTree}
                     key={flat.map((item) => item.category.id).join(',')}
                     treeData={categoryOptions(query.data ?? [])}
                     titleRender={(node) => (
@@ -342,7 +343,9 @@ export default function ProductCategories() {
               }
             }}
           >
-            <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-2">
+            <div
+              className={`${styles.formGrid} grid grid-cols-1 sm:grid-cols-2`}
+            >
               <Form.Item label={t('category.parent')}>
                 <Input
                   disabled

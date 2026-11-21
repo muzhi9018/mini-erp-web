@@ -259,7 +259,7 @@ declare namespace Product {
   };
 
   /**
-   * 单个维度的筛选条件。指定候选值与数值区间互斥，数值区间包含边界。
+   * 单个维度的筛选条件。文本规格使用候选值 ID，数值规格使用包含边界的区间，两者互斥。
    */
   type SpecFilter = {
     specId: Id;

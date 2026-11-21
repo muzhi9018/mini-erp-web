@@ -19,7 +19,6 @@ import { useStyles } from '../../index.style';
 import ProductPage from '../../ProductPage';
 import {
   LoadError,
-  MoreProductActions,
   ProductCount,
   StatusTag,
   useProductCategories,
@@ -105,93 +104,73 @@ export default function ProductDetail() {
                         {t('editInfo')}
                       </Button>
                     )}
-                  <MoreProductActions
-                    label={t('moreProductActions')}
-                    title={t('productActions')}
-                    code={product.code}
+                  {hasPermission('product-manager:product:change-status') && (
+                    <Button
+                      onClick={() => {
+                        const status =
+                          product.status === 'ENABLED' ? 'DISABLED' : 'ENABLED';
+                        modal.confirm({
+                          title: t('statusConfirm', {
+                            name: product.name,
+                            status: t(
+                              status === 'ENABLED' ? 'enabled' : 'disabled',
+                            ),
+                          }),
+                          onOk: async () => {
+                            await changeProductStatus({
+                              id: product.id,
+                              expectedVersion: product.version,
+                              status,
+                            });
+                            message.success(t('saved'));
+                            await refresh();
+                          },
+                        });
+                      }}
+                    >
+                      {t(
+                        product.status === 'ENABLED'
+                          ? 'disableProduct'
+                          : 'enableProduct',
+                      )}
+                    </Button>
+                  )}
+                  {hasPermission('product-manager:product:delete') && (
+                    <Button
+                      danger
+                      disabled={product.skus.some(
+                        (sku) => normalizeDecimal(sku.stockQuantity) !== '0',
+                      )}
+                      onClick={() => {
+                        modal.confirm({
+                          title: t('deleteConfirm', {
+                            name: product.name,
+                          }),
+                          okButtonProps: { danger: true },
+                          onOk: async () => {
+                            await deleteProduct({
+                              id: product.id,
+                              expectedVersion: product.version,
+                            });
+                            message.success(t('deleted'));
+                            await client.invalidateQueries({
+                              queryKey: ['products'],
+                            });
+                            history.replace('/product-manager/product');
+                          },
+                        });
+                      }}
+                    >
+                      {t('deleteProduct')}
+                    </Button>
+                  )}
+                  <Button
+                    onClick={() => {
+                      void refresh();
+                    }}
                   >
-                    {(close) => (
-                      <>
-                        {hasPermission(
-                          'product-manager:product:change-status',
-                        ) && (
-                          <Button
-                            onClick={() => {
-                              const status =
-                                product.status === 'ENABLED'
-                                  ? 'DISABLED'
-                                  : 'ENABLED';
-                              close();
-                              modal.confirm({
-                                title: t('statusConfirm', {
-                                  name: product.name,
-                                  status: t(
-                                    status === 'ENABLED'
-                                      ? 'enabled'
-                                      : 'disabled',
-                                  ),
-                                }),
-                                onOk: async () => {
-                                  await changeProductStatus({
-                                    id: product.id,
-                                    expectedVersion: product.version,
-                                    status,
-                                  });
-                                  message.success(t('saved'));
-                                  await refresh();
-                                },
-                              });
-                            }}
-                          >
-                            {t(
-                              product.status === 'ENABLED'
-                                ? 'disableProduct'
-                                : 'enableProduct',
-                            )}
-                          </Button>
-                        )}
-                        {hasPermission('product-manager:product:delete') && (
-                          <Button
-                            danger
-                            disabled={product.skus.some(
-                              (sku) =>
-                                normalizeDecimal(sku.stockQuantity) !== '0',
-                            )}
-                            onClick={() => {
-                              close();
-                              modal.confirm({
-                                title: t('deleteConfirm', {
-                                  name: product.name,
-                                }),
-                                okButtonProps: { danger: true },
-                                onOk: async () => {
-                                  await deleteProduct({
-                                    id: product.id,
-                                    expectedVersion: product.version,
-                                  });
-                                  message.success(t('deleted'));
-                                  await client.invalidateQueries({
-                                    queryKey: ['products'],
-                                  });
-                                  history.replace('/product-manager/product');
-                                },
-                              });
-                            }}
-                          >
-                            {t('deleteProduct')}
-                          </Button>
-                        )}
-                        <Button
-                          onClick={() => {
-                            close();
-                            void refresh();
-                          }}
-                        >
-                          {t('refresh')}
-                        </Button>
-                      </>
-                    )}
-                  </MoreProductActions>
+                    {t('refresh')}
+                  </Button>
                 </div>
               </header>
               <div
@@ -199,7 +178,7 @@ export default function ProductDetail() {
               >
                 <section className="min-w-0">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <h2 className="m-0 text-base font-semibold">
+                    <h2 className="m-0 text-[15px] font-semibold">
                       {t('images')}{' '}
                       {!!product.images.length && (
                         <ProductCount>{product.images.length}</ProductCount>
@@ -217,9 +196,9 @@ export default function ProductDetail() {
                   </div>
                   {cover ? (
                     <Image.PreviewGroup>
-                      <div className="flex flex-wrap items-start gap-2">
+                      <div className="flex flex-wrap items-start gap-[9px]">
                         <div
-                          className={`${styles.archivePhoto} relative aspect-square w-[clamp(168px,13cqw,232px)] max-w-full`}
+                          className={`${styles.archivePhoto} ${styles.archiveCover} relative aspect-square w-[clamp(168px,13cqw,232px)] max-w-full`}
                         >
                           <Image
                             src={cover.url}
@@ -235,7 +214,7 @@ export default function ProductDetail() {
                           </Tag>
                         </div>
                         {product.images.length > 1 && (
-                          <div className="flex min-w-12 flex-1 flex-wrap gap-2">
+                          <div className="flex min-w-12 flex-1 flex-wrap gap-[6px]">
                             {product.images
                               .filter((image) => image !== cover)
                               .map((image) => (
@@ -263,7 +242,7 @@ export default function ProductDetail() {
                   )}
                 </section>
                 <section className={`${styles.archiveInfo} min-w-0`}>
-                  <h2 className="mb-3 text-base font-semibold">
+                  <h2 className="mb-3 text-[15px] font-semibold">
                     {t('archiveInfo')}
                   </h2>
                   <dl className="grid max-w-[730px] grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-x-4 gap-y-3">

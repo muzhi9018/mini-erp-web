@@ -91,8 +91,9 @@ export default function ProductPage({
           ),
         }}
         modal={{
+          style: { top: 12 },
           classNames: {
-            container: styles.modalContainer,
+            container: `${styles.modalContainer} ${styles.controls}`,
             header: styles.modalHeader,
             title: styles.modalTitle,
             body: styles.modalBody,
@@ -100,7 +101,7 @@ export default function ProductPage({
           },
         }}
       >
-        <div className={styles.workspace}>
+        <div className={`${styles.workspace} ${styles.controls}`}>
           <header
             className={`${styles.pageHeader} ${heading ? '' : styles.detailHeader}`}
           >

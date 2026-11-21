@@ -93,7 +93,7 @@ export default function ProductUnits() {
           <div className={styles.filters}>
             <Input
               prefix={<SearchOutlined />}
-              className="max-w-[335px]"
+              className={styles.searchBox}
               value={keyword}
               allowClear
               placeholder={t('unit.search')}
@@ -222,7 +222,9 @@ export default function ProductUnits() {
               }
             }}
           >
-            <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-2">
+            <div
+              className={`${styles.formGrid} grid grid-cols-1 sm:grid-cols-2`}
+            >
               <Form.Item
                 name="name"
                 label={t('unit.name')}

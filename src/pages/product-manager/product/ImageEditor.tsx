@@ -26,12 +26,14 @@ export default function ImageEditor({
   readOnly = false,
   onUploadingChange,
   owner = 'product',
+  compact = false,
 }: {
   value?: Product.ImageDraft[];
   onChange?: (images: Product.ImageDraft[]) => void;
   disabled?: boolean;
   readOnly?: boolean;
   owner?: 'product' | 'sku';
+  compact?: boolean;
   onUploadingChange?: (uploading: boolean) => void;
 }) {
   const t = useProductText();
@@ -99,9 +101,17 @@ export default function ImageEditor({
   return (
     <div>
       {!value.length && (
-        <div className="grid justify-items-center gap-2 py-4">
-          <PictureOutlined className={styles.muted} />
-          <strong>{t('emptyImages')}</strong>
+        <div
+          className={
+            compact
+              ? `text-center text-[13px] ${styles.muted}`
+              : 'grid justify-items-center gap-2 py-4'
+          }
+        >
+          {!compact && <PictureOutlined className={styles.muted} />}
+          <span className={compact ? undefined : 'font-semibold'}>
+            {t('emptyImages')}
+          </span>
         </div>
       )}
       <Image.PreviewGroup>
@@ -210,7 +220,7 @@ export default function ImageEditor({
         </div>
       </Image.PreviewGroup>
       {!readOnly && (
-        <div className="mt-4 grid gap-2">
+        <div className={`${compact ? 'mt-[9px]' : 'mt-4'} grid gap-2`}>
           <label className="grid gap-1 text-[13px]">
             <span>
               {t(owner === 'sku' ? 'addSkuImages' : 'addProductImages')}

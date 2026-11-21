@@ -134,7 +134,7 @@ export default function ProductCatalog() {
         <div className={styles.filters}>
           <div className="flex flex-wrap items-center gap-2.5">
             <Input
-              className="w-full sm:max-w-[335px]"
+              className={`w-full ${styles.searchBox}`}
               prefix={<SearchOutlined />}
               value={keyword}
               placeholder={t('search')}
@@ -148,7 +148,7 @@ export default function ProductCatalog() {
             />
             {hasPermission('product-manager:product-category:query') && (
               <TreeSelect
-                className="w-full sm:w-52"
+                className="w-full sm:w-[235px]"
                 placeholder={t('allCategories')}
                 aria-label={t('category')}
                 allowClear
@@ -200,7 +200,7 @@ export default function ProductCatalog() {
                   <Button
                     type="text"
                     size="small"
-                    className={styles.statusFilter}
+                    className={styles.catalogExpand}
                     icon={expanded ? <DownOutlined /> : <RightOutlined />}
                     aria-expanded={expanded}
                     aria-label={t(expanded ? 'collapseSkus' : 'expandSkus', {
@@ -236,7 +236,7 @@ export default function ProductCatalog() {
                 key: 'product',
                 width: '24%',
                 render: (_, product) => (
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-[11px]">
                     <div className={styles.thumbnail}>
                       {product.coverImageUrl ? (
                         <Image

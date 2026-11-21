@@ -23,13 +23,12 @@ import { useStyles } from '../index.style';
 import {
   DecimalField,
   LoadError,
-  MoreProductActions,
   StatusTag,
   useProductText,
   useProductUnits,
   useRefreshProduct,
 } from '../shared';
-import { coverImage, formatSkuPrice, normalizeDecimal } from '../utils';
+import { coverImage, formatSkuPrice, normalizeDecimal, sameId } from '../utils';
 import EditModal, { type ProductEdit } from './EditModal';
 import ImageEditor from './ImageEditor';
 import StockModal from './StockModal';
@@ -102,9 +101,22 @@ export default function SkuTable({
                     (value.maximum == null || value.maximum === ''))
                 )
                   return [];
+                const spec = product.specs[index];
+                if (value.specValueId != null && spec.valueType === 'NUMBER') {
+                  const numberValue = spec.values.find((candidate) =>
+                    sameId(candidate.id, value.specValueId),
+                  )?.numberValue;
+                  return [
+                    {
+                      specId: spec.id,
+                      minimum: numberValue,
+                      maximum: numberValue,
+                    },
+                  ];
+                }
                 return [
                   {
-                    specId: product.specs[index].id,
+                    specId: spec.id,
                     ...(value.specValueId != null
                       ? {
                           specValueId: value.specValueId,
@@ -323,7 +335,7 @@ function SkuRows({
           {
             title: t('skuIdentity'),
             key: 'identity',
-            width: inline ? '19%' : '21%',
+            width: inline ? '19%' : '18%',
             render: (_, sku) => {
               const images = sku.images ?? [];
               const url = images.length
@@ -362,7 +374,7 @@ function SkuRows({
           {
             title: t('specification'),
             key: 'specification',
-            width: inline ? '24%' : '29%',
+            width: '24%',
             render: (_, sku) =>
               sku.specValues.some((spec) => spec.specName) ? (
                 <div className="grid grid-cols-[repeat(2,minmax(0,max-content))] gap-x-3 gap-y-1">
@@ -382,7 +394,7 @@ function SkuRows({
           {
             title: t('referencePrices'),
             key: 'price',
-            width: inline ? '14%' : '17%',
+            width: inline ? '14%' : '15%',
             render: (_, sku) => (
               <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 text-xs tabular-nums">
                 <span className={styles.muted}>{t('purchaseShort')}</span>
@@ -419,7 +431,7 @@ function SkuRows({
             title: t('status'),
             dataIndex: 'status',
             render: (value) => <StatusTag status={value} />,
-            width: '11%',
+            width: '8%',
           },
           {
             title: t('actions'),
@@ -444,7 +456,7 @@ function SkuRows({
                   {t('stock')}
                 </Button>
               );
-              const actions = (close?: () => void) => (
+              const actions = (
                 <>
                   {canEdit && units.data && (
                     <Button
@@ -452,21 +464,19 @@ function SkuRows({
                       className={styles.rowAction}
                       size="small"
                       onClick={() => {
-                        close?.();
                         setEditor({ type: 'sku', sku });
                       }}
                     >
                       {t('edit')}
                     </Button>
                   )}
-                  {inline && stock}
+                  {stock}
                   {canEdit && (
                     <Button
                       type="link"
                       className={styles.rowAction}
                       size="small"
                       onClick={() => {
-                        close?.();
                         setEditor({ type: 'skuImages', sku });
                       }}
                     >
@@ -523,26 +533,7 @@ function SkuRows({
               );
               return (
                 <div className="flex flex-wrap items-center justify-end gap-x-1">
-                  {inline ? (
-                    actions()
-                  ) : (
-                    <>
-                      {stock}
-                      {(canEdit ||
-                        hasPermission(
-                          'product-manager:product:change-status',
-                        ) ||
-                        hasPermission('product-manager:product:delete')) && (
-                        <MoreProductActions
-                          label={t('moreSkuActions', { code: sku.code })}
-                          title={t('skuActions')}
-                          code={sku.code}
-                        >
-                          {actions}
-                        </MoreProductActions>
-                      )}
-                    </>
-                  )}
+                  {actions}
                 </div>
               );
             },

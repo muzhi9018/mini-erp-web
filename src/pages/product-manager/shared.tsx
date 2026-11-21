@@ -1,4 +1,3 @@
-import { EllipsisOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { history, useAccess, useIntl } from '@umijs/max';
 import {
@@ -8,13 +7,13 @@ import {
   type FormInstance,
   Input,
   InputNumber,
-  Modal,
+  type PaginationProps,
   Result,
   Select,
   TreeSelect,
 } from 'antd';
 import type { NamePath } from 'antd/es/form/interface';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import productCatalog from '@/locales/zh-CN/productCatalog';
 import productCategory from '@/locales/zh-CN/productCategory';
 import productUnit from '@/locales/zh-CN/productUnit';
@@ -43,6 +42,26 @@ export function useProductText() {
       values,
     );
 }
+
+export function useDraftPagination(): PaginationProps {
+  const t = useProductText();
+  const { styles } = useStyles();
+  return {
+    className: styles.draftPagination,
+    simple: { readOnly: true },
+    showSizeChanger: false,
+    hideOnSinglePage: true,
+    itemRender: (_, type, original) => {
+      if (type !== 'prev' && type !== 'next') return original;
+      return (
+        <button type="button" className="ant-pagination-item-link">
+          {t(type === 'prev' ? 'previousPage' : 'nextPage')}
+        </button>
+      );
+    },
+  };
+}
+
 export function useProductCategories() {
   const { hasPermission } = useAccess();
   return useQuery({
@@ -74,17 +93,17 @@ export function useRefreshProduct(id: Product.Id) {
 export function useUnsavedChanges(dirty: boolean) {
   const t = useProductText();
   const { modal } = App.useApp();
-  const unblock = useRef<(() => void) | undefined>(undefined);
+  const allowNavigation = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
     if (!dirty) return;
-    unblock.current = history.block(({ retry }) => {
+    const unblock = history.block(({ retry }) => {
       modal.confirm({
         title: t('leaveTitle'),
         content: t('leaveDescription'),
         okText: t('confirm'),
         cancelText: t('cancel'),
         onOk: () => {
-          unblock.current?.();
+          allowNavigation.current?.();
           retry();
         },
       });
@@ -94,12 +113,15 @@ export function useUnsavedChanges(dirty: boolean) {
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', onBeforeUnload);
-    return () => {
-      unblock.current?.();
+    const cleanup = () => {
+      unblock();
       window.removeEventListener('beforeunload', onBeforeUnload);
+      allowNavigation.current = undefined;
     };
+    allowNavigation.current = cleanup;
+    return cleanup;
   }, [dirty]);
-  return () => unblock.current?.();
+  return () => allowNavigation.current?.();
 }
 export function ProductHeading({
   title,
@@ -126,42 +148,6 @@ export function ProductHeading({
 export function ProductCount({ children }: { children: ReactNode }) {
   const { styles } = useStyles();
   return <span className={styles.badge}>{children}</span>;
-}
-export function MoreProductActions({
-  label,
-  title,
-  code,
-  children,
-}: {
-  label: string;
-  title: string;
-  code: string;
-  children: (close: () => void) => ReactNode;
-}) {
-  const t = useProductText();
-  const { styles } = useStyles();
-  const [open, setOpen] = useState(false);
-  const close = () => setOpen(false);
-  return (
-    <>
-      <Button
-        icon={<EllipsisOutlined />}
-        aria-label={label}
-        onClick={() => setOpen(true)}
-      />
-      {open && (
-        <Modal
-          open
-          title={title}
-          onCancel={close}
-          footer={<Button onClick={close}>{t('close')}</Button>}
-        >
-          <p className={`mb-3 ${styles.mono}`}>{code}</p>
-          <div className="flex flex-wrap gap-2">{children(close)}</div>
-        </Modal>
-      )}
-    </>
-  );
 }
 export function StatusTag({ status }: { status: Product.Status }) {
   const t = useProductText();
@@ -193,8 +179,9 @@ export function ProductFields({
   editing?: boolean;
 }) {
   const t = useProductText();
+  const { styles } = useStyles();
   return (
-    <div className="grid grid-cols-1 gap-x-[13px] sm:grid-cols-2 [&>.ant-form-item:last-child]:mb-0">
+    <div className={`${styles.formGrid} grid grid-cols-1 sm:grid-cols-2`}>
       <Form.Item
         name="name"
         label={t('name')}
@@ -348,7 +335,7 @@ export function DecimalField({
   );
 }
 
-function SkuPriceFields({
+export function SkuPriceFields({
   prefix,
   kind,
 }: {
@@ -360,11 +347,13 @@ function SkuPriceFields({
   const { styles } = useStyles();
   const price = [...prefix, `reference${kind}Price`];
   const currency = [...prefix, `reference${kind}Currency`];
+  const priceValue = Form.useWatch(price);
+  const currencyValue = Form.useWatch(currency);
   const amountLabel = t(kind === 'Purchase' ? 'purchasePrice' : 'salePrice');
   return (
     <fieldset className={styles.priceGroup}>
       <legend>{amountLabel}</legend>
-      <div className="grid grid-cols-2 gap-x-3">
+      <div className="grid grid-cols-2 gap-x-2">
         <DecimalField
           name={price}
           label={t(kind === 'Purchase' ? 'purchaseAmount' : 'saleAmount')}
@@ -399,6 +388,7 @@ function SkuPriceFields({
       <Button
         type="text"
         size="small"
+        disabled={!String(priceValue ?? '').trim() && !currencyValue}
         onClick={() => {
           form.setFieldValue(price, undefined);
           form.setFieldValue(currency, undefined);
@@ -416,12 +406,14 @@ export function SkuFields({
   creating = true,
   unitLocked = false,
   currentStock,
+  inline = false,
 }: {
   prefix?: (string | number)[];
   units: Product.Unit[];
   creating?: boolean;
   unitLocked?: boolean;
   currentStock?: Product.Decimal;
+  inline?: boolean;
 }) {
   const t = useProductText();
   const scalePath = [...prefix, 'quantityScale'];
@@ -429,9 +421,11 @@ export function SkuFields({
   return (
     <div
       className={
-        creating
-          ? 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,145px),1fr))] gap-x-3'
-          : 'grid grid-cols-1 gap-x-4 sm:grid-cols-2'
+        inline
+          ? 'grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,128px),1fr))] items-start gap-[13px]'
+          : creating
+            ? 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,145px),1fr))] gap-x-3'
+            : 'grid grid-cols-1 gap-x-4 sm:grid-cols-2'
       }
     >
       <Form.Item
@@ -533,7 +527,7 @@ export function SkuFields({
       <Form.Item name={[...prefix, 'sortOrder']} label={t('sortOrder')}>
         <InputNumber min={-2147483648} max={2147483647} precision={0} />
       </Form.Item>
-      <div className="col-span-full grid gap-3 sm:grid-cols-2">
+      <div className="col-span-full grid gap-[13px] sm:grid-cols-2">
         <SkuPriceFields prefix={prefix} kind="Purchase" />
         <SkuPriceFields prefix={prefix} kind="Sale" />
       </div>

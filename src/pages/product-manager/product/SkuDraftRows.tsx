@@ -1,7 +1,15 @@
-import { Checkbox } from 'antd';
-import type { Key } from 'react';
+import { DownOutlined, RightOutlined } from '@ant-design/icons';
+import { Button, Checkbox, Empty, Form, Table } from 'antd';
+import { type Key, useEffect, useState } from 'react';
 import { useStyles } from '../index.style';
-import { SkuFields, useProductText } from '../shared';
+import {
+  SkuFields,
+  StatusTag,
+  useDraftPagination,
+  useProductText,
+} from '../shared';
+import { formatSkuPrice, sameId } from '../utils';
+import ImageEditor from './ImageEditor';
 import SkuImagesField from './SkuImagesField';
 
 export default function SkuDraftRows({
@@ -12,6 +20,7 @@ export default function SkuDraftRows({
   disabled,
   onSelect,
   onUploadingChange,
+  compact = false,
 }: {
   rows: { key: string; label: string }[];
   selected: Key[];
@@ -20,10 +29,21 @@ export default function SkuDraftRows({
   disabled: boolean;
   onSelect: (selected: Key[]) => void;
   onUploadingChange: (key: string, uploading: boolean) => void;
+  compact?: boolean;
 }) {
   const t = useProductText();
   const { styles } = useStyles();
   const selectedKeys = new Set(selected);
+  if (compact)
+    return (
+      <DraftTable
+        rows={rows}
+        selected={selected}
+        units={units}
+        disabled={disabled}
+        onUploadingChange={onUploadingChange}
+      />
+    );
   return rows.map((row, index) => {
     const checked = selectedKeys.has(row.key);
     const label = row.label || t('defaultSpec');
@@ -63,4 +83,215 @@ export default function SkuDraftRows({
       </section>
     );
   });
+}
+
+function DraftTable({
+  rows,
+  selected,
+  units,
+  disabled,
+  onUploadingChange,
+}: {
+  rows: { key: string; label: string }[];
+  selected: Key[];
+  units: Product.Unit[];
+  disabled: boolean;
+  onUploadingChange: (key: string, busy: boolean) => void;
+}) {
+  const t = useProductText();
+  const pagination = useDraftPagination();
+  const { styles } = useStyles();
+  const form = Form.useFormInstance();
+  const drafts: Product.SkuValues[] =
+    Form.useWatch('skus', { form, preserve: true }) ?? [];
+  const [expanded, setExpanded] = useState<readonly Key[]>([]);
+  useEffect(() => {
+    setExpanded((previous) => previous.filter((key) => selected.includes(key)));
+  }, [selected]);
+  const toggle = (key: string) =>
+    setExpanded((previous) =>
+      previous.includes(key)
+        ? previous.filter((value) => value !== key)
+        : [...previous, key],
+    );
+  const activeRows = rows.flatMap((row, index) =>
+    selected.includes(row.key) ? [{ ...row, index, sku: drafts[index] }] : [],
+  );
+  return (
+    <Table
+      className={`${styles.table} ${styles.draftGrid} ${styles.draftSkuGrid}`}
+      rowKey="key"
+      size="small"
+      dataSource={activeRows}
+      locale={{
+        emptyText: (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={
+              <>
+                <strong>{t('emptyDrafts')}</strong>
+                <p className={styles.muted}>{t('emptyDraftsHint')}</p>
+              </>
+            }
+          />
+        ),
+      }}
+      pagination={{
+        ...pagination,
+        pageSize: 12,
+        disabled,
+        showTotal: (total, [from, to]) =>
+          t('draftSkuRange', { from, to, total }),
+      }}
+      footer={
+        activeRows.length && activeRows.length <= 12
+          ? () => (
+              <span className={`text-xs ${styles.muted}`}>
+                {t('draftSkuRange', {
+                  from: 1,
+                  to: activeRows.length,
+                  total: activeRows.length,
+                })}
+              </span>
+            )
+          : undefined
+      }
+      rowClassName={() => 'cursor-pointer'}
+      onRow={(row) => ({
+        tabIndex: disabled ? -1 : 0,
+        'aria-expanded': expanded.includes(row.key),
+        onKeyDown: (event) => {
+          if (
+            !disabled &&
+            event.target === event.currentTarget &&
+            (event.key === 'Enter' || event.key === ' ')
+          ) {
+            event.preventDefault();
+            toggle(row.key);
+          }
+        },
+      })}
+      expandable={{
+        expandedRowKeys: expanded,
+        onExpandedRowsChange: setExpanded,
+        expandRowByClick: !disabled,
+        columnWidth: 27,
+        expandIcon: ({ expanded: open, onExpand, record }) => (
+          <Button
+            type="text"
+            size="small"
+            className={styles.draftCaret}
+            disabled={disabled}
+            icon={open ? <DownOutlined /> : <RightOutlined />}
+            aria-label={t(open ? 'collapseDraft' : 'expandDraft', {
+              name: record.label,
+            })}
+            aria-expanded={open}
+            onClick={(event) => {
+              event.stopPropagation();
+              onExpand(record, event);
+            }}
+          />
+        ),
+        expandedRowRender: (row) => (
+          <section
+            className={styles.draftEditor}
+            aria-label={t('draftEditorRegion', { name: row.label })}
+          >
+            <SkuFields prefix={['skus', row.index]} units={units} inline />
+            <div className={styles.draftImages}>
+              <h3 className="mb-2 font-semibold">{t('skuImages')}</h3>
+              <p className={`mb-3 text-xs ${styles.muted}`}>
+                {t('skuImageFallback')}
+              </p>
+              <Form.Item name={['skus', row.index, 'images']} initialValue={[]}>
+                <ImageEditor
+                  owner="sku"
+                  disabled={disabled}
+                  onUploadingChange={(busy) => onUploadingChange(row.key, busy)}
+                />
+              </Form.Item>
+            </div>
+          </section>
+        ),
+      }}
+      columns={[
+        Table.EXPAND_COLUMN,
+        {
+          title: t('draftSpecification'),
+          dataIndex: 'label',
+          render: (label) => (
+            <span className="font-semibold">{label || t('defaultSpec')}</span>
+          ),
+        },
+        {
+          title: `${t('skuCode')} / ${t('model')}`,
+          key: 'identity',
+          render: (_, { sku }) => (
+            <div>
+              <strong className={styles.mono}>
+                {sku?.code || t('draftPending')}
+              </strong>
+              {sku?.model && (
+                <small className={`block text-xs ${styles.muted}`}>
+                  {sku.model}
+                </small>
+              )}
+              {!!sku?.images?.length && (
+                <small className={`block ${styles.muted}`}>
+                  {t('imageCount', { count: sku.images.length })}
+                </small>
+              )}
+            </div>
+          ),
+        },
+        {
+          title: t('draftUnitScale'),
+          key: 'unit',
+          render: (_, { sku }) => (
+            <div>
+              {units.find((unit) => sameId(unit.id, sku?.unitId))?.name || '—'}
+              <small className={`block text-xs ${styles.muted}`}>
+                {t('quantityScaleShort', { scale: sku?.quantityScale ?? 0 })}
+              </small>
+            </div>
+          ),
+        },
+        {
+          title: t('referencePrices'),
+          key: 'price',
+          render: (_, { sku }) => (
+            <div className="gap-y-[3px] tabular-nums">
+              <div>
+                {t('purchaseShort')}{' '}
+                {formatSkuPrice(
+                  sku?.referencePurchasePrice,
+                  sku?.referencePurchaseCurrency,
+                )}
+              </div>
+              <div>
+                {t('saleShort')}{' '}
+                {formatSkuPrice(
+                  sku?.referenceSalePrice,
+                  sku?.referenceSaleCurrency,
+                )}
+              </div>
+            </div>
+          ),
+        },
+        {
+          title: t('initialStock'),
+          key: 'stock',
+          render: (_, { sku }) => sku?.stockQuantity || '0',
+        },
+        {
+          title: t('status'),
+          key: 'status',
+          render: (_, { sku }) => (
+            <StatusTag status={sku?.status ?? 'ENABLED'} />
+          ),
+        },
+      ]}
+    />
+  );
 }

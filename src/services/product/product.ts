@@ -34,7 +34,10 @@ export const updateProduct = (
  */
 export const changeProductStatus = (
   data: Product.VersionedId & { status: Product.Status },
-): Promise<Product.Item> => doPost('/product/change-status', data);
+): Promise<Product.Item> => {
+  const { id: productId, ...values } = data;
+  return doPost('/product/change-status', { productId, ...values });
+};
 
 /**
  * 删除所有 SKU 库存均为零的商品及其附属资料，返回删除后的商品版本。
@@ -51,7 +54,10 @@ export const saveImages = (
   productId: Product.Id;
   productVersion: number;
   images: Product.Image[];
-}> => doPost('/product/images/save', data);
+}> => {
+  const { id: productId, ...values } = data;
+  return doPost('/product/images/save', { productId, ...values });
+};
 
 /**
  * 上传商品或 SKU 图片附件。保存图片时再用返回的附件 ID 建立关联。
@@ -104,21 +110,26 @@ export const deleteSpecValue = (data: Product.VersionedId): Promise<void> =>
 
 /**
  * 分页查询管理用 SKU，支持货号、状态和结构化规格筛选。
- * 规格条件按 Spring 所需的 `specs[0].specId` 格式传递。省略空值并保留数值 0。
+ * 规格条件按 Spring 所需的 `specs[0].specId` 格式传递，并对方括号进行 URL 编码。
+ * 省略空值并保留数值 0。
  */
 export function listSkus(
   params: Product.SkuQuery,
 ): Promise<Common.Page<Product.Sku>> {
   const { specs, ...query } = params;
-  const filters: Record<string, Product.Decimal> = {};
+  const queryParams = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(query)) {
+    if (value != null) queryParams.set(key, String(value));
+  }
 
   specs?.forEach((spec, index) => {
     for (const [key, value] of Object.entries(spec)) {
       if (value != null && value !== '')
-        filters[`specs[${index}].${key}`] = value;
+        queryParams.set(`specs[${index}].${key}`, String(value));
     }
   });
-  return doGet('/product/sku/list', { ...query, ...filters });
+  return doGet('/product/sku/list', queryParams);
 }
 
 /**
@@ -135,7 +146,10 @@ export const previewSkus = (
  */
 export const createSkus = (
   data: Product.VersionedId & { skus: Product.SkuInput[] },
-): Promise<Product.Sku[]> => doPost('/product/sku/create', data);
+): Promise<Product.Sku[]> => {
+  const { id: productId, ...values } = data;
+  return doPost('/product/sku/create', { productId, ...values });
+};
 
 /**
  * 更新 SKU 资料，使用 SKU 行版本。现有库存必须能用提交的精度准确表示。
@@ -164,7 +178,10 @@ export const saveSkuImages = (
  */
 export const changeSkuStatus = (
   data: Product.VersionedId & { status: Product.Status },
-): Promise<Product.SkuResult> => doPost('/product/sku/change-status', data);
+): Promise<Product.SkuResult> => {
+  const { id: skuId, ...values } = data;
+  return doPost('/product/sku/change-status', { skuId, ...values });
+};
 
 /**
  * 删除零库存 SKU，保留历史快照。
@@ -178,4 +195,7 @@ export const deleteSku = (
  */
 export const setStock = (
   data: Product.VersionedId & { stockQuantity: Product.Decimal },
-): Promise<Product.SkuResult> => doPost('/product/sku/stock/set', data);
+): Promise<Product.SkuResult> => {
+  const { id: skuId, ...values } = data;
+  return doPost('/product/sku/stock/set', { skuId, ...values });
+};
