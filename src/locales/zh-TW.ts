@@ -8,6 +8,7 @@ import passwordVault from './zh-TW/passwordVault';
 import productCatalog from './zh-TW/productCatalog';
 import productCategory from './zh-TW/productCategory';
 import productUnit from './zh-TW/productUnit';
+import quotation from './zh-TW/quotation';
 import settingDrawer from './zh-TW/settingDrawer';
 import settings from './zh-TW/settings';
 import systemUserManager from './zh-TW/systemUserManager';
@@ -20,6 +21,12 @@ export default {
   ...productCatalog,
   ...productCategory,
   ...productUnit,
+  ...Object.fromEntries(
+    Object.entries(quotation).map(([key, value]) => [
+      `quotation.${key}`,
+      value,
+    ]),
+  ),
   ...passwordVault,
   'navBar.lang': '語言',
   'layout.user.link.help': '幫助',

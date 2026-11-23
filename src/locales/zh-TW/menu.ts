@@ -1,4 +1,7 @@
 export default {
+  'menu.sales-manager': '銷售管理',
+  'menu.sales-manager.quotation': '報價管理',
+  'menu.sales-manager.quotation-template': '報價範本',
   'menu.product-manager': '商品管理',
   'menu.product-manager.product': '商品檔案',
   'menu.product-manager.product-category': '商品分類',

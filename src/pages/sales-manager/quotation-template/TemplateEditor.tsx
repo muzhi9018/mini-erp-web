@@ -1,0 +1,413 @@
+import {
+  DeleteOutlined,
+  EditOutlined,
+  PlusOutlined,
+  SaveOutlined,
+} from '@ant-design/icons';
+import { useQueryClient } from '@tanstack/react-query';
+import { history } from '@umijs/max';
+import { Alert, App, Button, Empty, Input } from 'antd';
+import { useRef, useState } from 'react';
+import { saveTemplate } from '@/services/sales/quotationTemplate';
+import { FoldInput } from '../shared/DiscountControl';
+import { foldToRate, rateToFold } from '../shared/model';
+import SkuPicker from '../shared/SkuPicker';
+import { useStyles } from '../shared/style';
+import {
+  errorMessage,
+  Field,
+  GridTable,
+  Panel,
+  ProductLabel,
+  TemplateLineStatus,
+  templatePath,
+  useLeave,
+  useText,
+  Workspace,
+} from '../shared/ui';
+
+type Row = Sales.TemplateLine & { key: number; fold: string };
+const fold = (rate?: string | null) =>
+  rate == null ? '' : rateToFold(String(rate));
+
+export default function TemplateEditor({
+  scope,
+  initial,
+  back,
+}: {
+  scope: Sales.Scope;
+  initial?: Sales.TemplateDetail;
+  back: string;
+}) {
+  const t = useText();
+  const { styles } = useStyles();
+  const { message } = App.useApp();
+  const client = useQueryClient();
+  const [name, setName] = useState(initial?.name ?? '');
+  const [title, setTitle] = useState(initial?.title ?? t('defaultTitle'));
+  const [orderFold, setOrderFold] = useState(fold(initial?.discountRate));
+  const [remark, setRemark] = useState(initial?.remark ?? '');
+  const [rows, setRows] = useState<Row[]>(() =>
+    (initial?.items ?? []).map((line, key) => ({
+      ...line,
+      key,
+      skuId: String(line.skuId),
+      fold: fold(line.discountRate),
+      issues: line.issues?.filter((issue) => issue !== 'CURRENCY_CONFLICT'),
+    })),
+  );
+  const nextKey = useRef(rows.length);
+  const [dirty, setDirty] = useState(false);
+  const [status, setStatus] = useState<'loading' | 'submitted'>();
+  const [error, setError] = useState('');
+  const [picker, setPicker] = useState<{ replace?: number }>();
+  const { cancel, allowNavigation } = useLeave(dirty, back);
+  const markChanged = () => {
+    setDirty(true);
+    setError('');
+  };
+  const validCurrencies = new Set(
+    rows
+      .filter((row) => row.product && !row.issues?.length)
+      .map((row) => row.referenceSaleCurrency),
+  );
+  const mixed = validCurrencies.size > 1;
+  const hasIssue =
+    mixed || rows.some((row) => !row.product || row.issues?.length);
+  const allowedCurrencies = new Set(
+    rows
+      .filter(
+        (row) =>
+          row.key !== picker?.replace && row.product && !row.issues?.length,
+      )
+      .map((row) => row.referenceSaleCurrency),
+  );
+  const pickerCurrency =
+    allowedCurrencies.size === 1
+      ? ([...allowedCurrencies][0] ?? undefined)
+      : undefined;
+  const foldError = (value: string) =>
+    value && foldToRate(value) === undefined ? t('foldInvalid') : undefined;
+
+  const submit = async () => {
+    if (status === 'loading') return;
+    setStatus('submitted');
+    const problem = !name.trim()
+      ? 'templateNameRequired'
+      : !title.trim()
+        ? 'titleRequired'
+        : !rows.length
+          ? 'linesRequired'
+          : hasIssue
+            ? 'templateIssue'
+            : foldError(orderFold) || rows.some((row) => foldError(row.fold))
+              ? 'foldInvalid'
+              : undefined;
+    if (problem) {
+      setError(t(problem));
+      return;
+    }
+    setStatus('loading');
+    setError('');
+    try {
+      const saved = await saveTemplate(
+        scope,
+        {
+          name: name.trim(),
+          title: title.trim(),
+          discountRate: foldToRate(orderFold) ?? null,
+          remark: remark || null,
+          items: rows.map((row) => ({
+            skuId: row.skuId,
+            discountRate: foldToRate(row.fold) ?? null,
+            remark: row.remark || null,
+          })),
+        },
+        initial
+          ? { id: String(initial.id), expectedVersion: initial.version }
+          : undefined,
+      );
+      allowNavigation();
+      void client.invalidateQueries({
+        queryKey: ['quotation-templates', scope],
+      });
+      void client.invalidateQueries({
+        queryKey: ['quotation-template', scope, String(saved.id)],
+      });
+      message.success(t('templateSaved'));
+      history.replace(
+        `${templatePath}/${scope}?id=${encodeURIComponent(String(saved.id))}`,
+      );
+    } catch (reason) {
+      setStatus('submitted');
+      setError(errorMessage(reason, t('operationFailed')));
+    }
+  };
+  return (
+    <Workspace
+      area="templates"
+      title={t(initial ? 'editTemplate' : 'newTemplate')}
+      subtitle={t(scope)}
+      actions={
+        <>
+          <Button disabled={status === 'loading'} onClick={cancel}>
+            {t('cancel')}
+          </Button>
+          <Button
+            type="primary"
+            icon={<SaveOutlined aria-hidden="true" />}
+            loading={status === 'loading'}
+            onClick={() => void submit()}
+          >
+            {t('saveTemplate')}
+          </Button>
+        </>
+      }
+    >
+      {error && <Alert showIcon type="error" title={error} />}
+      {hasIssue && <Alert showIcon type="warning" title={t('templateIssue')} />}
+      <Panel title={t('templateInfo')}>
+        <div className={styles.fields}>
+          <Field
+            label={t('templateName')}
+            required
+            error={
+              status === 'submitted' && !name.trim()
+                ? t('templateNameRequired')
+                : undefined
+            }
+          >
+            {(id) => (
+              <Input
+                id={id}
+                value={name}
+                maxLength={128}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  markChanged();
+                }}
+              />
+            )}
+          </Field>
+          <Field
+            label={t('title')}
+            required
+            error={
+              status === 'submitted' && !title.trim()
+                ? t('titleRequired')
+                : undefined
+            }
+          >
+            {(id) => (
+              <Input
+                id={id}
+                value={title}
+                maxLength={256}
+                onChange={(event) => {
+                  setTitle(event.target.value);
+                  markChanged();
+                }}
+              />
+            )}
+          </Field>
+          <Field label={t('orderFold')} error={foldError(orderFold)}>
+            {(id) => (
+              <FoldInput
+                id={id}
+                label={t('orderFold')}
+                value={orderFold}
+                error={foldError(orderFold)}
+                onChange={(value) => {
+                  setOrderFold(value);
+                  markChanged();
+                }}
+              />
+            )}
+          </Field>
+          <Field label={t('orderRemark')}>
+            {(id) => (
+              <Input.TextArea
+                id={id}
+                value={remark}
+                rows={3}
+                style={{ height: 75 }}
+                maxLength={1024}
+                onChange={(event) => {
+                  setRemark(event.target.value);
+                  markChanged();
+                }}
+              />
+            )}
+          </Field>
+        </div>
+      </Panel>
+      <section className={styles.panel}>
+        <div className={styles.section}>
+          <div className="flex items-center gap-3">
+            <h2>{t('templateItems')}</h2>
+            <span className={styles.muted}>
+              {t('lineCount', { count: rows.length })}
+            </span>
+          </div>
+          <Button
+            icon={<PlusOutlined aria-hidden="true" />}
+            onClick={() => setPicker({})}
+          >
+            {t('addSku')}
+          </Button>
+        </div>
+        {rows.length ? (
+          <GridTable
+            edit
+            widths={[52, undefined, 120, 142, undefined, 160, 96]}
+            headers={[
+              t('index'),
+              t('sku'),
+              t('currency'),
+              t('lineFold'),
+              t('remark'),
+              t('templateStatus'),
+              t('actions'),
+            ]}
+            alignRight={[6]}
+          >
+            {rows.map((row, index) => {
+              const line = index + 1;
+              const issues = row.issues?.length
+                ? row.issues
+                : !row.product
+                  ? ['OPTION_UNAVAILABLE']
+                  : mixed
+                    ? ['CURRENCY_CONFLICT']
+                    : [];
+              return (
+                <tr key={row.key}>
+                  <td className={styles.index}>
+                    {String(line).padStart(2, '0')}
+                  </td>
+                  <td>
+                    {row.product ? (
+                      <ProductLabel
+                        name={row.product.productName}
+                        code={row.product.code}
+                        model={row.product.model}
+                        specification={row.product.specificationText}
+                      />
+                    ) : (
+                      row.skuId
+                    )}
+                  </td>
+                  <td>{row.referenceSaleCurrency || '—'}</td>
+                  <td>
+                    <FoldInput
+                      label={t('lineDiscountValue', { line })}
+                      value={row.fold}
+                      error={foldError(row.fold)}
+                      onChange={(value) => {
+                        setRows((previous) =>
+                          previous.map((item) =>
+                            item.key === row.key
+                              ? { ...item, fold: value }
+                              : item,
+                          ),
+                        );
+                        markChanged();
+                      }}
+                    />
+                    {foldError(row.fold) && (
+                      <div className={styles.error}>{foldError(row.fold)}</div>
+                    )}
+                  </td>
+                  <td>
+                    <Input.TextArea
+                      aria-label={t('lineRemark', { line })}
+                      value={row.remark ?? ''}
+                      rows={1}
+                      maxLength={1024}
+                      onChange={(event) => {
+                        setRows((previous) =>
+                          previous.map((item) =>
+                            item.key === row.key
+                              ? { ...item, remark: event.target.value }
+                              : item,
+                          ),
+                        );
+                        markChanged();
+                      }}
+                    />
+                  </td>
+                  <td>
+                    <TemplateLineStatus issues={issues} />
+                  </td>
+                  <td>
+                    <div className={styles.lineAction}>
+                      <Button
+                        aria-label={t('replace', { line })}
+                        title={t('replace', { line })}
+                        icon={<EditOutlined aria-hidden="true" />}
+                        onClick={() => setPicker({ replace: row.key })}
+                      />
+                      <Button
+                        aria-label={t('remove', { line })}
+                        title={t('remove', { line })}
+                        icon={<DeleteOutlined aria-hidden="true" />}
+                        danger
+                        onClick={() => {
+                          setRows((previous) =>
+                            previous.filter((item) => item.key !== row.key),
+                          );
+                          markChanged();
+                        }}
+                      />
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </GridTable>
+        ) : (
+          <Empty
+            image={Empty.PRESENTED_IMAGE_SIMPLE}
+            description={t('noLines')}
+          />
+        )}
+      </section>
+      {picker && (
+        <SkuPicker
+          scope={scope}
+          currency={pickerCurrency}
+          replace={picker.replace !== undefined}
+          onCancel={() => setPicker(undefined)}
+          onSelect={(products) => {
+            const replacement = picker.replace;
+            const picked: Row[] = products.map((product) => ({
+              key: nextKey.current++,
+              sortOrder: 0,
+              skuId: String(product.skuId),
+              product,
+              referenceSaleCurrency: product.referenceSaleCurrency,
+              fold: '',
+              remark: '',
+            }));
+            setRows((previous) =>
+              replacement === undefined
+                ? [...previous, ...picked]
+                : previous.map((row) =>
+                    row.key === replacement
+                      ? {
+                          ...picked[0],
+                          key: row.key,
+                          fold: row.fold,
+                          remark: row.remark,
+                        }
+                      : row,
+                  ),
+            );
+            markChanged();
+            setPicker(undefined);
+          }}
+        />
+      )}
+    </Workspace>
+  );
+}

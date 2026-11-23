@@ -1,4 +1,7 @@
 export default {
+  'menu.sales-manager': '销售管理',
+  'menu.sales-manager.quotation': '报价管理',
+  'menu.sales-manager.quotation-template': '报价模板',
   'menu.product-manager': '商品管理',
   'menu.product-manager.product': '商品档案',
   'menu.product-manager.product-category': '商品分类',

@@ -8,6 +8,7 @@ import passwordVault from './en-US/passwordVault';
 import productCatalog from './en-US/productCatalog';
 import productCategory from './en-US/productCategory';
 import productUnit from './en-US/productUnit';
+import quotation from './en-US/quotation';
 import settingDrawer from './en-US/settingDrawer';
 import settings from './en-US/settings';
 import systemUserManager from './en-US/systemUserManager';
@@ -20,6 +21,12 @@ export default {
   ...productCatalog,
   ...productCategory,
   ...productUnit,
+  ...Object.fromEntries(
+    Object.entries(quotation).map(([key, value]) => [
+      `quotation.${key}`,
+      value,
+    ]),
+  ),
   ...passwordVault,
   'navBar.lang': 'Languages',
   'layout.user.link.help': 'Help',

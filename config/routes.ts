@@ -79,7 +79,7 @@ export default [
         path: '/product-manager/product',
         name: 'product',
         component: './product-manager/product',
-        access: 'product-manager:product:query',
+        access: 'product-manager:product',
       },
       {
         path: '/product-manager/product/create',
@@ -101,15 +101,53 @@ export default [
         path: '/product-manager/product-category',
         name: 'product-category',
         component: './product-manager/product-category',
-        access: 'product-manager:product-category:query',
+        access: 'product-manager:product-category',
       },
       {
         path: '/product-manager/product-unit',
         name: 'product-unit',
         component: './product-manager/product-unit',
-        access: 'product-manager:product-unit:query',
+        access: 'product-manager:product-unit',
       },
     ],
+  },
+  {
+    // 销售管理目录，沿用角色配置的菜单权限。
+    path: '/sales-manager',
+    name: 'sales-manager',
+    icon: 'FileTextOutlined',
+    access: 'sales-manager',
+    routes: [
+      {
+        // 访问销售管理根路径时，依据菜单权限选择默认页面。
+        path: '/sales-manager',
+        component: './sales-manager',
+        hideInMenu: true,
+      },
+      {
+        // 报价管理入口，列表、详情和编辑共用此路由。
+        path: '/sales-manager/quotation',
+        name: 'quotation',
+        component: './sales-manager/quotation',
+        access: 'sales-manager:quotation',
+      },
+      {
+        // 报价模板入口，个人和公共模板在同一页面切换。
+        path: '/sales-manager/quotation-template',
+        name: 'quotation-template',
+        component: './sales-manager/quotation-template',
+        access: 'sales-manager:quotation-template',
+      },
+    ],
+  },
+  {
+    // 模板页签、详情和编辑共用的隐藏子路由。
+    // 公共模板详情对已登录用户开放，列表和编辑由页面按范围检查权限。
+    path: '/sales-manager/quotation-template/:scope',
+    component: './sales-manager/quotation-template',
+    hideInMenu: true,
+    // 模板子页面沿用报价模板的菜单选中状态。
+    parentKeys: ['/sales-manager/quotation-template'],
   },
   {
     // 官网配置

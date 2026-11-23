@@ -1,4 +1,7 @@
 export default {
+  'menu.sales-manager': 'Sales management',
+  'menu.sales-manager.quotation': 'Quotation management',
+  'menu.sales-manager.quotation-template': 'Quotation templates',
   'menu.product-manager': 'Product management',
   'menu.product-manager.product': 'Product catalog',
   'menu.product-manager.product-category': 'Product categories',
