@@ -1,12 +1,7 @@
-import {
-  DeleteOutlined,
-  EditOutlined,
-  PlusOutlined,
-  SaveOutlined,
-} from '@ant-design/icons';
+import { PlusOutlined, SaveOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { history } from '@umijs/max';
-import { Alert, App, Button, Empty, Input } from 'antd';
+import { Alert, App, Button, Input } from 'antd';
 import { useRef, useState } from 'react';
 import { saveTemplate } from '@/services/sales/quotationTemplate';
 import { FoldInput } from '../shared/DiscountControl';
@@ -19,6 +14,7 @@ import {
   GridTable,
   Panel,
   ProductLabel,
+  TemplateEmpty,
   TemplateLineStatus,
   templatePath,
   useLeave,
@@ -41,10 +37,11 @@ export default function TemplateEditor({
 }) {
   const t = useText();
   const { styles } = useStyles();
+  const heading = t(initial ? 'editTemplate' : 'newTemplate');
   const { message } = App.useApp();
   const client = useQueryClient();
   const [name, setName] = useState(initial?.name ?? '');
-  const [title, setTitle] = useState(initial?.title ?? t('defaultTitle'));
+  const [title, setTitle] = useState(initial?.title ?? '');
   const [orderFold, setOrderFold] = useState(fold(initial?.discountRate));
   const [remark, setRemark] = useState(initial?.remark ?? '');
   const [rows, setRows] = useState<Row[]>(() =>
@@ -146,7 +143,8 @@ export default function TemplateEditor({
   return (
     <Workspace
       area="templates"
-      title={t(initial ? 'editTemplate' : 'newTemplate')}
+      title={heading}
+      breadcrumb={heading}
       subtitle={t(scope)}
       actions={
         <>
@@ -165,9 +163,8 @@ export default function TemplateEditor({
       }
     >
       {error && <Alert showIcon type="error" title={error} />}
-      {hasIssue && <Alert showIcon type="warning" title={t('templateIssue')} />}
       <Panel title={t('templateInfo')}>
-        <div className={styles.fields}>
+        <div className={`${styles.fields} ${styles.templateFields}`}>
           <Field
             label={t('templateName')}
             required
@@ -212,18 +209,22 @@ export default function TemplateEditor({
           </Field>
           <Field label={t('orderFold')} error={foldError(orderFold)}>
             {(id) => (
-              <FoldInput
-                id={id}
-                label={t('orderFold')}
-                value={orderFold}
-                error={foldError(orderFold)}
-                onChange={(value) => {
-                  setOrderFold(value);
-                  markChanged();
-                }}
-              />
+              <div className={styles.templateRate}>
+                <FoldInput
+                  id={id}
+                  label={t('orderFold')}
+                  value={orderFold}
+                  error={foldError(orderFold)}
+                  onChange={(value) => {
+                    setOrderFold(value);
+                    markChanged();
+                  }}
+                />
+              </div>
             )}
           </Field>
+        </div>
+        <div className="mt-3">
           <Field label={t('orderRemark')}>
             {(id) => (
               <Input.TextArea
@@ -246,7 +247,8 @@ export default function TemplateEditor({
           <div className="flex items-center gap-3">
             <h2>{t('templateItems')}</h2>
             <span className={styles.muted}>
-              {t('lineCount', { count: rows.length })}
+              {t('lineCount', { count: rows.length })} ·{' '}
+              {t('templatePriceHint')}
             </span>
           </div>
           <Button
@@ -259,14 +261,15 @@ export default function TemplateEditor({
         {rows.length ? (
           <GridTable
             edit
-            widths={[52, undefined, 120, 142, undefined, 160, 96]}
+            minimum={830}
+            widths={[52, undefined, 124, 142, 160, undefined, 108]}
             headers={[
               t('index'),
-              t('sku'),
-              t('currency'),
+              t('templateSku'),
+              t('templateCurrency'),
               t('lineFold'),
-              t('remark'),
               t('templateStatus'),
+              t('remark'),
               t('actions'),
             ]}
             alignRight={[6]}
@@ -294,29 +297,43 @@ export default function TemplateEditor({
                         specification={row.product.specificationText}
                       />
                     ) : (
-                      row.skuId
+                      <>
+                        <strong>{row.skuId}</strong>
+                        <div className={styles.muted}>
+                          {t('templateLinePosition', {
+                            line: row.sortOrder + 1,
+                          })}
+                        </div>
+                      </>
                     )}
                   </td>
-                  <td>{row.referenceSaleCurrency || '—'}</td>
+                  <td className={styles.money}>
+                    {row.referenceSaleCurrency || '—'}
+                  </td>
                   <td>
-                    <FoldInput
-                      label={t('lineDiscountValue', { line })}
-                      value={row.fold}
-                      error={foldError(row.fold)}
-                      onChange={(value) => {
-                        setRows((previous) =>
-                          previous.map((item) =>
-                            item.key === row.key
-                              ? { ...item, fold: value }
-                              : item,
-                          ),
-                        );
-                        markChanged();
-                      }}
-                    />
+                    <div className={styles.templateRate}>
+                      <FoldInput
+                        label={t('lineDiscountValue', { line })}
+                        value={row.fold}
+                        error={foldError(row.fold)}
+                        onChange={(value) => {
+                          setRows((previous) =>
+                            previous.map((item) =>
+                              item.key === row.key
+                                ? { ...item, fold: value }
+                                : item,
+                            ),
+                          );
+                          markChanged();
+                        }}
+                      />
+                    </div>
                     {foldError(row.fold) && (
                       <div className={styles.error}>{foldError(row.fold)}</div>
                     )}
+                  </td>
+                  <td>
+                    <TemplateLineStatus issues={issues} />
                   </td>
                   <td>
                     <Input.TextArea
@@ -337,20 +354,19 @@ export default function TemplateEditor({
                     />
                   </td>
                   <td>
-                    <TemplateLineStatus issues={issues} />
-                  </td>
-                  <td>
-                    <div className={styles.lineAction}>
+                    <div className={styles.templateActions}>
                       <Button
+                        type="link"
+                        size="small"
                         aria-label={t('replace', { line })}
-                        title={t('replace', { line })}
-                        icon={<EditOutlined aria-hidden="true" />}
                         onClick={() => setPicker({ replace: row.key })}
-                      />
+                      >
+                        {t('templateReplaceLine')}
+                      </Button>
                       <Button
+                        type="link"
+                        size="small"
                         aria-label={t('remove', { line })}
-                        title={t('remove', { line })}
-                        icon={<DeleteOutlined aria-hidden="true" />}
                         danger
                         onClick={() => {
                           setRows((previous) =>
@@ -358,7 +374,9 @@ export default function TemplateEditor({
                           );
                           markChanged();
                         }}
-                      />
+                      >
+                        {t('templateRemoveLine')}
+                      </Button>
                     </div>
                   </td>
                 </tr>
@@ -366,9 +384,9 @@ export default function TemplateEditor({
             })}
           </GridTable>
         ) : (
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={t('noLines')}
+          <TemplateEmpty
+            title={t('templateNoItems')}
+            hint={t('templateNoItemsHint')}
           />
         )}
       </section>

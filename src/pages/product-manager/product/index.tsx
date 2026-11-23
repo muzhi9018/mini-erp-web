@@ -1,5 +1,4 @@
 import {
-  DownOutlined,
   LeftOutlined,
   PictureOutlined,
   PlusOutlined,
@@ -11,6 +10,7 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import { history, useAccess, useLocation } from '@umijs/max';
 import { Button, Empty, Image, Input, Select, Table, TreeSelect } from 'antd';
 import dayjs from 'dayjs';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { type Key, useEffect, useState } from 'react';
 import { listProducts } from '@/services/product/product';
 import { useStyles } from '../index.style';
@@ -101,10 +101,7 @@ export default function ProductCatalog() {
       }
     >
       <div className={styles.panel}>
-        <fieldset
-          className="m-0 flex flex-wrap gap-1 border-0 px-4 pt-3"
-          aria-label={t('status')}
-        >
+        <fieldset className={styles.statusBar} aria-label={t('status')}>
           {statuses.map((value, index) => (
             <Button
               className={styles.statusFilter}
@@ -124,7 +121,7 @@ export default function ProductCatalog() {
                     : 'all',
               )}
               {counts[index].data && (
-                <span className="text-xs tabular-nums">
+                <span className="text-[11px] tabular-nums">
                   {counts[index].data.total}
                 </span>
               )}
@@ -201,7 +198,13 @@ export default function ProductCatalog() {
                     type="text"
                     size="small"
                     className={styles.catalogExpand}
-                    icon={expanded ? <DownOutlined /> : <RightOutlined />}
+                    icon={
+                      expanded ? (
+                        <ChevronDown size={16} aria-hidden="true" />
+                      ) : (
+                        <ChevronRight size={16} aria-hidden="true" />
+                      )
+                    }
                     aria-expanded={expanded}
                     aria-label={t(expanded ? 'collapseSkus' : 'expandSkus', {
                       name: record.name,
@@ -309,10 +312,8 @@ export default function ProductCatalog() {
                 render: (_, product) => (
                   <Button
                     type="link"
-                    className={styles.rowAction}
+                    className={styles.recordAction}
                     size="small"
-                    icon={<RightOutlined />}
-                    iconPlacement="end"
                     onClick={() => open(product.id)}
                   >
                     {t('view')}

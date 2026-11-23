@@ -1,10 +1,5 @@
-import {
-  DeleteOutlined,
-  EditOutlined,
-  FolderOutlined,
-  PlusOutlined,
-} from '@ant-design/icons';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { DownOutlined, FolderOutlined, PlusOutlined } from '@ant-design/icons';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { history, useAccess } from '@umijs/max';
 import {
   Alert,
@@ -16,7 +11,6 @@ import {
   InputNumber,
   Modal,
   Popconfirm,
-  Space,
   Spin,
   Tree,
 } from 'antd';
@@ -30,12 +24,7 @@ import {
 import { listProducts } from '@/services/product/product';
 import { useStyles } from '../index.style';
 import ProductPage from '../ProductPage';
-import {
-  LoadError,
-  ProductCount,
-  ProductHeading,
-  useProductText,
-} from '../shared';
+import { LoadError, ProductHeading, useProductText } from '../shared';
 import { categoryOptions, flattenCategories, sameId } from '../utils';
 
 type CategoryForm = Product.CategoryValues & {
@@ -45,7 +34,7 @@ export default function ProductCategories() {
   const t = useProductText();
   const { hasPermission } = useAccess();
   const { styles } = useStyles();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const client = useQueryClient();
   const query = useQuery({
     queryKey: ['productCategories'],
@@ -61,16 +50,23 @@ export default function ProductCategories() {
   const flat = flattenCategories(query.data ?? []);
   const current =
     flat.find((item) => sameId(item.category.id, selected)) ?? flat[0];
-  const categoryProductsParams = {
-    pageNum: 1,
-    pageSize: 1,
-    categoryId: current?.category.id,
-  };
-  const productCount = useQuery({
-    queryKey: ['products', categoryProductsParams],
-    queryFn: () => listProducts(categoryProductsParams),
-    enabled: !!current && hasPermission('product-manager:product:query'),
+  const productCounts = useQueries({
+    queries: flat.map(({ category }) => {
+      const params = { pageNum: 1, pageSize: 1, categoryId: category.id };
+      return {
+        queryKey: ['products', params],
+        queryFn: () => listProducts(params),
+        enabled: hasPermission('product-manager:product:query'),
+      };
+    }),
   });
+  const productCount = productCounts[flat.indexOf(current)];
+  const countsById = new Map(
+    flat.map(({ category }, index) => [
+      String(category.id),
+      productCounts[index]?.data?.total,
+    ]),
+  );
   const reload = async () => {
     await client.invalidateQueries({
       queryKey: ['productCategories'],
@@ -138,16 +134,16 @@ export default function ProductCategories() {
                     className={styles.categoryTree}
                     key={flat.map((item) => item.category.id).join(',')}
                     treeData={categoryOptions(query.data ?? [])}
+                    switcherIcon={<DownOutlined />}
                     titleRender={(node) => (
-                      <span className="flex items-center gap-2">
+                      <span className="flex items-center gap-[7px]">
                         <FolderOutlined />
                         {node.title}
-                        {sameId(node.key, current?.category.id) &&
-                          productCount.data && (
-                            <ProductCount>
-                              {productCount.data.total}
-                            </ProductCount>
-                          )}
+                        {countsById.get(String(node.key)) != null && (
+                          <span className={styles.muted}>
+                            {countsById.get(String(node.key))}
+                          </span>
+                        )}
                       </span>
                     )}
                     defaultExpandAll
@@ -171,12 +167,13 @@ export default function ProductCategories() {
                     </h2>
                     <p className={`mt-1 ${styles.muted}`}>{current.path}</p>
                   </div>
-                  <Space wrap>
+                  <div className={styles.recordActions}>
                     {hasPermission(
                       'product-manager:product-category:create',
                     ) && (
                       <Button
-                        icon={<PlusOutlined />}
+                        type="link"
+                        className={styles.recordAction}
                         disabled={current.depth >= 3}
                         onClick={() => openEditor(undefined, current.category)}
                       >
@@ -187,16 +184,16 @@ export default function ProductCategories() {
                       'product-manager:product-category:update',
                     ) && (
                       <Button
-                        type="primary"
-                        icon={<EditOutlined />}
+                        type="link"
+                        className={styles.recordAction}
                         onClick={() => openEditor(current.category)}
                       >
                         {t('edit')}
                       </Button>
                     )}
-                  </Space>
+                  </div>
                 </header>
-                <dl className="my-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
+                <dl className="mt-4 mb-0 grid grid-cols-2 gap-3 lg:grid-cols-3">
                   {[
                     [t('category.code'), current.category.code],
                     [
@@ -206,10 +203,19 @@ export default function ProductCategories() {
                     [t('sortOrder'), current.category.sortOrder],
                     [
                       t('category.children'),
-                      current.category.children?.length ?? 0,
+                      t('category.childrenValue', {
+                        count: current.category.children?.length ?? 0,
+                      }),
                     ],
-                    ...(productCount.data
-                      ? [[t('category.productCount'), productCount.data.total]]
+                    ...(productCount?.data
+                      ? [
+                          [
+                            t('category.productCount'),
+                            t('category.productCountValue', {
+                              count: productCount.data.total,
+                            }),
+                          ],
+                        ]
                       : []),
                   ].map(([label, value]) => (
                     <div key={label}>
@@ -234,13 +240,17 @@ export default function ProductCategories() {
                   <p
                     className={`whitespace-pre-wrap wrap-anywhere ${styles.muted}`}
                   >
-                    {current.category.remark || '—'}
+                    {current.category.remark || t('category.noRemark')}
                   </p>
                 </div>
-                <Space wrap>
+                <div
+                  className={styles.recordActions}
+                  style={{ justifyContent: 'flex-start' }}
+                >
                   {hasPermission('product-manager:product:query') && (
                     <Button
                       type="link"
+                      className={styles.recordAction}
                       onClick={() =>
                         history.push(
                           `/product-manager/product?categoryId=${encodeURIComponent(String(current.category.id))}`,
@@ -252,6 +262,10 @@ export default function ProductCategories() {
                   )}
                   {hasPermission('product-manager:product-category:delete') && (
                     <Popconfirm
+                      disabled={Boolean(
+                        current.category.children?.length ||
+                          productCount?.data?.total,
+                      )}
                       title={t('delete')}
                       description={t('category.deleteConfirm', {
                         name: current.category.name,
@@ -268,17 +282,24 @@ export default function ProductCategories() {
                     >
                       <Button
                         danger
-                        icon={<DeleteOutlined />}
-                        disabled={Boolean(
-                          current.category.children?.length ||
-                            productCount.data?.total,
-                        )}
+                        type="link"
+                        className={styles.recordAction}
+                        onClick={() => {
+                          if (
+                            current.category.children?.length ||
+                            productCount?.data?.total
+                          )
+                            modal.info({
+                              title: t('category.inUse'),
+                              content: t('category.inUseHint'),
+                            });
+                        }}
                       >
-                        {t('delete')}
+                        {t('category.delete')}
                       </Button>
                     </Popconfirm>
                   )}
-                </Space>
+                </div>
               </section>
             ) : (
               <div className={styles.panel}>
@@ -363,6 +384,7 @@ export default function ProductCategories() {
               <Form.Item
                 name="code"
                 label={t('category.code')}
+                extra={editor.category ? t('category.codeFixed') : undefined}
                 rules={[
                   {
                     required: true,

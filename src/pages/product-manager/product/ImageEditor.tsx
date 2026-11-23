@@ -4,7 +4,7 @@ import {
   DeleteOutlined,
   PictureOutlined,
 } from '@ant-design/icons';
-import { App, Button, Image, Space, Tag } from 'antd';
+import { App, Button, Image, Tag } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { uploadProductImage } from '@/services/product/product';
 import { useStyles } from '../index.style';
@@ -158,14 +158,43 @@ export default function ImageEditor({
                   {t('cover')}
                 </Tag>
               )}
-              <div className="flex flex-wrap items-center justify-center gap-0.5 p-1">
+              <div
+                className={styles.recordActions}
+                style={{
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  padding: 3,
+                }}
+              >
                 <span className={`text-xs ${styles.muted}`}>
                   {t('imagePosition', { index: index + 1 })}
                 </span>
+                {!readOnly && (
+                  <>
+                    <Button
+                      type="link"
+                      className={styles.recordAction}
+                      icon={<ArrowLeftOutlined />}
+                      aria-label={t('moveUp')}
+                      title={t('moveUp')}
+                      disabled={disabled || index === 0}
+                      onClick={() => move(index, index - 1)}
+                    />
+                    <Button
+                      type="link"
+                      className={styles.recordAction}
+                      icon={<ArrowRightOutlined />}
+                      aria-label={t('moveDown')}
+                      title={t('moveDown')}
+                      disabled={disabled || index === value.length - 1}
+                      onClick={() => move(index, index + 1)}
+                    />
+                  </>
+                )}
                 {!readOnly && !image.isCover && (
                   <Button
-                    type="text"
-                    size="small"
+                    type="link"
+                    className={styles.recordAction}
                     disabled={disabled}
                     onClick={() =>
                       update(
@@ -180,39 +209,22 @@ export default function ImageEditor({
                   </Button>
                 )}
                 {!readOnly && (
-                  <Space size={2}>
-                    <Button
-                      size="small"
-                      icon={<ArrowLeftOutlined />}
-                      aria-label={t('moveUp')}
-                      title={t('moveUp')}
-                      disabled={disabled || index === 0}
-                      onClick={() => move(index, index - 1)}
-                    />
-                    <Button
-                      size="small"
-                      icon={<ArrowRightOutlined />}
-                      aria-label={t('moveDown')}
-                      title={t('moveDown')}
-                      disabled={disabled || index === value.length - 1}
-                      onClick={() => move(index, index + 1)}
-                    />
-                    <Button
-                      size="small"
-                      danger
-                      icon={<DeleteOutlined />}
-                      aria-label={t('removeImage')}
-                      title={t('removeImage')}
-                      disabled={disabled}
-                      onClick={() =>
-                        update(
-                          latest.current.filter(
-                            (_, itemIndex) => itemIndex !== index,
-                          ),
-                        )
-                      }
-                    />
-                  </Space>
+                  <Button
+                    type="link"
+                    className={styles.recordAction}
+                    danger
+                    icon={<DeleteOutlined />}
+                    aria-label={t('removeImage')}
+                    title={t('removeImage')}
+                    disabled={disabled}
+                    onClick={() =>
+                      update(
+                        latest.current.filter(
+                          (_, itemIndex) => itemIndex !== index,
+                        ),
+                      )
+                    }
+                  />
                 )}
               </div>
             </div>
@@ -246,7 +258,8 @@ export default function ImageEditor({
             </small>
             {!!value.length && (
               <Button
-                type="text"
+                type="link"
+                className={styles.recordAction}
                 disabled={disabled || uploading}
                 onClick={() => update([])}
               >

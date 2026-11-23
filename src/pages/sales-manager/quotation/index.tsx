@@ -7,7 +7,15 @@ import {
 } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { history, Link, useAccess, useLocation } from '@umijs/max';
-import { Alert, App, Button, DatePicker, Modal, Select } from 'antd';
+import {
+  Alert,
+  App,
+  Button,
+  DatePicker,
+  Modal,
+  Pagination,
+  Select,
+} from 'antd';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import {
@@ -30,10 +38,8 @@ import {
   dateText,
   GridTable,
   money,
-  Paginator,
   Panel,
   ProductLabel,
-  pageSize,
   QueryStatus,
   QuotationLineAmount,
   QuotationLinePrice,
@@ -43,6 +49,7 @@ import {
   quotePath,
   quotePermission,
   Search,
+  TemplateEmpty,
   Totals,
   taipei,
   templatePermission,
@@ -180,6 +187,7 @@ function QuotationList() {
   const canQuery = hasPermission(quotePermission('query'));
   const search = useSearch();
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [state, setState] = useState<'open' | 'generated'>();
   const [from, setFrom] = useState<string>();
   const [to, setTo] = useState<string>();
@@ -216,7 +224,7 @@ function QuotationList() {
         )
       }
     >
-      <section className={styles.panel}>
+      <section className={`${styles.panel} ${styles.quoteList}`}>
         {canQuery ? (
           <>
             <div className={styles.filters}>
@@ -230,7 +238,7 @@ function QuotationList() {
               />
               <Select
                 aria-label={t('state')}
-                className="min-w-[150px]"
+                className="w-[118px]"
                 value={state}
                 allowClear
                 placeholder={t('allStates')}
@@ -243,11 +251,11 @@ function QuotationList() {
                   setPage(1);
                 }}
               />
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className={styles.muted}>{t('quoteDates')}</span>
                 <DatePicker
                   aria-label={t('dateStart')}
-                  className="w-[136px]"
+                  className="w-[148px]"
                   value={from ? dayjs(from) : null}
                   onChange={(value) => {
                     setFrom(value?.format('YYYY-MM-DD'));
@@ -257,7 +265,7 @@ function QuotationList() {
                 <span className={styles.muted}>{t('to')}</span>
                 <DatePicker
                   aria-label={t('dateEnd')}
-                  className="w-[136px]"
+                  className="w-[148px]"
                   value={to ? dayjs(to) : null}
                   onChange={(value) => {
                     setTo(value?.format('YYYY-MM-DD'));
@@ -281,70 +289,95 @@ function QuotationList() {
             {!validDates ? (
               <Alert showIcon type="error" title={t('dateInvalid')} />
             ) : query.data?.records.length ? (
-              <>
-                <GridTable
-                  minimum={840}
-                  alignRight={[4, 5]}
-                  headers={[
-                    t('titleAndNumber'),
-                    t('customerName'),
-                    t('date'),
-                    t('state'),
-                    t('total'),
-                    t('actions'),
-                  ]}
-                >
-                  {query.data.records.map((row) => (
-                    <tr key={String(row.id)}>
-                      <td>
-                        <Link to={quoteDetailPath(String(row.id))}>
-                          <strong>{row.title}</strong>
-                        </Link>
-                        <div className={`${styles.muted} font-mono`}>
-                          {row.quoteNumber}
-                        </div>
-                      </td>
-                      <td>{row.customerName || '—'}</td>
-                      <td className={styles.money}>{dateText(row.quotedAt)}</td>
-                      <td>
-                        <QuoteStatus generated={row.orderGenerated} />
-                      </td>
-                      <td className="quote-right whitespace-nowrap">
-                        <strong>{money(row.totalAmount, row.currency)}</strong>
-                        <div className={styles.amountCaption}>
-                          {row.currency}
-                        </div>
-                      </td>
-                      <td>
-                        <div className="flex justify-end whitespace-nowrap">
-                          <Button
-                            type="link"
-                            size="small"
-                            onClick={() =>
-                              history.push(quoteDetailPath(String(row.id)))
-                            }
-                          >
-                            {t('view')}
-                          </Button>
-                          {actions({ ...row, id: String(row.id) })}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </GridTable>
-                <Paginator
-                  page={page}
-                  total={query.data.total}
-                  onChange={setPage}
-                />
-              </>
+              <GridTable
+                minimum={830}
+                alignRight={[4, 5]}
+                headers={[
+                  t('titleAndNumber'),
+                  t('customerName'),
+                  t('date'),
+                  t('state'),
+                  t('total'),
+                  t('actions'),
+                ]}
+              >
+                {query.data.records.map((row) => (
+                  <tr key={String(row.id)}>
+                    <td className={styles.listTitle}>
+                      <Link to={quoteDetailPath(String(row.id))}>
+                        {row.title}
+                      </Link>
+                      <span className={`${styles.muted} font-mono`}>
+                        {row.quoteNumber}
+                      </span>
+                    </td>
+                    <td>{row.customerName || '—'}</td>
+                    <td className={styles.money}>{dateText(row.quotedAt)}</td>
+                    <td>
+                      <QuoteStatus generated={row.orderGenerated} />
+                    </td>
+                    <td className="quote-right whitespace-nowrap">
+                      <strong>{money(row.totalAmount, row.currency)}</strong>
+                      <div className={styles.amountCaption}>{row.currency}</div>
+                    </td>
+                    <td>
+                      <div className={styles.templateActions}>
+                        <Button
+                          type="link"
+                          size="small"
+                          onClick={() =>
+                            history.push(quoteDetailPath(String(row.id)))
+                          }
+                        >
+                          {t('view')}
+                        </Button>
+                        {actions({ ...row, id: String(row.id) })}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </GridTable>
+            ) : query.data ? (
+              <TemplateEmpty
+                title={t('noQuotes')}
+                hint={t('quoteSearchHint')}
+              />
             ) : (
               <QueryStatus
                 pending={query.isPending}
                 error={query.error}
                 retry={() => query.refetch()}
-                empty={t('noQuotes')}
               />
+            )}
+            {validDates && query.data && (
+              <footer className={styles.templatePager}>
+                <span className={styles.muted}>
+                  {t('templateRecordCount', { count: query.data.total })}
+                </span>
+                <div className="flex items-center gap-2">
+                  <Select
+                    aria-label={t('templatePageSize')}
+                    size="small"
+                    value={pageSize}
+                    options={[5, 10, 20].map((value) => ({
+                      value,
+                      label: t('templatePageSizeOption', { count: value }),
+                    }))}
+                    onChange={(value) => {
+                      setPageSize(value);
+                      setPage(1);
+                    }}
+                  />
+                  <Pagination
+                    simple={{ readOnly: true }}
+                    current={page}
+                    total={Math.max(1, query.data.total)}
+                    pageSize={pageSize}
+                    onChange={setPage}
+                    showSizeChanger={false}
+                  />
+                </div>
+              </footer>
             )}
           </>
         ) : (
@@ -367,6 +400,7 @@ function QuotationDetails({ detail }: { detail: Sales.Detail }) {
       <Workspace
         area="list"
         title={document.title}
+        breadcrumb={t('quoteDetail')}
         subtitle={`${document.quoteNumber} · ${dateText(document.quotedAt)}`}
         badge={<QuoteStatus generated={orderGenerated} />}
         actions={
@@ -394,7 +428,7 @@ function QuotationDetails({ detail }: { detail: Sales.Detail }) {
           <div className={styles.stack}>
             <Panel title={t('customer')}>
               <dl
-                className={`${styles.fields} ${styles.customers}`}
+                className={`${styles.fields} ${styles.customers} ${styles.detailFacts}`}
                 style={{ marginTop: 14 }}
               >
                 {(Object.keys(customerFields) as (keyof Sales.Customer)[]).map(
@@ -457,27 +491,40 @@ function QuotationDetails({ detail }: { detail: Sales.Detail }) {
                       original={line.originalAmount}
                       currency={document.currency}
                     />
-                    <td className={styles.prose}>{line.remark || '—'}</td>
+                    <td>
+                      <div
+                        className={styles.detailLineRemark}
+                        title={line.remark || undefined}
+                      >
+                        {line.remark || '—'}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </QuotationLineTable>
             </section>
             {document.remark && (
-              <Panel title={t('orderRemark')}>
-                <div className={`mt-3 ${styles.prose}`}>{document.remark}</div>
+              <Panel title={t('quoteRemark')}>
+                <div className={`mt-[15px] ${styles.prose}`}>
+                  {document.remark}
+                </div>
               </Panel>
             )}
           </div>
-          <Panel title={t('summary')}>
-            <div className="mt-4 flex justify-between gap-2">
-              <span>{t('orderDiscount')}</span>
-              <DiscountText
-                discount={document.discount}
-                currency={document.currency}
-              />
-            </div>
-            <Totals values={document.totals} currency={document.currency} />
-          </Panel>
+          <aside className={styles.detailSummary}>
+            <Panel title={t('summary')}>
+              <div className={styles.detailDiscount}>
+                <span className={styles.muted}>{t('orderDiscountMode')}</span>
+                <strong>
+                  <DiscountText
+                    discount={document.discount}
+                    currency={document.currency}
+                  />
+                </strong>
+              </div>
+              <Totals values={document.totals} currency={document.currency} />
+            </Panel>
+          </aside>
         </div>
       </Workspace>
       {dialog}

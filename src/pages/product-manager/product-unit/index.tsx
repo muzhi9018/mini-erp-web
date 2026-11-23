@@ -10,7 +10,6 @@ import {
   InputNumber,
   Modal,
   Popconfirm,
-  Space,
   Table,
 } from 'antd';
 import { useState } from 'react';
@@ -138,9 +137,13 @@ export default function ProductUnits() {
                 key: 'actions',
                 align: 'right',
                 render: (_, unit) => (
-                  <Space>
+                  <div className={styles.recordActions}>
                     {hasPermission('product-manager:product-unit:update') && (
-                      <Button type="link" onClick={() => openEditor(unit)}>
+                      <Button
+                        type="link"
+                        className={styles.recordAction}
+                        onClick={() => openEditor(unit)}
+                      >
                         {t('edit')}
                       </Button>
                     )}
@@ -160,12 +163,16 @@ export default function ProductUnits() {
                           }
                         }}
                       >
-                        <Button type="link" danger>
+                        <Button
+                          type="link"
+                          danger
+                          className={styles.recordAction}
+                        >
                           {t('delete')}
                         </Button>
                       </Popconfirm>
                     )}
-                  </Space>
+                  </div>
                 ),
               },
             ]}

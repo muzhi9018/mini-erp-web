@@ -449,7 +449,7 @@ function SkuRows({
               ) && (
                 <Button
                   type="link"
-                  className={styles.rowAction}
+                  className={styles.recordAction}
                   size="small"
                   onClick={() => setStockSku(sku.id)}
                 >
@@ -461,7 +461,7 @@ function SkuRows({
                   {canEdit && units.data && (
                     <Button
                       type="link"
-                      className={styles.rowAction}
+                      className={styles.recordAction}
                       size="small"
                       onClick={() => {
                         setEditor({ type: 'sku', sku });
@@ -474,7 +474,7 @@ function SkuRows({
                   {canEdit && (
                     <Button
                       type="link"
-                      className={styles.rowAction}
+                      className={styles.recordAction}
                       size="small"
                       onClick={() => {
                         setEditor({ type: 'skuImages', sku });
@@ -499,7 +499,11 @@ function SkuRows({
                         )
                       }
                     >
-                      <Button type="link" size="small">
+                      <Button
+                        type="link"
+                        className={styles.recordAction}
+                        size="small"
+                      >
                         {statusLabel}
                       </Button>
                     </Popconfirm>
@@ -520,7 +524,7 @@ function SkuRows({
                       <Button
                         danger
                         type="link"
-                        className={styles.rowAction}
+                        className={styles.recordAction}
                         size="small"
                         disabled={cannotDelete}
                         title={cannotDelete ? t('nonzeroStock') : undefined}
@@ -531,11 +535,7 @@ function SkuRows({
                   )}
                 </>
               );
-              return (
-                <div className="flex flex-wrap items-center justify-end gap-x-1">
-                  {actions}
-                </div>
-              );
+              return <div className={styles.recordActions}>{actions}</div>;
             },
           },
         ]}

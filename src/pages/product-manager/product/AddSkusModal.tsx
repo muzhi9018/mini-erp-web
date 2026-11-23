@@ -191,7 +191,8 @@ export default function AddSkusModal({
             {t('selectedOf', { count: selected.length, total: rows.length })}
           </span>
           <Button
-            type="text"
+            type="link"
+            className={styles.recordAction}
             disabled={busy || uploading}
             onClick={() => setPreviewed(false)}
           >

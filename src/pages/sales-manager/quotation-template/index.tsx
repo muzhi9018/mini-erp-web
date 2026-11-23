@@ -1,5 +1,5 @@
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   history,
   Link,
@@ -9,7 +9,8 @@ import {
   useModel,
   useParams,
 } from '@umijs/max';
-import { Alert, App, Button, Tabs } from 'antd';
+import { Alert, App, Button, Pagination, Select, Tabs } from 'antd';
+import { Layers } from 'lucide-react';
 import { useState } from 'react';
 import {
   deleteTemplate,
@@ -21,16 +22,15 @@ import {
   DiscountText,
   dateText,
   GridTable,
-  Paginator,
   Panel,
   ProductLabel,
-  pageSize,
   QueryStatus,
   QuotationTheme,
   quotePath,
   quotePermission,
   Search,
   scopes,
+  TemplateEmpty,
   TemplateLineStatus,
   TemplateStatus,
   templatePath,
@@ -46,6 +46,8 @@ const detailPath = (scope: Sales.Scope, id: Sales.Id) =>
   `${scopePath(scope)}?id=${encodeURIComponent(id)}`;
 const applyPath = (scope: Sales.Scope, id: Sales.Id) =>
   `${quotePath}?mode=new&scope=${scope}&template=${encodeURIComponent(id)}`;
+const editPath = (scope: Sales.Scope, id: Sales.Id) =>
+  `${detailPath(scope, id)}&mode=edit`;
 
 function useTemplateDelete(scope: Sales.Scope, afterDelete: () => void) {
   const t = useText();
@@ -98,9 +100,11 @@ function TemplateList({
   const { hasPermission } = useAccess();
   const canQuery = hasPermission(templatePermission(scope, 'query'));
   const canCreate = hasPermission(templatePermission(scope, 'create'));
+  const canUpdate = hasPermission(templatePermission(scope, 'update'));
   const canApply = hasPermission(quotePermission('create'));
   const search = useSearch();
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const params = {
     pageNum: page,
     pageSize,
@@ -112,13 +116,33 @@ function TemplateList({
     enabled: canQuery,
     retry: false,
   });
+  const records = query.data?.records ?? [];
+  const total = query.data?.total ?? 0;
+  // The list response has no line count. A saved template version has a fixed set of lines.
+  const lineCounts = useQueries({
+    queries: records.map((row) => ({
+      queryKey: ['quotation-template-line-count', scope, row.id, row.version],
+      queryFn: async ({ signal }: { signal: AbortSignal }) => {
+        const detail = await getTemplate(scope, String(row.id), {
+          signal,
+          skipErrorHandler: true,
+        });
+        return detail.items.length;
+      },
+      staleTime: Number.POSITIVE_INFINITY,
+      retry: false,
+    })),
+  });
   const deleteAction = useTemplateDelete(scope, () => {
-    if (page > 1 && query.data?.records.length === 1) setPage(page - 1);
+    if (page > 1 && records.length === 1) setPage(page - 1);
   });
   return (
     <Workspace
       area="templates"
       title={t('templates')}
+      subtitle={t(
+        scope === 'personal' ? 'personalTemplatesHint' : 'publicTemplatesHint',
+      )}
       actions={
         canCreate && (
           <Button
@@ -131,7 +155,7 @@ function TemplateList({
         )
       }
     >
-      <section className={styles.panel}>
+      <section className={`${styles.panel} ${styles.templateList}`}>
         <Tabs
           className={styles.tabs}
           activeKey={scope}
@@ -152,25 +176,33 @@ function TemplateList({
                       }}
                     />
                   </div>
-                  {query.data?.records.length ? (
-                    <>
-                      <GridTable
-                        minimum={680}
-                        headers={[
-                          t('templateName'),
-                          t('templateStatus'),
-                          t('templateUpdated'),
-                          t('actions'),
-                        ]}
-                        alignRight={[3]}
-                      >
-                        {query.data.records.map((row) => (
-                          <tr key={String(row.id)}>
-                            <td>
-                              <Link to={detailPath(scope, String(row.id))}>
-                                <strong>{row.name}</strong>
-                              </Link>
-                              <div className={styles.muted}>{row.title}</div>
+                  {records.length ? (
+                    <GridTable
+                      minimum={830}
+                      headers={[
+                        t('templateName'),
+                        t('title'),
+                        t('lines'),
+                        t('templateStatus'),
+                        t('templateUpdated'),
+                        t('actions'),
+                      ]}
+                      alignRight={[5]}
+                    >
+                      {records.map((row, index) => {
+                        const id = String(row.id);
+                        const count = lineCounts[index]?.data;
+                        const detail = detailPath(scope, id);
+                        return (
+                          <tr key={id}>
+                            <td className={styles.listTitle}>
+                              <Link to={detail}>{row.name}</Link>
+                            </td>
+                            <td>{row.title}</td>
+                            <td className={styles.money}>
+                              {count === undefined
+                                ? '—'
+                                : t('lineCount', { count })}
                             </td>
                             <td>
                               <TemplateStatus {...row} />
@@ -179,51 +211,91 @@ function TemplateList({
                               {dateText(row.gmtModified)}
                             </td>
                             <td>
-                              <div className="flex justify-end whitespace-nowrap">
+                              <div className={styles.templateActions}>
                                 <Button
                                   type="link"
                                   size="small"
-                                  onClick={() =>
-                                    history.push(
-                                      detailPath(scope, String(row.id)),
-                                    )
-                                  }
+                                  onClick={() => history.push(detail)}
                                 >
                                   {t('view')}
                                 </Button>
+                                {canUpdate && (
+                                  <Button
+                                    type="link"
+                                    size="small"
+                                    onClick={() =>
+                                      history.push(editPath(scope, id))
+                                    }
+                                  >
+                                    {t(
+                                      row.usable
+                                        ? 'edit'
+                                        : 'templateRepairAction',
+                                    )}
+                                  </Button>
+                                )}
                                 {canApply && (
                                   <Button
                                     type="link"
                                     size="small"
                                     disabled={!row.usable}
                                     onClick={() =>
-                                      history.push(
-                                        applyPath(scope, String(row.id)),
-                                      )
+                                      history.push(applyPath(scope, id))
                                     }
                                   >
-                                    {t('apply')}
+                                    {t('templateApplyAction')}
                                   </Button>
                                 )}
                                 {deleteAction(row, true)}
                               </div>
                             </td>
                           </tr>
-                        ))}
-                      </GridTable>
-                      <Paginator
-                        page={page}
-                        total={query.data.total}
-                        onChange={setPage}
-                      />
-                    </>
+                        );
+                      })}
+                    </GridTable>
+                  ) : query.data ? (
+                    <TemplateEmpty
+                      title={t('noTemplates')}
+                      hint={t('templateSearchHint')}
+                    />
                   ) : (
                     <QueryStatus
                       pending={query.isPending}
                       error={query.error}
                       retry={() => query.refetch()}
-                      empty={t('noTemplates')}
                     />
+                  )}
+                  {query.data && (
+                    <footer className={styles.templatePager}>
+                      <span className={styles.muted}>
+                        {t('templateRecordCount', { count: total })}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <Select
+                          aria-label={t('templatePageSize')}
+                          size="small"
+                          value={pageSize}
+                          options={[5, 10, 20].map((value) => ({
+                            value,
+                            label: t('templatePageSizeOption', {
+                              count: value,
+                            }),
+                          }))}
+                          onChange={(value) => {
+                            setPageSize(value);
+                            setPage(1);
+                          }}
+                        />
+                        <Pagination
+                          simple={{ readOnly: true }}
+                          current={page}
+                          total={Math.max(1, total)}
+                          pageSize={pageSize}
+                          onChange={setPage}
+                          showSizeChanger={false}
+                        />
+                      </div>
+                    </footer>
                   )}
                 </>
               ) : (
@@ -249,29 +321,34 @@ function TemplateDetail({
   const { hasPermission } = useAccess();
   const back = () => history.push(scopePath(scope));
   const deleteAction = useTemplateDelete(scope, back);
+  const currentCurrencies = new Set(
+    data.items
+      .filter((item) => !item.issues?.length && item.referenceSaleCurrency)
+      .map((item) => item.referenceSaleCurrency),
+  );
   return (
     <Workspace
       area="templates"
       title={data.name}
-      subtitle={`${t(scope)} · ${dateText(data.gmtModified)}`}
+      breadcrumb={t('templateDetail')}
+      subtitle={`${t(scope)} · ${t('templateUpdatedAt', { date: dateText(data.gmtModified) })}`}
       badge={<TemplateStatus {...data} />}
       actions={
         <>
           <Button onClick={back}>{t('backTemplates')}</Button>
-          {deleteAction(data)}
           {hasPermission(templatePermission(scope, 'update')) && (
             <Button
               icon={<EditOutlined aria-hidden="true" />}
-              onClick={() =>
-                history.push(`${detailPath(scope, String(data.id))}&mode=edit`)
-              }
+              onClick={() => history.push(editPath(scope, String(data.id)))}
             >
               {t(data.usable ? 'editTemplate' : 'repairTemplate')}
             </Button>
           )}
+          {deleteAction(data)}
           {hasPermission(quotePermission('create')) && (
             <Button
               type="primary"
+              icon={<Layers size={16} aria-hidden="true" />}
               disabled={!data.usable}
               onClick={() => history.push(applyPath(scope, String(data.id)))}
             >
@@ -285,14 +362,12 @@ function TemplateDetail({
         <Alert type="warning" showIcon title={t('templateIssue')} />
       )}
       <Panel title={t('templateInfo')}>
-        <dl className={`${styles.fields} ${styles.customers}`}>
+        <dl
+          className={`${styles.fields} ${styles.templateFields} ${styles.templateFacts}`}
+        >
           <div>
             <dt className={styles.muted}>{t('title')}</dt>
             <dd className={styles.prose}>{data.title}</dd>
-          </div>
-          <div>
-            <dt className={styles.muted}>{t('templateScope')}</dt>
-            <dd>{t(scope)}</dd>
           </div>
           <div>
             <dt className={styles.muted}>{t('orderFold')}</dt>
@@ -301,8 +376,18 @@ function TemplateDetail({
             </dd>
           </div>
           <div>
+            <dt className={styles.muted}>{t('templateCurrency')}</dt>
+            <dd className={styles.money}>
+              {currentCurrencies.size === 1 ? [...currentCurrencies][0] : '—'}
+            </dd>
+          </div>
+          <div className={styles.templateFactNotes}>
             <dt className={styles.muted}>{t('orderRemark')}</dt>
             <dd className={styles.prose}>{data.remark || '—'}</dd>
+          </div>
+          <div>
+            <dt className={styles.muted}>{t('templateScope')}</dt>
+            <dd>{t(scope)}</dd>
           </div>
         </dl>
       </Panel>
@@ -316,14 +401,14 @@ function TemplateDetail({
           </div>
         </div>
         <GridTable
-          minimum={720}
+          minimum={830}
           headers={[
             t('index'),
-            t('sku'),
-            t('currency'),
+            t('templateSku'),
+            t('templateCurrency'),
             t('lineFold'),
-            t('remark'),
             t('templateStatus'),
+            t('remark'),
           ]}
         >
           {data.items.map((item) => (
@@ -340,17 +425,24 @@ function TemplateDetail({
                     specification={item.product.specificationText}
                   />
                 ) : (
-                  item.skuId
+                  <>
+                    <strong>{item.skuId}</strong>
+                    <div className={styles.muted}>
+                      {t('templateLinePosition', { line: item.sortOrder + 1 })}
+                    </div>
+                  </>
                 )}
               </td>
-              <td>{item.referenceSaleCurrency || '—'}</td>
+              <td className={styles.money}>
+                {item.referenceSaleCurrency || '—'}
+              </td>
               <td>
                 <DiscountText discount={item} />
               </td>
-              <td className={styles.prose}>{item.remark || '—'}</td>
               <td>
                 <TemplateLineStatus issues={item.issues} />
               </td>
+              <td className={styles.prose}>{item.remark || '—'}</td>
             </tr>
           ))}
         </GridTable>

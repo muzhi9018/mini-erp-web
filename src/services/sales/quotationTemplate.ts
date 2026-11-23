@@ -5,8 +5,12 @@ const path = (scope: Sales.Scope, action: string) => `/quotation/template/${scop
 export const listTemplates = (scope: Sales.Scope, query: Sales.PageQuery): Promise<Common.Page<Sales.TemplateSummary>> =>
   doGet(path(scope, 'list'), query);
 
-export const getTemplate = (scope: Sales.Scope, id: Sales.Id): Promise<Sales.TemplateDetail> =>
-  doGet(path(scope, 'detail'), { id });
+export const getTemplate = (
+  scope: Sales.Scope,
+  id: Sales.Id,
+  options?: { signal?: AbortSignal; skipErrorHandler?: boolean },
+): Promise<Sales.TemplateDetail> =>
+  doGet(path(scope, 'detail'), { id }, options);
 
 export const saveTemplate = (
   scope: Sales.Scope,

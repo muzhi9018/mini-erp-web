@@ -3,7 +3,8 @@ import { LinkOutlined } from '@ant-design/icons';
 import type { Settings as LayoutSettings } from '@ant-design/pro-components';
 import { SettingDrawer } from '@ant-design/pro-components';
 import type { RequestConfig, RunTimeLayoutConfig } from '@umijs/max';
-import { getLocale, history, Link } from '@umijs/max';
+import { getIntl, getLocale, history, Link } from '@umijs/max';
+import { App, ConfigProvider, type ThemeConfig, theme } from 'antd';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import React from 'react';
@@ -16,6 +17,7 @@ import {
 } from '@/components';
 import { currentUser } from '@/services/auth/auth';
 import defaultSettings from '../config/defaultSettings';
+import { erpTheme, getLightLayoutToken } from '../config/erpTheme';
 import { errorConfig } from './requestErrorConfig';
 
 // Initialize dayjs plugins globally
@@ -84,6 +86,26 @@ export const layout: RunTimeLayoutConfig = ({
   initialState,
   setInitialState,
 }) => {
+  const settings = initialState?.settings;
+  const colorPrimary = settings?.colorPrimary ?? erpTheme.prototypeBlue.color;
+  const isDark = settings?.navTheme === 'realDark';
+  const isPrototypeBlue = colorPrimary === erpTheme.prototypeBlue.color;
+  const lightTheme: ThemeConfig = isDark
+    ? { components: erpTheme.components }
+    : {
+        token: {
+          ...erpTheme.lightTokens,
+          colorPrimary,
+          ...(isPrototypeBlue
+            ? erpTheme.prototypeTokens
+            : { colorLink: colorPrimary }),
+        },
+        components: {
+          ...erpTheme.components,
+          ...(isPrototypeBlue ? erpTheme.prototypeComponents : {}),
+        },
+      };
+
   return {
     menuItemRender: (item, dom) => {
       if (item.path) {
@@ -100,7 +122,13 @@ export const layout: RunTimeLayoutConfig = ({
       // `locale` prop is a locale string, so narrow to the boolean toggle here.
       const localeEnabled =
         (initialState?.settings as { locale?: boolean })?.locale !== false;
-      return [localeEnabled && <LangDropdown key="lang" />].filter(Boolean);
+      return [
+        localeEnabled && (
+          <ConfigProvider key="lang" theme={lightTheme}>
+            <LangDropdown />
+          </ConfigProvider>
+        ),
+      ].filter(Boolean);
     },
     avatarProps: {
       // src: initialState?.currentUser?.avatar,
@@ -109,13 +137,21 @@ export const layout: RunTimeLayoutConfig = ({
         initialState?.currentUser?.realName ||
         initialState?.currentUser?.username,
       render: (_, avatarChildren) => (
-        <AvatarDropdown>{avatarChildren}</AvatarDropdown>
+        <ConfigProvider theme={lightTheme}>
+          <App>
+            <AvatarDropdown>{avatarChildren}</AvatarDropdown>
+          </App>
+        </ConfigProvider>
       ),
     },
     // waterMarkProps: {
     //   content: initialState?.currentUser?.name,
     // },
-    footerRender: () => <Footer />,
+    footerRender: () => (
+      <ConfigProvider theme={lightTheme}>
+        <Footer />
+      </ConfigProvider>
+    ),
     onPageChange: () => {
       const { location } = history;
       // 如果没有登录，重定向到 login
@@ -129,26 +165,28 @@ export const layout: RunTimeLayoutConfig = ({
         );
       }
     },
-    bgLayoutImgList: [
-      {
-        src: 'https://mdn.alipayobjects.com/yuyan_qk0oxh/afts/img/D2LWSqNny4sAAAAAAAAAAAAAFl94AQBr',
-        left: 85,
-        bottom: 100,
-        height: '303px',
-      },
-      {
-        src: 'https://mdn.alipayobjects.com/yuyan_qk0oxh/afts/img/C2TWRpJpiC0AAAAAAAAAAAAAFl94AQBr',
-        bottom: -68,
-        right: -45,
-        height: '303px',
-      },
-      {
-        src: 'https://mdn.alipayobjects.com/yuyan_qk0oxh/afts/img/F6vSTbj8KpYAAAAAAAAAAAAAFl94AQBr',
-        bottom: 0,
-        left: 0,
-        width: '331px',
-      },
-    ],
+    bgLayoutImgList: isDark
+      ? [
+          {
+            src: 'https://mdn.alipayobjects.com/yuyan_qk0oxh/afts/img/D2LWSqNny4sAAAAAAAAAAAAAFl94AQBr',
+            left: 85,
+            bottom: 100,
+            height: '303px',
+          },
+          {
+            src: 'https://mdn.alipayobjects.com/yuyan_qk0oxh/afts/img/C2TWRpJpiC0AAAAAAAAAAAAAFl94AQBr',
+            bottom: -68,
+            right: -45,
+            height: '303px',
+          },
+          {
+            src: 'https://mdn.alipayobjects.com/yuyan_qk0oxh/afts/img/F6vSTbj8KpYAAAAAAAAAAAAAFl94AQBr',
+            bottom: 0,
+            left: 0,
+            width: '331px',
+          },
+        ]
+      : undefined,
     links: isDev
       ? [
           <Link key="openapi" to="/umi/plugin/openapi" target="_blank">
@@ -164,14 +202,22 @@ export const layout: RunTimeLayoutConfig = ({
     // 自定义 403 页面
     // unAccessible: <div>unAccessible</div>,
     // 增加一个 loading 的状态
-    childrenRender: (children) => {
-      // if (initialState?.loading) return <PageLoading />;
-      return (
-        <>
+    childrenRender: (children) => (
+      <ConfigProvider
+        theme={lightTheme}
+        variant={isDark ? undefined : 'outlined'}
+      >
+        <App className="flex min-h-0 flex-1 flex-col">
           {children}
           <SettingDrawer
             disableUrlParams
             enableDarkTheme
+            colorList={erpTheme.colorPresets.map((preset) => ({
+              ...preset,
+              title: getIntl().formatMessage({
+                id: `app.setting.themecolor.${preset.key}`,
+              }),
+            }))}
             collapse={initialState?.settingDrawerOpen}
             onCollapseChange={(open) => {
               setInitialState((s) => ({
@@ -179,7 +225,7 @@ export const layout: RunTimeLayoutConfig = ({
                 settingDrawerOpen: open,
               }));
             }}
-            settings={initialState?.settings}
+            settings={{ ...settings, colorPrimary }}
             onSettingChange={(settings) => {
               setInitialState((s) => ({
                 ...s,
@@ -187,10 +233,18 @@ export const layout: RunTimeLayoutConfig = ({
               }));
             }}
           />
-        </>
-      );
-    },
-    ...initialState?.settings,
+        </App>
+      </ConfigProvider>
+    ),
+    ...settings,
+    colorPrimary,
+    token: isDark
+      ? undefined
+      : getLightLayoutToken(
+          isPrototypeBlue
+            ? erpTheme.prototypeTokens
+            : theme.getDesignToken({ token: { colorPrimary } }),
+        ),
   };
 };
 

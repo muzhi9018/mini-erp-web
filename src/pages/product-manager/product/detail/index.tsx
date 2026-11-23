@@ -1,10 +1,4 @@
-import {
-  DownOutlined,
-  EditOutlined,
-  LockOutlined,
-  PictureOutlined,
-  PlusOutlined,
-} from '@ant-design/icons';
+import { DownOutlined, LockOutlined, PictureOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { history, useAccess, useParams } from '@umijs/max';
 import { Alert, App, Button, Collapse, Empty, Image, Spin, Tag } from 'antd';
@@ -92,12 +86,12 @@ export default function ProductDetail() {
                   </div>
                   <h1 className={styles.pageTitle}>{product.name}</h1>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className={styles.recordActions}>
                   {canEdit &&
                     hasPermission('product-manager:product-category:query') && (
                       <Button
-                        type="primary"
-                        icon={<EditOutlined />}
+                        type="link"
+                        className={styles.recordAction}
                         disabled={!categories.data}
                         onClick={() => setEditor({ type: 'info' })}
                       >
@@ -106,6 +100,8 @@ export default function ProductDetail() {
                     )}
                   {hasPermission('product-manager:product:change-status') && (
                     <Button
+                      type="link"
+                      className={styles.recordAction}
                       onClick={() => {
                         const status =
                           product.status === 'ENABLED' ? 'DISABLED' : 'ENABLED';
@@ -138,6 +134,8 @@ export default function ProductDetail() {
                   {hasPermission('product-manager:product:delete') && (
                     <Button
                       danger
+                      type="link"
+                      className={styles.recordAction}
                       disabled={product.skus.some(
                         (sku) => normalizeDecimal(sku.stockQuantity) !== '0',
                       )}
@@ -165,6 +163,8 @@ export default function ProductDetail() {
                     </Button>
                   )}
                   <Button
+                    type="link"
+                    className={styles.recordAction}
                     onClick={() => {
                       void refresh();
                     }}
@@ -186,8 +186,8 @@ export default function ProductDetail() {
                     </h2>
                     {canEdit && (
                       <Button
-                        type="text"
-                        icon={<PictureOutlined />}
+                        type="link"
+                        className={styles.recordAction}
                         onClick={() => setEditor({ type: 'images' })}
                       >
                         {t('manageImages')}
@@ -299,8 +299,8 @@ export default function ProductDetail() {
                   canEdit &&
                   hasPermission('product-manager:product-unit:query') && (
                     <Button
-                      type="primary"
-                      icon={<PlusOutlined />}
+                      type="link"
+                      className={styles.recordAction}
                       disabled={
                         !units.data ||
                         (!product.specs.length && !!product.skus.length)
@@ -344,7 +344,8 @@ export default function ProductDetail() {
                         <p className={styles.muted}>{t('specChoiceHint')}</p>
                         {canEdit && (
                           <Button
-                            icon={<PlusOutlined />}
+                            type="link"
+                            className={styles.recordAction}
                             disabled={!!product.skus.length}
                             onClick={() => setEditor({ type: 'spec' })}
                           >
@@ -383,9 +384,10 @@ export default function ProductDetail() {
                                 </ProductCount>
                               </h3>
                               {canEdit && (
-                                <div className="flex flex-wrap gap-2">
+                                <div className={styles.recordActions}>
                                   <Button
-                                    type="text"
+                                    type="link"
+                                    className={styles.recordAction}
                                     onClick={() =>
                                       setEditor({ type: 'spec', spec })
                                     }
@@ -393,7 +395,8 @@ export default function ProductDetail() {
                                     {t('editSpec')}
                                   </Button>
                                   <Button
-                                    icon={<PlusOutlined />}
+                                    type="link"
+                                    className={styles.recordAction}
                                     onClick={() =>
                                       setEditor({ type: 'value', spec })
                                     }

@@ -14,6 +14,7 @@ import {
 } from 'antd';
 import type { NamePath } from 'antd/es/form/interface';
 import { type ReactNode, useEffect, useRef } from 'react';
+import { WorkspaceHeadline } from '@/components/WorkspaceHeader';
 import productCatalog from '@/locales/zh-CN/productCatalog';
 import productCategory from '@/locales/zh-CN/productCategory';
 import productUnit from '@/locales/zh-CN/productUnit';
@@ -132,17 +133,8 @@ export function ProductHeading({
   subtitle?: string;
   actions?: ReactNode;
 }) {
-  const { styles } = useStyles();
   return (
-    <div className={styles.heading}>
-      <div>
-        <h1 className={styles.pageTitle}>{title}</h1>
-        {subtitle && (
-          <p className={`mt-1 text-[13px] ${styles.muted}`}>{subtitle}</p>
-        )}
-      </div>
-      {actions}
-    </div>
+    <WorkspaceHeadline title={title} subtitle={subtitle} actions={actions} />
   );
 }
 export function ProductCount({ children }: { children: ReactNode }) {
@@ -386,8 +378,8 @@ export function SkuPriceFields({
         </Form.Item>
       </div>
       <Button
-        type="text"
-        size="small"
+        type="link"
+        className={styles.recordAction}
         disabled={!String(priceValue ?? '').trim() && !currencyValue}
         onClick={() => {
           form.setFieldValue(price, undefined);

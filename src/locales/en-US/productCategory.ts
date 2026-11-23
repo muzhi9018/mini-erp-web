@@ -1,5 +1,14 @@
 export default {
-  'product.category.productCount': 'Products including subcategories',
+  'product.category.productCount': 'Products',
+  'product.category.productCountValue':
+    '{count} products (including subcategories)',
+  'product.category.childrenValue': '{count} categories',
+  'product.category.noRemark': 'No notes',
+  'product.category.delete': 'Delete category',
+  'product.category.inUse': 'This category is still in use',
+  'product.category.inUseHint':
+    'First resolve its subcategories and associated products.',
+  'product.category.codeFixed': 'Fixed after creation.',
   'product.category.title': 'Product categories',
   'product.category.subtitle':
     'Organize products in a tree with up to three levels.',

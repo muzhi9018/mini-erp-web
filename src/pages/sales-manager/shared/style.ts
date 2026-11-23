@@ -1,9 +1,6 @@
 import { createStyles } from 'antd-style';
 
 export const useStyles = createStyles(({ css, token }) => ({
-  page: css`
-    &.ant-pro-page-container .ant-pro-page-container-children-container { padding: 0; }
-  `,
   controls: css`
     && :is(.ant-input, .ant-input-affix-wrapper, .ant-select-single, .ant-picker) { font-size: 13px; }
     && :is(input.ant-input, .ant-input-affix-wrapper, .ant-picker) { padding: 6px 9px; }
@@ -23,17 +20,6 @@ export const useStyles = createStyles(({ css, token }) => ({
     container: quotation / inline-size; font-size: 14px; line-height: 1.55;
     h1, h2, p, dl, dd { margin: 0; }
   `,
-  header: css`
-    background: ${token.colorBgContainer}; border-bottom: 1px solid ${token.colorBorderSecondary};
-    padding: 19px clamp(14px, 3.2vw, 36px) 19px;
-    > .ant-breadcrumb { font-size: 12px; }
-    h1 { font-size: 29px; line-height: 1.3; font-weight: 720; overflow-wrap: anywhere; }
-  `,
-  headline: css`
-    display: flex; justify-content: space-between; flex-wrap: wrap; align-items: flex-end; gap: 12px;
-    padding-top: 16px;
-  `,
-  work: css`padding: 22px clamp(14px, 3.2vw, 36px) 28px;`,
   panel: css`
     background: ${token.colorBgContainer}; border: 1px solid ${token.colorBorderSecondary};
     border-radius: 12px; min-width: 0;
@@ -86,6 +72,21 @@ export const useStyles = createStyles(({ css, token }) => ({
     .quote-right { text-align: right; font-variant-numeric: tabular-nums; }
     .quote-line-amount { height: 64px; }
   `,
+  listTitle: css`
+    && { vertical-align: middle; }
+    > a {
+      display: block; width: fit-content; max-width: 100%;
+      color: ${token.colorText}; font-weight: 650;
+      overflow-wrap: anywhere; text-decoration: none;
+    }
+    > a:hover { color: ${token.colorPrimary}; text-decoration: underline; }
+    > a:focus-visible { outline: 2px solid ${token.colorPrimary}; outline-offset: 2px; }
+    > span { display: block; margin-top: 3px; letter-spacing: .012em; }
+  `,
+  quoteList: css`
+    tbody td { vertical-align: middle; }
+    tbody tr:last-child td { border-bottom: 0; }
+  `,
   editTable: css`
     table-layout: fixed; min-width: 1120px;
     td { height: 64px; }
@@ -98,6 +99,21 @@ export const useStyles = createStyles(({ css, token }) => ({
   amountCaption: css`margin-top: 3px; color: ${token.colorTextSecondary}; font-size: 12px;`,
   money: css`font-variant-numeric: tabular-nums; overflow-wrap: anywhere;`,
   prose: css`white-space: pre-wrap; overflow-wrap: anywhere;`,
+  detailFacts: css`
+    column-gap: 20px;
+    dt { margin-bottom: 3px; font-weight: 400; }
+  `,
+  detailLineRemark: css`
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere;
+  `,
+  detailSummary: css`
+    > section > dl { margin-top: 0 !important; }
+  `,
+  detailDiscount: css`
+    display: grid; gap: 6px; margin-block: 14px; padding-block: 13px;
+    border-block: 1px solid ${token.colorBorderSecondary};
+  `,
   error: css`color: ${token.colorError}; font-size: 12px;`,
   lineAction: css`
     && > .ant-btn { width: 32px; height: 32px; padding: 0; }
@@ -126,6 +142,80 @@ export const useStyles = createStyles(({ css, token }) => ({
     > .ant-tabs-nav .ant-tabs-tab + .ant-tabs-tab { margin-left: 12px; }
     > .ant-tabs-nav .ant-tabs-ink-bar { height: 2px; }
   `,
+  templateList: css`
+    && .ant-tabs-nav {
+      margin: 0; padding: 12px 16px 0;
+    }
+    && .ant-tabs-nav::before { border-bottom: 0; }
+    && .ant-tabs-tab {
+      min-height: 34px; margin: 0; padding: 5px 10px;
+      border: 1px solid transparent; border-radius: 7px;
+      background: transparent;
+    }
+    && .ant-tabs-tab + .ant-tabs-tab { margin-left: 4px; }
+    && .ant-tabs-tab.ant-tabs-tab-active { background: ${token.colorPrimaryBg}; }
+    && .ant-tabs-ink-bar { display: none; }
+    .ant-tabs-tab:not(.ant-tabs-tab-active) .ant-tabs-tab-btn {
+      color: ${token.colorTextSecondary};
+    }
+    && .ant-tabs-tab:hover .ant-tabs-tab-btn { color: ${token.colorPrimaryText}; }
+    && .ant-tabs-tab-active .ant-tabs-tab-btn {
+      color: ${token.colorPrimaryText}; font-weight: 600;
+    }
+    tbody td { vertical-align: middle; }
+    tbody tr:last-child td { border-bottom: 0; }
+  `,
+  templateActions: css`
+    display: flex; justify-content: flex-end; align-items: flex-start;
+    gap: 3px; white-space: nowrap;
+    && .ant-btn-link { min-height: 33px; padding: 2px 5px; font-size: 13px; font-weight: 400; }
+    && .ant-btn-link:hover:not(:disabled) { text-decoration: underline; }
+  `,
+  templatePager: css`
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; padding: 10px 16px; border-top: 1px solid ${token.colorBorderSecondary};
+    && .ant-select-single { height: 30px; min-height: 30px; }
+    .ant-pagination { margin: 0; font-variant-numeric: tabular-nums; }
+    && :is(.ant-pagination-prev, .ant-pagination-next) { width: 30px; height: 30px; }
+    && .ant-pagination-item-link {
+      border: 1px solid ${token.colorBorderSecondary}; border-radius: 8px;
+    }
+  `,
+  templateStatus: css`
+    && {
+      display: inline-flex; align-items: center; gap: 6px;
+      margin-inline-end: 0; border: 0; border-radius: 5px;
+      padding: 3px 8px; font-size: 12px; line-height: 1.3; white-space: nowrap;
+    }
+    &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  `,
+  templateEmpty: css`
+    display: grid; justify-items: center; gap: 8px;
+    padding: 38px 15px; text-align: center; color: ${token.colorTextSecondary};
+    > span {
+      display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px;
+      background: ${token.colorPrimaryBg}; color: ${token.colorPrimary}; font-size: 20px;
+    }
+    > h3 { margin: 0; font-size: 15px; font-weight: 650; color: ${token.colorText}; }
+  `,
+  templateFields: css`
+    && { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    @container quotation (max-width: 880px) {
+      && { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @container quotation (max-width: 400px) {
+      && { grid-template-columns: minmax(0, 1fr); }
+    }
+  `,
+  templateFacts: css`
+    column-gap: 20px;
+    dt { margin-bottom: 3px; }
+  `,
+  templateFactNotes: css`
+    grid-column: span 2;
+    @container quotation (max-width: 400px) { grid-column: auto; }
+  `,
+  templateRate: css`max-width: 128px;`,
   pagination: css`
     padding: 12px 16px; justify-content: flex-end;
     && .ant-pagination-item, && :is(.ant-pagination-prev, .ant-pagination-next) {

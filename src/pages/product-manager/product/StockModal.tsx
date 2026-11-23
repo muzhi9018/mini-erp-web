@@ -90,7 +90,11 @@ export default function StockModal({
                 showIcon
                 title={t('stockConflict')}
                 action={
-                  <Button size="small" onClick={() => void load(false)}>
+                  <Button
+                    type="link"
+                    className={styles.recordAction}
+                    onClick={() => void load(false)}
+                  >
                     {t('reloadStock')}
                   </Button>
                 }

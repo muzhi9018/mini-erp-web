@@ -3,8 +3,6 @@ import {
   ArrowRightOutlined,
   CheckOutlined,
   CloseOutlined,
-  DeleteOutlined,
-  PlusOutlined,
 } from '@ant-design/icons';
 import { history, Link, useAccess } from '@umijs/max';
 import {
@@ -19,7 +17,6 @@ import {
   Select,
   Space,
 } from 'antd';
-import { Layers3, ListPlus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { createProduct } from '@/services/product/product';
 import { useStyles } from '../../index.style';
@@ -396,7 +393,8 @@ export default function CreateProduct() {
                           {t('specDimensions')}
                         </h3>
                         <Button
-                          icon={<PlusOutlined />}
+                          type="link"
+                          className={styles.recordAction}
                           onClick={() =>
                             add({
                               clientKey: `dimension-${nextSpecKey.current++}`,
@@ -531,8 +529,9 @@ export default function CreateProduct() {
                             </Form.Item>
                           </div>
                           <Button
-                            type="text"
-                            icon={<DeleteOutlined />}
+                            type="link"
+                            danger
+                            className={styles.recordAction}
                             onClick={() => remove(field.name)}
                           >
                             {t('removeSpec')}
@@ -592,10 +591,11 @@ export default function CreateProduct() {
                   )}
                 </div>
                 {mode === 'multiple' && (
-                  <Space wrap>
+                  <div className={styles.recordActions}>
                     <Button
+                      type="link"
+                      className={styles.recordAction}
                       disabled={saving || uploading}
-                      icon={<Layers3 size={16} aria-hidden />}
                       onClick={(event) => {
                         positionDialog(event.currentTarget);
                         setAdjustedSelection([...selected]);
@@ -604,9 +604,9 @@ export default function CreateProduct() {
                       {t('adjustCombinations')}
                     </Button>
                     <Button
-                      type="primary"
+                      type="link"
+                      className={styles.recordAction}
                       disabled={saving || uploading || !selected.length}
-                      icon={<ListPlus size={16} aria-hidden />}
                       onClick={(event) => {
                         positionDialog(event.currentTarget);
                         setBatchOpen(true);
@@ -614,7 +614,7 @@ export default function CreateProduct() {
                     >
                       {t('batchFill')}
                     </Button>
-                  </Space>
+                  </div>
                 )}
               </header>
               <SkuDraftRows

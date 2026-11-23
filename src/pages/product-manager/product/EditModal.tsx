@@ -279,6 +279,8 @@ export default function EditModal({
               <>
                 <Button
                   danger
+                  type="link"
+                  className={styles.recordAction}
                   disabled={saving || stale}
                   onClick={() =>
                     modal.confirm({

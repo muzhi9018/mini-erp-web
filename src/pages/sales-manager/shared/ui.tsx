@@ -1,14 +1,12 @@
 import {
+  FileSearchOutlined,
   FileTextOutlined,
-  RightOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
-import { PageContainer } from '@ant-design/pro-components';
 import { history, Link, useIntl } from '@umijs/max';
 import {
   Alert,
   App,
-  Breadcrumb,
   Button,
   ConfigProvider,
   Empty,
@@ -22,6 +20,8 @@ import dayjs from 'dayjs';
 import timezone from 'dayjs/plugin/timezone';
 import utc from 'dayjs/plugin/utc';
 import { type ReactNode, useEffect, useId, useState } from 'react';
+import { WorkspaceHeadline } from '@/components/WorkspaceHeader';
+import WorkspacePage from '@/components/WorkspacePage';
 import menu from '@/locales/zh-CN/menu';
 import zh from '@/locales/zh-CN/quotation';
 import { useUnsavedChanges } from '@/pages/product-manager/shared';
@@ -110,6 +110,7 @@ export function Workspace({
   area,
   title,
   subtitle,
+  breadcrumb,
   badge,
   actions,
   children,
@@ -117,6 +118,7 @@ export function Workspace({
   area: 'list' | 'templates';
   title: string;
   subtitle?: ReactNode;
+  breadcrumb?: string;
   badge?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
@@ -125,52 +127,41 @@ export function Workspace({
   const intl = useIntl();
   const { styles } = useStyles();
   return (
-    <PageContainer
-      title={false}
-      pageHeaderRender={false}
-      className={styles.page}
+    <WorkspacePage
+      className={`${styles.workArea} ${styles.controls}`}
+      contentClassName={styles.stack}
+      items={[
+        {
+          title: (
+            <span className="inline-flex items-center gap-2">
+              <FileTextOutlined aria-hidden="true" />
+              {intl.formatMessage({
+                id: 'menu.sales-manager',
+                defaultMessage: menu['menu.sales-manager'],
+              })}
+            </span>
+          ),
+        },
+        {
+          title: (
+            <Link to={area === 'list' ? quotePath : templatePath}>
+              {t(area)}
+            </Link>
+          ),
+        },
+        ...(breadcrumb ? [{ title: breadcrumb }] : []),
+      ]}
+      header={
+        <WorkspaceHeadline
+          title={title}
+          subtitle={subtitle}
+          badge={badge}
+          actions={actions}
+        />
+      }
     >
-      <div className={`${styles.workArea} ${styles.controls}`}>
-        <header className={styles.header}>
-          <Breadcrumb
-            separator={<RightOutlined aria-hidden="true" />}
-            items={[
-              {
-                title: (
-                  <span className="inline-flex items-center gap-2">
-                    <FileTextOutlined aria-hidden="true" />
-                    {intl.formatMessage({
-                      id: 'menu.sales-manager',
-                      defaultMessage: menu['menu.sales-manager'],
-                    })}
-                  </span>
-                ),
-              },
-              {
-                title: (
-                  <Link to={area === 'list' ? quotePath : templatePath}>
-                    {t(area)}
-                  </Link>
-                ),
-              },
-            ]}
-          />
-          <div className={styles.headline}>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-3">
-                <h1>{title}</h1>
-                {badge}
-              </div>
-              {subtitle && (
-                <div className={`mt-1 ${styles.muted}`}>{subtitle}</div>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">{actions}</div>
-          </div>
-        </header>
-        <main className={`${styles.work} ${styles.stack}`}>{children}</main>
-      </div>
-    </PageContainer>
+      {children}
+    </WorkspacePage>
   );
 }
 
@@ -508,9 +499,13 @@ export function ProductLabel({
 }
 
 export function QuoteStatus({ generated }: { generated: boolean }) {
+  const { styles } = useStyles();
   const t = useText();
   return (
-    <Tag color={generated ? 'success' : 'default'}>
+    <Tag
+      className={styles.templateStatus}
+      color={generated ? 'green' : 'default'}
+    >
       {t(generated ? 'generated' : 'open')}
     </Tag>
   );
@@ -520,11 +515,35 @@ export function TemplateStatus({
   usable,
   issueCount,
 }: Pick<Sales.TemplateSummary, 'usable' | 'issueCount'>) {
+  const { styles } = useStyles();
   const t = useText();
   return (
-    <Tag color={usable ? 'green' : 'orange'}>
-      {usable ? t('usable') : t('unusable', { count: issueCount })}
+    <Tag className={styles.templateStatus} color={usable ? 'green' : 'orange'}>
+      {usable
+        ? t('templateUsable')
+        : issueCount
+          ? t('unusable', { count: issueCount })
+          : t('templateUnavailable')}
     </Tag>
+  );
+}
+
+export function TemplateEmpty({
+  title,
+  hint,
+}: {
+  title: string;
+  hint: string;
+}) {
+  const { styles } = useStyles();
+  return (
+    <div className={styles.templateEmpty}>
+      <span aria-hidden="true">
+        <FileSearchOutlined />
+      </span>
+      <h3>{title}</h3>
+      <p>{hint}</p>
+    </div>
   );
 }
 
@@ -551,7 +570,9 @@ export function TemplateLineStatus({ issues }: { issues?: string[] | null }) {
       ))}
     </div>
   ) : (
-    <TemplateStatus usable issueCount={0} />
+    <Tag className={styles.templateStatus} color="green">
+      {t('usable')}
+    </Tag>
   );
 }
 

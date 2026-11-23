@@ -1,8 +1,8 @@
-import { AppstoreOutlined, RightOutlined } from '@ant-design/icons';
-import { PageContainer } from '@ant-design/pro-components';
-import { history } from '@umijs/max';
-import { Breadcrumb, Button, ConfigProvider, type ThemeConfig } from 'antd';
+import { AppstoreOutlined } from '@ant-design/icons';
+import { Link } from '@umijs/max';
+import { ConfigProvider, type ThemeConfig } from 'antd';
 import type { ReactNode } from 'react';
+import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from './index.style';
 import { useProductText } from './shared';
 
@@ -47,7 +47,7 @@ export default function ProductPage({
   const items = [
     {
       title: (
-        <span className="flex items-center gap-2">
+        <span className="inline-flex items-center gap-2">
           <AppstoreOutlined />
           {t('managerTitle')}
         </span>
@@ -56,66 +56,50 @@ export default function ProductPage({
     ...(nested
       ? [
           {
-            title: (
-              <Button
-                type="link"
-                size="small"
-                onClick={() => history.push('/product-manager/product')}
-              >
-                {t('title')}
-              </Button>
-            ),
+            title: <Link to="/product-manager/product">{t('title')}</Link>,
           },
         ]
       : []),
     { title: <strong>{label}</strong> },
   ];
   return (
-    <PageContainer
-      title={false}
-      pageHeaderRender={false}
-      className={styles.pageContainer}
+    <ConfigProvider
+      variant="outlined"
+      theme={productTheme}
+      button={{ autoInsertSpace: false }}
+      form={{
+        requiredMark: (label, { required }) => (
+          <>
+            {label}
+            {required && (
+              <span className={styles.required} aria-hidden="true" />
+            )}
+          </>
+        ),
+      }}
+      modal={{
+        style: { top: 12 },
+        classNames: {
+          container: `${styles.modalContainer} ${styles.controls}`,
+          header: styles.modalHeader,
+          title: styles.modalTitle,
+          body: styles.modalBody,
+          footer: styles.modalFooter,
+        },
+      }}
     >
-      <ConfigProvider
-        variant="outlined"
-        theme={productTheme}
-        button={{ autoInsertSpace: false }}
-        form={{
-          requiredMark: (label, { required }) => (
-            <>
-              {label}
-              {required && (
-                <span className={styles.required} aria-hidden="true" />
-              )}
-            </>
-          ),
-        }}
-        modal={{
-          style: { top: 12 },
-          classNames: {
-            container: `${styles.modalContainer} ${styles.controls}`,
-            header: styles.modalHeader,
-            title: styles.modalTitle,
-            body: styles.modalBody,
-            footer: styles.modalFooter,
-          },
-        }}
-      >
-        <div className={`${styles.workspace} ${styles.controls}`}>
-          <header
-            className={`${styles.pageHeader} ${heading ? '' : styles.detailHeader}`}
-          >
-            <Breadcrumb
-              className={styles.breadcrumb}
-              items={items}
-              separator={<RightOutlined />}
-            />
+      <WorkspacePage
+        items={items}
+        className={`${styles.workspace} ${styles.controls}`}
+        header={
+          <>
             {heading}
             {steps}
-          </header>
-          <div className={styles.pageWork}>{children}</div>
-        </div>
-      </ConfigProvider>
-    </PageContainer>
+          </>
+        }
+      >
+        {children}
+      </WorkspacePage>
+    </ConfigProvider>
   );
 }

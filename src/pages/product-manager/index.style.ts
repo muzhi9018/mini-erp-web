@@ -1,11 +1,6 @@
 import { createStyles } from 'antd-style';
 
 export const useStyles = createStyles(({ token, css }) => ({
-  pageContainer: css`
-    &.ant-pro-page-container .ant-pro-page-container-children-container {
-      padding: 0;
-    }
-  `,
   workspace: css`
     container-type: inline-size;
     min-width: 0;
@@ -57,20 +52,6 @@ export const useStyles = createStyles(({ token, css }) => ({
     && .ant-input-prefix svg { width: 16px; height: 16px; display: block; }
     &&& input.ant-input { font-size: 14px; }
   `,
-  pageHeader: css`
-    padding-inline: clamp(14px, 3.2vw, 36px);
-    background: ${token.colorBgContainer};
-    border-block-end: 1px solid ${token.colorBorderSecondary};
-  `,
-  detailHeader: css`padding-bottom: 12px;`,
-  breadcrumb: css`
-    padding-top: 22px;
-    font-size: 12px;
-    line-height: 26px;
-    .ant-btn { height: 26px; padding-inline: 2px; font-size: inherit; }
-    .ant-breadcrumb-separator { margin-inline: 8px; }
-  `,
-  pageWork: css`padding: 22px clamp(14px, 3.2vw, 36px) 28px;`,
   required: css`
     &::after {
       content: '*';
@@ -274,9 +255,20 @@ export const useStyles = createStyles(({ token, css }) => ({
     .ant-table-row-expand-icon-cell + td { white-space: normal; }
   `,
   catalogExpand: css`
-    &&.ant-btn { width: 32px; height: 32px; padding: 4px; border-radius: 8px; }
-    color: ${token.colorPrimaryText};
-    &[aria-expanded='true'], &:hover { background: ${token.colorPrimaryBg}; }
+    &&&.ant-btn {
+      width: 32px;
+      min-width: 32px;
+      height: 32px;
+      padding: 4px;
+      border: 0;
+      border-radius: 8px;
+      color: ${token.colorPrimaryText};
+      background: transparent;
+    }
+    &&&.ant-btn[aria-expanded='true'], &&&.ant-btn:hover {
+      color: ${token.colorPrimaryText};
+      background: ${token.colorPrimaryBg};
+    }
   `,
   expandedProduct: css`
     &.ant-table-row > .ant-table-cell { background: ${token.colorFillAlter}; }
@@ -285,12 +277,33 @@ export const useStyles = createStyles(({ token, css }) => ({
     &.ant-btn { color: ${token.colorPrimaryText}; padding-inline: 6px; }
     &.ant-btn:not(:disabled):hover { background: ${token.colorPrimaryBg}; }
   `,
-  rowAction: css`
-    &.ant-btn {
-      min-height: 32px;
-      padding-inline: 5px;
+  recordAction: css`
+    &&&.ant-btn {
+      min-height: 33px;
+      height: auto;
+      padding: 2px 5px;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      font-size: 13px;
+      font-weight: 400;
       white-space: nowrap;
     }
+    &&&.ant-btn:not(:disabled) { color: ${token.colorLink}; }
+    &&&.ant-btn-dangerous:not(:disabled) { color: ${token.colorError}; }
+    &&&.ant-btn:not(:disabled):hover {
+      background: transparent;
+      text-decoration: underline;
+    }
+  `,
+  recordActions: css`
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 3px;
+    min-width: 0;
   `,
   galleryPlaceholder: css`
     display: grid;
@@ -349,21 +362,38 @@ export const useStyles = createStyles(({ token, css }) => ({
     font-weight: 650;
     overflow-wrap: anywhere;
   `,
-  heading: css`
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-block: 17px 19px;
+  statusBar: css`
+    &&& {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 4px;
+      min-width: 0;
+      margin: 0;
+      padding: 12px 16px 0;
+      border: 0;
+    }
   `,
   statusFilter: css`
-    &&.ant-btn { gap: 7px; padding-inline: 10px; height: 34px; border-radius: 7px; }
-    &[aria-pressed='true'], &[aria-expanded='true'] {
+    &&&.ant-btn {
+      min-height: 34px;
+      height: 34px;
+      gap: 7px;
+      padding: 5px 10px;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      background: transparent;
+      color: ${token.colorTextSecondary};
+      font-size: 14px;
+      font-weight: 400;
+    }
+    &&&.ant-btn[aria-pressed='true'] {
       color: ${token.colorPrimaryText};
       background: ${token.colorPrimaryBg};
       font-weight: 600;
     }
+    &&&.ant-btn:hover { color: ${token.colorTextSecondary}; background: transparent; }
+    &&&.ant-btn[aria-pressed='true']:hover { color: ${token.colorPrimaryText}; background: ${token.colorPrimaryBg}; }
   `,
   badge: css`
     display: inline-flex;
@@ -515,9 +545,33 @@ export const useStyles = createStyles(({ token, css }) => ({
   draftHeading: css`p { margin: 0; font-size: 12px; }`,
   categoryTree: css`
     && .ant-tree-indent-unit { width: 13px; }
-    && .ant-tree-treenode { min-height: 36px; align-items: center; }
-    && .ant-tree-node-content-wrapper { align-content: center; border-radius: 8px; }
-    && .ant-tree-switcher { width: 28px; }
+    && .ant-tree-treenode {
+      min-height: 36px;
+      padding: 0;
+      margin-bottom: 2px;
+      align-items: center;
+      border-radius: 8px;
+    }
+    && .ant-tree-treenode:has(.ant-tree-node-selected) { background: ${token.colorPrimaryBg}; }
+    && .ant-tree-treenode:has(.ant-tree-node-selected) .ant-tree-title { color: ${token.colorPrimary}; }
+    && .ant-tree-node-content-wrapper {
+      min-height: 36px;
+      align-content: center;
+      border-radius: 8px;
+      font-weight: 560;
+    }
+    && .ant-tree-node-selected { color: ${token.colorPrimary}; background: transparent; }
+    && .ant-tree-switcher { width: 28px; color: ${token.colorPrimary}; font-size: 16px; }
+    && .ant-tree-title .anticon { font-size: 16px; }
+    &&&& .ant-tree-node-content-wrapper:hover {
+      color: ${token.colorPrimary};
+      background: ${token.colorPrimaryBg};
+    }
+    &&&& .ant-tree-node-content-wrapper:hover .ant-tree-title { color: ${token.colorPrimary}; }
+    &&&& .ant-tree-switcher:not(.ant-tree-switcher-noop):hover {
+      background: ${token.colorPrimaryBg};
+      border-radius: 8px;
+    }
   `,
   productName: css`
     color: ${token.colorTextHeading};
