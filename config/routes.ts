@@ -125,11 +125,42 @@ export default [
         hideInMenu: true,
       },
       {
-        // 报价管理入口，列表、详情和编辑共用此路由。
         path: '/sales-manager/quotation',
         name: 'quotation',
         component: './sales-manager/quotation',
         access: 'sales-manager:quotation',
+      },
+      {
+        path: '/sales-manager/quotation/create',
+        name: 'quotation-create',
+        component: './sales-manager/quotation/create',
+        access: 'sales-manager:quotation',
+        hideInMenu: true,
+        parentKeys: ['/sales-manager/quotation'],
+      },
+      {
+        path: '/sales-manager/quotation/:id',
+        name: 'quotation-detail',
+        component: './sales-manager/quotation/detail',
+        access: 'sales-manager:quotation',
+        hideInMenu: true,
+        parentKeys: ['/sales-manager/quotation'],
+      },
+      {
+        path: '/sales-manager/quotation/:id/edit',
+        name: 'quotation-edit',
+        component: './sales-manager/quotation/edit',
+        access: 'sales-manager:quotation',
+        hideInMenu: true,
+        parentKeys: ['/sales-manager/quotation'],
+      },
+      {
+        path: '/sales-manager/quotation/:id/copy',
+        name: 'quotation-copy',
+        component: './sales-manager/quotation/copy',
+        access: 'sales-manager:quotation',
+        hideInMenu: true,
+        parentKeys: ['/sales-manager/quotation'],
       },
       {
         // 报价模板入口，个人和公共模板在同一页面切换。
@@ -141,12 +172,32 @@ export default [
     ],
   },
   {
-    // 模板页签、详情和编辑共用的隐藏子路由。
     // 公共模板详情对已登录用户开放，列表和编辑由页面按范围检查权限。
     path: '/sales-manager/quotation-template/:scope',
     component: './sales-manager/quotation-template',
     hideInMenu: true,
     // 模板子页面沿用报价模板的菜单选中状态。
+    parentKeys: ['/sales-manager/quotation-template'],
+  },
+  {
+    path: '/sales-manager/quotation-template/:scope/create',
+    name: 'template-create',
+    component: './sales-manager/quotation-template/create',
+    hideInMenu: true,
+    parentKeys: ['/sales-manager/quotation-template'],
+  },
+  {
+    path: '/sales-manager/quotation-template/:scope/:id',
+    name: 'template-detail',
+    component: './sales-manager/quotation-template/detail',
+    hideInMenu: true,
+    parentKeys: ['/sales-manager/quotation-template'],
+  },
+  {
+    path: '/sales-manager/quotation-template/:scope/:id/edit',
+    name: 'template-edit',
+    component: './sales-manager/quotation-template/edit',
+    hideInMenu: true,
     parentKeys: ['/sales-manager/quotation-template'],
   },
   {

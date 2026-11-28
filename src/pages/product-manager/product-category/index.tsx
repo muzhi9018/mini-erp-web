@@ -15,6 +15,7 @@ import {
   Tree,
 } from 'antd';
 import { useState } from 'react';
+import WorkspacePage from '@/components/WorkspacePage';
 import {
   createCategory,
   deleteCategory,
@@ -23,8 +24,7 @@ import {
 } from '@/services/product/category';
 import { listProducts } from '@/services/product/product';
 import { useStyles } from '../index.style';
-import ProductPage from '../ProductPage';
-import { LoadError, ProductHeading, useProductText } from '../shared';
+import { LoadError, useProductText } from '../shared';
 import { categoryOptions, flattenCategories, sameId } from '../utils';
 
 type CategoryForm = Product.CategoryValues & {
@@ -97,24 +97,19 @@ export default function ProductCategories() {
     });
   };
   return (
-    <ProductPage
-      label={t('category.title')}
-      heading={
-        <ProductHeading
-          title={t('category.title')}
-          subtitle={t('category.subtitle')}
-          actions={
-            hasPermission('product-manager:product-category:create') && (
-              <Button
-                type="primary"
-                icon={<PlusOutlined />}
-                onClick={() => openEditor()}
-              >
-                {t('category.create')}
-              </Button>
-            )
-          }
-        />
+    <WorkspacePage
+      title={t('category.title')}
+      subtitle={t('category.subtitle')}
+      actions={
+        hasPermission('product-manager:product-category:create') && (
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => openEditor()}
+          >
+            {t('category.create')}
+          </Button>
+        )
       }
     >
       {query.isError ? (
@@ -420,6 +415,6 @@ export default function ProductCategories() {
           </Form>
         </Modal>
       )}
-    </ProductPage>
+    </WorkspacePage>
   );
 }

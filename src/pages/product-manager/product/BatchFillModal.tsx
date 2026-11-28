@@ -8,7 +8,7 @@ import {
   Table,
   Tag,
 } from 'antd';
-import { type CSSProperties, useState } from 'react';
+import { useState } from 'react';
 import { useStyles } from '../index.style';
 import {
   ProductCount,
@@ -98,13 +98,10 @@ export default function BatchFillModal({
       open
       title={t('batchFillTitle')}
       width={1240}
-      style={{ top, '--product-modal-top': `${top}px` } as CSSProperties}
-      classNames={{
-        container: `${styles.batchModalContainer} ${styles.controls}`,
-        header: styles.modalHeader,
-        title: styles.modalTitle,
-        body: styles.modalBody,
-        footer: styles.modalFooter,
+      style={{ top }}
+      centered={false}
+      styles={{
+        container: { maxHeight: `min(calc(100dvh - ${top}px - 12px), 900px)` },
       }}
       okText={t('batchApply')}
       cancelText={t('cancel')}

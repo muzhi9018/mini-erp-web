@@ -4,13 +4,13 @@ import { history, useAccess, useParams } from '@umijs/max';
 import { Alert, App, Button, Collapse, Empty, Image, Spin, Tag } from 'antd';
 import dayjs from 'dayjs';
 import { useState } from 'react';
+import WorkspacePage from '@/components/WorkspacePage';
 import {
   changeProductStatus,
   deleteProduct,
   getProduct,
 } from '@/services/product/product';
 import { useStyles } from '../../index.style';
-import ProductPage from '../../ProductPage';
 import {
   LoadError,
   ProductCount,
@@ -57,7 +57,106 @@ export default function ProductDetail() {
       ),
     );
   return (
-    <ProductPage label={t('detail')} nested>
+    <WorkspacePage
+      title={product?.name ?? t('detail')}
+      subtitle={product?.code}
+      badge={
+        product && (
+          <>
+            <StatusTag status={product.status} />
+            <ProductCount>V{product.version}</ProductCount>
+          </>
+        )
+      }
+      actions={
+        product && (
+          <>
+            {canEdit &&
+              hasPermission('product-manager:product-category:query') && (
+                <Button
+                  type="link"
+                  className={styles.recordAction}
+                  disabled={!categories.data}
+                  onClick={() => setEditor({ type: 'info' })}
+                >
+                  {t('editInfo')}
+                </Button>
+              )}
+            {hasPermission('product-manager:product:change-status') && (
+              <Button
+                type="link"
+                className={styles.recordAction}
+                onClick={() => {
+                  const status =
+                    product.status === 'ENABLED' ? 'DISABLED' : 'ENABLED';
+                  modal.confirm({
+                    title: t('statusConfirm', {
+                      name: product.name,
+                      status: t(status === 'ENABLED' ? 'enabled' : 'disabled'),
+                    }),
+                    onOk: async () => {
+                      await changeProductStatus({
+                        id: product.id,
+                        expectedVersion: product.version,
+                        status,
+                      });
+                      message.success(t('saved'));
+                      await refresh();
+                    },
+                  });
+                }}
+              >
+                {t(
+                  product.status === 'ENABLED'
+                    ? 'disableProduct'
+                    : 'enableProduct',
+                )}
+              </Button>
+            )}
+            {hasPermission('product-manager:product:delete') && (
+              <Button
+                danger
+                type="link"
+                className={styles.recordAction}
+                disabled={product.skus.some(
+                  (sku) => normalizeDecimal(sku.stockQuantity) !== '0',
+                )}
+                onClick={() => {
+                  modal.confirm({
+                    title: t('deleteConfirm', {
+                      name: product.name,
+                    }),
+                    okButtonProps: { danger: true },
+                    onOk: async () => {
+                      await deleteProduct({
+                        id: product.id,
+                        expectedVersion: product.version,
+                      });
+                      message.success(t('deleted'));
+                      await client.invalidateQueries({
+                        queryKey: ['products'],
+                      });
+                      history.replace('/product-manager/product');
+                    },
+                  });
+                }}
+              >
+                {t('deleteProduct')}
+              </Button>
+            )}
+            <Button
+              type="link"
+              className={styles.recordAction}
+              onClick={() => {
+                void refresh();
+              }}
+            >
+              {t('refresh')}
+            </Button>
+          </>
+        )
+      }
+    >
       {query.isError && !product ? (
         <LoadError retry={() => void query.refetch()} />
       ) : !product ? (
@@ -77,105 +176,7 @@ export default function ProductDetail() {
               className={`${styles.panel} ${styles.content}`}
               aria-label={t('overview')}
             >
-              <header className="mb-[18px] flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="mb-1 flex flex-wrap items-center gap-2">
-                    <span className={styles.mono}>{product.code}</span>
-                    <StatusTag status={product.status} />
-                    <ProductCount>V{product.version}</ProductCount>
-                  </div>
-                  <h1 className={styles.pageTitle}>{product.name}</h1>
-                </div>
-                <div className={styles.recordActions}>
-                  {canEdit &&
-                    hasPermission('product-manager:product-category:query') && (
-                      <Button
-                        type="link"
-                        className={styles.recordAction}
-                        disabled={!categories.data}
-                        onClick={() => setEditor({ type: 'info' })}
-                      >
-                        {t('editInfo')}
-                      </Button>
-                    )}
-                  {hasPermission('product-manager:product:change-status') && (
-                    <Button
-                      type="link"
-                      className={styles.recordAction}
-                      onClick={() => {
-                        const status =
-                          product.status === 'ENABLED' ? 'DISABLED' : 'ENABLED';
-                        modal.confirm({
-                          title: t('statusConfirm', {
-                            name: product.name,
-                            status: t(
-                              status === 'ENABLED' ? 'enabled' : 'disabled',
-                            ),
-                          }),
-                          onOk: async () => {
-                            await changeProductStatus({
-                              id: product.id,
-                              expectedVersion: product.version,
-                              status,
-                            });
-                            message.success(t('saved'));
-                            await refresh();
-                          },
-                        });
-                      }}
-                    >
-                      {t(
-                        product.status === 'ENABLED'
-                          ? 'disableProduct'
-                          : 'enableProduct',
-                      )}
-                    </Button>
-                  )}
-                  {hasPermission('product-manager:product:delete') && (
-                    <Button
-                      danger
-                      type="link"
-                      className={styles.recordAction}
-                      disabled={product.skus.some(
-                        (sku) => normalizeDecimal(sku.stockQuantity) !== '0',
-                      )}
-                      onClick={() => {
-                        modal.confirm({
-                          title: t('deleteConfirm', {
-                            name: product.name,
-                          }),
-                          okButtonProps: { danger: true },
-                          onOk: async () => {
-                            await deleteProduct({
-                              id: product.id,
-                              expectedVersion: product.version,
-                            });
-                            message.success(t('deleted'));
-                            await client.invalidateQueries({
-                              queryKey: ['products'],
-                            });
-                            history.replace('/product-manager/product');
-                          },
-                        });
-                      }}
-                    >
-                      {t('deleteProduct')}
-                    </Button>
-                  )}
-                  <Button
-                    type="link"
-                    className={styles.recordAction}
-                    onClick={() => {
-                      void refresh();
-                    }}
-                  >
-                    {t('refresh')}
-                  </Button>
-                </div>
-              </header>
-              <div
-                className={`grid items-start gap-6 border-t pt-4 md:grid-cols-[minmax(0,min(37%,410px))_minmax(0,1fr)] ${styles.divider}`}
-              >
+              <div className="grid items-start gap-6 md:grid-cols-[minmax(0,min(37%,410px))_minmax(0,1fr)]">
                 <section className="min-w-0">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <h2 className="m-0 text-[15px] font-semibold">
@@ -467,6 +468,6 @@ export default function ProductDetail() {
           )}
         </>
       )}
-    </ProductPage>
+    </WorkspacePage>
   );
 }

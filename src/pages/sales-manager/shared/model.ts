@@ -21,6 +21,8 @@ export type DraftLine = {
 
 export type Draft = {
   reference?: Sales.VersionedId;
+  sourceId?: Sales.Id;
+  sourceVersion?: Sales.Version;
   title: string;
   quotedAt: string;
   customer: Sales.Customer;
@@ -76,8 +78,8 @@ function toDiscount({
   mode,
   value,
 }: DiscountInput): Sales.Discount | undefined {
-  if (mode === 'fold') return { discountRate: foldToRate(value) };
-  if (mode === 'fixed') return { discountedAmount: value };
+  if (mode === 'fold') return { discountRate: Number(foldToRate(value)) };
+  if (mode === 'fixed') return { discountedAmount: Number(value) };
   return undefined;
 }
 
@@ -106,43 +108,47 @@ export function selectLine(
   };
 }
 
-export function fromDetail(detail: Sales.Copy, editing: boolean): Draft {
-  const { form, document, skuIds } = detail;
+function fromLine(line: Sales.QuotationLine): DraftLine {
   return {
-    reference: form.reference
-      ? { ...form.reference, id: String(form.reference.id) }
-      : undefined,
-    title: form.title ?? document.title,
-    quotedAt: form.quotedAt ?? document.quotedAt,
-    customer: form.customer ?? {},
-    remark: form.remark ?? '',
-    discount: fromDiscount(form.discount),
-    currency: editing ? document.currency : undefined,
-    lines: form.items.map((item, index) => {
-      const line = document.items[index];
-      return {
-        key: `source-${index}`,
-        skuId: String(skuIds[index]),
-        sourceItemId:
-          'sourceItemId' in item && item.sourceItemId != null
-            ? String(item.sourceItemId)
-            : undefined,
-        productVersion:
-          'productVersion' in item ? item.productVersion : undefined,
-        skuVersion: 'skuVersion' in item ? item.skuVersion : undefined,
-        name: line.productName,
-        code: line.skuCode,
-        model: line.model,
-        specification: line.specificationText,
-        currency: document.currency,
-        price: line.unitPrice,
-        unit: line.unitName,
-        scale: line.quantityScale,
-        quantity: String(item.quantity),
-        discount: fromDiscount(item.discount),
-        remark: item.remark ?? '',
-      };
-    }),
+    key: String(++nextLineKey),
+    skuId: String(line.skuId),
+    sourceItemId: line.id == null ? undefined : String(line.id),
+    productVersion: line.productVersion,
+    skuVersion: line.skuVersion,
+    name: line.productName,
+    code: line.skuCode,
+    model: line.model,
+    specification: line.specificationText,
+    currency: line.currency,
+    price: String(line.unitPrice),
+    unit: line.unitName,
+    scale: line.quantityScale,
+    quantity: String(line.quantity),
+    discount: fromDiscount(line),
+    remark: line.remark ?? '',
+  };
+}
+
+export function fromDetail(detail: Sales.Document, editing: boolean): Draft {
+  return {
+    reference:
+      editing && detail.id != null && detail.version != null
+        ? { id: String(detail.id), version: detail.version }
+        : undefined,
+    sourceId: detail.sourceId == null ? undefined : String(detail.sourceId),
+    sourceVersion: detail.sourceVersion,
+    title: detail.title,
+    quotedAt: detail.quotedAt,
+    customer: {
+      customerName: detail.customerName,
+      contactName: detail.contactName,
+      contactPhone: detail.contactPhone,
+      shippingAddress: detail.shippingAddress,
+    },
+    remark: detail.remark ?? '',
+    discount: fromDiscount(detail),
+    currency: editing ? detail.currency : undefined,
+    lines: detail.items.map(fromLine),
   };
 }
 
@@ -156,12 +162,7 @@ export function replaceWithTemplate(
     title: template.title,
     remark: keepOrderRemark ? draft.remark : (template.remark ?? ''),
     discount: fromDiscount(template),
-    lines: template.items.map((item) => ({
-      ...selectLine(item.product),
-      quantity: item.quantity ?? '1',
-      discount: fromDiscount(item),
-      remark: item.remark ?? '',
-    })),
+    lines: template.items.map(fromLine),
   };
 }
 
@@ -184,6 +185,24 @@ function discounted(before: bigint | undefined, input: DiscountInput) {
   if (cents === undefined || (before !== undefined && cents > before))
     return { error: 'fixedInvalid' } as const;
   return { amount: before === undefined ? undefined : cents };
+}
+
+export type Amounts = { [Key in keyof Sales.Totals]: string | number };
+
+export function discountAmounts(values: Amounts) {
+  const original = scaled(trimDecimal(String(values.originalAmount)), 2);
+  const subtotal = scaled(trimDecimal(String(values.subtotalAmount)), 2);
+  const total = scaled(trimDecimal(String(values.totalAmount)), 2);
+  return {
+    lineDiscountAmount:
+      original === undefined || subtotal === undefined
+        ? ''
+        : decimalText(original - subtotal),
+    orderDiscountAmount:
+      subtotal === undefined || total === undefined
+        ? ''
+        : decimalText(subtotal - total),
+  };
 }
 
 export function calculate(draft: Draft) {
@@ -216,19 +235,9 @@ export function calculate(draft: Draft) {
   const order = discounted(subtotal, draft.discount);
   const text = (amount?: bigint) =>
     amount === undefined ? '' : decimalText(amount);
-  const totals: Sales.Totals = {
+  const totals: Amounts = {
     originalAmount: text(original),
-    lineDiscountAmount: text(
-      original !== undefined && subtotal !== undefined
-        ? original - subtotal
-        : undefined,
-    ),
     subtotalAmount: text(subtotal),
-    orderDiscountAmount: text(
-      subtotal !== undefined && order.amount !== undefined
-        ? subtotal - order.amount
-        : undefined,
-    ),
     totalAmount: text(order.amount),
   };
   return {
@@ -241,20 +250,21 @@ export function calculate(draft: Draft) {
 
 export function toForm(draft: Draft): Sales.Form {
   return {
-    reference: draft.reference,
+    ...draft.reference,
+    sourceId: draft.sourceId,
+    sourceVersion: draft.sourceVersion,
     title: draft.title.trim(),
     quotedAt: draft.quotedAt,
-    customer: draft.customer,
+    ...draft.customer,
     remark: draft.remark || null,
-    discount: toDiscount(draft.discount),
+    ...toDiscount(draft.discount),
     items: draft.lines.map((line) => {
       const fields = {
-        quantity: line.quantity,
-        discount: toDiscount(line.discount),
+        quantity: Number(line.quantity),
+        ...toDiscount(line.discount),
         remark: line.remark || null,
       };
-      if (line.sourceItemId)
-        return { ...fields, sourceItemId: line.sourceItemId };
+      if (line.sourceItemId) return { ...fields, id: line.sourceItemId };
       return {
         ...fields,
         skuId: line.skuId,
@@ -270,7 +280,7 @@ export function templateFromDraft(
   name: string,
 ): Sales.TemplateInput {
   const rate = (discount: DiscountInput) =>
-    discount.mode === 'fold' ? foldToRate(discount.value) : undefined;
+    discount.mode === 'fold' ? toDiscount(discount)?.discountRate : undefined;
   return {
     name: name.trim(),
     title: draft.title.trim(),

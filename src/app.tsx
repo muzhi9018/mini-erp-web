@@ -91,9 +91,10 @@ export const layout: RunTimeLayoutConfig = ({
   const isDark = settings?.navTheme === 'realDark';
   const isPrototypeBlue = colorPrimary === erpTheme.prototypeBlue.color;
   const lightTheme: ThemeConfig = isDark
-    ? { components: erpTheme.components }
+    ? { token: erpTheme.tokens, components: erpTheme.components }
     : {
         token: {
+          ...erpTheme.tokens,
           ...erpTheme.lightTokens,
           colorPrimary,
           ...(isPrototypeBlue
@@ -205,7 +206,30 @@ export const layout: RunTimeLayoutConfig = ({
     childrenRender: (children) => (
       <ConfigProvider
         theme={lightTheme}
-        variant={isDark ? undefined : 'outlined'}
+        variant="outlined"
+        button={erpTheme.button}
+        modal={erpTheme.modal}
+        select={{ styles: { root: { fontSize: 13 } } }}
+        textArea={{
+          styles: {
+            textarea: { minHeight: 75, paddingBlock: 6, resize: 'vertical' },
+          },
+        }}
+        form={{
+          requiredMark: (label, { required }) => (
+            <>
+              {label}
+              {required && (
+                <span
+                  className="ms-1 text-[var(--ant-color-error)]"
+                  aria-hidden="true"
+                >
+                  *
+                </span>
+              )}
+            </>
+          ),
+        }}
       >
         <App className="flex min-h-0 flex-1 flex-col">
           {children}

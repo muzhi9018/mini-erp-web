@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { history } from '@umijs/max';
 import { Alert, App, Button, Input } from 'antd';
 import { useRef, useState } from 'react';
+import WorkspacePage from '@/components/WorkspacePage';
 import { saveTemplate } from '@/services/sales/quotationTemplate';
 import { FoldInput } from '../shared/DiscountControl';
 import { foldToRate, rateToFold } from '../shared/model';
@@ -16,15 +17,15 @@ import {
   ProductLabel,
   TemplateEmpty,
   TemplateLineStatus,
-  templatePath,
+  templateDetailPath,
   useLeave,
   useText,
-  Workspace,
 } from '../shared/ui';
 
 type Row = Sales.TemplateLine & { key: number; fold: string };
-const fold = (rate?: string | null) =>
+const fold = (rate?: number | null) =>
   rate == null ? '' : rateToFold(String(rate));
+const rate = (value: string) => (value ? Number(foldToRate(value)) : null);
 
 export default function TemplateEditor({
   scope,
@@ -112,16 +113,16 @@ export default function TemplateEditor({
         {
           name: name.trim(),
           title: title.trim(),
-          discountRate: foldToRate(orderFold) ?? null,
+          discountRate: rate(orderFold),
           remark: remark || null,
           items: rows.map((row) => ({
             skuId: row.skuId,
-            discountRate: foldToRate(row.fold) ?? null,
+            discountRate: rate(row.fold),
             remark: row.remark || null,
           })),
         },
         initial
-          ? { id: String(initial.id), expectedVersion: initial.version }
+          ? { id: String(initial.id), version: initial.version }
           : undefined,
       );
       allowNavigation();
@@ -132,19 +133,15 @@ export default function TemplateEditor({
         queryKey: ['quotation-template', scope, String(saved.id)],
       });
       message.success(t('templateSaved'));
-      history.replace(
-        `${templatePath}/${scope}?id=${encodeURIComponent(String(saved.id))}`,
-      );
+      history.replace(templateDetailPath(scope, String(saved.id)));
     } catch (reason) {
       setStatus('submitted');
       setError(errorMessage(reason, t('operationFailed')));
     }
   };
   return (
-    <Workspace
-      area="templates"
+    <WorkspacePage
       title={heading}
-      breadcrumb={heading}
       subtitle={t(scope)}
       actions={
         <>
@@ -426,6 +423,6 @@ export default function TemplateEditor({
           }}
         />
       )}
-    </Workspace>
+    </WorkspacePage>
   );
 }

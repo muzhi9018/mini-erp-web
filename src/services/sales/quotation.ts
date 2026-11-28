@@ -14,7 +14,7 @@ export const copyQuotation = (id: Sales.Id, clearCustomer: boolean): Promise<Sal
 export const previewQuotation = (form: Sales.Form, editing: boolean): Promise<Sales.Document> =>
   doPost(editing ? '/quotation/update/preview' : '/quotation/preview', form, { skipErrorHandler: true });
 
-export const createQuotation = (form: Sales.Form): Promise<Sales.SavedQuotation> =>
+export const createQuotation = (form: Sales.Form): Promise<Sales.Detail> =>
   doPost('/quotation/create', form, { skipErrorHandler: true });
 
 export const updateQuotation = (form: Sales.Form): Promise<Sales.Detail> =>

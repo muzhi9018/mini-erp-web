@@ -1,32 +1,14 @@
-import {
-  FileSearchOutlined,
-  FileTextOutlined,
-  SearchOutlined,
-} from '@ant-design/icons';
-import { history, Link, useIntl } from '@umijs/max';
-import {
-  Alert,
-  App,
-  Button,
-  ConfigProvider,
-  Empty,
-  Input,
-  Pagination,
-  Spin,
-  Tag,
-  type ThemeConfig,
-} from 'antd';
+import { FileSearchOutlined, SearchOutlined } from '@ant-design/icons';
+import { history, useIntl } from '@umijs/max';
+import { Alert, Button, Empty, Input, Pagination, Spin, Tag } from 'antd';
 import dayjs from 'dayjs';
 import timezone from 'dayjs/plugin/timezone';
 import utc from 'dayjs/plugin/utc';
 import { type ReactNode, useEffect, useId, useState } from 'react';
-import { WorkspaceHeadline } from '@/components/WorkspaceHeader';
-import WorkspacePage from '@/components/WorkspacePage';
-import menu from '@/locales/zh-CN/menu';
 import zh from '@/locales/zh-CN/quotation';
 import { useUnsavedChanges } from '@/pages/product-manager/shared';
 import { normalizeDecimal } from '@/pages/product-manager/utils';
-import { rateToFold } from './model';
+import { type Amounts, discountAmounts, rateToFold } from './model';
 import { useStyles } from './style';
 
 dayjs.extend(utc);
@@ -34,6 +16,10 @@ dayjs.extend(timezone);
 
 export const quotePath = '/sales-manager/quotation';
 export const templatePath = '/sales-manager/quotation-template';
+export const quoteDetailPath = (id: Sales.Id) =>
+  `${quotePath}/${encodeURIComponent(id)}`;
+export const templateDetailPath = (scope: Sales.Scope, id: Sales.Id) =>
+  `${templatePath}/${scope}/${encodeURIComponent(id)}`;
 export const quotePermission = (action: string) =>
   `sales-manager:quotation:${action}`;
 export const templatePermission = (scope: Sales.Scope, action?: string) =>
@@ -76,93 +62,6 @@ export function useText() {
       { id: `quotation.${key}`, defaultMessage: zh[key] },
       values,
     );
-}
-
-const quotationTheme: ThemeConfig = {
-  token: { controlHeight: 36, borderRadius: 8, fontSize: 14, lineHeight: 1.55 },
-  components: { Button: { fontWeight: 550, paddingInline: 11 } },
-};
-
-export function QuotationTheme({ children }: { children: ReactNode }) {
-  const { styles } = useStyles();
-  return (
-    <ConfigProvider
-      variant="outlined"
-      theme={quotationTheme}
-      button={{ autoInsertSpace: false }}
-      modal={{
-        centered: true,
-        classNames: {
-          container: `${styles.modal} ${styles.controls}`,
-          header: styles.modalHeader,
-          title: styles.modalTitle,
-          body: styles.modalBody,
-          footer: styles.modalFooter,
-        },
-      }}
-    >
-      <App>{children}</App>
-    </ConfigProvider>
-  );
-}
-
-export function Workspace({
-  area,
-  title,
-  subtitle,
-  breadcrumb,
-  badge,
-  actions,
-  children,
-}: {
-  area: 'list' | 'templates';
-  title: string;
-  subtitle?: ReactNode;
-  breadcrumb?: string;
-  badge?: ReactNode;
-  actions?: ReactNode;
-  children: ReactNode;
-}) {
-  const t = useText();
-  const intl = useIntl();
-  const { styles } = useStyles();
-  return (
-    <WorkspacePage
-      className={`${styles.workArea} ${styles.controls}`}
-      contentClassName={styles.stack}
-      items={[
-        {
-          title: (
-            <span className="inline-flex items-center gap-2">
-              <FileTextOutlined aria-hidden="true" />
-              {intl.formatMessage({
-                id: 'menu.sales-manager',
-                defaultMessage: menu['menu.sales-manager'],
-              })}
-            </span>
-          ),
-        },
-        {
-          title: (
-            <Link to={area === 'list' ? quotePath : templatePath}>
-              {t(area)}
-            </Link>
-          ),
-        },
-        ...(breadcrumb ? [{ title: breadcrumb }] : []),
-      ]}
-      header={
-        <WorkspaceHeadline
-          title={title}
-          subtitle={subtitle}
-          badge={badge}
-          actions={actions}
-        />
-      }
-    >
-      {children}
-    </WorkspacePage>
-  );
 }
 
 export function Panel({
@@ -305,7 +204,7 @@ export function QuotationLinePrice({
   price,
   currency,
 }: {
-  price: string;
+  price: string | number;
   currency: Sales.Currency;
 }) {
   const { styles } = useStyles();
@@ -325,8 +224,8 @@ export function QuotationLineAmount({
   original,
   currency,
 }: {
-  amount?: string;
-  original?: string;
+  amount?: string | number;
+  original?: string | number;
   currency: Sales.Currency;
 }) {
   const t = useText();
@@ -597,11 +496,12 @@ export function Totals({
   values,
   currency,
 }: {
-  values: Sales.Totals;
+  values: Amounts;
   currency?: Sales.Currency;
 }) {
   const { styles } = useStyles();
   const t = useText();
+  const discounts = discountAmounts(values);
   const final = money(values.totalAmount);
   const symbol = final !== '—' ? currencySymbol(currency) : undefined;
   return (
@@ -612,7 +512,7 @@ export function Totals({
       </div>
       <div>
         <dt>{t('lineDiscount')}</dt>
-        <dd>{money(values.lineDiscountAmount, currency)}</dd>
+        <dd>{money(discounts.lineDiscountAmount, currency)}</dd>
       </div>
       <div>
         <dt>{t('subtotal')}</dt>
@@ -620,7 +520,7 @@ export function Totals({
       </div>
       <div>
         <dt>{t('orderDiscount')}</dt>
-        <dd>{money(values.orderDiscountAmount, currency)}</dd>
+        <dd>{money(discounts.orderDiscountAmount, currency)}</dd>
       </div>
       <div>
         <dt>{t('total')}</dt>

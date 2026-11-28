@@ -12,12 +12,11 @@ import { Button, Empty, Image, Input, Select, Table, TreeSelect } from 'antd';
 import dayjs from 'dayjs';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { type Key, useEffect, useState } from 'react';
+import WorkspacePage from '@/components/WorkspacePage';
 import { listProducts } from '@/services/product/product';
 import { useStyles } from '../index.style';
-import ProductPage from '../ProductPage';
 import {
   LoadError,
-  ProductHeading,
   StatusTag,
   useProductCategories,
   useProductText,
@@ -80,24 +79,19 @@ export default function ProductCatalog() {
   const open = (id: Product.Id) =>
     history.push(`/product-manager/product/${encodeURIComponent(String(id))}`);
   return (
-    <ProductPage
-      label={t('title')}
-      heading={
-        <ProductHeading
-          title={t('title')}
-          subtitle={t('subtitle')}
-          actions={
-            hasPermission('product-manager:product:create') && (
-              <Button
-                type="primary"
-                icon={<PlusOutlined />}
-                onClick={() => history.push('/product-manager/product/create')}
-              >
-                {t('create')}
-              </Button>
-            )
-          }
-        />
+    <WorkspacePage
+      title={t('title')}
+      subtitle={t('subtitle')}
+      actions={
+        hasPermission('product-manager:product:create') && (
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => history.push('/product-manager/product/create')}
+          >
+            {t('create')}
+          </Button>
+        )
       }
     >
       <div className={styles.panel}>
@@ -362,6 +356,6 @@ export default function ProductCatalog() {
           </div>
         </div>
       </div>
-    </ProductPage>
+    </WorkspacePage>
   );
 }

@@ -1,46 +1,6 @@
 import { createStyles } from 'antd-style';
 
 export const useStyles = createStyles(({ token, css }) => ({
-  workspace: css`
-    container-type: inline-size;
-    min-width: 0;
-    font: 14px/1.55 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
-    h2 { line-height: 1.35; }
-    h3 { font-size: 15px; }
-  `,
-  controls: css`
-    && :is(input.ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-select-single, .ant-picker) {
-      box-sizing: border-box;
-      height: 36px;
-      min-height: 36px;
-      border-width: 1px;
-      border-radius: 8px;
-      font-size: 13px;
-    }
-    && :is(input.ant-input, .ant-input-affix-wrapper, .ant-select-single, .ant-picker) {
-      padding: 6px 9px;
-    }
-    && .ant-input-affix-wrapper { align-items: center; }
-    && .ant-input-affix-wrapper > input.ant-input {
-      padding: 0;
-      height: auto;
-      min-height: 0;
-      border: 0;
-    }
-    && .ant-input-number { padding-inline: 9px; }
-    && .ant-input-number-input { height: 34px; padding-block: 6px; }
-    && .ant-input-number-actions { inset-block: 0; }
-    && textarea.ant-input {
-      padding: 6px 9px;
-      font-size: 13px;
-      line-height: 1.55;
-      resize: vertical;
-    }
-    && .ant-select-multiple { min-height: 36px; border-radius: 8px; }
-    && .ant-btn { gap: 7px; }
-    && .ant-btn-primary:not(.ant-btn-sm) { padding-inline: 14px; }
-    .ant-btn-icon > .anticon { font-size: 16px; }
-  `,
   searchBox: css`
     &&&.ant-input-affix-wrapper {
       padding-inline-start: 10px;
@@ -51,13 +11,6 @@ export const useStyles = createStyles(({ token, css }) => ({
     && .ant-input-prefix { margin: 0; }
     && .ant-input-prefix svg { width: 16px; height: 16px; display: block; }
     &&& input.ant-input { font-size: 14px; }
-  `,
-  required: css`
-    &::after {
-      content: '*';
-      margin-inline-start: 4px;
-      color: ${token.colorError};
-    }
   `,
   form: css`
     .ant-form-item-label { line-height: 1.55; font-size: 13px; }
@@ -107,40 +60,6 @@ export const useStyles = createStyles(({ token, css }) => ({
       border-color: transparent;
     }
   `,
-  modalContainer: css`
-    &.ant-modal-container {
-      display: flex;
-      flex-direction: column;
-      padding: 0;
-      max-height: min(90dvh, 760px);
-      overflow: hidden;
-      border: 1px solid ${token.colorBorderSecondary};
-      border-radius: 13px;
-    }
-    && .ant-modal-close { width: 34px; height: 36px; top: 13px; inset-inline-end: 17px; }
-  `,
-  modalHeader: css`
-    &.ant-modal-header {
-      margin: 0;
-      padding: 13px 17px;
-      display: flex;
-      align-items: center;
-      min-height: 63px;
-      border-bottom: 1px solid ${token.colorBorderSecondary};
-    }
-  `,
-  batchModalContainer: css`
-    &.ant-modal-container {
-      display: flex;
-      flex-direction: column;
-      padding: 0;
-      max-height: min(calc(100dvh - var(--product-modal-top, 16px) - 12px), 900px);
-      overflow: hidden;
-      border: 1px solid ${token.colorBorderSecondary};
-      border-radius: 13px;
-    }
-    && .ant-modal-close { width: 34px; height: 36px; top: 13px; inset-inline-end: 17px; }
-  `,
   batchPreview: css`
     display: grid;
     gap: 12px;
@@ -172,17 +91,6 @@ export const useStyles = createStyles(({ token, css }) => ({
     gap: 8px;
   `,
   batchError: css`margin-top: 4px; color: ${token.colorError}; font-size: 12px;`,
-  modalTitle: css`&.ant-modal-title {font-size: 19px; line-height: 1.35;font-weight: 650; padding-inline-end: 35px;}`,
-  modalBody: css`
-    &.ant-modal-body { padding: 17px; overflow-y: auto; min-height: 0; }
-  `,
-  modalFooter: css`
-    &.ant-modal-footer {
-      margin: 0;
-      padding: 13px 17px;
-      border-top: 1px solid ${token.colorBorderSecondary};
-    }
-  `,
   fileInput: css`
     width: 100%;
     height: 40px;
@@ -353,14 +261,6 @@ export const useStyles = createStyles(({ token, css }) => ({
     &[data-drop='true'] { outline: 2px solid ${token.colorPrimary}; }
     .ant-image { width: 100%; }
     img { display: block; aspect-ratio: 1; object-fit: cover; }
-  `,
-  pageTitle: css`
-    margin: 0;
-    font-size: 29px;
-    line-height: 1.3;
-    letter-spacing: -.025em;
-    font-weight: 650;
-    overflow-wrap: anywhere;
   `,
   statusBar: css`
     &&& {

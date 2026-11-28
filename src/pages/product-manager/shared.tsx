@@ -14,7 +14,6 @@ import {
 } from 'antd';
 import type { NamePath } from 'antd/es/form/interface';
 import { type ReactNode, useEffect, useRef } from 'react';
-import { WorkspaceHeadline } from '@/components/WorkspaceHeader';
 import productCatalog from '@/locales/zh-CN/productCatalog';
 import productCategory from '@/locales/zh-CN/productCategory';
 import productUnit from '@/locales/zh-CN/productUnit';
@@ -123,19 +122,6 @@ export function useUnsavedChanges(dirty: boolean) {
     return cleanup;
   }, [dirty]);
   return () => allowNavigation.current?.();
-}
-export function ProductHeading({
-  title,
-  subtitle,
-  actions,
-}: {
-  title: string;
-  subtitle?: string;
-  actions?: ReactNode;
-}) {
-  return (
-    <WorkspaceHeadline title={title} subtitle={subtitle} actions={actions} />
-  );
 }
 export function ProductCount({ children }: { children: ReactNode }) {
   const { styles } = useStyles();

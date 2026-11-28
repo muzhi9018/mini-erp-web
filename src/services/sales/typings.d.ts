@@ -3,84 +3,84 @@ declare namespace Sales {
   type Version = number | string;
   type Currency = 'CNY' | 'TWD';
   type Scope = 'personal' | 'public';
-  type VersionedId = { id: Id; expectedVersion: Version };
-  type Discount = { discountRate?: string | null; discountedAmount?: string | null };
+  type VersionedId = { id: Id; version: Version };
+  type Discount = { discountRate?: number | null; discountedAmount?: number | null };
   type Customer = {
     customerName?: string | null;
     contactName?: string | null;
     contactPhone?: string | null;
     shippingAddress?: string | null;
   };
-  type LineInput = {
-    quantity: string;
-    discount?: Discount;
+  type LineInput = Discount & {
+    quantity: number;
     remark?: string | null;
   } & (
-    | { sourceItemId: Id }
+    | { id: Id }
     | { skuId: Id; productVersion: Version; skuVersion: Version }
   );
-  type Form = {
-    reference?: VersionedId | null;
+  type Form = Customer & Discount & {
+    id?: Id;
+    version?: Version;
+    sourceId?: Id;
+    sourceVersion?: Version;
     title?: string;
     quotedAt?: string;
-    customer?: Customer | null;
     remark?: string | null;
-    discount?: Discount | null;
     items: LineInput[];
   };
   type Totals = {
-    originalAmount: string;
-    lineDiscountAmount: string;
-    subtotalAmount: string;
-    orderDiscountAmount: string;
-    totalAmount: string;
+    originalAmount: number;
+    subtotalAmount: number;
+    totalAmount: number;
   };
-  type DocumentLine = {
+  type QuotationLine = Discount & {
+    id?: Id;
+    skuId: Id;
+    productVersion?: Version;
+    skuVersion?: Version;
     skuCode: string;
     productName: string;
     model?: string | null;
     specificationText?: string | null;
     unitName: string;
     quantityScale: number;
-    quantity: string;
-    unitPrice: string;
-    discount?: Discount | null;
-    originalAmount: string;
-    discountAmount: string;
-    lineAmount: string;
+    currency: Currency;
+    quantity: number;
+    unitPrice: number;
     remark?: string | null;
   };
-  type Document = {
+  type DocumentLine = QuotationLine & {
+    specs?: SkuOption['specs'] | null;
+    images?: (Product.ImageDraft & { imageSource?: 'PRODUCT' | 'SKU' })[];
+    productImageUrl?: string | null;
+    originalAmount: number;
+    lineAmount: number;
+  };
+  type Document = Customer & Discount & Totals & Pick<Form, 'id' | 'version' | 'sourceId' | 'sourceVersion'> & {
     quoteNumber?: string | null;
     title: string;
     quotedAt: string;
     currency: Currency;
-    issuer: { name: string; contact?: string | null; logoUrl?: string | null };
-    customer?: Customer | null;
+    issuerName: string;
+    issuerContact?: string | null;
+    issuerLogoUrl?: string | null;
     remark?: string | null;
-    discount?: Discount | null;
-    totals: Totals;
     items: DocumentLine[];
   };
-  type SavedQuotation = { id: Id; quoteNumber: string };
-  type QuotationSummary = SavedQuotation & {
+  type QuotationSummary = VersionedId & {
+    quoteNumber: string;
     title: string;
     quotedAt: string;
     currency: Currency;
     customerName?: string | null;
-    totalAmount: string;
+    totalAmount: number;
     orderGenerated: boolean;
-    version: Version;
   };
-  type Detail = {
-    id: Id;
-    version: Version;
+  type Detail = Document & VersionedId & {
+    quoteNumber: string;
     orderGenerated: boolean;
-    form: Form;
-    document: Document;
-    skuIds: Id[];
   };
-  type Copy = Pick<Detail, 'form' | 'document' | 'skuIds'>;
+  type Copy = Document & { sourceId: Id; sourceVersion: Version };
   type PageQuery = { pageNum: number; pageSize?: number; keyword?: string };
   type QuotationQuery = PageQuery & {
     quoteNumber?: string;
@@ -103,7 +103,7 @@ declare namespace Sales {
     code: string;
     model?: string | null;
     specificationText?: string | null;
-    referenceSalePrice: string | number;
+    referenceSalePrice: number;
     referenceSaleCurrency: Currency;
     unitName: string;
     quantityScale: number;
@@ -118,11 +118,11 @@ declare namespace Sales {
       unitName?: string;
     }[];
   };
-  type TemplateLineInput = { skuId: Id; discountRate?: string | null; remark?: string | null };
+  type TemplateLineInput = { skuId: Id; discountRate?: number | null; remark?: string | null };
   type TemplateInput = {
     name: string;
     title: string;
-    discountRate?: string | null;
+    discountRate?: number | null;
     remark?: string | null;
     items: TemplateLineInput[];
   };
@@ -145,7 +145,7 @@ declare namespace Sales {
   type TemplateDetail = TemplateSummary & Omit<TemplateInput, 'items'> & {
     items: TemplateLine[];
   };
-  type AppliedTemplate = Pick<TemplateInput, 'title' | 'discountRate' | 'remark'> & {
-    items: (TemplateLineInput & { product: SkuOption; quantity: string })[];
+  type AppliedTemplate = Pick<Document, 'title' | 'discountRate' | 'remark'> & {
+    items: QuotationLine[];
   };
 }

@@ -22,6 +22,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
+import WorkspacePage from '@/components/WorkspacePage';
 import {
   createQuotation,
   listQuotationSkus,
@@ -60,6 +61,7 @@ import {
   QuotationLineAmount,
   QuotationLinePrice,
   QuotationLineTable,
+  quoteDetailPath,
   quotePath,
   scopes,
   Totals,
@@ -67,7 +69,6 @@ import {
   templatePermission,
   useLeave,
   useText,
-  Workspace,
 } from '../shared/ui';
 import QuotationPaper from './QuotationPaper';
 
@@ -242,24 +243,17 @@ export default function QuotationEditor({
         setPaper(await previewQuotation(form, editing));
         return;
       }
-      const document = !canQuery
-        ? await previewQuotation(form, editing)
-        : undefined;
       const result = editing
         ? await updateQuotation(form)
         : await createQuotation(form);
-      const number =
-        'document' in result ? result.document.quoteNumber : result.quoteNumber;
+      const number = result.quoteNumber;
       setSaved(true);
       setDirty(false);
       allowNavigation();
       void client.invalidateQueries({ queryKey: ['quotations'] });
       message.success(t('quoteSaved', { number: number ?? '' }));
-      if (canQuery)
-        history.replace(
-          `${quotePath}?id=${encodeURIComponent(String(result.id))}`,
-        );
-      else if (document) setPaper({ ...document, quoteNumber: number });
+      if (canQuery) history.replace(quoteDetailPath(String(result.id)));
+      else setPaper(result);
     } catch (reason) {
       setPaper(undefined);
       const serverMessage = errorMessage(reason, t('operationFailed'));
@@ -333,8 +327,7 @@ export default function QuotationEditor({
     : null;
   return (
     <>
-      <Workspace
-        area="list"
+      <WorkspacePage
         title={t(editing ? 'editQuote' : 'newQuote')}
         subtitle={
           quoteNumber
@@ -690,7 +683,7 @@ export default function QuotationEditor({
             </Panel>
           </aside>
         </div>
-      </Workspace>
+      </WorkspacePage>
       {picker && (
         <SkuPicker
           currency={currency}

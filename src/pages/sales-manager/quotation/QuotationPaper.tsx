@@ -1,15 +1,12 @@
-import { Button } from 'antd';
+import { Button, Typography } from 'antd';
 import { ArrowLeft, Bookmark, Camera, Save, X } from 'lucide-react';
-import {
-  type ReactNode,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { normalizeDecimal } from '@/pages/product-manager/utils';
+import { discountAmounts } from '../shared/model';
 import {
   currencySymbol,
+  customerFields,
   DiscountText,
   dateText,
   money,
@@ -17,123 +14,169 @@ import {
 } from '../shared/ui';
 import styles from './QuotationPaper.module.css';
 
-const paperWidth = 794;
-const paperHeight = 1123;
 const columns = [
   { label: 'index', width: 6 },
-  { label: 'skuSpec', width: 37 },
-  { label: 'quantityUnit', width: 14 },
-  { label: 'price', width: 13 },
-  { label: 'discount', width: 14 },
-  { label: 'amount', width: 16 },
+  { label: 'paperProduct', width: 30 },
+  { label: 'price', width: 11 },
+  { label: 'quantity', width: 9 },
+  { label: 'discount', width: 10 },
+  { label: 'amount', width: 14 },
+  { label: 'remark', width: 20 },
 ] as const;
-type Piece = { index: number; remark?: string; continuation?: boolean };
-type Page = {
-  rows: Piece[];
-  remark?: string;
-  continuedRemark?: boolean;
-  totals?: boolean;
-};
 
 function PaperLine({
   item,
   index,
-  remark,
-  continuation,
   currency,
-}: Piece & {
+  screenshot,
+}: {
   item: Sales.DocumentLine;
+  index: number;
   currency: Sales.Currency;
+  screenshot: boolean;
 }) {
   const t = useText();
-  const sequence = String(index + 1).padStart(2, '0');
-  const fixedDiscount = item.discount?.discountedAmount != null;
+  const [failedImage, setFailedImage] = useState<string>();
+  const cover =
+    item.images?.find(
+      (image) => image.imageSource === 'SKU' && image.isCover,
+    ) ??
+    item.images?.find((image) => image.isCover) ??
+    item.images?.[0];
+  const imageUrl = cover?.url ?? item.productImageUrl;
+  const specs = (item.specs ?? [])
+    .filter((spec) => !/^(货号|貨號)$/.test(spec.specName.trim()))
+    .map((spec) => ({
+      name: spec.specName,
+      value:
+        spec.textValue ??
+        [
+          spec.numberValue == null
+            ? undefined
+            : normalizeDecimal(spec.numberValue),
+          spec.unitName,
+        ]
+          .filter((part) => part != null && part !== '')
+          .join(' '),
+    }));
+  if (
+    item.model &&
+    !specs.some((spec) => /^(型号|型號|model)$/i.test(spec.name.trim()))
+  ) {
+    specs.unshift({ name: t('model'), value: item.model });
+  }
   const unitPrice = money(item.unitPrice, currency);
-  const lineAmount = money(item.lineAmount, currency);
-  const note = remark != null && (
-    <p className={styles.note}>
-      <strong>{t(continuation ? 'remarkContinuation' : 'remark')}</strong>{' '}
-      <span data-note-text>{remark}</span>
-    </p>
-  );
-  if (continuation)
-    return (
-      <tr data-continuation>
-        <td className={styles.small}>{sequence}</td>
-        <td colSpan={5}>{note}</td>
-      </tr>
-    );
   return (
     <tr>
-      <td className={styles.small}>{sequence}</td>
-      <td>
-        <strong>{item.productName}</strong>
-        {(item.model || item.specificationText) && (
-          <div className={styles.small}>
-            {[item.model, item.specificationText].filter(Boolean).join(' · ')}
+      <td className={styles.index}>{String(index + 1).padStart(2, '0')}</td>
+      <td className={styles.product}>
+        <div className={styles.productInfo}>
+          {imageUrl && imageUrl !== failedImage && (
+            <img
+              key={imageUrl}
+              className={styles.thumbnail}
+              src={imageUrl}
+              alt=""
+              onError={() => setFailedImage(imageUrl)}
+            />
+          )}
+          <div className={styles.productText}>
+            <strong>{item.productName}</strong>
+            {item.skuCode && <span className={styles.sku}>{item.skuCode}</span>}
+            {specs.length > 0 && (
+              <ul className={styles.specs}>
+                {specs.map((spec) => (
+                  <li key={spec.name}>
+                    {spec.name} {spec.value}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {item.specs == null && item.specificationText && (
+              <span>{item.specificationText}</span>
+            )}
           </div>
-        )}
-        {item.skuCode && (
-          <div className={`${styles.small} ${styles.number}`}>
-            {item.skuCode}
-          </div>
-        )}
-        {note}
+        </div>
       </td>
-      <td>
-        {item.quantity} {item.unitName}
-      </td>
-      <td className={styles.sheetMoney}>
+      <td className={styles.numeric}>
+        <span className={styles.cellLabel} aria-hidden="true">
+          {t('price')}
+        </span>
         {unitPrice}
         {unitPrice !== '—' && (
-          <div className={styles.currencyCode}>{currency}</div>
+          <span className={styles.secondary}>{currency}</span>
         )}
       </td>
-      <td className={fixedDiscount ? styles.sheetMoney : undefined}>
-        <DiscountText discount={item.discount} currency={currency} />
-        {fixedDiscount && <div className={styles.currencyCode}>{currency}</div>}
+      <td className={styles.numeric}>
+        <span className={styles.cellLabel} aria-hidden="true">
+          {t('quantity')}
+        </span>
+        {item.quantity} {item.unitName}
       </td>
-      <td className={styles.sheetMoney}>
-        <strong>{lineAmount}</strong>
-        {lineAmount !== '—' && (
-          <div className={styles.currencyCode}>{currency}</div>
+      <td className={styles.numeric}>
+        <span className={styles.cellLabel} aria-hidden="true">
+          {t('discount')}
+        </span>
+        <DiscountText discount={item} currency={currency} />
+      </td>
+      <td className={styles.numeric}>
+        <span className={styles.cellLabel} aria-hidden="true">
+          {t('amount')}
+        </span>
+        <strong>{money(item.lineAmount, currency)}</strong>
+        {item.originalAmount > item.lineAmount && (
+          <span className={styles.secondary}>
+            {t('originalShort', {
+              amount: money(item.originalAmount, currency),
+            })}
+          </span>
         )}
+      </td>
+      <td className={styles.lineNote}>
+        <span className={styles.cellLabel} aria-hidden="true">
+          {t('remark')}
+        </span>
+        <Typography.Paragraph
+          className={styles.lineNoteText}
+          classNames={{ actions: styles.remarkActions }}
+          ellipsis={
+            !screenshot && {
+              rows: 2,
+              expandable: 'collapsible',
+              symbol: (expanded) => (
+                <span data-expanded={expanded}>
+                  {t(expanded ? 'collapseRemark' : 'expandRemark')}
+                </span>
+              ),
+            }
+          }
+        >
+          {item.remark || '—'}
+        </Typography.Paragraph>
       </td>
     </tr>
   );
 }
 
-function PaperSummary({
-  document,
-  remark,
-  continued,
-  totals,
-}: {
-  document: Sales.Document;
-  remark?: string;
-  continued?: boolean;
-  totals?: boolean;
-}) {
+function PaperSummary({ document }: { document: Sales.Document }) {
   const t = useText();
-  const { currency, discount, totals: values } = document;
-  const hasLineDiscount = Number(values.lineDiscountAmount) > 0;
-  const hasOrderDiscount = Number(values.orderDiscountAmount) > 0;
+  const { currency } = document;
+  const values = document;
+  const discounts = discountAmounts(values);
+  const hasLineDiscount = Number(discounts.lineDiscountAmount) > 0;
+  const hasOrderDiscount = Number(discounts.orderDiscountAmount) > 0;
   const total = money(values.totalAmount);
   return (
-    <section className={styles.bottom}>
-      <div data-order-note>
-        {remark != null && (
+    <div className={`${styles.section} ${styles.bottom}`}>
+      <div>
+        {document.remark && (
           <>
-            <strong data-note-label>
-              {t(continued ? 'orderRemarkContinuation' : 'orderRemark')}
-            </strong>
-            <p className={styles.note} data-note-text>
-              {remark}
-            </p>
+            <h2>{t('quoteRemark')}</h2>
+            <p className={styles.note}>{document.remark}</p>
           </>
         )}
       </div>
-      <dl className={styles.totals} data-summary-totals hidden={!totals}>
+      <dl className={styles.totals} aria-label={t('summary')}>
         <div>
           <dt>{t('original')}</dt>
           <dd>{money(values.originalAmount, currency)}</dd>
@@ -141,119 +184,112 @@ function PaperSummary({
         {hasLineDiscount && (
           <div>
             <dt>{t('lineDiscount')}</dt>
-            <dd>−{money(values.lineDiscountAmount, currency)}</dd>
+            <dd>−{money(discounts.lineDiscountAmount, currency)}</dd>
           </div>
         )}
         <div>
           <dt>{t('subtotal')}</dt>
           <dd>{money(values.subtotalAmount, currency)}</dd>
         </div>
-        {(hasOrderDiscount || discount?.discountRate != null) && (
+        {(hasOrderDiscount || document.discountRate != null) && (
           <div>
             <dt>
               {t('orderDiscount')}
-              {discount?.discountRate != null && (
+              {document.discountRate != null && (
                 <>
                   {' '}
-                  · <DiscountText discount={discount} />
+                  · <DiscountText discount={document} />
                 </>
               )}
             </dt>
             <dd>
               {hasOrderDiscount && '−'}
-              {money(values.orderDiscountAmount, currency)}
+              {money(discounts.orderDiscountAmount, currency)}
             </dd>
           </div>
         )}
         <div className={styles.final}>
           <dt>{t('total')}</dt>
           <dd>
-            {total !== '—' && (
-              <>
-                <small>{currencySymbol(currency)}</small>{' '}
-              </>
-            )}
-            <strong
-              className={total.length > 13 ? styles.longTotal : undefined}
-            >
-              {total}
-            </strong>
+            {total !== '—' && <small>{currencySymbol(currency)} </small>}
+            {total}
           </dd>
         </div>
       </dl>
-    </section>
+    </div>
   );
 }
 
-function PaperPage({
+function PaperDocument({
   document,
-  first,
-  page,
-  count,
-  children,
-  bottom,
+  screenshot,
 }: {
   document: Sales.Document;
-  first: boolean;
-  page?: number;
-  count?: number;
-  children?: ReactNode;
-  bottom?: ReactNode;
+  screenshot: boolean;
 }) {
   const t = useText();
-  const { issuer, customer } = document;
-  const recipient = [
-    customer?.customerName,
-    customer?.contactName,
-    customer?.contactPhone,
-  ].filter((value) => value?.trim());
-  const address = customer?.shippingAddress?.trim();
-  const number = document.quoteNumber || t('noNumber');
+  const id = useId();
+  const fields = (
+    Object.keys(customerFields) as (keyof Sales.Customer)[]
+  ).filter((field) => document[field]?.trim());
   return (
-    <article className={styles.paper} data-quotation-paper>
-      <div className={styles.body} data-paper-body>
-        <header className={`${styles.header} ${first ? '' : styles.continued}`}>
+    <article
+      className={styles.paper}
+      data-quotation-paper
+      aria-labelledby={`${id}-title`}
+    >
+      <header className={styles.header}>
+        <div>
+          <div className={styles.issuer}>
+            {document.issuerLogoUrl && (
+              <img src={document.issuerLogoUrl} alt="" />
+            )}
+            {document.issuerName}
+          </div>
+          <h1 id={`${id}-title`}>{document.title}</h1>
+          {document.issuerContact && (
+            <p className={styles.contact}>{document.issuerContact}</p>
+          )}
+        </div>
+        <dl className={styles.meta}>
           <div>
-            <div className={styles.issuer}>
-              {issuer.logoUrl && <img src={issuer.logoUrl} alt="" />}
-              {issuer.name}
-            </div>
-            {first && issuer.contact && (
-              <div className={styles.small}>{issuer.contact}</div>
-            )}
+            <dt>{t('quoteNumber')}</dt>
+            <dd>{document.quoteNumber || t('noNumber')}</dd>
           </div>
-          <div className={styles.meta}>
-            <h2>{document.title}</h2>
-            <div className={styles.number}>{number}</div>
-            <div className={styles.small}>{dateText(document.quotedAt)}</div>
+          <div>
+            <dt>{t('date')}</dt>
+            <dd>
+              <time dateTime={document.quotedAt}>
+                {dateText(document.quotedAt)}
+              </time>
+            </dd>
           </div>
-        </header>
-        {first && (recipient.length > 0 || address) && (
-          <div className={styles.recipient}>
-            {recipient.length > 0 && (
-              <>
-                <div className={styles.small}>{t('recipient')}</div>
-                <div>
-                  {customer?.customerName?.trim() && (
-                    <strong>{customer.customerName}</strong>
-                  )}
-                  <div>
-                    {[customer?.contactName, customer?.contactPhone]
-                      .filter((value) => value?.trim())
-                      .join(' · ')}
-                  </div>
-                </div>
-              </>
-            )}
-            {address && (
-              <>
-                <div className={styles.small}>{t('shippingAddress')}</div>
-                <div>{address}</div>
-              </>
-            )}
-          </div>
-        )}
-        <table className={styles.table}>
+        </dl>
+      </header>
+      {fields.length > 0 && (
+        <section
+          className={`${styles.section} ${styles.customer}`}
+          aria-labelledby={`${id}-customer`}
+        >
+          <h2 id={`${id}-customer`}>{t('recipient')}</h2>
+          <dl className={styles.customerFields}>
+            {fields.map((field) => (
+              <div
+                key={field}
+                className={
+                  field === 'shippingAddress' ? styles.address : undefined
+                }
+              >
+                <dt>{t(field)}</dt>
+                <dd>{document[field]}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      )}
+      <section className={styles.section} aria-labelledby={`${id}-items`}>
+        <h2 id={`${id}-items`}>{t('lines')}</h2>
+        <table className={styles.table} aria-labelledby={`${id}-items`}>
           <colgroup>
             {columns.map(({ label, width }) => (
               <col key={label} style={{ width: `${width}%` }} />
@@ -261,148 +297,40 @@ function PaperPage({
           </colgroup>
           <thead>
             <tr>
-              {columns.map(({ label }) => (
-                <th scope="col" key={label}>
+              {columns.map(({ label }, index) => (
+                <th
+                  scope="col"
+                  key={label}
+                  className={
+                    index === 0
+                      ? styles.index
+                      : index >= 2 && index <= 5
+                        ? styles.numeric
+                        : undefined
+                  }
+                >
                   {t(label)}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody>{children}</tbody>
+          <tbody>
+            {document.items.map((item, index) => (
+              <PaperLine
+                // biome-ignore lint/suspicious/noArrayIndexKey: The server document is ordered and allows duplicate SKUs.
+                key={`${index}-${item.skuCode}`}
+                item={item}
+                index={index}
+                currency={document.currency}
+                screenshot={screenshot}
+              />
+            ))}
+          </tbody>
         </table>
-        {bottom}
-      </div>
-      <footer className={styles.footer}>
-        <span>
-          {number} · {document.currency}
-        </span>
-        <span>
-          {page} / {count}
-        </span>
-      </footer>
+      </section>
+      <PaperSummary document={document} />
     </article>
   );
-}
-
-function paginate(measurement: HTMLElement, document: Sales.Document): Page[] {
-  const [first, next] = [
-    ...measurement.querySelectorAll<HTMLElement>('[data-paper-body]'),
-  ];
-  const [firstBody, nextBody] = [first, next].map(
-    (body) => body.querySelector('tbody') as HTMLTableSectionElement,
-  );
-  const room = [first, next].map(
-    (body) =>
-      body.getBoundingClientRect().bottom -
-      (body.querySelector('thead')?.getBoundingClientRect().bottom ?? 0) -
-      2,
-  );
-  const rows = [...firstBody.rows];
-  const continuation = nextBody.querySelector(
-    '[data-continuation]',
-  ) as HTMLTableRowElement;
-  const summary = first.querySelector('section') as HTMLElement;
-  const pages: Page[] = [{ rows: [] }];
-  let used = 0;
-  const page = () => pages[pages.length - 1];
-  const remaining = () => room[pages.length === 1 ? 0 : 1] - used;
-  function advance() {
-    pages.push({ rows: [] });
-    used = 0;
-  }
-  function measureRow(row: HTMLTableRowElement, text?: string) {
-    const note = row.querySelector<HTMLElement>('[data-note-text]');
-    const container = note?.parentElement;
-    if (note && container) {
-      container.hidden = !text;
-      note.textContent = text ?? '';
-    }
-    return row.getBoundingClientRect().height;
-  }
-  function measureSummary(text: string, totals: boolean) {
-    const note = summary.querySelector<HTMLElement>(
-      '[data-note-text]',
-    ) as HTMLElement;
-    note.textContent = text;
-    if (note.parentElement) note.parentElement.hidden = !text;
-    const amounts = summary.querySelector<HTMLElement>(
-      '[data-summary-totals]',
-    ) as HTMLElement;
-    amounts.hidden = !totals;
-    return summary.getBoundingClientRect().height + 18;
-  }
-  function splitToFit(text: string, measure: (part: string) => number) {
-    const characters = Array.from(text);
-    let low = 0;
-    let high = characters.length;
-    while (low < high) {
-      const mid = Math.ceil((low + high) / 2);
-      if (measure(characters.slice(0, mid).join('')) <= remaining()) low = mid;
-      else high = mid - 1;
-    }
-    const end = Math.max(1, low);
-    return [
-      characters.slice(0, end).join(''),
-      characters.slice(end).join(''),
-    ] as const;
-  }
-  document.items.forEach((item, index) => {
-    let note = item.remark ?? '';
-    const row = rows[index];
-    const whole = measureRow(row, note);
-    if (
-      whole > remaining() &&
-      (whole <= room[1] || measureRow(row) > remaining()) &&
-      page().rows.length
-    )
-      advance();
-    if (whole <= remaining()) {
-      page().rows.push({ index, remark: note || undefined });
-      used += whole;
-      return;
-    }
-    if (!note) {
-      page().rows.push({ index });
-      used += measureRow(row);
-      return;
-    }
-    const [part, rest] = splitToFit(note, (text) => measureRow(row, text));
-    page().rows.push({ index, remark: part });
-    used += measureRow(row, part);
-    note = rest;
-    while (note) {
-      advance();
-      const [chunk, tail] = splitToFit(note, (text) =>
-        measureRow(continuation, text),
-      );
-      page().rows.push({ index, remark: chunk, continuation: true });
-      used += measureRow(continuation, chunk);
-      note = tail;
-    }
-  });
-  let lastNote = document.remark ?? '';
-  let continuedRemark = false;
-  if (
-    measureSummary(lastNote, true) > remaining() &&
-    measureSummary(lastNote, true) <= room[1]
-  )
-    advance();
-  while (lastNote && measureSummary(lastNote, true) > remaining()) {
-    if (measureSummary('A', false) > remaining()) advance();
-    const [chunk, tail] = splitToFit(lastNote, (text) =>
-      measureSummary(text, false),
-    );
-    Object.assign(page(), { remark: chunk, continuedRemark });
-    lastNote = tail;
-    continuedRemark = true;
-    advance();
-  }
-  Object.assign(page(), {
-    totals: true,
-    remark: lastNote || undefined,
-    continuedRemark,
-  });
-  return pages;
 }
 
 export default function QuotationPaper({
@@ -422,49 +350,7 @@ export default function QuotationPaper({
 }) {
   const t = useText();
   const [shot, setShot] = useState(false);
-  const [scale, setScale] = useState(1);
-  const [pages, setPages] = useState<Page[]>([]);
-  const measure = useRef<HTMLDivElement>(null);
-  const docs = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
-  const toolbar = useRef<HTMLDivElement>(null);
-  const unnumbered = t('noNumber');
-  useLayoutEffect(() => {
-    const original = measure.current;
-    if (!original) return;
-    const scratch = original.cloneNode(true) as HTMLElement;
-    original.after(scratch);
-    try {
-      setPages(paginate(scratch, document));
-    } finally {
-      scratch.remove();
-    }
-  }, [document, unnumbered]);
-  useLayoutEffect(() => {
-    const element = docs.current;
-    const frame = viewport.current;
-    const tools = toolbar.current;
-    if (!element || !frame || !tools) return;
-    const resize = () => {
-      const availableHeight = Math.max(
-        1,
-        frame.clientHeight - tools.offsetHeight - 28,
-      );
-      setScale(
-        Math.min(
-          1,
-          element.clientWidth / paperWidth,
-          shot ? availableHeight / paperHeight : 1,
-        ),
-      );
-    };
-    resize();
-    const observer = new ResizeObserver(resize);
-    observer.observe(frame);
-    observer.observe(element);
-    observer.observe(tools);
-    return () => observer.disconnect();
-  }, [shot]);
   useEffect(() => {
     const previous = window.document.activeElement;
     viewport.current?.focus();
@@ -488,7 +374,6 @@ export default function QuotationPaper({
       }}
     >
       <div
-        ref={toolbar}
         className={`${styles.toolbar} ${shot ? styles.screenshotTools : ''}`}
       >
         {shot ? (
@@ -527,81 +412,8 @@ export default function QuotationPaper({
           </>
         )}
       </div>
-      <div className={styles.documents} ref={docs}>
-        {pages.map((page, index) => (
-          <div
-            className={styles.frame}
-            // biome-ignore lint/suspicious/noArrayIndexKey: Page numbers define the displayed paper positions.
-            key={`page-${index + 1}`}
-            style={{ width: paperWidth * scale, height: paperHeight * scale }}
-          >
-            <div
-              className={styles.scaled}
-              style={{ transform: `scale(${scale})` }}
-            >
-              <PaperPage
-                document={document}
-                first={index === 0}
-                page={index + 1}
-                count={pages.length}
-                bottom={
-                  (page.remark || page.totals) && (
-                    <PaperSummary
-                      document={document}
-                      remark={page.remark}
-                      continued={page.continuedRemark}
-                      totals={page.totals}
-                    />
-                  )
-                }
-              >
-                {page.rows.map((piece) => (
-                  <PaperLine
-                    {...piece}
-                    key={piece.index}
-                    item={document.items[piece.index]}
-                    currency={document.currency}
-                  />
-                ))}
-              </PaperPage>
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className={styles.measure} ref={measure} aria-hidden="true">
-        <PaperPage
-          document={document}
-          first
-          bottom={
-            <PaperSummary
-              document={document}
-              remark={document.remark ?? ''}
-              totals
-            />
-          }
-        >
-          {document.items.map((item, index) => (
-            <PaperLine
-              // biome-ignore lint/suspicious/noArrayIndexKey: The server document is ordered and allows duplicate SKUs.
-              key={`${index}-${item.skuCode}`}
-              item={item}
-              index={index}
-              remark={item.remark ?? undefined}
-              currency={document.currency}
-            />
-          ))}
-        </PaperPage>
-        <PaperPage document={document} first={false}>
-          {document.items.length > 0 && (
-            <PaperLine
-              index={0}
-              item={document.items[0]}
-              currency={document.currency}
-              remark="A"
-              continuation
-            />
-          )}
-        </PaperPage>
+      <div className={styles.documents}>
+        <PaperDocument document={document} screenshot={shot} />
       </div>
     </div>,
     window.document.body,

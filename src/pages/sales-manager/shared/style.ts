@@ -1,25 +1,6 @@
 import { createStyles } from 'antd-style';
 
 export const useStyles = createStyles(({ css, token }) => ({
-  controls: css`
-    && :is(.ant-input, .ant-input-affix-wrapper, .ant-select-single, .ant-picker) { font-size: 13px; }
-    && :is(input.ant-input, .ant-input-affix-wrapper, .ant-picker) { padding: 6px 9px; }
-    && input.ant-input:not(.ant-input-affix-wrapper input), && :is(.ant-input-affix-wrapper, .ant-select-single, .ant-picker) {
-      height: 36px; min-height: 36px; border-radius: 8px;
-    }
-    && .ant-input-affix-wrapper > input.ant-input { padding: 0; min-height: 0; height: auto; }
-    && .ant-select-single { padding-inline: 9px; }
-    && .ant-picker-input input { font-size: 13px; }
-    && textarea.ant-input { min-height: 75px; resize: vertical; padding: 6px 9px; line-height: 1.55; }
-    && .ant-btn { gap: 7px; }
-    && .ant-btn-primary { padding-inline: 14px; }
-    && .ant-btn-icon .anticon { font-size: 16px; }
-  `,
-  workArea: css`
-    background: ${token.colorBgLayout}; color: ${token.colorText}; min-width: 0;
-    container: quotation / inline-size; font-size: 14px; line-height: 1.55;
-    h1, h2, p, dl, dd { margin: 0; }
-  `,
   panel: css`
     background: ${token.colorBgContainer}; border: 1px solid ${token.colorBorderSecondary};
     border-radius: 12px; min-width: 0;
@@ -29,16 +10,16 @@ export const useStyles = createStyles(({ css, token }) => ({
   stack: css`display: grid; min-width: 0; gap: 16px;`,
   columns: css`
     display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start;
-    @container quotation (max-width: 1080px) { grid-template-columns: minmax(0, 1fr); }
+    @container workspace (max-width: 1080px) { grid-template-columns: minmax(0, 1fr); }
   `,
   fields: css`
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; margin-top: 14px;
-    @container quotation (max-width: 400px) { grid-template-columns: minmax(0, 1fr); }
+    @container workspace (max-width: 400px) { grid-template-columns: minmax(0, 1fr); }
   `,
   customers: css`
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    @container quotation (max-width: 880px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    @container quotation (max-width: 400px) { grid-template-columns: minmax(0, 1fr); }
+    @container workspace (max-width: 880px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @container workspace (max-width: 400px) { grid-template-columns: minmax(0, 1fr); }
   `,
   field: css`
     display: grid; gap: 5px; min-width: 0; align-content: start; font-size: 13px;
@@ -200,10 +181,10 @@ export const useStyles = createStyles(({ css, token }) => ({
   `,
   templateFields: css`
     && { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    @container quotation (max-width: 880px) {
+    @container workspace (max-width: 880px) {
       && { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-    @container quotation (max-width: 400px) {
+    @container workspace (max-width: 400px) {
       && { grid-template-columns: minmax(0, 1fr); }
     }
   `,
@@ -213,7 +194,7 @@ export const useStyles = createStyles(({ css, token }) => ({
   `,
   templateFactNotes: css`
     grid-column: span 2;
-    @container quotation (max-width: 400px) { grid-column: auto; }
+    @container workspace (max-width: 400px) { grid-column: auto; }
   `,
   templateRate: css`max-width: 128px;`,
   pagination: css`
@@ -221,17 +202,6 @@ export const useStyles = createStyles(({ css, token }) => ({
     && .ant-pagination-item, && :is(.ant-pagination-prev, .ant-pagination-next) {
       min-width: 30px; height: 30px; line-height: 28px;
     }
-  `,
-  modal: css`
-    && { padding: 0; border: 1px solid ${token.colorBorderSecondary}; border-radius: 13px; }
-  `,
-  modalHeader: css`
-    && { margin: 0; padding: 13px 17px; border-bottom: 1px solid ${token.colorBorderSecondary}; }
-  `,
-  modalTitle: css`&& { font-size: 19px; line-height: 1.35; }`,
-  modalBody: css`&& { padding: 17px; max-height: calc(100dvh - 190px); overflow: auto; }`,
-  modalFooter: css`
-    && { margin: 0; padding: 13px 17px; border-top: 1px solid ${token.colorBorderSecondary}; }
   `,
   templateConfirm: css`
     && .ant-modal-header {

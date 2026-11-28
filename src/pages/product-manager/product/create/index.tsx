@@ -18,13 +18,12 @@ import {
   Space,
 } from 'antd';
 import { useRef, useState } from 'react';
+import WorkspacePage from '@/components/WorkspacePage';
 import { createProduct } from '@/services/product/product';
 import { useStyles } from '../../index.style';
-import ProductPage from '../../ProductPage';
 import {
   LoadError,
   ProductFields,
-  ProductHeading,
   useProductCategories,
   useProductText,
   useProductUnits,
@@ -230,25 +229,19 @@ export default function CreateProduct() {
   const missingCategory = categories.data?.length === 0;
   const missingUnit = units.data?.length === 0;
   return (
-    <ProductPage
-      label={t('create')}
-      nested
-      heading={
-        <ProductHeading
-          title={t('create')}
-          subtitle={t('createSubtitle')}
-          actions={
-            <Button
-              disabled={saving || uploading}
-              icon={<CloseOutlined />}
-              onClick={() => history.push('/product-manager/product')}
-            >
-              {t('cancelCreate')}
-            </Button>
-          }
-        />
+    <WorkspacePage
+      title={t('create')}
+      subtitle={t('createSubtitle')}
+      actions={
+        <Button
+          disabled={saving || uploading}
+          icon={<CloseOutlined />}
+          onClick={() => history.push('/product-manager/product')}
+        >
+          {t('cancelCreate')}
+        </Button>
       }
-      steps={
+      extra={
         <ol className={styles.steps} aria-label={t('createSteps')}>
           {(mode === 'multiple'
             ? ([
@@ -633,6 +626,7 @@ export default function CreateProduct() {
             <Modal
               open
               width={850}
+              centered={false}
               style={{ top: dialogTop }}
               title={t('adjustCombinations')}
               okText={t('confirmCombinations')}
@@ -718,6 +712,6 @@ export default function CreateProduct() {
           </div>
         </>
       )}
-    </ProductPage>
+    </WorkspacePage>
   );
 }

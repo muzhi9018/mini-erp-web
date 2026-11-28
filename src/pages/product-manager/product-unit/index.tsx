@@ -13,6 +13,7 @@ import {
   Table,
 } from 'antd';
 import { useState } from 'react';
+import WorkspacePage from '@/components/WorkspacePage';
 import {
   createUnit,
   deleteUnit,
@@ -20,8 +21,7 @@ import {
   updateUnit,
 } from '@/services/product/unit';
 import { useStyles } from '../index.style';
-import ProductPage from '../ProductPage';
-import { LoadError, ProductHeading, useProductText } from '../shared';
+import { LoadError, useProductText } from '../shared';
 export default function ProductUnits() {
   const t = useProductText();
   const { hasPermission } = useAccess();
@@ -65,24 +65,19 @@ export default function ProductUnits() {
       .includes(keyword.trim().toLowerCase()),
   );
   return (
-    <ProductPage
-      label={t('unit.title')}
-      heading={
-        <ProductHeading
-          title={t('unit.title')}
-          subtitle={t('unit.subtitle')}
-          actions={
-            hasPermission('product-manager:product-unit:create') && (
-              <Button
-                type="primary"
-                icon={<PlusOutlined />}
-                onClick={() => openEditor()}
-              >
-                {t('unit.create')}
-              </Button>
-            )
-          }
-        />
+    <WorkspacePage
+      title={t('unit.title')}
+      subtitle={t('unit.subtitle')}
+      actions={
+        hasPermission('product-manager:product-unit:create') && (
+          <Button
+            type="primary"
+            icon={<PlusOutlined />}
+            onClick={() => openEditor()}
+          >
+            {t('unit.create')}
+          </Button>
+        )
       }
     >
       {query.isError ? (
@@ -264,6 +259,6 @@ export default function ProductUnits() {
           </Form>
         </Modal>
       )}
-    </ProductPage>
+    </WorkspacePage>
   );
 }
