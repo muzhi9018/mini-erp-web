@@ -14,6 +14,13 @@ Ant Design Pro — 基于 Umi Max v4、antd v6 和 ProComponents v3 的 React �
 - **禁止编辑 `src/services/ant-design-pro/`** — 该目录由工具自动生成，请使用 `npm run openapi` 重新生成
 - **`.umi` 目录由工具自动生成** — 如果开发服务器出现异常，删除 `src/.umi` 后重启
 
+## 设计文档
+
+- 当前项目的设计文档目录为 `/Users/muzhi/WorkSpace/PersonalProject/Design/mini-erp-design`，实施过程中可只读查阅。
+- 禁止修改设计文档目录中的任何内容，包括新增、编辑、删除、重命名或移动文件。
+- 实施过程中如确有必要调整设计文档，必须先说明原因并询问用户；获得用户同意后，再给出对应设计文档的具体修改方案，不直接修改设计文档。
+
+
 ### 公开仓库与个人信息
 
 - 个人域名（包括开发域名）、个人账号标识、统计 ID、授权值和带用户名的本机路径不得写入代码、文档、日志示例或已跟踪配置中；实际运行值仅通过被 Git 忽略的 `.env.local` 或运行环境变量提供。
