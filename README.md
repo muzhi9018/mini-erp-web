@@ -124,6 +124,8 @@ Restart the development server or rebuild after changing variables. For CI build
 npm start
 ```
 
+Development assets are written to `dist-dev/`, separate from production builds in `dist/`. Utoopack serves development files from disk, so sharing the output directory would let a concurrent `npm run build` replace them with production API settings. Restart the development server once after applying this configuration change.
+
 在本仓库根目录也可以启动 ERP 和个人密码库：
 
 ```bash

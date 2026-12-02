@@ -1,4 +1,9 @@
 export default {
+  'menu.team-manager': '团队管理',
+  'menu.team-manager.salesperson': '销售档案',
+  'menu.team-manager.agent': '代理档案',
+  'menu.team-manager.my-salespeople': '我的销售',
+
   'menu.sales-manager': '销售管理',
   'menu.sales-manager.quotation': '报价管理',
   'menu.sales-manager.quotation-template': '报价模板',

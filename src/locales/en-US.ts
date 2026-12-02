@@ -12,12 +12,21 @@ import quotation from './en-US/quotation';
 import settingDrawer from './en-US/settingDrawer';
 import settings from './en-US/settings';
 import systemUserManager from './en-US/systemUserManager';
+import team from './en-US/team';
+import teamAgent from './en-US/teamAgent';
+import teamMySalespeople from './en-US/teamMySalespeople';
+import teamSalesperson from './en-US/teamSalesperson';
 import vaultSite from './en-US/vaultSite';
 import website from './en-US/website';
 import websiteCategoryManager from './en-US/websiteCategoryManager';
 import websiteProductManager from './en-US/websiteProductManager';
 
 export default {
+  ...team,
+  ...teamSalesperson,
+  ...teamAgent,
+  ...teamMySalespeople,
+
   ...productCatalog,
   ...productCategory,
   ...productUnit,

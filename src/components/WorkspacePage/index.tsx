@@ -8,6 +8,7 @@ export type WorkspacePageProps = {
   badge?: ReactNode;
   actions?: ReactNode;
   extra?: ReactNode;
+  breadcrumb?: ReactNode;
   children: ReactNode;
 };
 
@@ -17,6 +18,7 @@ export default function WorkspacePage({
   badge,
   actions,
   extra,
+  breadcrumb,
   children,
 }: WorkspacePageProps) {
   const { styles } = useStyles();
@@ -24,6 +26,7 @@ export default function WorkspacePage({
     <PageContainer
       title={false}
       className={styles.page}
+      breadcrumbRender={breadcrumb === undefined ? undefined : () => breadcrumb}
       header={{
         children: (
           <>

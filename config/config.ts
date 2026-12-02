@@ -43,7 +43,7 @@ const commitHash =
  */
 const PUBLIC_PATH: string = '/';
 
-export default defineConfig({
+const config: ReturnType<typeof defineConfig> = defineConfig({
   alias: {
     '@root': join(__dirname, '..'),
   },
@@ -53,6 +53,9 @@ export default defineConfig({
    * @doc https://umijs.org/docs/api/config#hash
    */
   hash: true,
+
+  // Utoopack 从磁盘提供开发资源，避免生产构建覆盖正在使用的文件。
+  outputPath: isDev ? 'dist-dev' : 'dist',
 
   publicPath: PUBLIC_PATH,
 
@@ -252,3 +255,5 @@ export default defineConfig({
     CONTEXT_PATH: '',
   },
 });
+
+export default config;

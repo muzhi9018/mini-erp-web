@@ -201,6 +201,33 @@ export default [
     parentKeys: ['/sales-manager/quotation-template'],
   },
   {
+    path: '/team-manager',
+    name: 'team-manager',
+    icon: 'TeamOutlined',
+    access: 'team-manager',
+    routes: [
+      { path: '/team-manager', component: './team-manager', hideInMenu: true },
+      {
+        path: '/team-manager/salesperson',
+        name: 'salesperson',
+        component: './team-manager/salesperson',
+        access: 'team-manager:salesperson:query',
+      },
+      {
+        path: '/team-manager/agent',
+        name: 'agent',
+        component: './team-manager/agent',
+        access: 'team-manager:agent:query',
+      },
+      {
+        path: '/team-manager/my-salespeople',
+        name: 'my-salespeople',
+        component: './team-manager/my-salespeople',
+        access: 'team-manager:agent:my-salespeople:query',
+      },
+    ],
+  },
+  {
     // 官网配置
     path: '/website-config',
     name: 'website-config',

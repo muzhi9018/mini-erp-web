@@ -1,4 +1,9 @@
 export default {
+  'menu.team-manager': '團隊管理',
+  'menu.team-manager.salesperson': '銷售檔案',
+  'menu.team-manager.agent': '代理檔案',
+  'menu.team-manager.my-salespeople': '我的銷售',
+
   'menu.sales-manager': '銷售管理',
   'menu.sales-manager.quotation': '報價管理',
   'menu.sales-manager.quotation-template': '報價範本',

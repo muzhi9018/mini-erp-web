@@ -391,13 +391,12 @@ const RoleManage: React.FC = () => {
   const menuColumns: ProColumns<System.MenuVO>[] = [
     {
       title: '名称',
-      width: 120,
+      width: '45%',
       dataIndex: 'name',
     },
     {
       title: '类型',
-      width: 120,
-      align: 'right',
+      width: '5%',
       dataIndex: 'type',
       search: false,
       valueEnum: { 1: '目录', 2: '菜单', 3: '按钮', 4: '接口' },
@@ -406,14 +405,14 @@ const RoleManage: React.FC = () => {
     },
     {
       title: '权限码',
-      width: 120,
+      width: '40%',
       dataIndex: 'permissionCode',
       search: false,
       render: (_) => <Tag color={'blue'}>{_}</Tag>,
     },
     {
       title: '所属客户端',
-      width: 250,
+      width: '10%',
       dataIndex: 'clientId',
       editable: false,
     },
@@ -546,7 +545,7 @@ const RoleManage: React.FC = () => {
       <Drawer
         className="authorize-drawer"
         title="角色授权"
-        size={'45%'}
+        size={'65%'}
         placement="right"
         onClose={() => closeAuthorizeDrawer()}
         open={isOpenAuthorize}

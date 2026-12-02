@@ -1,4 +1,9 @@
 export default {
+  'menu.team-manager': 'Team management',
+  'menu.team-manager.salesperson': 'Salespeople',
+  'menu.team-manager.agent': 'Agents',
+  'menu.team-manager.my-salespeople': 'My salespeople',
+
   'menu.sales-manager': 'Sales management',
   'menu.sales-manager.quotation': 'Quotation management',
   'menu.sales-manager.quotation-template': 'Quotation templates',

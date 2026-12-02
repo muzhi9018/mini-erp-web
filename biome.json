@@ -16,6 +16,7 @@
       "!**/src/services",
       "!**/mock",
       "!**/dist",
+      "!**/dist-dev",
       "!**/server",
       "!**/public",
       "!**/coverage",

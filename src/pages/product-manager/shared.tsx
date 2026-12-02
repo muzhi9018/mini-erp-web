@@ -90,22 +90,30 @@ export function useRefreshProduct(id: Product.Id) {
     ]);
   };
 }
-export function useUnsavedChanges(dirty: boolean) {
+export function useUnsavedChanges(
+  dirty: boolean,
+  confirmLeave?: (proceed: () => void) => void,
+) {
   const t = useProductText();
   const { modal } = App.useApp();
   const allowNavigation = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
     if (!dirty) return;
     const unblock = history.block(({ retry }) => {
+      const proceed = () => {
+        allowNavigation.current?.();
+        retry();
+      };
+      if (confirmLeave) {
+        confirmLeave(proceed);
+        return;
+      }
       modal.confirm({
         title: t('leaveTitle'),
         content: t('leaveDescription'),
         okText: t('confirm'),
         cancelText: t('cancel'),
-        onOk: () => {
-          allowNavigation.current?.();
-          retry();
-        },
+        onOk: proceed,
       });
     });
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -120,7 +128,7 @@ export function useUnsavedChanges(dirty: boolean) {
     };
     allowNavigation.current = cleanup;
     return cleanup;
-  }, [dirty]);
+  }, [dirty, confirmLeave]);
   return () => allowNavigation.current?.();
 }
 export function ProductCount({ children }: { children: ReactNode }) {

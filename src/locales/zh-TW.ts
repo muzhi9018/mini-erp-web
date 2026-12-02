@@ -12,12 +12,21 @@ import quotation from './zh-TW/quotation';
 import settingDrawer from './zh-TW/settingDrawer';
 import settings from './zh-TW/settings';
 import systemUserManager from './zh-TW/systemUserManager';
+import team from './zh-TW/team';
+import teamAgent from './zh-TW/teamAgent';
+import teamMySalespeople from './zh-TW/teamMySalespeople';
+import teamSalesperson from './zh-TW/teamSalesperson';
 import vaultSite from './zh-TW/vaultSite';
 import website from './zh-TW/website';
 import websiteCategoryManager from './zh-TW/websiteCategoryManager';
 import websiteProductManager from './zh-TW/websiteProductManager';
 
 export default {
+  ...team,
+  ...teamSalesperson,
+  ...teamAgent,
+  ...teamMySalespeople,
+
   ...productCatalog,
   ...productCategory,
   ...productUnit,
