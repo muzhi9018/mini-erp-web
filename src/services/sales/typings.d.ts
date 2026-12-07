@@ -109,6 +109,8 @@ declare namespace Sales {
     quantityScale: number;
     productVersion: Version;
     skuVersion: Version;
+    stockQuantity?: number | null;
+    images?: { url?: string | null; isCover?: boolean; imageSource?: 'SKU' | 'PRODUCT' }[];
     specs?: {
       specId: Id;
       specName: string;
@@ -147,5 +149,131 @@ declare namespace Sales {
   };
   type AppliedTemplate = Pick<Document, 'title' | 'discountRate' | 'remark'> & {
     items: QuotationLine[];
+  };
+
+  type OrderStatus = 'RECEIVING' | 'PENDING_COMPLETION' | 'COMPLETED';
+  type OrderSource = 'QUOTATION' | 'DIRECT';
+  type OrderLineSource = 'SKU' | 'MANUAL';
+  type PaymentMethod = 'DEPOSIT_BALANCE' | 'FULL' | 'CASH_ON_DELIVERY';
+  type InvoiceType = 'NONE' | 'TAX_RATE' | 'TAX_AMOUNT';
+
+  type OrderLineInput = {
+    skuId?: Id;
+    productVersion?: Version;
+    skuVersion?: Version;
+    productName?: string;
+    specification?: string | null;
+    unitName?: string | null;
+    quantity: number;
+    unitPrice: number;
+    remark?: string | null;
+  };
+
+  type OrderForm = {
+    quotationId?: Id;
+    quotationVersion?: Version;
+    paymentMethod: PaymentMethod;
+    currency?: Currency;
+    invoiceType: InvoiceType;
+    taxRate?: number | null;
+    taxAmount?: number | null;
+    customerName: string;
+    contactName?: string | null;
+    contactPhone?: string | null;
+    shippingRecipient?: string | null;
+    shippingPhone?: string | null;
+    shippingAddress?: string | null;
+    remark?: string | null;
+    items?: OrderLineInput[];
+  };
+
+  type OrderSnapshot = {
+    productName?: string | null;
+    productCode?: string | null;
+    skuCode?: string | null;
+    model?: string | null;
+    specificationText?: string | null;
+    unitName?: string | null;
+    quantityScale?: number | null;
+    images?: {
+      url?: string | null;
+      isCover?: boolean;
+      imageSource?: 'SKU' | 'PRODUCT';
+    }[];
+  };
+
+  type OrderLine = {
+    id?: Id;
+    itemSource: OrderLineSource;
+    skuId?: Id | null;
+    productName?: string | null;
+    specification?: string | null;
+    unitName?: string | null;
+    quantity: number;
+    unitPrice: number;
+    originalAmount?: number;
+    discountRate?: number | null;
+    discountedAmount?: number | null;
+    lineAmount?: number;
+    remark?: string | null;
+    snapshot?: OrderSnapshot | null;
+  };
+
+  type Order = {
+    id: Id;
+    orderNumber: string;
+    status: OrderStatus;
+    source: OrderSource;
+    quotationId?: Id | null;
+    quotationNumber?: string | null;
+    salespersonId: Id;
+    salespersonName: string;
+    agentId?: Id | null;
+    agentName?: string | null;
+    creatorName?: string | null;
+    customerName: string;
+    contactName?: string | null;
+    contactPhone?: string | null;
+    shippingRecipient?: string | null;
+    shippingPhone?: string | null;
+    shippingAddress?: string | null;
+    remark?: string | null;
+    paymentMethod: PaymentMethod;
+    currency: Currency;
+    totalAmount: number;
+    invoiceType: InvoiceType;
+    taxRate?: number | null;
+    taxAmount: number;
+    receivableAmount?: number;
+    effectivePaymentAmount?: number;
+    pendingPaymentAmount?: number;
+    gmtCreate: string;
+    items?: OrderLine[];
+  };
+
+  type OrderQuery = {
+    pageNum: number;
+    pageSize: number;
+    orderNumber?: string;
+    customerName?: string;
+    status?: OrderStatus;
+    currency?: Currency;
+    paymentMethod?: PaymentMethod;
+    salespersonId?: Id;
+    agentId?: Id;
+    createdFrom?: string;
+    createdTo?: string;
+  };
+
+  type OrderSkuOption = Omit<SkuOption, 'referenceSalePrice' | 'referenceSaleCurrency'> & {
+    referenceSalePrice?: number | null;
+    referenceSaleCurrency?: Currency | null;
+  };
+
+  type OrderSkuQuery = {
+    pageNum: number;
+    pageSize: number;
+    productId?: Id;
+    categoryId?: Id;
   };
 }

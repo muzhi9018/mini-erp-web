@@ -169,6 +169,29 @@ export default [
         component: './sales-manager/quotation-template',
         access: 'sales-manager:quotation-template',
       },
+      {
+        // 订单列表对本人订单和全部订单两种查询授权都开放。
+        path: '/sales-manager/order',
+        name: 'order',
+        component: './sales-manager/order',
+        access: 'sales-manager:order',
+      },
+      {
+        path: '/sales-manager/order/create',
+        name: 'order-create',
+        component: './sales-manager/order/create',
+        access: 'sales-manager:order:create',
+        hideInMenu: true,
+        parentKeys: ['/sales-manager/order'],
+      },
+      {
+        path: '/sales-manager/order/:id',
+        name: 'order-detail',
+        component: './sales-manager/order/detail',
+        access: 'sales-manager:order:query',
+        hideInMenu: true,
+        parentKeys: ['/sales-manager/order'],
+      },
     ],
   },
   {
@@ -199,6 +222,38 @@ export default [
     component: './sales-manager/quotation-template/edit',
     hideInMenu: true,
     parentKeys: ['/sales-manager/quotation-template'],
+  },
+  {
+    // 财务管理目录，页面按各自权限码单独授权。
+    path: '/finance-manager',
+    name: 'finance-manager',
+    icon: 'AccountBookOutlined',
+    access: 'finance-manager',
+    routes: [
+      {
+        path: '/finance-manager',
+        component: './finance-manager',
+        hideInMenu: true,
+      },
+      {
+        path: '/finance-manager/payment-review',
+        name: 'payment-review',
+        component: './finance-manager/payment-review',
+        access: 'finance-manager:payment-review:query',
+      },
+      {
+        path: '/finance-manager/payment-account',
+        name: 'payment-account',
+        component: './finance-manager/payment-account',
+        access: 'finance-manager:payment-account:query',
+      },
+      {
+        path: '/finance-manager/cost-item',
+        name: 'cost-item',
+        component: './finance-manager/cost-item',
+        access: 'finance-manager:cost-item:query',
+      },
+    ],
   },
   {
     path: '/team-manager',

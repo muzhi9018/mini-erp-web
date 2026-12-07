@@ -36,6 +36,11 @@ functions/*
 # claude code local settings
 .claude/settings.local.json
 
+# local agent session records
+/.dshwolf/memory.md
+/.dshwolf/token-ledger.json
+/.dshwolf/hooks/
+
 # umi
 .umi
 .umi-production

@@ -1,8 +1,10 @@
 import component from './zh-TW/component';
+import finance from './zh-TW/finance';
 import globalHeader from './zh-TW/globalHeader';
 import login from './zh-TW/login';
 import menu from './zh-TW/menu';
 import network from './zh-TW/network';
+import order from './zh-TW/order';
 import pages from './zh-TW/pages';
 import passwordVault from './zh-TW/passwordVault';
 import productCatalog from './zh-TW/productCatalog';
@@ -35,6 +37,12 @@ export default {
       `quotation.${key}`,
       value,
     ]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(order).map(([key, value]) => [`order.${key}`, value]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(finance).map(([key, value]) => [`finance.${key}`, value]),
   ),
   ...passwordVault,
   'navBar.lang': '語言',

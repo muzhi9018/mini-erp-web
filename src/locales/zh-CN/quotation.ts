@@ -5,6 +5,7 @@ export default {
   personal: '个人模板',
   public: '公共模板',
   newQuote: '新建报价单',
+  toOrder: '转为订单',
   editQuote: '修改报价单',
   quoteDetail: '报价详情',
   listHint: '仅显示由你创建的报价单。',

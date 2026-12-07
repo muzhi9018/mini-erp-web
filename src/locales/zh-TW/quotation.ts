@@ -5,6 +5,7 @@ export default {
   personal: '個人範本',
   public: '公共範本',
   newQuote: '新增報價單',
+  toOrder: '轉為訂單',
   editQuote: '編輯報價單',
   quoteDetail: '報價詳情',
   listHint: '僅顯示由你建立的報價單。',

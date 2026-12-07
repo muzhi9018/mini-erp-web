@@ -71,3 +71,14 @@ export async function doPostFrom(url: string, data?: { [key: string]: any }, opt
     }
   });
 }
+
+/** 读取签名附件文件，不向对象存储发送 ERP 登录凭据。 */
+export async function loadAttachmentFile(url: string, signal: AbortSignal): Promise<Blob> {
+  const address = new URL(url, window.location.href);
+  if (!['https:', 'http:'].includes(address.protocol)) throw new Error('Invalid attachment URL');
+  const response = await fetch(address, { credentials: 'omit', signal });
+  if (!response.ok) throw new Error('Attachment unavailable');
+  const file = await response.blob();
+  if (!file.size) throw new Error('Empty attachment');
+  return file;
+}

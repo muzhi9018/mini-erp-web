@@ -5,6 +5,7 @@ export default {
   personal: 'Personal templates',
   public: 'Public templates',
   newQuote: 'New quotation',
+  toOrder: 'Convert to order',
   editQuote: 'Edit quotation',
   quoteDetail: 'Quotation details',
   listHint: 'Only quotations you created are shown.',

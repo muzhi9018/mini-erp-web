@@ -8,7 +8,11 @@ export default function QuotationManagement() {
       to={
         hasPermission('sales-manager:quotation')
           ? '/sales-manager/quotation'
-          : '/sales-manager/quotation-template'
+          : hasPermission('sales-manager:quotation-template')
+            ? '/sales-manager/quotation-template'
+            : hasPermission('orderQuery')
+              ? '/sales-manager/order'
+              : '/sales-manager/quotation'
       }
     />
   );

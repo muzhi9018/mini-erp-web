@@ -1,8 +1,10 @@
 import component from './en-US/component';
+import finance from './en-US/finance';
 import globalHeader from './en-US/globalHeader';
 import login from './en-US/login';
 import menu from './en-US/menu';
 import network from './en-US/network';
+import order from './en-US/order';
 import pages from './en-US/pages';
 import passwordVault from './en-US/passwordVault';
 import productCatalog from './en-US/productCatalog';
@@ -35,6 +37,12 @@ export default {
       `quotation.${key}`,
       value,
     ]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(order).map(([key, value]) => [`order.${key}`, value]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(finance).map(([key, value]) => [`finance.${key}`, value]),
   ),
   ...passwordVault,
   'navBar.lang': 'Languages',

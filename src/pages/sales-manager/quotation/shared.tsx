@@ -67,6 +67,19 @@ export function useQuotationActions(fromDetailPage: boolean) {
             {t('copy')}
           </Button>
         )}
+      {!row.orderGenerated && hasPermission('sales-manager:order:create') && (
+        <Button
+          type={fromDetailPage ? 'default' : 'link'}
+          size={fromDetailPage ? 'middle' : 'small'}
+          onClick={() =>
+            history.push(
+              `/sales-manager/order/create?quotationId=${encodeURIComponent(String(row.id))}`,
+            )
+          }
+        >
+          {t('toOrder')}
+        </Button>
+      )}
       {!row.orderGenerated && hasPermission(quotePermission('delete')) && (
         <Button
           type={fromDetailPage ? 'default' : 'link'}
