@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useAccess } from '@umijs/max';
+import { Link, useAccess, useModel, useSearchParams } from '@umijs/max';
 import { Alert, App, Button, Input, Modal, Select } from 'antd';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useUnsavedChanges } from '@/pages/product-manager/shared';
 import {
   orderDetailPath,
   PaymentStatusTag,
@@ -33,9 +34,18 @@ export default function PaymentReview() {
   const f = useFinanceText();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
-  const canReview = hasPermission('finance-manager:payment-review:review');
-  const canOrder = hasPermission('orderQuery');
-  const [orderNumber, setOrderNumber] = useState('');
+  const { initialState } = useModel('@@initialState');
+  const canReview =
+    ['FINANCE', 'ADMIN', 'SUPER_ADMIN'].includes(
+      initialState?.currentUser?.roleCode?.toUpperCase() ?? '',
+    ) && hasPermission('finance-manager:payment-review:review');
+  const canOrder =
+    hasPermission('sales-manager:order:query') ||
+    hasPermission('sales-manager:order:query-all');
+  const [searchParams] = useSearchParams();
+  const [orderNumber, setOrderNumber] = useState(
+    searchParams.get('orderNumber') ?? '',
+  );
   const [customerName, setCustomerName] = useState('');
   const [recorderName, setRecorderName] = useState('');
   const [status, setStatus] = useState<Finance.PaymentStatus | undefined>(
@@ -43,13 +53,16 @@ export default function PaymentReview() {
   );
   const [page, setPage] = useState(1);
   const [openedId, setOpenedId] = useState<Finance.Id>();
+  const [applied, setApplied] = useState<
+    Omit<Finance.PaymentQuery, 'pageNum' | 'pageSize'>
+  >({
+    status: 'PENDING',
+    orderNumber: searchParams.get('orderNumber') ?? undefined,
+  });
   const params: Finance.PaymentQuery = {
     pageNum: page,
     pageSize: 15,
-    orderNumber: orderNumber.trim() || undefined,
-    customerName: customerName.trim() || undefined,
-    recorderName: recorderName.trim() || undefined,
-    status,
+    ...applied,
   };
   const query = useQuery({
     queryKey: ['review-payments', params],
@@ -61,6 +74,7 @@ export default function PaymentReview() {
     setCustomerName('');
     setRecorderName('');
     setStatus('PENDING');
+    setApplied({ status: 'PENDING' });
     setPage(1);
   };
   return (
@@ -106,23 +120,39 @@ export default function PaymentReview() {
             allowClear
             placeholder={f('allStatuses')}
             value={status}
-            options={(['PENDING', 'EFFECTIVE', 'REJECTED'] as const).map(
-              (value) => ({
-                value,
-                label: t(
-                  value === 'EFFECTIVE'
+            options={(
+              ['PENDING', 'EFFECTIVE', 'REJECTED', 'VOIDED'] as const
+            ).map((value) => ({
+              value,
+              label: t(
+                value === 'VOIDED'
+                  ? 'paymentVoided'
+                  : value === 'EFFECTIVE'
                     ? 'paymentEffective'
                     : value === 'REJECTED'
                       ? 'paymentRejected'
                       : 'paymentPending',
-                ),
-              }),
-            )}
+              ),
+            }))}
             onChange={(value) => {
               setStatus(value);
               setPage(1);
             }}
           />
+          <Button
+            type="primary"
+            onClick={() => {
+              setApplied({
+                orderNumber: orderNumber.trim() || undefined,
+                customerName: customerName.trim() || undefined,
+                recorderName: recorderName.trim() || undefined,
+                status,
+              });
+              setPage(1);
+            }}
+          >
+            {t('search')}
+          </Button>
           <Button type="link" onClick={reset}>
             {f('reset')}
           </Button>
@@ -175,7 +205,8 @@ export default function PaymentReview() {
                       >
                         {canReview &&
                         payment.status === 'PENDING' &&
-                        payment.orderStatus !== 'COMPLETED'
+                        payment.orderStatus !== 'COMPLETED' &&
+                        payment.orderStatus !== 'CANCELLED'
                           ? f('reviewAction')
                           : f('viewAction')}
                       </Button>
@@ -222,17 +253,21 @@ export function ReviewModal({
   id,
   canReview,
   onClose,
+  onSaved,
 }: {
   id: Finance.Id;
   canReview: boolean;
   onClose: () => void;
+  onSaved?: () => void;
 }) {
   const t = useOrderText();
   const f = useFinanceText();
   const { styles } = useStyles();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const client = useQueryClient();
   const [reason, setReason] = useState('');
+  const [needsReview, setNeedsReview] = useState(false);
+  const [reviewedVersion, setReviewedVersion] = useState<string>();
   const [error, setError] = useState<string>();
   const [voucherAttempt, setVoucherAttempt] = useState(0);
   const [readyVouchers, setReadyVouchers] = useState<Record<string, boolean>>(
@@ -242,49 +277,112 @@ export function ReviewModal({
     queryKey: ['payment', id],
     queryFn: () => getPayment(id),
     retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
   });
   const payment = query.data;
+  useEffect(() => {
+    if (
+      payment &&
+      query.isSuccess &&
+      !query.isFetching &&
+      reviewedVersion === undefined
+    )
+      setReviewedVersion(String(payment.version));
+  }, [payment, query.isSuccess, query.isFetching, reviewedVersion]);
+  const versionChanged =
+    reviewedVersion !== undefined &&
+    String(payment?.version) !== reviewedVersion;
   const finish = () => {
     client.invalidateQueries({ queryKey: ['review-payments'] });
     if (payment)
       client.invalidateQueries({ queryKey: ['order', payment.orderId] });
+    client.invalidateQueries({ queryKey: ['order-payments'] });
+    client.invalidateQueries({ queryKey: ['orders'] });
+    client.invalidateQueries({ queryKey: ['order-changes'] });
+    allowNavigation();
+    onSaved?.();
     onClose();
   };
+  const reviewFailed = (cause: unknown) => {
+    setError(errorMessage(cause, f('actionFailed')));
+    setNeedsReview(true);
+    setReadyVouchers({});
+    setVoucherAttempt((value) => value + 1);
+    void query.refetch();
+  };
   const approve = useMutation({
-    mutationFn: () => approvePayment(id),
+    mutationFn: () => {
+      if (!payment) throw new Error(t('paymentFailed'));
+      return approvePayment({ id, version: payment.version });
+    },
     onSuccess: () => {
       message.success(f('approveSuccess'));
       finish();
     },
-    onError: (cause) => setError(errorMessage(cause, f('actionFailed'))),
+    onError: reviewFailed,
   });
   const reject = useMutation({
-    mutationFn: () => rejectPayment(id, reason.trim()),
+    mutationFn: () => {
+      if (!payment) throw new Error(t('paymentFailed'));
+      return rejectPayment({ id, version: payment.version }, reason.trim());
+    },
     onSuccess: () => {
       message.success(f('rejectSuccess'));
       finish();
     },
-    onError: (cause) => setError(errorMessage(cause, f('actionFailed'))),
+    onError: reviewFailed,
   });
   const voucherKey = (file: Finance.Attachment) =>
-    `${file.id}:${file.previewUrl ?? ''}:${voucherAttempt}`;
+    `${payment?.version}:${file.id}:${file.previewUrl ?? ''}:${voucherAttempt}`;
   const vouchersReady =
     Boolean(payment?.attachments?.length) &&
     payment?.attachments?.every((file) => readyVouchers[voucherKey(file)]);
-  const busy = approve.isPending || reject.isPending;
+  const busy =
+    approve.isPending ||
+    reject.isPending ||
+    query.isFetching ||
+    query.isError ||
+    needsReview ||
+    versionChanged;
+  const submitting = approve.isPending || reject.isPending;
+  const allowNavigation = useUnsavedChanges(
+    Boolean(reason) || submitting,
+    undefined,
+    submitting,
+  );
+  const close = () => {
+    if (submitting) return;
+    const leave = () => {
+      allowNavigation();
+      onClose();
+    };
+    if (reason)
+      modal.confirm({
+        title: t('discardDraft'),
+        content: t('discardDraftHint'),
+        okText: t('confirm'),
+        cancelText: t('cancel'),
+        onOk: leave,
+      });
+    else leave();
+  };
   const actionable =
     canReview &&
     payment?.status === 'PENDING' &&
-    payment.orderStatus !== 'COMPLETED';
+    payment.orderStatus !== 'COMPLETED' &&
+    payment.orderStatus !== 'CANCELLED';
   return (
     <Modal
       open
       width={680}
       title={actionable ? f('reviewTitle') : f('viewTitle')}
-      onCancel={onClose}
+      onCancel={close}
       footer={
         <div className="flex flex-wrap justify-end gap-2">
-          <Button onClick={onClose}>{f('close')}</Button>
+          <Button disabled={submitting} onClick={close}>
+            {f('close')}
+          </Button>
           {actionable && (
             <>
               <Button
@@ -323,6 +421,46 @@ export function ReviewModal({
         />
       ) : (
         <div className={styles.stack}>
+          <Alert
+            showIcon
+            type="info"
+            title={t('paymentVersion', { version: payment.version })}
+          />
+          {(needsReview || versionChanged) && (
+            <Alert
+              showIcon
+              type="warning"
+              title={t('paymentVersionChanged')}
+              action={
+                <Button
+                  disabled={query.isFetching || query.isError}
+                  onClick={() => {
+                    setReviewedVersion(String(payment.version));
+                    setNeedsReview(false);
+                    setError(undefined);
+                  }}
+                >
+                  {t('confirmLatestVersion')}
+                </Button>
+              }
+            />
+          )}
+          {payment.status === 'VOIDED' && (
+            <Alert
+              showIcon
+              type="warning"
+              title={t('paymentVoided')}
+              description={t('statusBeforeVoid', {
+                status: t(
+                  payment.statusBeforeVoid === 'EFFECTIVE'
+                    ? 'paymentEffective'
+                    : payment.statusBeforeVoid === 'REJECTED'
+                      ? 'paymentRejected'
+                      : 'paymentPending',
+                ),
+              })}
+            />
+          )}
           <Alert
             showIcon
             type="info"
@@ -417,6 +555,9 @@ export function ReviewModal({
                 />
               )}
             </Field>
+          )}
+          {query.isError && (
+            <QueryStatus error={query.error} retry={() => query.refetch()} />
           )}
           {error && <Alert showIcon type="error" title={error} />}
         </div>

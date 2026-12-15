@@ -12,8 +12,13 @@ import {
   Upload,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useState } from 'react';
-import { createPayment } from '@/services/finance/orderPayment';
+import { useRef, useState } from 'react';
+import { useUnsavedChanges } from '@/pages/product-manager/shared';
+import {
+  createPayment,
+  getPayment,
+  updatePayment,
+} from '@/services/finance/orderPayment';
 import {
   ORDER_PAYMENT_VOUCHER_MODEL,
   uploadAttachment,
@@ -43,7 +48,16 @@ export default function PaymentModal({
 }) {
   const t = useOrderText();
   const { styles } = useStyles();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
+  const [base, setBase] = useState(correct);
+  const editing = base?.status === 'PENDING';
+  const [latest, setLatest] = useState<Finance.Payment>();
+  const [uncertain, setUncertain] = useState(false);
+  const submitted = useRef<
+    Finance.PaymentForm | Finance.PaymentUpdate | undefined
+  >(undefined);
+  const inFlight = useRef(false);
+  const [dirty, setDirty] = useState(false);
   const [category, setCategory] = useState<Finance.PaymentCategory>(
     correct?.category ?? categories[order.paymentMethod][0],
   );
@@ -53,7 +67,17 @@ export default function PaymentModal({
     correct ? dayjs(correct.paidAt) : dayjs(),
   );
   const [remark, setRemark] = useState(correct?.remark ?? '');
-  const [files, setFiles] = useState<UploadFile[]>([]);
+  const initialFiles = (payment?: Finance.Payment): UploadFile[] =>
+    payment?.status === 'PENDING'
+      ? (payment.attachments ?? []).map((file) => ({
+          uid: String(file.id),
+          name: file.originalName,
+          status: 'done',
+          url: file.previewUrl ?? undefined,
+          response: { id: file.id },
+        }))
+      : [];
+  const [files, setFiles] = useState<UploadFile[]>(() => initialFiles(correct));
   const [error, setError] = useState<string>();
   const account = accounts.find(
     (item) => String(item.id) === String(accountId),
@@ -63,7 +87,11 @@ export default function PaymentModal({
     .map((file) => String(file.response.id));
   const vouchersReady = files.length > 0 && doneIds.length === files.length;
   const mutation = useMutation({
-    mutationFn: createPayment,
+    mutationFn: (input: Finance.PaymentForm | Finance.PaymentUpdate) =>
+      'requestId' in input ? createPayment(input) : updatePayment(input),
+    onSettled: () => {
+      inFlight.current = false;
+    },
     onSuccess: (saved) => {
       message.success(
         t(
@@ -72,17 +100,74 @@ export default function PaymentModal({
             : 'paymentPendingSaved',
         ),
       );
+      allowNavigation();
       onSaved();
     },
-    onError: (cause) => setError(errorMessage(cause, t('paymentFailed'))),
+    onError: async (cause) => {
+      setError(errorMessage(cause, t('paymentFailed')));
+      const unknown =
+        !(cause instanceof Error) || cause.name !== 'BusinessError';
+      setUncertain(unknown);
+      if (!unknown && editing && base) {
+        try {
+          setLatest(await getPayment(base.id));
+        } catch {
+          /* Preserve the submitted draft. */
+        }
+      }
+    },
   });
+  const allowNavigation = useUnsavedChanges(
+    dirty || mutation.isPending || uncertain,
+    undefined,
+    mutation.isPending,
+  );
+  const close = () => {
+    if (mutation.isPending) return;
+    const leave = () => {
+      allowNavigation();
+      onCancel();
+    };
+    if (dirty || uncertain)
+      modal.confirm({
+        title: t('discardDraft'),
+        content: t('discardDraftHint'),
+        onOk: leave,
+        okText: t('confirm'),
+        cancelText: t('cancel'),
+      });
+    else leave();
+  };
+  const reload = () => {
+    if (latest?.status !== 'PENDING') return;
+    setBase(latest);
+    setAmount(String(latest.amount));
+    setCategory(latest.category);
+    setAccountId(latest.paymentAccountId);
+    setPaidAt(dayjs(latest.paidAt));
+    setRemark(latest.remark ?? '');
+    setFiles(initialFiles(latest));
+    setLatest(undefined);
+    setDirty(false);
+    setError(undefined);
+  };
   const submit = () => {
+    if (inFlight.current || mutation.isPending) return;
+    if (uncertain && submitted.current) {
+      inFlight.current = true;
+      mutation.mutate(submitted.current);
+      return;
+    }
     const value = Number(amount);
-    if (!amount.trim() || !Number.isFinite(value) || value <= 0) {
+    if (
+      !/^\d+(\.\d{1,2})?$/.test(amount.trim()) ||
+      !Number.isFinite(value) ||
+      value <= 0
+    ) {
       setError(t('amountInvalid'));
       return;
     }
-    if (!account) {
+    if (!account && !(editing && accountId === base?.paymentAccountId)) {
       setError(t('accountRequired'));
       return;
     }
@@ -90,38 +175,72 @@ export default function PaymentModal({
       setError(t('voucherRequired'));
       return;
     }
-    mutation.mutate({
+    const input = {
       orderId: order.id,
       category,
       amount: value,
       paidAt: paidAt.toISOString(),
-      paymentAccountId: account.id,
+      paymentAccountId: accountId,
       attachmentIds: doneIds,
       remark: remark.trim() || null,
-      previousPaymentId: correct?.id ?? null,
-    });
+    };
+    submitted.current =
+      editing && base
+        ? { ...input, id: base.id, version: base.version }
+        : {
+            ...input,
+            requestId: crypto.randomUUID(),
+            previousPaymentId: base?.id ?? null,
+          };
+    inFlight.current = true;
+    mutation.mutate(submitted.current);
   };
   return (
     <Modal
       open
       width={640}
-      title={correct ? t('fixPayment') : t('recordPayment')}
-      onCancel={onCancel}
+      title={
+        editing
+          ? t('editPendingPayment')
+          : correct
+            ? t('fixPayment')
+            : t('recordPayment')
+      }
+      onCancel={close}
       footer={
         <div className="flex justify-end gap-2">
-          <Button onClick={onCancel}>{t('cancel')}</Button>
+          <Button onClick={close}>{t('cancel')}</Button>
           <Button
             type="primary"
-            disabled={!vouchersReady}
+            disabled={!uncertain && (!vouchersReady || Boolean(latest))}
             loading={mutation.isPending}
             onClick={submit}
           >
-            {t('savePayment')}
+            {t(uncertain ? 'retrySubmission' : 'savePayment')}
           </Button>
         </div>
       }
     >
-      <div className={styles.stack}>
+      {uncertain && (
+        <Alert showIcon type="warning" title={t('submissionUncertain')} />
+      )}
+      {latest && (
+        <Alert
+          showIcon
+          type="warning"
+          title={t('paymentVersionChanged')}
+          action={
+            latest.status === 'PENDING' ? (
+              <Button onClick={reload}>{t('reloadLatest')}</Button>
+            ) : undefined
+          }
+        />
+      )}
+      <div
+        className={styles.stack}
+        inert={mutation.isPending || uncertain}
+        onChange={() => setDirty(true)}
+      >
         <Alert
           showIcon
           type="info"
@@ -130,7 +249,7 @@ export default function PaymentModal({
             currency: order.currency,
           })}
         />
-        {correct && (
+        {correct?.status === 'REJECTED' && (
           <Alert
             showIcon
             type="warning"
@@ -156,12 +275,16 @@ export default function PaymentModal({
             {(id) => (
               <Select
                 id={id}
+                disabled={editing}
                 value={category}
                 options={categories[order.paymentMethod].map((value) => ({
                   value,
                   label: t(paymentCategoryKey(value)),
                 }))}
-                onChange={setCategory}
+                onChange={(value) => {
+                  setCategory(value);
+                  setDirty(true);
+                }}
               />
             )}
           </Field>
@@ -184,11 +307,29 @@ export default function PaymentModal({
                 id={id}
                 value={accountId || undefined}
                 placeholder={t('selectAccount')}
-                options={accounts.map((item) => ({
+                options={[
+                  ...(editing &&
+                  base &&
+                  !accounts.some(
+                    (item) => String(item.id) === String(base.paymentAccountId),
+                  )
+                    ? [
+                        {
+                          ...base,
+                          id: base.paymentAccountId,
+                          title: base.accountTitle,
+                        },
+                      ]
+                    : []),
+                  ...accounts,
+                ].map((item) => ({
                   value: item.id,
                   label: `${item.title} · ${item.accountName} · ${item.accountNo}`,
                 }))}
-                onChange={setAccountId}
+                onChange={(value) => {
+                  setAccountId(value);
+                  setDirty(true);
+                }}
               />
             )}
           </Field>
@@ -199,7 +340,12 @@ export default function PaymentModal({
                 showTime
                 className="w-full"
                 value={paidAt}
-                onChange={(value) => value && setPaidAt(value)}
+                onChange={(value) => {
+                  if (value) {
+                    setPaidAt(value);
+                    setDirty(true);
+                  }
+                }}
               />
             )}
           </Field>
@@ -234,7 +380,10 @@ export default function PaymentModal({
               disabled={mutation.isPending}
               accept="image/png,image/jpeg,image/webp,application/pdf"
               fileList={files}
-              onChange={({ fileList }) => setFiles(fileList)}
+              onChange={({ fileList }) => {
+                setFiles(fileList);
+                setDirty(true);
+              }}
               customRequest={async ({ file, onSuccess, onError }) => {
                 try {
                   const attachment = await uploadAttachment(

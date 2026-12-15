@@ -113,7 +113,8 @@ export default {
   'team.bindingHint': '關聯僅用於標明登入身分，不修改帳號角色、權限或狀態。',
   'team.readOnly': '唯讀',
   'team.noRates': '目前權限無法檢視提成比例，既有設定將保持不變。',
-  'team.defaultRates': '自身提成預設為 0%，代理留空，後續由授權人員設定。',
+  'team.defaultRates':
+    '新增銷售員須有比例設定權限，並明確填寫適用比例；0% 也須明確輸入。',
   'team.changedAgent': '請為新代理重新填寫以下兩項比例。',
   'team.clearedAgent': '解除時同時清空兩項代理分配比例。',
   'team.previous': '原值',

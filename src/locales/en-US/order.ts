@@ -185,7 +185,7 @@ export default {
   completionRecord: 'Completion',
   sections: 'Order sections',
   closedNotice:
-    'Completed · this order is read-only. No more purchases, costs or payments can be added.',
+    'Completed. Products, transaction and financial results are locked. Authorized users can edit remarks.',
   effectivePaid: 'Effective payments',
   uncollected: 'Outstanding',
   overpaid: 'Overpaid',
@@ -271,8 +271,8 @@ export default {
   costItemRequired: 'Select an enabled manual cost item.',
   completeOrder: 'Complete order',
   completionHint:
-    'Receivable {receivable}, effective payments {paid}. Enter the tax-exclusive CNY settlement amount; nothing is converted automatically.',
-  settlementAmount: 'Tax-exclusive settlement (CNY)',
+    'Receivable {receivable}; effective receipts {paid}. Enter the provider’s actual CNY settlement. Tax is retained for reference without additional adjustments or automatic conversion.',
+  settlementAmount: 'Actual settlement received (CNY)',
   settlementRequired: 'Enter the settlement amount.',
   settlementInvalid:
     'Settlement must be non-negative with at most two decimals.',
@@ -283,7 +283,7 @@ export default {
   confirmComplete: 'Confirm completion',
   previewFailed: 'Preview failed. Please retry.',
   completeFailed: 'Completion failed. Please retry.',
-  completedSuccess: 'Order completed and now read-only.',
+  completedSuccess: 'Completion result saved.',
   rateManual: 'Manual',
   rateDerived: 'Derived',
   rateNotApplicable: 'Not applicable',
@@ -294,7 +294,68 @@ export default {
   completionEmptyHint:
     'Fully paid only means pending completion. Finance reviews costs, enters the settlement and completes the order.',
   completionSavedNotice:
-    'Settlement, cost snapshot and profit are saved; the order is read-only.',
+    'Settlement, cost snapshot and profit are saved. Full purchase completion checks and independent posting will be integrated in later phases.',
   completedBy: 'Completed by / time',
   noCostPermission: 'No permission to view costs and profit.',
+  cancelled: 'Cancelled',
+  paymentVoided: 'Voided (order cancelled)',
+  more: 'More',
+  ownershipPreview: 'Ownership for this order',
+  commissionRate: 'Sales commission rate',
+  agentRates: 'Agent commission / profit shares',
+  notApplicable: 'Not applicable',
+  retrySubmission: 'Retry and check result',
+  submissionUncertain:
+    'The result is unconfirmed. Your input is preserved and locked. Retry checks the same submission without creating a duplicate.',
+  discardDraft: 'Discard unsaved changes?',
+  discardDraftHint:
+    'Closing discards your input. Check any unconfirmed submission first.',
+  editPendingPayment: 'Edit pending receipt',
+  paymentVersion: 'Receipt version V{version}',
+  paymentVersionChanged:
+    'Receipt details may have changed. Recheck the latest amount, account and vouchers. Your input is preserved.',
+  reloadLatest: 'Load latest details',
+  confirmLatestVersion: 'Confirm latest details reviewed',
+  statusBeforeVoid:
+    'Status before voiding: {status}. The payment history is retained; this does not record a refund.',
+  reviewPayments: 'Review receipts',
+  maintainRemarks: 'Edit remarks',
+  cancelOrder: 'Cancel order',
+  orderNoLongerOpen:
+    'This order is completed or cancelled. Close and refresh to check its status.',
+  cancelReasonRequired: 'Enter a cancellation reason.',
+  cancelReason: 'Cancellation reason',
+  confirmCancelOrder: 'Permanently cancel order',
+  saveRemarks: 'Save remarks',
+  orderCancelled:
+    'Order cancelled. Receipts are voided and history is retained.',
+  remarksSaved: 'Remarks saved.',
+  cancelNotice:
+    'Cancellation is permanent. All receipts are voided with history retained. No automatic refund is made; the quotation stays locked and purchases continue independently.',
+  cancelSummary:
+    'Confirmed receipts before cancellation: {effective}; pending review: {pending}.',
+  remarksNotice:
+    'Edit order and line remarks. Products, transaction amounts, ownership and receipts remain locked.',
+  orderVersionChanged:
+    'The order has changed and this save is unconfirmed. Check the latest status and receipt totals before submitting again. Your remarks and reason are preserved.',
+  cancelledNotice:
+    'Order permanently cancelled. Receipts and approvals are voided; no automatic refund is made and the quotation remains locked.',
+  cancelledBy: 'Cancelled by / role / time',
+  confirmedBeforeCancel: 'Confirmed receipts before cancellation',
+  changeHistory: 'Change and review history',
+  emptyHistory: 'No change history.',
+  historyCreate: 'Receipt recorded',
+  historyUpdate: 'Receipt updated',
+  historyApprove: 'Approved',
+  historyReject: 'Rejected',
+  historyVoid: 'Receipt voided',
+  historyCancel: 'Order cancelled',
+  beforeChange: 'Before',
+  afterChange: 'After',
+  pendingReviewBlocksCompletion:
+    'Pending receipts must be reviewed before completion.',
+  completionPhaseNotice:
+    'This phase checks receipts and cost previews. Purchase conditions are not integrated; the complete closure workflow requires validation in a later phase.',
+  cancelledReceiptSummary:
+    'Cancelled; all receipts are voided. Confirmed receipts before cancellation: {confirmed}. This does not record a refund.',
 };

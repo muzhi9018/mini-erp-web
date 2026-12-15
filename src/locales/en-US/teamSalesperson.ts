@@ -13,4 +13,12 @@ export default {
   'team.salesperson.create': 'New salesperson',
   'team.salesperson.edit': 'Edit salesperson',
   'team.salesperson.detail': 'Salesperson details',
+  'team.baseSalary': 'Base salary (CNY)',
+  'team.salaryHint':
+    'Salary has separate permissions and is excluded from order snapshots. Changes do not recalculate existing payroll.',
+  'team.salaryEmptyHint':
+    'Blank means unconfigured; 0 explicitly sets zero salary.',
+  'team.salaryUnconfigured': 'Unconfigured',
+  'team.salaryInvalid':
+    'Salary must be non-negative, with up to 18 integer digits and 2 decimal places.',
 };

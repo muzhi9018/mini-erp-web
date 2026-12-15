@@ -3,6 +3,7 @@ export type Draft = {
   phone: string;
   remark: string;
   commissionRate: string;
+  baseSalary: string;
   agentId: Team.Id | null;
   agentCommissionShareRate: string;
   agentProfitShareRate: string;
@@ -27,7 +28,8 @@ export function toDraft(profile?: Team.Salesperson): Draft {
     name: profile?.name ?? '',
     phone: profile?.phone ?? '',
     remark: profile?.remark ?? '',
-    commissionRate: profile ? String(profile.commissionRate ?? '') : '0',
+    commissionRate: String(profile?.commissionRate ?? ''),
+    baseSalary: String(profile?.baseSalary ?? ''),
     agentId: profile?.agentId ?? null,
     agentCommissionShareRate: String(profile?.agentCommissionShareRate ?? ''),
     agentProfitShareRate: String(profile?.agentProfitShareRate ?? ''),
@@ -35,18 +37,13 @@ export function toDraft(profile?: Team.Salesperson): Draft {
   };
 }
 
-export function changeAgent(
-  draft: Draft,
-  agentId: Team.Id | null,
-  originalAgent?: Team.Id | null,
-): Draft {
+export function changeAgent(draft: Draft, agentId: Team.Id | null): Draft {
   if (draft.agentId === agentId) return draft;
-  const rate = agentId && !draft.agentId && !originalAgent ? '0' : '';
   return {
     ...draft,
     agentId,
-    agentCommissionShareRate: rate,
-    agentProfitShareRate: rate,
+    agentCommissionShareRate: '',
+    agentProfitShareRate: '',
   };
 }
 
@@ -54,6 +51,7 @@ export function toInput(
   draft: Draft,
   configuration: boolean,
   binding: boolean,
+  salary = false,
 ): Team.Input {
   return {
     name: draft.name.trim(),
@@ -72,6 +70,11 @@ export function toInput(
         }
       : {}),
     ...(binding ? { accountBinding: { userId: draft.userId } } : {}),
+    ...(salary
+      ? draft.baseSalary === ''
+        ? { clearBaseSalary: true }
+        : { baseSalary: draft.baseSalary }
+      : {}),
   };
 }
 
@@ -86,13 +89,20 @@ export const snapshotFields = [
   'remark',
   'status',
   'agent_id',
+  'base_salary',
   ...rateFields,
   'user_id',
 ] as const;
+function decimalKey(value: Team.Rate) {
+  const [whole, fraction = ''] = String(value).split('.');
+  return `${whole.replace(/^0+(?=\d)/, '')}.${fraction.replace(/0+$/, '')}`;
+}
+
 export function visibleChanges(
   change: Pick<Team.Change, 'beforeData' | 'afterData'>,
   rates: boolean,
   binding: boolean,
+  salary = false,
 ) {
   const relationshipChanged =
     (change.beforeData?.agent_id ?? null) !==
@@ -100,6 +110,8 @@ export function visibleChanges(
   const changed = (key: (typeof snapshotFields)[number]) => {
     const before = change.beforeData?.[key];
     const after = change.afterData?.[key];
+    if (key === 'base_salary' && before != null && after != null)
+      return decimalKey(before) !== decimalKey(after);
     if (
       rateFields.some((field) => field === key) &&
       before != null &&
@@ -114,6 +126,7 @@ export function visibleChanges(
     (key) =>
       (rates || !rateFields.some((field) => field === key)) &&
       (binding || key !== 'user_id') &&
+      (salary || key !== 'base_salary') &&
       (changed(key) ||
         (relationshipChanged &&
           (key === 'agent_commission_share_rate' ||
@@ -129,6 +142,7 @@ export function profileSnapshot(profile: Team.Salesperson): Team.Snapshot {
     status: profile.status,
     agent_id: profile.agentId,
     commission_rate: profile.commissionRate,
+    base_salary: profile.baseSalary,
     agent_commission_share_rate: profile.agentCommissionShareRate,
     agent_profit_share_rate: profile.agentProfitShareRate,
     user_id: profile.accountBinding?.userId,
@@ -174,6 +188,11 @@ export function matchesInput(
   return (
     textMatches &&
     ratesMatch &&
+    (!('baseSalary' in input) ||
+      (profile.baseSalary != null &&
+        input.baseSalary != null &&
+        decimalKey(profile.baseSalary) === decimalKey(input.baseSalary))) &&
+    (!input.clearBaseSalary || profile.baseSalary == null) &&
     (!('agentId' in input) || (profile.agentId ?? null) === input.agentId) &&
     (!input.accountBinding ||
       (profile.accountBinding?.userId ?? null) === input.accountBinding.userId)

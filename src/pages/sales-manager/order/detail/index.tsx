@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { history, useAccess, useParams } from '@umijs/max';
-import { Alert, Button, Modal } from 'antd';
+import { history, useParams } from '@umijs/max';
+import { Alert, Button } from 'antd';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
+import { ReviewModal } from '@/pages/finance-manager/payment-review';
 import { listCostItemOptions } from '@/services/finance/costItem';
 import { getCompletion, listOrderCosts } from '@/services/finance/orderFinance';
 import { listOrderPayments } from '@/services/finance/orderPayment';
@@ -19,6 +20,8 @@ import {
 } from '../../shared/ui';
 import CompletionModal from '../CompletionModal';
 import CostModal from '../CostModal';
+import OrderActions, { useOrderPermissions } from '../OrderActions';
+import OrderHistory from '../OrderHistory';
 import PaymentModal from '../PaymentModal';
 import {
   invoiceKey,
@@ -34,23 +37,23 @@ import {
 
 export default function OrderDetail() {
   const t = useOrderText();
+  const permissions = useOrderPermissions();
   const { styles } = useStyles();
-  const { hasPermission } = useAccess();
   const client = useQueryClient();
   const { id = '' } = useParams<{ id: string }>();
-  const [tab, setTab] = useState('goods');
+  const [tab, setTab] = useState(
+    () => new URLSearchParams(window.location.search).get('tab') ?? 'goods',
+  );
   const [paymentPage, setPaymentPage] = useState(1);
   const [paying, setPaying] = useState(false);
   const [correcting, setCorrecting] = useState<Finance.Payment>();
   const [costing, setCosting] = useState(false);
   const [completing, setCompleting] = useState(false);
   const [viewingPayment, setViewingPayment] = useState<Finance.Payment>();
-  const canFinancePay = hasPermission('finance-manager:order-payment:create');
-  const canSalesPay = hasPermission('sales-manager:order:payment-create');
-  const canPay = canSalesPay || canFinancePay;
-  const canCost = hasPermission('finance-manager:order-cost:query');
-  const canCostCreate = hasPermission('finance-manager:order-cost:create');
-  const canComplete = hasPermission('finance-manager:order-completion:create');
+  const canPay = permissions.pay;
+  const canCost = permissions.costRead;
+  const canCostCreate = permissions.cost;
+  const canComplete = permissions.complete;
   const orderQuery = useQuery({
     queryKey: ['order', id],
     queryFn: () => getOrder(id),
@@ -61,7 +64,7 @@ export default function OrderDetail() {
   const payments = useQuery({
     queryKey: ['order-payments', id, paymentPage],
     queryFn: () => listOrderPayments(id, paymentPage, 15),
-    enabled: Boolean(id),
+    enabled: Boolean(id) && permissions.receipt,
     retry: false,
   });
   const costs = useQuery({
@@ -91,6 +94,9 @@ export default function OrderDetail() {
     client.invalidateQueries({ queryKey: ['order-payments', id] });
     client.invalidateQueries({ queryKey: ['order-costs', id] });
     client.invalidateQueries({ queryKey: ['order-completion', id] });
+    client.invalidateQueries({ queryKey: ['order-changes', id] });
+    client.invalidateQueries({ queryKey: ['orders'] });
+    client.invalidateQueries({ queryKey: ['review-payments'] });
   };
   if (!order) {
     return (
@@ -113,7 +119,8 @@ export default function OrderDetail() {
   const effective = order.effectivePaymentAmount ?? 0;
   const pending = order.pendingPaymentAmount ?? 0;
   const difference = receivable - effective;
-  const closed = order.status === 'COMPLETED';
+  const cancelled = order.status === 'CANCELLED';
+  const closed = order.status === 'COMPLETED' || cancelled;
   const cents = (costs: Finance.OrderCost[] | undefined, purchase: boolean) =>
     (costs ?? [])
       .filter((cost) => (cost.source === 'PURCHASE') === purchase)
@@ -123,21 +130,41 @@ export default function OrderDetail() {
   return (
     <WorkspacePage
       title={order.orderNumber}
-      subtitle={`${order.customerName} · ${t(paymentMethodKey(order.paymentMethod))}`}
+      subtitle={`${order.customerName || '—'} · ${t(paymentMethodKey(order.paymentMethod))}`}
       badge={<OrderStatusTag status={order.status} />}
       actions={
         <>
           <Button onClick={() => history.push(orderPath)}>{t('back')}</Button>
-          {canComplete && order.status === 'PENDING_COMPLETION' && (
-            <Button type="primary" onClick={() => setCompleting(true)}>
-              {t('completeOrder')}
-            </Button>
-          )}
+          <OrderActions order={order} detail onSaved={refresh} />
         </>
       }
     >
       <div className={styles.stack}>
-        {closed && <Alert showIcon type="success" title={t('closedNotice')} />}
+        {order.status === 'COMPLETED' && (
+          <Alert showIcon type="success" title={t('closedNotice')} />
+        )}
+        {cancelled && (
+          <Alert
+            showIcon
+            type="warning"
+            title={t('cancelledNotice')}
+            description={
+              <div className="grid gap-1">
+                <p>
+                  {t('cancelReason')}: {order.cancelReason}
+                </p>
+                <p>
+                  {t('cancelledBy')}: {order.cancelledBy} ·{' '}
+                  {order.cancelRoleCode} · {dateText(order.cancelledAt ?? '')}
+                </p>
+                <p>
+                  {t('confirmedBeforeCancel')}:{' '}
+                  {money(order.confirmedBeforeCancel ?? 0, order.currency)}
+                </p>
+              </div>
+            }
+          />
+        )}
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Stat
             label={t('totalSale')}
@@ -155,8 +182,19 @@ export default function OrderDetail() {
             note={`${t('pendingPaid')} ${money(pending, order.currency)}`}
           />
           <Stat
-            label={t(difference > 0 ? 'uncollected' : 'overpaid')}
-            value={money(Math.abs(difference), order.currency)}
+            label={t(
+              cancelled
+                ? 'confirmedBeforeCancel'
+                : difference > 0
+                  ? 'uncollected'
+                  : 'overpaid',
+            )}
+            value={money(
+              cancelled
+                ? (order.confirmedBeforeCancel ?? 0)
+                : Math.abs(difference),
+              order.currency,
+            )}
             note={t(statusKey(order.status))}
           />
         </div>
@@ -165,6 +203,20 @@ export default function OrderDetail() {
           <dl className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Fact label={t('salesperson')} value={order.salespersonName} />
             <Fact label={t('agent')} value={order.agentName || t('noAgent')} />
+            {order.salespersonCommissionRate != null && (
+              <Fact
+                label={t('commissionRate')}
+                value={`${order.salespersonCommissionRate}%`}
+              />
+            )}
+            {order.agentId &&
+              order.agentCommissionShareRate != null &&
+              order.agentProfitShareRate != null && (
+                <Fact
+                  label={t('agentRates')}
+                  value={`${order.agentCommissionShareRate}% / ${order.agentProfitShareRate}%`}
+                />
+              )}
             <Fact label={t('creator')} value={order.creatorName || '—'} />
             <Fact label={t('createdAt')} value={dateText(order.gmtCreate)} />
             <Fact
@@ -191,12 +243,17 @@ export default function OrderDetail() {
         <nav className="flex flex-wrap gap-1" aria-label={t('sections')}>
           {[
             ['goods', t('goodsDetail')],
-            [
-              'payments',
-              `${t('paymentRecords')} (${payments.data?.total ?? 0})`,
-            ],
+            ...(permissions.receipt
+              ? [
+                  [
+                    'payments',
+                    `${t('paymentRecords')} (${payments.data?.total ?? 0})`,
+                  ],
+                ]
+              : []),
             ['costs', t('costRecords')],
             ['completion', t('completionRecord')],
+            ['history', t('changeHistory')],
           ].map(([value, label]) => (
             <Button
               key={value}
@@ -239,7 +296,7 @@ export default function OrderDetail() {
             </Panel>
           </>
         )}
-        {tab === 'payments' && (
+        {tab === 'payments' && permissions.receipt && (
           <Panel
             title={t('paymentRecords')}
             action={
@@ -253,11 +310,20 @@ export default function OrderDetail() {
             <Alert
               showIcon
               type="info"
-              title={t('paymentSummary', {
-                receivable: money(receivable, order.currency),
-                effective: money(effective, order.currency),
-                pending: money(pending, order.currency),
-              })}
+              title={
+                cancelled
+                  ? t('cancelledReceiptSummary', {
+                      confirmed: money(
+                        order.confirmedBeforeCancel ?? 0,
+                        order.currency,
+                      ),
+                    })
+                  : t('paymentSummary', {
+                      receivable: money(receivable, order.currency),
+                      effective: money(effective, order.currency),
+                      pending: money(pending, order.currency),
+                    })
+              }
             />
             {payments.data?.records.length ? (
               <>
@@ -314,17 +380,26 @@ export default function OrderDetail() {
                           >
                             {t('view')}
                           </Button>
-                          {canSalesPay &&
-                            !canFinancePay &&
+                          {canPay &&
                             !closed &&
-                            payment.source === 'SALESPERSON' &&
-                            payment.status === 'REJECTED' && (
+                            (payment.status === 'PENDING' ||
+                              (permissions.sales &&
+                                String(payment.createUser) ===
+                                  String(permissions.userId) &&
+                                payment.source === 'SALESPERSON' &&
+                                payment.status === 'REJECTED')) && (
                               <Button
                                 type="link"
                                 size="small"
-                                onClick={() => setCorrecting(payment)}
+                                onClick={() => {
+                                  setCorrecting(payment);
+                                }}
                               >
-                                {t('correctPayment')}
+                                {t(
+                                  payment.status === 'PENDING'
+                                    ? 'editPendingPayment'
+                                    : 'correctPayment',
+                                )}
                               </Button>
                             )}
                         </div>
@@ -524,16 +599,22 @@ export default function OrderDetail() {
             <Panel title={t('completionRecord')}>
               <div className="grid gap-3 py-6 text-center">
                 <p className={styles.muted}>{t('completionEmptyHint')}</p>
-                {canComplete && order.status === 'PENDING_COMPLETION' && (
-                  <div>
-                    <Button type="primary" onClick={() => setCompleting(true)}>
-                      {t('completeOrder')}
-                    </Button>
-                  </div>
-                )}
+                {canComplete &&
+                  order.status === 'PENDING_COMPLETION' &&
+                  !pending && (
+                    <div>
+                      <Button
+                        type="primary"
+                        onClick={() => setCompleting(true)}
+                      >
+                        {t('completeOrder')}
+                      </Button>
+                    </div>
+                  )}
               </div>
             </Panel>
           ))}
+        {tab === 'history' && <OrderHistory order={order} />}
       </div>
       {(paying || correcting) && (
         <PaymentModal
@@ -547,6 +628,7 @@ export default function OrderDetail() {
           onSaved={() => {
             setPaying(false);
             setCorrecting(undefined);
+            setTab('payments');
             refresh();
           }}
         />
@@ -575,8 +657,10 @@ export default function OrderDetail() {
         />
       )}
       {viewingPayment && (
-        <PaymentDetail
-          payment={viewingPayment}
+        <ReviewModal
+          id={viewingPayment.id}
+          canReview={permissions.review}
+          onSaved={refresh}
           onClose={() => setViewingPayment(undefined)}
         />
       )}
@@ -673,89 +757,5 @@ function GoodsTable({ order }: { order: Sales.Order }) {
         </tr>
       ))}
     </GridTable>
-  );
-}
-
-function PaymentDetail({
-  payment,
-  onClose,
-}: {
-  payment: Finance.Payment;
-  onClose: () => void;
-}) {
-  const t = useOrderText();
-  const { styles } = useStyles();
-  return (
-    <Modal
-      open
-      width={640}
-      title={t('paymentDetail')}
-      onCancel={onClose}
-      footer={<Button onClick={onClose}>{t('close')}</Button>}
-    >
-      <div className={styles.stack}>
-        <dl className="grid gap-3 sm:grid-cols-2">
-          <Fact
-            label={t('paymentCategory')}
-            value={t(paymentCategoryKey(payment.category))}
-          />
-          <Fact
-            label={t('amount')}
-            value={money(payment.amount, payment.orderCurrency)}
-          />
-          <Fact label={t('account')} value={payment.accountTitle} />
-          <Fact label={t('accountNo')} value={payment.accountNo} />
-          <Fact label={t('accountName')} value={payment.accountName} />
-          <Fact
-            label={t('bank')}
-            value={
-              [payment.bankName, payment.branchName]
-                .filter(Boolean)
-                .join(' / ') || '—'
-            }
-          />
-          <Fact label={t('paidAt')} value={dateText(payment.paidAt)} />
-          <Fact
-            label={t('paymentStatus')}
-            value={t(
-              payment.status === 'EFFECTIVE'
-                ? 'paymentEffective'
-                : payment.status === 'REJECTED'
-                  ? 'paymentRejected'
-                  : 'paymentPending',
-            )}
-          />
-          <Fact
-            label={t('paymentSource')}
-            value={payment.recorderName || '—'}
-          />
-          <Fact label={t('reviewer')} value={payment.reviewerName || '—'} />
-        </dl>
-        {payment.remark && <p className={styles.prose}>{payment.remark}</p>}
-        {payment.rejectReason && (
-          <Alert showIcon type="error" title={payment.rejectReason} />
-        )}
-        <div>
-          <h3 className="font-semibold">{t('voucher')}</h3>
-          {payment.attachments?.length ? (
-            <ul className="mt-2 grid gap-2">
-              {payment.attachments.map((file) => (
-                <li key={String(file.id)}>
-                  <a
-                    href={file.previewUrl ?? undefined}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {file.originalName}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className={styles.muted}>{t('noVoucher')}</p>
-          )}
-        </div>
-      </div>
-    </Modal>
   );
 }

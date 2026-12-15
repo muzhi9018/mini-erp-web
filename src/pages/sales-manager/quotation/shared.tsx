@@ -1,6 +1,6 @@
 import { CopyOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { history, useAccess } from '@umijs/max';
+import { history, useAccess, useModel } from '@umijs/max';
 import { App, Button, Modal } from 'antd';
 import { useState } from 'react';
 import { deleteQuotation, getQuotation } from '@/services/sales/quotation';
@@ -33,6 +33,10 @@ type ActionRecord = {
 export function useQuotationActions(fromDetailPage: boolean) {
   const t = useText();
   const { hasPermission } = useAccess();
+  const { initialState } = useModel('@@initialState');
+  const canCreateOrder =
+    initialState?.currentUser?.roleCode?.toUpperCase() === 'SALES' &&
+    hasPermission('sales-manager:order:create');
   const { message, modal } = App.useApp();
   const client = useQueryClient();
   const [copy, setCopy] = useState<ActionRecord>();
@@ -67,7 +71,7 @@ export function useQuotationActions(fromDetailPage: boolean) {
             {t('copy')}
           </Button>
         )}
-      {!row.orderGenerated && hasPermission('sales-manager:order:create') && (
+      {!row.orderGenerated && canCreateOrder && (
         <Button
           type={fromDetailPage ? 'default' : 'link'}
           size={fromDetailPage ? 'middle' : 'small'}

@@ -22,6 +22,18 @@ export const getOrder = async (id: Sales.Id): Promise<Sales.Order> => {
 export const createOrder = (form: Sales.OrderForm): Promise<Sales.Order> =>
   doPost('/salesOrder/create', form, write);
 
+export const getOrderOwnership = (): Promise<Sales.OrderOwnership> =>
+  doGet('/salesOrder/ownership');
+
+export const cancelOrder = (form: Sales.VersionedId & { cancelReason: string }): Promise<Sales.Order> =>
+  doPost('/salesOrder/cancel', form, write);
+
+export const updateOrderRemarks = (form: Sales.OrderRemarks): Promise<Sales.Order> =>
+  doPost('/salesOrder/remark', form, write);
+
+export const listOrderChanges = (orderId: Sales.Id, pageNum = 1): Promise<Common.Page<Sales.OrderChange>> =>
+  doGet('/salesOrder/changes', { orderId, pageNum, pageSize: 15 });
+
 export const listOrderSkus = (
   query: Sales.OrderSkuQuery,
 ): Promise<Common.Page<Sales.OrderSkuOption>> =>

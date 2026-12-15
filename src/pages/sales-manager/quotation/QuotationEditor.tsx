@@ -110,7 +110,11 @@ export default function QuotationEditor({
     'chooser' | { scope: Sales.Scope; id: Sales.Id }
   >();
   const [savingTemplate, setSavingTemplate] = useState(false);
-  const { cancel, allowNavigation } = useLeave(dirty && !saved, back);
+  const { cancel, allowNavigation } = useLeave(
+    dirty && !saved,
+    back,
+    Boolean(busy) || savingTemplate,
+  );
   const editing = mode === 'edit';
   const applying = busy === 'apply';
   const currency = getCurrency(draft);

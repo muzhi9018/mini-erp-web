@@ -21,11 +21,14 @@ export const createPayment = (
   form: Finance.PaymentForm,
 ): Promise<Finance.Payment> => doPost('/orderPayment/create', form, write);
 
-export const approvePayment = (id: Finance.Id): Promise<Finance.Payment> =>
-  doPost('/orderPayment/approve', { id }, write);
+export const updatePayment = (form: Finance.PaymentUpdate): Promise<Finance.Payment> =>
+  doPost('/orderPayment/update', form, write);
+
+export const approvePayment = (reference: Finance.PaymentReference): Promise<Finance.Payment> =>
+  doPost('/orderPayment/approve', reference, write);
 
 export const rejectPayment = (
-  id: Finance.Id,
+  reference: Finance.PaymentReference,
   rejectReason: string,
 ): Promise<Finance.Payment> =>
-  doPost('/orderPayment/reject', { id, rejectReason }, write);
+  doPost('/orderPayment/reject', { ...reference, rejectReason }, write);

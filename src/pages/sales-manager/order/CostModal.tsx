@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Alert, App, Button, DatePicker, Input, Modal, Select } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useState } from 'react';
+import { useUnsavedChanges } from '@/pages/product-manager/shared';
 import { createOrderCost } from '@/services/finance/orderFinance';
 import { useStyles } from '../shared/style';
 import { errorMessage, Field } from '../shared/ui';
@@ -20,7 +21,7 @@ export default function CostModal({
 }) {
   const t = useOrderText();
   const { styles } = useStyles();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [costItemId, setCostItemId] = useState('');
   const [amount, setAmount] = useState('');
   const [occurredAt, setOccurredAt] = useState<Dayjs>(dayjs());
@@ -30,17 +31,45 @@ export default function CostModal({
     mutationFn: createOrderCost,
     onSuccess: () => {
       message.success(t('costSaved'));
+      allowNavigation();
       onSaved();
     },
     onError: (cause) => setError(errorMessage(cause, t('costFailed'))),
   });
+  const dirty = Boolean(costItemId || amount || remark);
+  const allowNavigation = useUnsavedChanges(
+    dirty || mutation.isPending,
+    undefined,
+    mutation.isPending,
+  );
+  const close = () => {
+    if (mutation.isPending) return;
+    const leave = () => {
+      allowNavigation();
+      onCancel();
+    };
+    if (dirty)
+      modal.confirm({
+        title: t('discardDraft'),
+        content: t('discardDraftHint'),
+        okText: t('confirm'),
+        cancelText: t('cancel'),
+        onOk: leave,
+      });
+    else leave();
+  };
   const submit = () => {
+    if (mutation.isPending) return;
     if (!costItemId) {
       setError(t('costItemRequired'));
       return;
     }
     const value = Number(amount);
-    if (!amount.trim() || !Number.isFinite(value) || value <= 0) {
+    if (
+      !/^\d+(\.\d{1,2})?$/.test(amount.trim()) ||
+      !Number.isFinite(value) ||
+      value <= 0
+    ) {
       setError(t('amountInvalid'));
       return;
     }
@@ -57,17 +86,17 @@ export default function CostModal({
       open
       width={520}
       title={t('addCost')}
-      onCancel={onCancel}
+      onCancel={close}
       footer={
         <div className="flex justify-end gap-2">
-          <Button onClick={onCancel}>{t('cancel')}</Button>
+          <Button onClick={close}>{t('cancel')}</Button>
           <Button type="primary" loading={mutation.isPending} onClick={submit}>
             {t('saveCost')}
           </Button>
         </div>
       }
     >
-      <div className={styles.stack}>
+      <div className={styles.stack} inert={mutation.isPending}>
         <Alert showIcon type="info" title={t('costFormHint')} />
         {!items.length && (
           <Alert showIcon type="warning" title={t('noCostItems')} />

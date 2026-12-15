@@ -544,7 +544,7 @@ export function Totals({
   );
 }
 
-export function useLeave(dirty: boolean, to: string) {
-  const allowNavigation = useUnsavedChanges(dirty);
+export function useLeave(dirty: boolean, to: string, busy = false) {
+  const allowNavigation = useUnsavedChanges(dirty || busy, undefined, busy);
   return { cancel: () => history.push(to), allowNavigation };
 }

@@ -14,11 +14,15 @@ export const useStyles = createStyles(({ css, token }) => ({
   `,
   fields: css`
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; margin-top: 14px;
+    > .col-span-2 { grid-column: 1 / -1; }
+    @media (max-width: 575px) { grid-template-columns: minmax(0, 1fr); }
     @container workspace (max-width: 400px) { grid-template-columns: minmax(0, 1fr); }
   `,
   customers: css`
     grid-template-columns: repeat(4, minmax(0, 1fr));
     @container workspace (max-width: 880px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    > .col-span-2 { grid-column: 1 / -1; }
+    @media (max-width: 575px) { grid-template-columns: minmax(0, 1fr); }
     @container workspace (max-width: 400px) { grid-template-columns: minmax(0, 1fr); }
   `,
   field: css`

@@ -59,7 +59,7 @@ export default function TemplateEditor({
   const [status, setStatus] = useState<'loading' | 'submitted'>();
   const [error, setError] = useState('');
   const [picker, setPicker] = useState<{ replace?: number }>();
-  const { cancel, allowNavigation } = useLeave(dirty, back);
+  const { cancel, allowNavigation } = useLeave(dirty, back, Boolean(status));
   const markChanged = () => {
     setDirty(true);
     setError('');

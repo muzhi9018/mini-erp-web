@@ -42,4 +42,8 @@ export default {
   'component.noticeIcon.cleared': 'Cleared',
   'component.noticeIcon.empty': 'No notifications',
   'component.noticeIcon.view-more': 'View more',
+  'component.globalHeader.switchRole.draft':
+    'Switching to {roleName} discards unsaved changes and requires signing in again. Continue?',
+  'component.globalHeader.switchRole.busy':
+    'An operation is being submitted. Wait for the result before switching roles.',
 };

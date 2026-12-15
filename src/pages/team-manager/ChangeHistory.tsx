@@ -17,6 +17,7 @@ import {
 
 const fieldLabels = {
   name: 'name',
+  base_salary: 'baseSalary',
   phone: 'phone',
   remark: 'remark',
   status: 'status',
@@ -38,12 +39,15 @@ export function SnapshotDiff({
     { beforeData, afterData },
     permissions.ratesRead,
     permissions.binding,
+    permissions.salaryRead,
   );
   const valueText = (
     key: keyof typeof fieldLabels,
     source: Team.Snapshot | null | undefined,
   ) => {
     const value = source?.[key];
+    if (key === 'base_salary')
+      return value == null ? t('salaryUnconfigured') : `${value} CNY`;
     if (key === 'status' && value)
       return t(value === 'ENABLED' ? 'enabled' : 'disabled');
     if (rateFields.some((field) => field === key)) {
@@ -106,8 +110,12 @@ export default function ChangeHistory({
   const records =
     query.data?.records.filter(
       (change) =>
-        visibleChanges(change, permissions.ratesRead, permissions.binding)
-          .length,
+        visibleChanges(
+          change,
+          permissions.ratesRead,
+          permissions.binding,
+          permissions.salaryRead,
+        ).length,
     ) ?? [];
   return (
     <Panel title={t('changes')} hint={t('changesHint')}>

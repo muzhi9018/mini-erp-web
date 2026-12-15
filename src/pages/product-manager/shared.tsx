@@ -19,6 +19,7 @@ import productCategory from '@/locales/zh-CN/productCategory';
 import productUnit from '@/locales/zh-CN/productUnit';
 import { listCategories } from '@/services/product/category';
 import { listUnits } from '@/services/product/unit';
+import { registerDraftGuard } from '@/utils/draftGuard';
 import { useStyles } from './index.style';
 import { categoryOptions, validDecimal } from './utils';
 
@@ -93,6 +94,7 @@ export function useRefreshProduct(id: Product.Id) {
 export function useUnsavedChanges(
   dirty: boolean,
   confirmLeave?: (proceed: () => void) => void,
+  busy = false,
 ) {
   const t = useProductText();
   const { modal } = App.useApp();
@@ -100,6 +102,7 @@ export function useUnsavedChanges(
   useEffect(() => {
     if (!dirty) return;
     const unblock = history.block(({ retry }) => {
+      if (busy) return;
       const proceed = () => {
         allowNavigation.current?.();
         retry();
@@ -121,14 +124,17 @@ export function useUnsavedChanges(
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', onBeforeUnload);
+    let unregister = () => {};
     const cleanup = () => {
+      unregister();
       unblock();
       window.removeEventListener('beforeunload', onBeforeUnload);
       allowNavigation.current = undefined;
     };
+    unregister = registerDraftGuard(cleanup, busy);
     allowNavigation.current = cleanup;
     return cleanup;
-  }, [dirty, confirmLeave]);
+  }, [dirty, confirmLeave, busy]);
   return () => allowNavigation.current?.();
 }
 export function ProductCount({ children }: { children: ReactNode }) {

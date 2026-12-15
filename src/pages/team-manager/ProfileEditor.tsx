@@ -104,6 +104,7 @@ export default function ProfileEditor({
     (next) => {
       if (!busy) setLeaveTarget(() => next);
     },
+    busy,
   );
   const locked = busy || unknown || Boolean(conflict);
   const leave = (navigate = onBack) => {
@@ -176,8 +177,21 @@ export default function ProfileEditor({
     if (inFlight.current || locked) return;
     const input = toInput(
       draft,
-      configuration,
+      configuration &&
+        (!base ||
+          (
+            [
+              'commissionRate',
+              'agentId',
+              'agentCommissionShareRate',
+              'agentProfitShareRate',
+            ] as const
+          ).some((key) => draft[key] !== initial[key])),
       binding && (!base || draft.userId !== initial.userId),
+      kind === 'salesperson' &&
+        basicEdit &&
+        permissions.salaryWrite &&
+        draft.baseSalary !== initial.baseSalary,
     );
     let sent: Partial<Team.Input> = input;
     if (operation === 'commission')
@@ -237,7 +251,7 @@ export default function ProfileEditor({
     setDraft(next);
   };
   const setSelectedAgent = (agent?: Team.Agent) => {
-    updateDraft(changeAgent(draft, agent?.id ?? null, initial.agentId));
+    updateDraft(changeAgent(draft, agent?.id ?? null));
     setAgent(
       agent
         ? {
@@ -432,6 +446,40 @@ export default function ProfileEditor({
                   )}
                 </div>
               </Panel>
+              {basicEdit &&
+                (permissions.salaryRead || permissions.salaryWrite) && (
+                  <Panel title={t('baseSalary')} hint={t('salaryHint')}>
+                    <div className={styles.padded}>
+                      <Form.Item
+                        name="baseSalary"
+                        label={t('baseSalary')}
+                        extra={t('salaryEmptyHint')}
+                        rules={
+                          permissions.salaryWrite
+                            ? [
+                                {
+                                  validator: async (_, value: string) => {
+                                    if (
+                                      value !== '' &&
+                                      !/^\d{1,18}(\.\d{1,2})?$/.test(value)
+                                    )
+                                      throw new Error(t('salaryInvalid'));
+                                  },
+                                },
+                              ]
+                            : []
+                        }
+                      >
+                        <Input
+                          inputMode="decimal"
+                          suffix="CNY"
+                          readOnly={!permissions.salaryWrite}
+                          placeholder={t('salaryUnconfigured')}
+                        />
+                      </Form.Item>
+                    </div>
+                  </Panel>
+                )}
               {operation !== 'commission' && (
                 <Panel title={t('allocation')} hint={t('allocationHint')}>
                   <div className={`${styles.padded} grid gap-5`}>

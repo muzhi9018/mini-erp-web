@@ -127,7 +127,7 @@ export default {
   'team.noRates':
     'You cannot view commission rates. Existing settings will be retained.',
   'team.defaultRates':
-    'Commission defaults to 0% with no agent. An authorized person can configure it later.',
+    'Creating a salesperson requires rate configuration permission. Enter applicable rates explicitly, including 0%.',
   'team.changedAgent': 'Re-enter both rates below for the new agent.',
   'team.clearedAgent': 'Unlinking clears both agent allocation rates.',
   'team.previous': 'Previous',

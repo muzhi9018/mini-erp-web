@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { Alert, App, Button, Input, Modal } from 'antd';
 import { useState } from 'react';
+import { useUnsavedChanges } from '@/pages/product-manager/shared';
 import {
   completeOrder,
   previewCompletion,
@@ -20,7 +21,10 @@ export default function CompletionModal({
 }) {
   const t = useOrderText();
   const { styles } = useStyles();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
+  const blocked =
+    (order.pendingPaymentAmount ?? 0) > 0 ||
+    order.status !== 'PENDING_COMPLETION';
   const [settlementAmount, setSettlementAmount] = useState('');
   const [referenceRate, setReferenceRate] = useState('');
   const [error, setError] = useState<string>();
@@ -65,6 +69,7 @@ export default function CompletionModal({
     mutationFn: completeOrder,
     onSuccess: () => {
       message.success(t('completedSuccess'));
+      allowNavigation();
       onSaved();
     },
     onError: (cause, input) => {
@@ -79,6 +84,25 @@ export default function CompletionModal({
       });
     },
   });
+  const busy = previewMutation.isPending || completeMutation.isPending;
+  const dirty = Boolean(settlementAmount || referenceRate);
+  const allowNavigation = useUnsavedChanges(dirty || busy, undefined, busy);
+  const close = () => {
+    if (busy) return;
+    const leave = () => {
+      allowNavigation();
+      onCancel();
+    };
+    if (dirty)
+      modal.confirm({
+        title: t('discardDraft'),
+        content: t('discardDraftHint'),
+        okText: t('confirm'),
+        cancelText: t('cancel'),
+        onOk: leave,
+      });
+    else leave();
+  };
   const preview = previewMutation.data;
   const rateSource =
     preview?.referenceRateSource === 'MANUAL'
@@ -91,12 +115,12 @@ export default function CompletionModal({
       open
       width={680}
       title={t('completeOrder')}
-      onCancel={onCancel}
+      onCancel={close}
       footer={
         <div className="flex justify-end gap-2">
-          <Button onClick={onCancel}>{t('cancel')}</Button>
+          <Button onClick={close}>{t('cancel')}</Button>
           <Button
-            disabled={completeMutation.isPending}
+            disabled={busy || blocked}
             loading={previewMutation.isPending}
             onClick={() => valid() && previewMutation.mutate(form())}
           >
@@ -105,6 +129,7 @@ export default function CompletionModal({
           <Button
             type="primary"
             disabled={
+              blocked ||
               !preview?.previewVersion ||
               previewMutation.isPending ||
               completeMutation.isPending
@@ -125,6 +150,14 @@ export default function CompletionModal({
       }
     >
       <div className={styles.stack}>
+        {blocked && (
+          <Alert
+            showIcon
+            type="warning"
+            title={t('pendingReviewBlocksCompletion')}
+          />
+        )}
+        <Alert showIcon type="warning" title={t('completionPhaseNotice')} />
         <Alert
           showIcon
           type="info"

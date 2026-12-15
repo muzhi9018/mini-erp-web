@@ -50,6 +50,42 @@ Ant Design Pro — 基于 Umi Max v4、antd v6 和 ProComponents v3 的 React �
 
 Tailwind CSS v4（布局）→ antd-style v4 / `createStyles`（主题设计令牌）→ CSS Modules → Less（仅限遗留代码）。
 
+## 管理页面代码规范
+
+主应用 `src/pages/` 下新增或修改管理页面时，按场景参考以下实现。参考页面中的硬编码文案、`any` 参数和遗留 Less 写法仍按本文件的国际化、类型和样式规范处理。
+
+| 场景 | 参考实现 |
+| --- | --- |
+| 分页列表、新增与编辑共用弹窗、授权抽屉 | [角色管理](src/pages/system-manage/role-manage/index.tsx) |
+| 树形列表、按需加载子节点、行内编辑 | [菜单管理](src/pages/system-manage/menu-manage/index.tsx) |
+
+### 页面组织与类型
+
+- `index.tsx` 默认导出以业务命名的函数组件。组件内依次组织权限与状态、查询和操作函数、列定义、页面 JSX。主列表和弹窗、抽屉放在同一个 `PageContainer` 中。
+- 用 `useState` 管理页面局部状态。将查询、打开、重置、保存、删除和树节点处理写成职责明确的函数，JSX 中只绑定事件或做简单的状态切换。用注释说明级联选择、局部刷新等业务规则。
+- `ProTable<T>` 和 `ProColumns<T>[]` 使用同一行类型，`ModalForm<T>` 使用提交对象类型。例如菜单列表用 `System.MenuVO`，表单用 `System.Menu`。查询参数使用业务查询类型，如 `Role.RoleQuery`。
+
+### 列表与刷新
+
+- 主列表使用 `ProTable`，以稳定的业务主键作为 `rowKey`（通常为 `id`）。通过 `headerTitle` 设置标题，默认设置 `options={false}` 和 `dateFormatter="string"`，新增主按钮放在 `toolBarRender` 中。
+- 数据列声明 `title`、`dataIndex` 和列宽。无需参与查询的列设置 `search: false`，枚举或状态用 `valueEnum`，日期时间用 `valueType: 'dateTime'`，编码和权限码可用 `Tag` 展示。操作列放在末尾，使用 `valueType: 'option'`，为各操作提供稳定的 `key`。
+- `request` 调用页面查询函数，由该函数调用业务服务，将 `Common.Page<T>` 转为 `{ data: records, total }` 返回。手动管理 `loading` 时用 `finally` 收尾，确保请求失败也能恢复操作。
+- 普通分页列表默认从第 1 页开始，每页 15 条，开启快速跳页。缓存最近一次查询的筛选条件和分页参数，保存或删除成功后复用查询函数刷新当前列表。需要手动更新行数据时，同步维护 `dataSource` 和分页总数。
+
+### 操作权限与表单
+
+- 路由 `access` 使用页面权限码。通过 `useAccess()` 获取 `hasPermission`，用 `Access` 的 `accessible` 逐项控制工具栏和行操作。权限码与后端保持一致，例如页面 `system-manage:role-manage` 的授权操作为 `system-manage:role-manage:authorize`。
+- 有权限的操作还需满足当前记录的业务条件，例如按钮和接口节点不能新增子菜单。删除入口使用危险样式和 `Popconfirm` 二次确认，在 `onConfirm` 中执行删除。
+- 普通新增和编辑共用受控 `ModalForm`，用 `open`、`onOpenChange` 控制显隐，设置 `modalProps.destroyOnHidden`。新增时清空初值，编辑时通过 `initialValues` 回填并保留主键，根据主键区分标题和提交方法。
+- 使用 `ProFormText`、`ProFormDigit`、`ProFormRadio.Group` 等匹配字段类型。根据业务条件联动 `hidden`、`disabled` 和 `rules`，避免隐藏字段阻塞提交。排序值为非负整数时设置最小值 0、精度 0。
+- 取消时重置表单和关联状态。提交校验通过后再调用服务，成功后关闭、重置并刷新受影响的数据，失败时保留输入。
+
+### 树表与授权
+
+- **懒加载树表**只对顶层分页。展开时按父节点 ID 加载 `children`，用 `expandedRowKeys` 控制展开状态。收起时一并移除后代的展开键。子节点增删改后刷新所属父节点，顶层变更后重新查询顶层并清空展开状态。
+- **行内编辑**使用 `editable.type = 'single'` 和受控 `editableKeys`，按记录类型限制可编辑列。保存前对比原值，无变化直接退出，有变化先校验再提交。取消或保存成功后清空编辑键。
+- **角色授权类操作**使用独立 `Drawer`。加载详情后回填角色信息和已选菜单，用关闭搜索和分页的树表展示完整菜单，通过 `rowSelection.selectedRowKeys` 控制选中状态。勾选时补齐祖先和后代，取消时移除当前节点及后代。全选、Shift 多选也要同步选中状态，使用 `Set` 去重。提交角色 ID 和菜单 ID 列表，关闭时清空表单、树数据及选中项。
+
 ## 后端服务与接口类型规范
 
 ### 服务目录与模块划分
@@ -129,7 +165,7 @@ declare namespace System {
 
 ### 身份认证与权限
 
-`getInitialState()` → `GET /api/currentUser`；返回 401 时跳转到登录页。`access.ts`：`canAdmin = currentUser.access === 'admin'`。模拟登录的账号/密码：`admin`/`ant.design` 或 `user`/`ant.design`。
+需要登录的页面由 `getInitialState()` 调用 `currentUser()` 获取用户信息，获取失败时跳转到登录页。`src/access.ts` 根据 `currentUser.permissionCodes` 生成路由权限和 `hasPermission`，未匹配的权限默认拒绝。模拟登录的账号/密码为 `admin`/`ant.design` 或 `user`/`ant.design`。
 
 ### 状态管理
 

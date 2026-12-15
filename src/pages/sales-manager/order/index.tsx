@@ -1,6 +1,6 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { history, Link, useAccess } from '@umijs/max';
+import { history, Link, useAccess, useModel } from '@umijs/max';
 import {
   Alert,
   Button,
@@ -24,6 +24,7 @@ import {
   Paginator,
   QueryStatus,
 } from '../shared/ui';
+import OrderActions from './OrderActions';
 import ProfileFilter from './ProfileFilter';
 import {
   invoiceKey,
@@ -40,33 +41,58 @@ export default function OrderList() {
   const t = useOrderText();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
-  const canCreate = hasPermission('sales-manager:order:create');
+  const { initialState } = useModel('@@initialState');
+  const user = initialState?.currentUser;
+  const identity = JSON.stringify([
+    user?.id,
+    user?.roleCode,
+    user?.permissionCodes?.toSorted(),
+  ]);
+  const { queryFor, setQuery } = useModel('orderFilters');
+  const remembered = queryFor(identity);
+  const canCreate =
+    user?.roleCode?.toUpperCase() === 'SALES' &&
+    hasPermission('sales-manager:order:create');
   const canQuote = hasPermission('sales-manager:quotation:query');
-  const [orderNumber, setOrderNumber] = useState('');
-  const [customerName, setCustomerName] = useState('');
-  const canAll = hasPermission('sales-manager:order:query-all');
+  const [orderNumber, setOrderNumber] = useState(remembered.orderNumber ?? '');
+  const [customerName, setCustomerName] = useState(
+    remembered.customerName ?? '',
+  );
+  const canAll =
+    ['FINANCE', 'ADMIN', 'SUPER_ADMIN'].includes(
+      user?.roleCode?.toUpperCase() ?? '',
+    ) && hasPermission('sales-manager:order:query-all');
   const canSalespeople =
     canAll && hasPermission('team-manager:salesperson:query');
   const canAgents = canAll && hasPermission('team-manager:agent:query');
-  const [salespersonId, setSalespersonId] = useState<string>();
-  const [agentId, setAgentId] = useState<string>();
-  const [applied, setApplied] = useState<
-    Omit<Sales.OrderQuery, 'pageNum' | 'pageSize'>
-  >({});
-  const [status, setStatus] = useState<Sales.OrderStatus>();
-  const [currency, setCurrency] = useState<Sales.Currency>();
-  const [paymentMethod, setPaymentMethod] = useState<Sales.PaymentMethod>();
+  const [salespersonId, setSalespersonId] = useState<string | undefined>(
+    remembered.salespersonId,
+  );
+  const [agentId, setAgentId] = useState<string | undefined>(
+    remembered.agentId,
+  );
+  const [applied, setApplied] =
+    useState<Omit<Sales.OrderQuery, 'pageNum' | 'pageSize'>>(remembered);
+  const [status, setStatus] = useState<Sales.OrderStatus | undefined>(
+    remembered.status,
+  );
+  const [currency, setCurrency] = useState<Sales.Currency | undefined>(
+    remembered.currency,
+  );
+  const [paymentMethod, setPaymentMethod] = useState<
+    Sales.PaymentMethod | undefined
+  >(remembered.paymentMethod);
   const [range, setRange] = useState<[string?, string?]>([
-    undefined,
-    undefined,
+    remembered.createdFrom,
+    remembered.createdTo,
   ]);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(remembered.pageNum);
   const [quoting, setQuoting] = useState(false);
   const validDates = !range[0] || !range[1] || range[0] <= range[1];
   const params: Sales.OrderQuery = { ...applied, pageNum: page, pageSize: 15 };
   const applyFilters = () => {
     if (!validDates) return;
-    setApplied({
+    const next = {
       orderNumber: orderNumber.trim() || undefined,
       customerName: customerName.trim() || undefined,
       status,
@@ -76,7 +102,9 @@ export default function OrderList() {
       agentId: canAgents ? agentId : undefined,
       createdFrom: range[0],
       createdTo: range[1],
-    });
+    };
+    setApplied(next);
+    setQuery(identity, { ...next, pageNum: 1, pageSize: 15 });
     setPage(1);
   };
   const query = useQuery({
@@ -86,6 +114,7 @@ export default function OrderList() {
   });
   const resetFilters = () => {
     setApplied({});
+    setQuery(identity, { pageNum: 1, pageSize: 15 });
     setSalespersonId(undefined);
     setAgentId(undefined);
     setOrderNumber('');
@@ -146,15 +175,22 @@ export default function OrderList() {
             placeholder={t('allStates')}
             value={status}
             options={(
-              ['RECEIVING', 'PENDING_COMPLETION', 'COMPLETED'] as const
+              [
+                'RECEIVING',
+                'PENDING_COMPLETION',
+                'COMPLETED',
+                'CANCELLED',
+              ] as const
             ).map((value) => ({
               value,
               label: t(
-                value === 'COMPLETED'
-                  ? 'completed'
-                  : value === 'PENDING_COMPLETION'
-                    ? 'pendingCompletion'
-                    : 'receiving',
+                value === 'CANCELLED'
+                  ? 'cancelled'
+                  : value === 'COMPLETED'
+                    ? 'completed'
+                    : value === 'PENDING_COMPLETION'
+                      ? 'pendingCompletion'
+                      : 'receiving',
               ),
             }))}
             onChange={(value) => setStatus(value)}
@@ -262,7 +298,7 @@ export default function OrderList() {
                       </span>
                     </td>
                     <td>
-                      <strong>{row.customerName}</strong>
+                      <strong>{row.customerName || '—'}</strong>
                       <div className={styles.muted}>
                         {row.contactName || t('notFilled')}
                       </div>
@@ -293,8 +329,17 @@ export default function OrderList() {
                         }
                       />
                       <div className={styles.muted}>
-                        {t('pendingPaid')}{' '}
-                        {money(row.pendingPaymentAmount ?? 0, row.currency)}
+                        {t(
+                          row.status === 'CANCELLED'
+                            ? 'confirmedBeforeCancel'
+                            : 'pendingPaid',
+                        )}{' '}
+                        {money(
+                          row.status === 'CANCELLED'
+                            ? (row.confirmedBeforeCancel ?? 0)
+                            : (row.pendingPaymentAmount ?? 0),
+                          row.currency,
+                        )}
                       </div>
                     </td>
                     <td>
@@ -308,13 +353,7 @@ export default function OrderList() {
                     </td>
                     <td>
                       <div className={styles.templateActions}>
-                        <Button
-                          type="link"
-                          size="small"
-                          onClick={() => history.push(orderDetailPath(row.id))}
-                        >
-                          {t('view')}
-                        </Button>
+                        <OrderActions order={row} />
                       </div>
                     </td>
                   </tr>
@@ -328,7 +367,14 @@ export default function OrderList() {
               <Paginator
                 page={page}
                 total={query.data.total}
-                onChange={setPage}
+                onChange={(next) => {
+                  setPage(next);
+                  setQuery(identity, {
+                    ...applied,
+                    pageNum: next,
+                    pageSize: 15,
+                  });
+                }}
               />
             </footer>
           </>

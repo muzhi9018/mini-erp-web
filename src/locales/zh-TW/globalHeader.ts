@@ -36,4 +36,8 @@ export default {
   'component.noticeIcon.cleared': '清空了',
   'component.noticeIcon.empty': '暫無資料',
   'component.noticeIcon.view-more': '查看更多',
+  'component.globalHeader.switchRole.draft':
+    '切換為「{roleName}」將放棄未儲存內容，並需要重新登入，是否確定？',
+  'component.globalHeader.switchRole.busy':
+    '操作提交中，請等待結果後再切換角色。',
 };

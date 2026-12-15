@@ -151,7 +151,7 @@ declare namespace Sales {
     items: QuotationLine[];
   };
 
-  type OrderStatus = 'RECEIVING' | 'PENDING_COMPLETION' | 'COMPLETED';
+  type OrderStatus = 'RECEIVING' | 'PENDING_COMPLETION' | 'COMPLETED' | 'CANCELLED';
   type OrderSource = 'QUOTATION' | 'DIRECT';
   type OrderLineSource = 'SKU' | 'MANUAL';
   type PaymentMethod = 'DEPOSIT_BALANCE' | 'FULL' | 'CASH_ON_DELIVERY';
@@ -170,6 +170,7 @@ declare namespace Sales {
   };
 
   type OrderForm = {
+    requestId: string;
     quotationId?: Id;
     quotationVersion?: Version;
     paymentMethod: PaymentMethod;
@@ -177,7 +178,7 @@ declare namespace Sales {
     invoiceType: InvoiceType;
     taxRate?: number | null;
     taxAmount?: number | null;
-    customerName: string;
+    customerName?: string | null;
     contactName?: string | null;
     contactPhone?: string | null;
     shippingRecipient?: string | null;
@@ -221,6 +222,7 @@ declare namespace Sales {
 
   type Order = {
     id: Id;
+    version: Version;
     orderNumber: string;
     status: OrderStatus;
     source: OrderSource;
@@ -230,6 +232,11 @@ declare namespace Sales {
     salespersonName: string;
     agentId?: Id | null;
     agentName?: string | null;
+    salespersonCommissionRate?: number | null;
+    agentCommissionShareRate?: number | null;
+    agentProfitShareRate?: number | null;
+    salespersonVersion?: Version | null;
+    agentVersion?: Version | null;
     creatorName?: string | null;
     customerName: string;
     contactName?: string | null;
@@ -247,8 +254,36 @@ declare namespace Sales {
     receivableAmount?: number;
     effectivePaymentAmount?: number;
     pendingPaymentAmount?: number;
+    confirmedBeforeCancel?: number;
+    statusBeforeCancel?: OrderStatus | null;
+    cancelReason?: string | null;
+    cancelledBy?: Id | null;
+    cancelRoleCode?: string | null;
+    cancelledAt?: string | null;
+    quotationDiscountRate?: number | null;
+    quotationDiscountedAmount?: number | null;
     gmtCreate: string;
     items?: OrderLine[];
+  };
+
+  type OrderOwnership = Pick<Order, 'salespersonId' | 'salespersonName' | 'agentId' | 'agentName' | 'salespersonCommissionRate' | 'agentCommissionShareRate' | 'agentProfitShareRate' | 'salespersonVersion' | 'agentVersion'>;
+  type OrderRemarks = VersionedId & { remark: string | null; items: { id: Id; remark: string | null }[] };
+  type OrderChange = {
+    id: Id;
+    orderId: Id;
+    targetType: 'ORDER' | 'ORDER_ITEM' | 'PAYMENT';
+    targetId: Id;
+    targetVersion: Version;
+    action: 'CREATE' | 'UPDATE' | 'APPROVE' | 'REJECT' | 'VOID' | 'CANCEL' | 'UPDATE_REMARK';
+    createUser: Id;
+    operatorRoleCode: string;
+    gmtCreate: string;
+    beforeRemark?: string | null;
+    afterRemark?: string | null;
+    statusBeforeCancel?: OrderStatus | null;
+    cancelReason?: string | null;
+    beforePayment?: Finance.Payment | null;
+    afterPayment?: Finance.Payment | null;
   };
 
   type OrderQuery = {

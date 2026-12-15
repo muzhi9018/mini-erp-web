@@ -206,6 +206,18 @@ export default function ProfileDetail({
                 ])}
               </Panel>
             )}
+            {permissions.salaryRead && (
+              <Panel title={t('baseSalary')} hint={t('salaryHint')}>
+                {facts([
+                  [
+                    t('baseSalary'),
+                    profile.baseSalary == null
+                      ? t('salaryUnconfigured')
+                      : `${profile.baseSalary} CNY`,
+                  ],
+                ])}
+              </Panel>
+            )}
             <Panel title={t('allocation')} hint={t('allocationDetailHint')}>
               {facts([
                 [t('agent'), <AgentLabel key="agent" profile={profile} />],

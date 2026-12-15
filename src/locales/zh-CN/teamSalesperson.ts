@@ -12,4 +12,10 @@ export default {
   'team.salesperson.create': '新增销售员',
   'team.salesperson.edit': '编辑销售员',
   'team.salesperson.detail': '销售员详情',
+  'team.baseSalary': '基本工资（CNY）',
+  'team.salaryHint':
+    '工资独立授权维护，不进入订单快照；修改不重算已生成的工资单。',
+  'team.salaryEmptyHint': '留空表示未配置，0 表示明确配置为零。',
+  'team.salaryUnconfigured': '未配置',
+  'team.salaryInvalid': '基本工资须非负，整数最多 18 位、小数最多 2 位。',
 };

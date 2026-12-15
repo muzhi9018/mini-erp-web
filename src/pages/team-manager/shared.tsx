@@ -88,10 +88,15 @@ export function useTeamPermissions(kind: Team.Kind) {
   const { hasPermission: has } = useAccess();
   return {
     read: has(`team-manager:${kind}:query`),
-    create: has(`team-manager:${kind}:create`),
+    create:
+      has(`team-manager:${kind}:create`) &&
+      (kind !== 'salesperson' ||
+        has('team-manager:salesperson:update-commission')),
     edit: has(`team-manager:${kind}:update`),
     status: has(`team-manager:${kind}:change-status`),
     ratesRead: has('team-manager:salesperson:commission-query'),
+    salaryRead: has('team-manager:salesperson:salary-query'),
+    salaryWrite: has('team-manager:salesperson:update-salary'),
     ratesWrite: has('team-manager:salesperson:update-commission'),
     binding: has(`team-manager:${kind}:bind-user`),
     agents: has('team-manager:agent:query'),

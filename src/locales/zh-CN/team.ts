@@ -113,7 +113,8 @@ export default {
   'team.bindingHint': '关联只用于标明登录身份，不修改账号角色、权限或状态。',
   'team.readOnly': '只读',
   'team.noRates': '当前权限不可查看提成比例，已有配置将保持不变。',
-  'team.defaultRates': '自身提成默认为 0%，代理留空，后续由授权人员配置。',
+  'team.defaultRates':
+    '新增销售员须有比例配置权限，并明确填写适用比例；0% 也须显式输入。',
   'team.changedAgent': '请为新代理重新填写以下两项比例。',
   'team.clearedAgent': '解除时同时清空两项代理分配比例。',
   'team.previous': '原值',

@@ -5,12 +5,18 @@ import {
   SkinOutlined,
   SwapOutlined,
 } from '@ant-design/icons';
+import { useIsMutating, useQueryClient } from '@tanstack/react-query';
 import { history, useIntl, useModel } from '@umijs/max';
 import type { MenuProps } from 'antd';
 import { App, Spin } from 'antd';
 import React, { startTransition, useState } from 'react';
 import { logout } from '@/services/auth/auth';
 import { changeCurrentRole } from '@/services/user/user';
+import {
+  discardDraftGuards,
+  hasPendingDraft,
+  hasUnsavedDraft,
+} from '@/utils/draftGuard';
 import HeaderDropdown from '../HeaderDropdown';
 import ChangePasswordModal from './ChangePasswordModal';
 
@@ -43,6 +49,9 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
   const { initialState, setInitialState } = useModel('@@initialState');
   const intl = useIntl();
   const { modal, message } = App.useApp();
+  const client = useQueryClient();
+  const mutations = useIsMutating();
+  const switching = React.useRef(false);
   const [changePasswordOpen, setChangePasswordOpen] = useState(false);
 
   if (!initialState?.currentUser) {
@@ -116,6 +125,15 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
       if (!role?.roleCode || role.roleCode === currentUser.roleCode) {
         return;
       }
+      if (switching.current || mutations || hasPendingDraft()) {
+        message.warning(
+          intl.formatMessage({
+            id: 'component.globalHeader.switchRole.busy',
+            defaultMessage: '操作提交中，请等待结果后再切换角色。',
+          }),
+        );
+        return;
+      }
       const roleCode = role.roleCode;
       await modal.confirm({
         title: intl.formatMessage({
@@ -124,9 +142,11 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
         }),
         content: intl.formatMessage(
           {
-            id: 'component.globalHeader.switchRole.confirm',
+            id: hasUnsavedDraft()
+              ? 'component.globalHeader.switchRole.draft'
+              : 'component.globalHeader.switchRole.confirm',
             defaultMessage:
-              '切换为“{roleName}”需要退出并重新登录后才会生效，是否确定？',
+              '切换为“{roleName}”将放弃未保存内容，并需要重新登录，是否确定？',
           },
           { roleName: role.roleName || roleCode },
         ),
@@ -139,9 +159,12 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
           defaultMessage: '取消',
         }),
         onOk: async () => {
+          if (switching.current) return;
+          switching.current = true;
           try {
             await changeCurrentRole(roleCode);
           } catch (error) {
+            switching.current = false;
             message.error(
               intl.formatMessage({
                 id: 'component.globalHeader.switchRole.failed',
@@ -150,7 +173,13 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
             );
             throw error;
           }
-          await logout();
+          // 令牌绑定当前角色：清除旧结果并重新登录，迟到响应不能恢复旧页面。
+          discardDraftGuards();
+          await client.cancelQueries();
+          client.clear();
+          setInitialState((state) => ({ ...state, currentUser: undefined }));
+          localStorage.removeItem(LOCAL_TOKEN);
+          window.location.replace('/user/login');
         },
       });
       return;

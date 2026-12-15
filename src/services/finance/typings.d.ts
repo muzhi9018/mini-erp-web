@@ -5,7 +5,7 @@ declare namespace Finance {
   type Id = string;
   type Version = string | number;
   type Status = 'ENABLED' | 'DISABLED';
-  type PaymentStatus = 'PENDING' | 'EFFECTIVE' | 'REJECTED';
+  type PaymentStatus = 'PENDING' | 'EFFECTIVE' | 'REJECTED' | 'VOIDED';
   type PaymentCategory = 'DEPOSIT' | 'BALANCE' | 'FULL' | 'CASH_ON_DELIVERY';
   type PaymentSource = 'SALESPERSON' | 'FINANCE';
   type CostSource = 'MANUAL' | 'PURCHASE';
@@ -21,6 +21,9 @@ declare namespace Finance {
 
   type Payment = {
     id: Id;
+    version: Version;
+    createUser?: Id;
+    statusBeforeVoid?: PaymentStatus | null;
     orderId: Id;
     orderNumber: string;
     customerName?: string | null;
@@ -40,6 +43,7 @@ declare namespace Finance {
     status: PaymentStatus;
     remark?: string | null;
     reviewerName?: string | null;
+    reviewedBy?: Id | null;
     reviewedAt?: string | null;
     rejectReason?: string | null;
     previousPaymentId?: Id | null;
@@ -49,6 +53,7 @@ declare namespace Finance {
   };
 
   type PaymentForm = {
+    requestId: string;
     orderId: Id;
     category: PaymentCategory;
     amount: number;
@@ -58,6 +63,8 @@ declare namespace Finance {
     remark?: string | null;
     previousPaymentId?: Id | null;
   };
+  type PaymentReference = { id: Id; version: Version };
+  type PaymentUpdate = Omit<PaymentForm, 'requestId' | 'previousPaymentId'> & PaymentReference;
 
   type PaymentQuery = {
     pageNum: number;

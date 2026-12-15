@@ -4,7 +4,7 @@ import { Alert, App, Button, Input, Select, Space } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useUnsavedChanges } from '@/pages/product-manager/shared';
-import { createOrder } from '@/services/sales/order';
+import { createOrder, getOrderOwnership } from '@/services/sales/order';
 import { getQuotation } from '@/services/sales/quotation';
 import { useStyles } from '../../shared/style';
 import {
@@ -117,6 +117,12 @@ export default function CreateOrder() {
   }, [picking]);
   const [error, setError] = useState<string>();
   const [uncertain, setUncertain] = useState(false);
+  const submitted = useRef<Sales.OrderForm | undefined>(undefined);
+  const ownership = useQuery({
+    queryKey: ['order-ownership'],
+    queryFn: getOrderOwnership,
+    retry: false,
+  });
   const initialized = useRef<string | undefined>(undefined);
   const quoteQuery = useQuery({
     queryKey: ['order-quotation', quotationId],
@@ -141,7 +147,6 @@ export default function CreateOrder() {
       remark: quote.remark ?? '',
     }));
   }, [quote]);
-  const allowNavigation = useUnsavedChanges(dirty);
   const mutation = useMutation({
     mutationFn: createOrder,
     retry: false,
@@ -155,14 +160,17 @@ export default function CreateOrder() {
     },
     onError: (cause) => {
       setError(errorMessage(cause, t('saveFailed')));
-      if (quotationId) void quoteQuery.refetch();
-      if (
-        quotationId &&
-        (!(cause instanceof Error) || cause.name !== 'BusinessError')
-      )
-        setUncertain(true);
+      const unknown =
+        !(cause instanceof Error) || cause.name !== 'BusinessError';
+      setUncertain(unknown);
+      if (!unknown && quotationId) void quoteQuery.refetch();
     },
   });
+  const allowNavigation = useUnsavedChanges(
+    dirty || mutation.isPending || uncertain,
+    undefined,
+    mutation.isPending,
+  );
   const update = (patch: Partial<Draft>) => {
     setDraft((current) => ({ ...current, ...patch }));
     setDirty(true);
@@ -236,12 +244,14 @@ export default function CreateOrder() {
     } else apply();
   };
   const submit = () => {
-    if (submitting.current || mutation.isPending || uncertain) return;
-    const customerName = draft.customerName.trim();
-    if (!customerName) {
-      setError(t('customerRequired'));
+    if (submitting.current || mutation.isPending) return;
+    if (uncertain && submitted.current) {
+      submitting.current = true;
+      mutation.mutate(submitted.current);
       return;
     }
+    if (!ownership.data || ownership.isError) return;
+    const customerName = draft.customerName.trim();
     if (!quote) {
       if (!draft.rows.length) {
         setError(t('goodsRequired'));
@@ -274,6 +284,7 @@ export default function CreateOrder() {
       return;
     }
     const form: Sales.OrderForm = {
+      requestId: crypto.randomUUID(),
       ...(quote
         ? { quotationId: quote.id, quotationVersion: quote.version }
         : { currency: draft.currency, items: toOrderForm(draft.rows) }),
@@ -293,6 +304,7 @@ export default function CreateOrder() {
       remark: draft.remark.trim(),
     };
     submitting.current = true;
+    submitted.current = form;
     mutation.mutate(form);
   };
   const quotePending = Boolean(quotationId) && quoteQuery.isPending;
@@ -312,14 +324,31 @@ export default function CreateOrder() {
           <Button
             type="primary"
             loading={mutation.isPending}
-            disabled={blocked || uncertain}
+            disabled={
+              !uncertain &&
+              (blocked || ownership.isPending || ownership.isError)
+            }
             onClick={submit}
           >
-            {t('createOrder')}
+            {t(uncertain ? 'retrySubmission' : 'createOrder')}
           </Button>
         </>
       }
     >
+      {uncertain && (
+        <Alert
+          className="mb-4"
+          showIcon
+          type="warning"
+          title={t('submissionUncertain')}
+        />
+      )}
+      {ownership.isError && (
+        <QueryStatus
+          error={ownership.error}
+          retry={() => ownership.refetch()}
+        />
+      )}
       {quotePending ? (
         <QueryStatus pending />
       ) : quoteQuery.error ? (
@@ -341,7 +370,7 @@ export default function CreateOrder() {
           }
         />
       ) : (
-        <div className={styles.stack}>
+        <div className={styles.stack} inert={mutation.isPending || uncertain}>
           <Alert
             showIcon
             type="info"
@@ -352,10 +381,40 @@ export default function CreateOrder() {
                 : t('currencyHint', { currency: draft.currency })
             }
           />
+          {ownership.data && (
+            <Panel title={t('ownershipPreview')}>
+              <dl className="grid gap-3 sm:grid-cols-2">
+                <div>
+                  <dt>{t('salesperson')}</dt>
+                  <dd>{ownership.data.salespersonName}</dd>
+                </div>
+                <div>
+                  <dt>{t('agent')}</dt>
+                  <dd>{ownership.data.agentName || t('noAgent')}</dd>
+                </div>
+                <div>
+                  <dt>{t('commissionRate')}</dt>
+                  <dd>
+                    {ownership.data.salespersonCommissionRate == null
+                      ? '—'
+                      : `${ownership.data.salespersonCommissionRate}%`}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t('agentRates')}</dt>
+                  <dd>
+                    {ownership.data.agentId
+                      ? `${ownership.data.agentCommissionShareRate ?? '—'}% / ${ownership.data.agentProfitShareRate ?? '—'}%`
+                      : t('notApplicable')}
+                  </dd>
+                </div>
+              </dl>
+            </Panel>
+          )}
           <section className={`${styles.panel} ${styles.padded}`}>
             <h2>{t('customerShipping')}</h2>
             <div className={`${styles.fields} ${styles.customers}`}>
-              <Field label={t('customerName')} required>
+              <Field label={t('customerName')}>
                 {(id) => (
                   <Input
                     id={id}
@@ -428,7 +487,7 @@ export default function CreateOrder() {
                   />
                 )}
               </Field>
-              <div style={{ gridColumn: 'span 2' }}>
+              <div style={{ gridColumn: '1 / -1' }}>
                 <Field label={t('address')}>
                   {(id) => (
                     <Input
@@ -597,7 +656,7 @@ export default function CreateOrder() {
                   </Space.Compact>
                 )}
               </Field>
-              <div style={{ gridColumn: 'span 2' }}>
+              <div style={{ gridColumn: '1 / -1' }}>
                 <Field label={t('orderNote')}>
                   {(id) => (
                     <Input.TextArea
@@ -650,18 +709,6 @@ export default function CreateOrder() {
               })}
             />
           )}
-          {uncertain && (
-            <Alert
-              showIcon
-              type="warning"
-              title={t('transferUncertain')}
-              action={
-                <Button onClick={() => quoteQuery.refetch()}>
-                  {t('checkTransfer')}
-                </Button>
-              }
-            />
-          )}
           {error && <Alert showIcon type="error" title={error} />}
           <div className="flex flex-wrap justify-end gap-2">
             <Button onClick={() => history.push(orderPath)}>
@@ -670,7 +717,9 @@ export default function CreateOrder() {
             <Button
               type="primary"
               loading={mutation.isPending}
-              disabled={uncertain}
+              disabled={
+                blocked || ownership.isPending || ownership.isError || uncertain
+              }
               onClick={submit}
             >
               {t('createOrder')}

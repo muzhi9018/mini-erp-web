@@ -22,11 +22,13 @@ export function useOrderText() {
 export function OrderStatusTag({ status }: { status: Sales.OrderStatus }) {
   const t = useOrderText();
   const color =
-    status === 'COMPLETED'
-      ? 'green'
-      : status === 'PENDING_COMPLETION'
-        ? 'gold'
-        : 'blue';
+    status === 'CANCELLED'
+      ? 'default'
+      : status === 'COMPLETED'
+        ? 'green'
+        : status === 'PENDING_COMPLETION'
+          ? 'gold'
+          : 'blue';
   return <Tag color={color}>{t(statusKey(status))}</Tag>;
 }
 
@@ -37,26 +39,36 @@ export function PaymentStatusTag({
 }) {
   const t = useOrderText();
   const color =
-    status === 'EFFECTIVE' ? 'green' : status === 'REJECTED' ? 'red' : 'gold';
+    status === 'VOIDED'
+      ? 'default'
+      : status === 'EFFECTIVE'
+        ? 'green'
+        : status === 'REJECTED'
+          ? 'red'
+          : 'gold';
   return (
     <Tag color={color}>
       {t(
-        status === 'EFFECTIVE'
-          ? 'paymentEffective'
-          : status === 'REJECTED'
-            ? 'paymentRejected'
-            : 'paymentPending',
+        status === 'VOIDED'
+          ? 'paymentVoided'
+          : status === 'EFFECTIVE'
+            ? 'paymentEffective'
+            : status === 'REJECTED'
+              ? 'paymentRejected'
+              : 'paymentPending',
       )}
     </Tag>
   );
 }
 
 export function statusKey(status: Sales.OrderStatus): TextKey {
-  return status === 'COMPLETED'
-    ? 'completed'
-    : status === 'PENDING_COMPLETION'
-      ? 'pendingCompletion'
-      : 'receiving';
+  return status === 'CANCELLED'
+    ? 'cancelled'
+    : status === 'COMPLETED'
+      ? 'completed'
+      : status === 'PENDING_COMPLETION'
+        ? 'pendingCompletion'
+        : 'receiving';
 }
 
 export function paymentMethodKey(method: Sales.PaymentMethod): TextKey {

@@ -25,6 +25,7 @@ declare namespace Team {
   };
   type Agent = Profile & { salespersonCount: number };
   type Salesperson = Profile & {
+    baseSalary?: Rate | null;
     commissionRate?: Rate | null;
     agentId?: Id | null;
     agentName?: string | null;
@@ -43,6 +44,8 @@ declare namespace Team {
     agentId?: Id;
   };
   type Input = {
+    baseSalary?: Rate;
+    clearBaseSalary?: boolean;
     name: string;
     phone: string;
     remark: string;
@@ -55,6 +58,7 @@ declare namespace Team {
   type Reference = Pick<Profile, 'id' | 'version'>;
   type Saved = Reference & Pick<Profile, 'status'>;
   type Snapshot = {
+    base_salary?: Rate | null;
     name?: string | null;
     phone?: string | null;
     remark?: string | null;

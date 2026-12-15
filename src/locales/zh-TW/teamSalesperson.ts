@@ -12,4 +12,10 @@ export default {
   'team.salesperson.create': '新增銷售員',
   'team.salesperson.edit': '編輯銷售員',
   'team.salesperson.detail': '銷售員詳情',
+  'team.baseSalary': '基本工資（CNY）',
+  'team.salaryHint':
+    '工資獨立授權維護，不進入訂單快照；修改不重算已產生的薪資單。',
+  'team.salaryEmptyHint': '留空表示未配置，0 表示明確配置為零。',
+  'team.salaryUnconfigured': '未配置',
+  'team.salaryInvalid': '基本工資須非負，整數最多 18 位、小數最多 2 位。',
 };
