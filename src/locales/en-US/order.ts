@@ -358,4 +358,6 @@ export default {
     'This phase checks receipts and cost previews. Purchase conditions are not integrated; the complete closure workflow requires validation in a later phase.',
   cancelledReceiptSummary:
     'Cancelled; all receipts are voided. Confirmed receipts before cancellation: {confirmed}. This does not record a refund.',
+  secureRandomUnavailable:
+    'Secure random generation is unavailable, so the submission ID cannot be created. Use HTTPS or a browser with secure random support and retry.',
 };

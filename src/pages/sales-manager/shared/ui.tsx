@@ -319,11 +319,13 @@ export function QueryStatus({
   error,
   retry,
   empty,
+  emptyAction,
 }: {
   pending?: boolean;
   error?: unknown;
   retry?: () => void;
   empty?: string;
+  emptyAction?: ReactNode;
 }) {
   const t = useText();
   if (pending)
@@ -347,9 +349,15 @@ export function QueryStatus({
         }
       />
     );
-  return empty ? (
-    <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={empty} />
-  ) : null;
+  if (!empty) return null;
+  if (!emptyAction)
+    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={empty} />;
+  return (
+    <div className="grid justify-items-center gap-3 py-2">
+      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={empty} />
+      {emptyAction}
+    </div>
+  );
 }
 
 export function errorMessage(error: unknown, fallback: string) {

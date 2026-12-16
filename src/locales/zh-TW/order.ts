@@ -332,4 +332,6 @@ export default {
     '目前階段僅核對收款與成本預覽；採購條件尚未接入，完整完結流程待後續階段聯驗。',
   cancelledReceiptSummary:
     '已取消，全部收款已作廢。取消前已確認收款 {confirmed}，不代表已退款。',
+  secureRandomUnavailable:
+    '當前環境缺少安全隨機數能力，無法產生提交標識；請使用 HTTPS 或支援安全隨機數的瀏覽器後重試。',
 };

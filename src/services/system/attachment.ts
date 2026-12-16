@@ -4,6 +4,7 @@ export const WEBSITE_PRODUCT_CATEGORY_ATTACHMENT_MODEL =
   'WEBSITE_PRODUCT_CATEGORY';
 export const WEBSITE_PRODUCT_ATTACHMENT_MODEL = 'WEBSITE_PRODUCT';
 export const ORDER_PAYMENT_VOUCHER_MODEL = 'ORDER_PAYMENT_VOUCHER';
+export const FUND_TRANSACTION_VOUCHER_MODEL = 'FUND_TRANSACTION_VOUCHER';
 
 /** 上传附件 */
 export async function uploadAttachment(file: File, model: string) {

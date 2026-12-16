@@ -34,7 +34,7 @@ export default function CostItems() {
   const canCreate = hasPermission('finance-manager:cost-item:create');
   const canUpdate = hasPermission('finance-manager:cost-item:update');
   // shortcut: 后端仍校验 :change-status，统一为 :status 后才能完成启停联调。
-  const canStatus = hasPermission('finance-manager:cost-item:status');
+  const canStatus = hasPermission('finance-manager:cost-item:change-status');
   const params: Finance.CostItemQuery = {
     pageNum: page,
     pageSize: 15,

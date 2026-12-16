@@ -253,6 +253,26 @@ export default [
         component: './finance-manager/cost-item',
         access: 'finance-manager:cost-item:query',
       },
+      {
+        path: '/finance-manager/company-account',
+        name: 'company-account',
+        component: './finance-manager/company-account',
+        access: 'finance-manager:company-account',
+      },
+      {
+        path: '/finance-manager/company-account/:id',
+        name: 'company-account-detail',
+        component: './finance-manager/company-account/detail',
+        access: 'finance-manager:company-account',
+        hideInMenu: true,
+        parentKeys: ['/finance-manager/company-account'],
+      },
+      {
+        path: '/finance-manager/fund-transaction',
+        name: 'fund-transaction',
+        component: './finance-manager/fund-transaction',
+        access: 'finance-manager:fund-transaction',
+      },
     ],
   },
   {

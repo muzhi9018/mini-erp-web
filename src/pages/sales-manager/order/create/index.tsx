@@ -6,6 +6,7 @@ import WorkspacePage from '@/components/WorkspacePage';
 import { useUnsavedChanges } from '@/pages/product-manager/shared';
 import { createOrder, getOrderOwnership } from '@/services/sales/order';
 import { getQuotation } from '@/services/sales/quotation';
+import { createUuidV4 } from '@/utils/uuid';
 import { useStyles } from '../../shared/style';
 import {
   currencySymbol,
@@ -283,8 +284,15 @@ export default function CreateOrder() {
       setError(t('totalsInvalid'));
       return;
     }
+    let requestId: string;
+    try {
+      requestId = createUuidV4();
+    } catch {
+      setError(t('secureRandomUnavailable'));
+      return;
+    }
     const form: Sales.OrderForm = {
-      requestId: crypto.randomUUID(),
+      requestId,
       ...(quote
         ? { quotationId: quote.id, quotationVersion: quote.version }
         : { currency: draft.currency, items: toOrderForm(draft.rows) }),

@@ -332,4 +332,6 @@ export default {
     '当前阶段仅核对收款与成本预览；采购条件尚未接入，完整完结流程待后续阶段联验。',
   cancelledReceiptSummary:
     '已取消，全部收款已作废。取消前已确认收款 {confirmed}，不代表已退款。',
+  secureRandomUnavailable:
+    '当前环境缺少安全随机数能力，无法生成提交标识；请使用 HTTPS 或支持安全随机数的浏览器后重试。',
 };

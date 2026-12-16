@@ -23,6 +23,7 @@ import {
   ORDER_PAYMENT_VOUCHER_MODEL,
   uploadAttachment,
 } from '@/services/system/attachment';
+import { createUuidV4 } from '@/utils/uuid';
 import { useStyles } from '../shared/style';
 import { errorMessage, Field } from '../shared/ui';
 import { PaymentStatusTag, paymentCategoryKey, useOrderText } from './shared';
@@ -184,14 +185,22 @@ export default function PaymentModal({
       attachmentIds: doneIds,
       remark: remark.trim() || null,
     };
-    submitted.current =
-      editing && base
-        ? { ...input, id: base.id, version: base.version }
-        : {
-            ...input,
-            requestId: crypto.randomUUID(),
-            previousPaymentId: base?.id ?? null,
-          };
+    if (editing && base) {
+      submitted.current = { ...input, id: base.id, version: base.version };
+    } else {
+      let requestId: string;
+      try {
+        requestId = createUuidV4();
+      } catch {
+        setError(t('secureRandomUnavailable'));
+        return;
+      }
+      submitted.current = {
+        ...input,
+        requestId,
+        previousPaymentId: base?.id ?? null,
+      };
+    }
     inFlight.current = true;
     mutation.mutate(submitted.current);
   };
