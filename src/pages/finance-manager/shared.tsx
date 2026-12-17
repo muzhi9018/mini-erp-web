@@ -126,9 +126,16 @@ export function isBusinessError(error: unknown) {
   return error instanceof Error && error.name === 'BusinessError';
 }
 
+/** 本地表单校验失败，未发出请求，不能按结果不确定处理。 */
+export class LocalValidationError extends Error {
+  name = 'LocalValidationError';
+}
+
 /** HTTP 4xx 或业务响应是明确失败；网络超时、断线与 5xx 才属于结果不确定。 */
 export function isUncertainError(error: unknown) {
   if (isBusinessError(error)) return false;
+  if (error instanceof Error && error.name === 'LocalValidationError')
+    return false;
   const response = (error as { response?: { status?: number } } | undefined)
     ?.response;
   if (response?.status && response.status < 500) return false;

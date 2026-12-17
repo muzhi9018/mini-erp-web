@@ -10,8 +10,8 @@ export default function QuotationManagement() {
           ? '/sales-manager/quotation'
           : hasPermission('sales-manager:quotation-template')
             ? '/sales-manager/quotation-template'
-            : hasPermission('orderQuery')
-              ? '/sales-manager/order'
+            : hasPermission('sales-manager:sales-order')
+              ? '/sales-manager/sales-order'
               : '/sales-manager/quotation'
       }
     />

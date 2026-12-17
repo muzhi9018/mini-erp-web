@@ -33,10 +33,12 @@ export default function VoucherUpload({
   files,
   onChange,
   disabled,
+  model = FUND_TRANSACTION_VOUCHER_MODEL,
 }: {
   files: UploadFile[];
   onChange: (files: UploadFile[]) => void;
   disabled?: boolean;
+  model?: string;
 }) {
   const f = useFinanceText();
   const { message } = App.useApp();
@@ -49,10 +51,7 @@ export default function VoucherUpload({
       onChange={({ fileList }) => onChange(fileList)}
       customRequest={async ({ file, onSuccess, onError }) => {
         try {
-          const attachment = await uploadAttachment(
-            file as File,
-            FUND_TRANSACTION_VOUCHER_MODEL,
-          );
+          const attachment = await uploadAttachment(file as File, model);
           onSuccess?.(attachment);
         } catch (cause) {
           message.error(errorMessage(cause, f('uploadFailed')));

@@ -6,7 +6,8 @@ export type FinanceCacheScope =
   | 'account'
   | 'ledger'
   | 'reconciliation'
-  | 'voucher';
+  | 'voucher'
+  | 'purchase';
 
 const SCOPE_KEYS: Record<FinanceCacheScope, string[]> = {
   account: [
@@ -34,6 +35,21 @@ const SCOPE_KEYS: Record<FinanceCacheScope, string[]> = {
     'company-account-ledger',
     'company-account-balance',
     'company-account-balance-summary',
+    'payment-orders',
+    'payment-order',
+    'payment-order-exec',
+    'payment-order-unknown',
+    'payment-order-changes',
+    'purchase-payables',
+    'purchase-payable',
+    'reimbursement-orders',
+    'reimbursement-order',
+    'reimbursement-order-modal',
+    'reimbursement-order-stat',
+    'purchase-orders',
+    'purchase-order',
+    'purchase-changes',
+    'order-purchase-summary',
   ],
   reconciliation: [
     'company-account-reconciliations',
@@ -44,6 +60,35 @@ const SCOPE_KEYS: Record<FinanceCacheScope, string[]> = {
     'fund-transaction-chain',
     'fund-refund-state',
     'fund-refund-details',
+  ],
+  purchase: [
+    'suppliers',
+    'supplier',
+    'supplier-options',
+    'purchase-orders',
+    'purchase-order',
+    'purchase-order-modal-detail',
+    'purchase-order-counts',
+    'purchase-changes',
+    'purchase-receipt',
+    'purchase-invoice',
+    'purchase-payables',
+    'purchase-payable',
+    'reimbursement-orders',
+    'reimbursement-order',
+    'reimbursement-order-modal',
+    'reimbursement-order-stat',
+    'purchase-order-for-reimb',
+    'purchase-order-for-reimb-invoice',
+    'payment-orders',
+    'payment-order',
+    'payment-order-exec',
+    'payment-order-unknown',
+    'payment-order-changes',
+    'order-purchase-summary',
+    'order-purchase-changes',
+    'order-costs',
+    'order-completion',
   ],
 };
 

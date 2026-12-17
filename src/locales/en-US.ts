@@ -10,6 +10,7 @@ import passwordVault from './en-US/passwordVault';
 import productCatalog from './en-US/productCatalog';
 import productCategory from './en-US/productCategory';
 import productUnit from './en-US/productUnit';
+import purchase from './en-US/purchase';
 import quotation from './en-US/quotation';
 import settingDrawer from './en-US/settingDrawer';
 import settings from './en-US/settings';
@@ -43,6 +44,9 @@ export default {
   ),
   ...Object.fromEntries(
     Object.entries(finance).map(([key, value]) => [`finance.${key}`, value]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(purchase).map(([key, value]) => [`purchase.${key}`, value]),
   ),
   ...passwordVault,
   'navBar.lang': 'Languages',

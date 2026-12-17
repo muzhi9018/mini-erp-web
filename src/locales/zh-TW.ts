@@ -10,6 +10,7 @@ import passwordVault from './zh-TW/passwordVault';
 import productCatalog from './zh-TW/productCatalog';
 import productCategory from './zh-TW/productCategory';
 import productUnit from './zh-TW/productUnit';
+import purchase from './zh-TW/purchase';
 import quotation from './zh-TW/quotation';
 import settingDrawer from './zh-TW/settingDrawer';
 import settings from './zh-TW/settings';
@@ -43,6 +44,9 @@ export default {
   ),
   ...Object.fromEntries(
     Object.entries(finance).map(([key, value]) => [`finance.${key}`, value]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(purchase).map(([key, value]) => [`purchase.${key}`, value]),
   ),
   ...passwordVault,
   'navBar.lang': '語言',

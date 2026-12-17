@@ -36,7 +36,7 @@ export function useQuotationActions(fromDetailPage: boolean) {
   const { initialState } = useModel('@@initialState');
   const canCreateOrder =
     initialState?.currentUser?.roleCode?.toUpperCase() === 'SALES' &&
-    hasPermission('sales-manager:order:create');
+    hasPermission('sales-manager:sales-order:create');
   const { message, modal } = App.useApp();
   const client = useQueryClient();
   const [copy, setCopy] = useState<ActionRecord>();
@@ -77,7 +77,7 @@ export function useQuotationActions(fromDetailPage: boolean) {
           size={fromDetailPage ? 'middle' : 'small'}
           onClick={() =>
             history.push(
-              `/sales-manager/order/create?quotationId=${encodeURIComponent(String(row.id))}`,
+              `/sales-manager/sales-order/create?quotationId=${encodeURIComponent(String(row.id))}`,
             )
           }
         >

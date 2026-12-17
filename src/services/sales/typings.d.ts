@@ -282,8 +282,8 @@ declare namespace Sales {
     afterRemark?: string | null;
     statusBeforeCancel?: OrderStatus | null;
     cancelReason?: string | null;
-    beforePayment?: Finance.Payment | null;
-    afterPayment?: Finance.Payment | null;
+    beforePayment?: Finance.SalesOrderPayment | null;
+    afterPayment?: Finance.SalesOrderPayment | null;
   };
 
   type OrderQuery = {

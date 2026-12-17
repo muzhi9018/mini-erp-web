@@ -5,9 +5,9 @@ declare namespace Finance {
   type Id = string;
   type Version = string | number;
   type Status = 'ENABLED' | 'DISABLED';
-  type PaymentStatus = 'PENDING' | 'EFFECTIVE' | 'REJECTED' | 'VOIDED';
-  type PaymentCategory = 'DEPOSIT' | 'BALANCE' | 'FULL' | 'CASH_ON_DELIVERY';
-  type PaymentSource = 'SALESPERSON' | 'FINANCE';
+  type SalesOrderPaymentStatus = 'PENDING' | 'EFFECTIVE' | 'REJECTED' | 'VOIDED';
+  type SalesOrderPaymentCategory = 'DEPOSIT' | 'BALANCE' | 'FULL' | 'CASH_ON_DELIVERY';
+  type SalesOrderPaymentSource = 'SALESPERSON' | 'FINANCE';
   type CostSource = 'MANUAL' | 'PURCHASE';
   type RateSource = 'MANUAL' | 'DERIVED' | 'NOT_APPLICABLE';
 
@@ -19,17 +19,17 @@ declare namespace Finance {
     previewUrl?: string | null;
   };
 
-  type Payment = {
+  type SalesOrderPayment = {
     id: Id;
     version: Version;
     createUser?: Id;
-    statusBeforeVoid?: PaymentStatus | null;
+    statusBeforeVoid?: SalesOrderPaymentStatus | null;
     orderId: Id;
     orderNumber: string;
     customerName?: string | null;
     orderStatus: Sales.OrderStatus;
     orderCurrency: Sales.Currency;
-    category: PaymentCategory;
+    category: SalesOrderPaymentCategory;
     amount: number;
     paidAt: string;
     paymentAccountId: Id;
@@ -39,8 +39,8 @@ declare namespace Finance {
     bankCode?: string | null;
     bankName?: string | null;
     branchName?: string | null;
-    source: PaymentSource;
-    status: PaymentStatus;
+    source: SalesOrderPaymentSource;
+    status: SalesOrderPaymentStatus;
     remark?: string | null;
     reviewerName?: string | null;
     reviewedBy?: Id | null;
@@ -52,10 +52,10 @@ declare namespace Finance {
     attachments?: Attachment[] | null;
   };
 
-  type PaymentForm = {
+  type SalesOrderPaymentForm = {
     requestId: string;
     orderId: Id;
-    category: PaymentCategory;
+    category: SalesOrderPaymentCategory;
     amount: number;
     paidAt?: string;
     paymentAccountId: Id;
@@ -63,17 +63,21 @@ declare namespace Finance {
     remark?: string | null;
     previousPaymentId?: Id | null;
   };
-  type PaymentReference = { id: Id; version: Version };
-  type PaymentUpdate = Omit<PaymentForm, 'requestId' | 'previousPaymentId'> & PaymentReference;
+  type SalesOrderPaymentReference = { id: Id; version: Version };
+  type SalesOrderPaymentUpdate = Omit<
+    SalesOrderPaymentForm,
+    'requestId' | 'previousPaymentId'
+  > &
+    SalesOrderPaymentReference;
 
-  type PaymentQuery = {
+  type SalesOrderPaymentQuery = {
     pageNum: number;
     pageSize: number;
     orderId?: Id;
     orderNumber?: string;
     customerName?: string;
     recorderName?: string;
-    status?: PaymentStatus;
+    status?: SalesOrderPaymentStatus;
   };
 
   type PaymentAccount = {
@@ -118,7 +122,7 @@ declare namespace Finance {
     source?: CostSource;
   };
 
-  type OrderCost = {
+  type SalesOrderCost = {
     id: Id;
     orderId: Id;
     costItemId: Id;
@@ -131,7 +135,7 @@ declare namespace Finance {
     gmtCreate: string;
   };
 
-  type OrderCostForm = {
+  type SalesOrderCostForm = {
     orderId: Id;
     costItemId: Id;
     amount: number;
@@ -139,16 +143,21 @@ declare namespace Finance {
     remark?: string | null;
   };
 
-  type CompletionForm = {
+  type SalesOrderCompletionForm = {
     orderId: Id;
     settlementAmount: number;
     referenceRate?: number | null;
   };
 
-  type CompletionConfirmation = CompletionForm & { previewVersion: string };
-  type CompletionPreview = Omit<Completion, 'id' | 'creatorName' | 'gmtCreate'> & { previewVersion: string };
+  type SalesOrderCompletionConfirmation = SalesOrderCompletionForm & {
+    previewVersion: string;
+  };
+  type SalesOrderCompletionPreview = Omit<
+    SalesOrderCompletion,
+    'id' | 'creatorName' | 'gmtCreate'
+  > & { previewVersion: string };
 
-  type Completion = {
+  type SalesOrderCompletion = {
     id: Id;
     orderId: Id;
     orderAmount: number;
@@ -464,5 +473,264 @@ declare namespace Finance {
   type FundTransactionAttachmentLinkForm = {
     id: Id;
     attachmentIds: Id[];
+  };
+
+  type PaymentSourceType =
+    | 'REIMBURSEMENT'
+    | 'PURCHASE'
+    | 'COMPENSATION'
+    | 'PAYROLL'
+    | 'COMMISSION';
+
+  type PaymentStage = 'FULL' | 'DEPOSIT' | 'BALANCE';
+
+  type PaymentExecutionStatus =
+    | 'PENDING'
+    | 'PARTIAL'
+    | 'PAID'
+    | 'UNKNOWN'
+    | 'PAUSED'
+    | 'VOIDED';
+
+  type PaymentTab = 'ALL' | 'EMPLOYEE' | 'SUPPLIER';
+
+  type PaymentOrderStatus = 'ACTIVE' | 'VOIDED';
+
+  type PaymentOrder = {
+    id: Id;
+    paymentNumber: string;
+    sourceType: PaymentSourceType;
+    sourceId?: Id | null;
+    purchaseOrderId?: Id | null;
+    revisionId?: Id | null;
+    paymentStage?: PaymentStage | null;
+    sourceNumber?: string | null;
+    sourceStatus?: string | null;
+    purchaseNumber?: string | null;
+    payableNumber?: string | null;
+    reimbursementNumber?: string | null;
+    orderId?: Id | null;
+    orderNumber?: string | null;
+    amount: number;
+    payeeId?: Id | null;
+    payeeName: string;
+    accountName?: string | null;
+    bankName?: string | null;
+    accountNo?: string | null;
+    status: PaymentOrderStatus;
+    version: number;
+    netPaidAmount: number;
+    remainingAmount: number;
+    hasUnknownTransaction: boolean;
+    hasPendingChange: boolean;
+    executionStatus: PaymentExecutionStatus;
+    executable: boolean;
+    blockReason?: string | null;
+    latestTransactionId?: Id | null;
+    latestExecutionId?: Id | null;
+    transactions?: FundTransaction[];
+    tab?: PaymentTab;
+    keyword?: string;
+    gmtCreate?: string;
+    gmtModified?: string;
+  };
+
+  type PaymentOrderQuery = {
+    tab?: PaymentTab;
+    sourceType?: PaymentSourceType;
+    sourceId?: Id;
+    keyword?: string;
+    payeeName?: string;
+    payeeId?: Id;
+    purchaseOrderId?: Id;
+    revisionId?: Id;
+    paymentStage?: PaymentStage;
+    executionStatus?: PaymentExecutionStatus;
+    pageNum?: number;
+    pageSize?: number;
+  };
+
+  type ReimbursementType = 'PURCHASE';
+
+  type ReimbursementSourceType = 'PURCHASE';
+
+  type ReimbursementStatus = 'PENDING' | 'REJECTED' | 'APPROVED' | 'VOIDED';
+
+  type ReimbursementOrder = {
+    id: Id;
+    reimbursementNumber: string;
+    reimbursementType: ReimbursementType;
+    sourceType: ReimbursementSourceType;
+    sourceId: Id;
+    sourceRevisionId: Id;
+    employeeId: Id;
+    employeeName?: string | null;
+    amount: number;
+    expenseDate?: string | null;
+    description?: string | null;
+    status: ReimbursementStatus;
+    reviewedBy?: Id | null;
+    reviewRoleCode?: string | null;
+    reviewedAt?: string | null;
+    rejectReason?: string | null;
+    version: number;
+    purchaseOrderId?: Id | null;
+    purchaseNumber?: string | null;
+    orderId?: Id | null;
+    orderNumber?: string | null;
+    advancedAt?: string | null;
+    paidAmount: number;
+    unpaidAmount: number;
+    hasPendingChange?: boolean;
+    hasUnknownPayment?: boolean;
+    paymentId?: Id | null;
+    paymentNumber?: string | null;
+    paymentStatus?: PaymentOrderStatus | null;
+    executionStatus?: PaymentExecutionStatus | null;
+    executable?: boolean;
+    accountName?: string | null;
+    bankName?: string | null;
+    accountNo?: string | null;
+    advanceAttachments?: Attachment[];
+    supplementAttachments?: Attachment[];
+    attachmentIds?: Id[];
+    invoiceStatus?: Purchase.InvoiceStatus | null;
+    invoiceNumber?: string | null;
+    reviewerName?: string | null;
+    transactions?: FundTransaction[];
+    requestId?: string;
+    keyword?: string;
+    gmtCreate?: string;
+    gmtModified?: string;
+  };
+
+  type ReimbursementOrderQuery = {
+    keyword?: string;
+    employeeId?: Id;
+    status?: ReimbursementStatus;
+    pageNum?: number;
+    pageSize?: number;
+  };
+
+  type ReimbursementOrderStat = {
+    totalAmount: number;
+    reimbursedAmount: number;
+    pendingCount: number;
+    rejectedCount: number;
+    totalCount: number;
+  };
+
+  type PaymentOrderStat = {
+    totalCount: number;
+    pendingCount: number;
+    partialCount: number;
+    paidCount: number;
+    unknownCount: number;
+    pausedCount: number;
+    voidedCount: number;
+    executableCount: number;
+    employeeExecutableCount: number;
+    supplierExecutableCount: number;
+    lockedAmount: number;
+    netPaidAmount: number;
+    remainingAmount: number;
+  };
+
+  type PaymentOrderExecuteInput = {
+    paymentId: Id;
+    version: number;
+    accountId: Id;
+    amount: number;
+    occurredAt: string;
+    attachmentIds: Id[];
+    remark?: string | null;
+    requestId: string;
+  };
+
+  type PaymentOrderUnknownInput = {
+    paymentId: Id;
+    version: number;
+    accountId: Id;
+    amount: number;
+    occurredAt: string;
+    reason: string;
+    attachmentIds?: Id[];
+    remark?: string | null;
+    requestId: string;
+  };
+
+  type PaymentOrderConfirmSuccessInput = {
+    paymentId: Id;
+    version: number;
+    transactionId: Id;
+    transactionVersion: number;
+    attachmentIds?: Id[];
+    requestId?: string;
+  };
+
+  type PaymentOrderConfirmFailedInput = {
+    paymentId: Id;
+    version: number;
+    transactionId: Id;
+    transactionVersion: number;
+    reason: string;
+    requestId?: string;
+  };
+
+  type PurchasePayable = {
+    id: Id;
+    payableNumber: string;
+    purchaseOrderId: Id;
+    revisionId: Id;
+    status: Purchase.PayableStatus;
+    purchaseNumber?: string | null;
+    externalNumber?: string | null;
+    orderId?: Id | null;
+    orderNumber?: string | null;
+    supplierId?: Id | null;
+    supplierName?: string | null;
+    totalAmount: number;
+    advanceAmount: number;
+    directAmount: number;
+    paymentTerm?: Purchase.PaymentTerm | null;
+    depositAmount?: number | null;
+    invoiceRequired?: boolean | null;
+    plannedWriteoffAmount: number;
+    paidAmount: number;
+    unpaidAmount: number;
+    companyReimbursedAmount: number;
+    companyDirectPaidAmount: number;
+    supplierCumulativeReceived: number;
+    writeoffStatus: Purchase.WriteoffStatus;
+    receiptStatus?: Purchase.ReceiptStatus | null;
+    invoiceStatus?: Purchase.InvoiceStatus | null;
+    hasPendingChange: boolean;
+    hasUnknownPayment: boolean;
+    payments?: PaymentOrder[];
+    executableSupplierPayments?: PaymentOrder[];
+    keyword?: string;
+  };
+
+  type PurchasePayableQuery = {
+    keyword?: string;
+    supplierId?: Id;
+    supplierName?: string;
+    writeoffStatus?: Purchase.WriteoffStatus;
+    pageNum?: number;
+    pageSize?: number;
+  };
+
+  type PurchasePayableStat = {
+    totalCount: number;
+    openCount: number;
+    settledCount: number;
+    voidedCount: number;
+    totalAmount: number;
+    plannedAmount: number;
+    paidAmount: number;
+    unpaidAmount: number;
+    companyReimbursedAmount: number;
+    companyDirectPaidAmount: number;
+    supplierCumulativeReceived: number;
   };
 }

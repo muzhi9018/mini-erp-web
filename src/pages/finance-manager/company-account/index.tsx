@@ -107,10 +107,13 @@ function CompanyAccounts() {
   );
   const canComputeDifference =
     canReconciliationRead && (canQuery || canBalance);
-  const canReview = hasPermission('finance-manager:payment-review:query');
+  const canReview = hasPermission('finance-manager:sales-order-payment:query');
+  const canPurchasePayment = hasPermission(
+    'finance-manager:payment-order:query',
+  );
   const canCompletion =
-    hasPermission('sales-manager:order:query') ||
-    hasPermission('sales-manager:order:query-all');
+    hasPermission('sales-manager:sales-order:query') ||
+    hasPermission('sales-manager:sales-order:query-all');
   const canRead = canQuery || canBalance;
   const params: Finance.CompanyAccountQuery = {
     pageNum: page,
@@ -247,7 +250,7 @@ function CompanyAccounts() {
       key: 'reviews',
       label: f('reviewTitle'),
       hint: f('flowReviewHint'),
-      to: '/finance-manager/payment-review',
+      to: '/finance-manager/sales-order-payment',
       enabled: canReview,
       delivered: true,
     },
@@ -255,7 +258,7 @@ function CompanyAccounts() {
       key: 'completion',
       label: f('flowOrderCompletion'),
       hint: f('flowOrderCompletionHint'),
-      to: '/sales-manager/order',
+      to: '/sales-manager/sales-order',
       enabled: canCompletion,
       delivered: true,
     },
@@ -263,9 +266,9 @@ function CompanyAccounts() {
       key: 'payments',
       label: f('flowPayments'),
       hint: f('flowPaymentsHint'),
-      to: undefined,
-      enabled: false,
-      delivered: false,
+      to: '/finance-manager/payment-order',
+      enabled: canPurchasePayment,
+      delivered: true,
     },
     {
       key: 'ledger',

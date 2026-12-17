@@ -14,7 +14,7 @@ import {
   getFundTransactionSource,
   listFundTransactions,
 } from '@/services/finance/fundTransaction';
-import Voucher from '../payment-review/Voucher';
+import Voucher from '../sales-order-payment/Voucher';
 import { absAmount, cny, useFinanceText } from '../shared';
 import {
   AppendVoucherModal,
@@ -164,8 +164,8 @@ export default function FundDetailModal({
     refetchOnWindowFocus: false,
   });
   const canOrder =
-    hasPermission('sales-manager:order:query') ||
-    hasPermission('sales-manager:order:query-all');
+    hasPermission('sales-manager:sales-order:query') ||
+    hasPermission('sales-manager:sales-order:query-all');
   const chain = chainQuery.data ?? [];
   const chainRefundIds = (refundState?.refunds ?? [])
     .map((item) => String(item.id))
@@ -596,7 +596,7 @@ export default function FundDetailModal({
                     children: sourceQuery.data.orderId ? (
                       canOrder ? (
                         <Link
-                          to={`/sales-manager/order/${encodeURIComponent(
+                          to={`/sales-manager/sales-order/${encodeURIComponent(
                             String(sourceQuery.data.orderId),
                           )}`}
                         >

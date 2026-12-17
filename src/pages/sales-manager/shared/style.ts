@@ -127,6 +127,25 @@ export const useStyles = createStyles(({ css, token }) => ({
     > .ant-tabs-nav .ant-tabs-tab + .ant-tabs-tab { margin-left: 12px; }
     > .ant-tabs-nav .ant-tabs-ink-bar { height: 2px; }
   `,
+  wrapTabs: css`
+    min-width: 0;
+    > .ant-tabs-nav { padding-inline: 16px; margin-bottom: 0; }
+    > .ant-tabs-nav .ant-tabs-nav-wrap { overflow: visible; white-space: normal; }
+    > .ant-tabs-nav .ant-tabs-nav-list {
+      flex-wrap: wrap; transform: none !important; row-gap: 4px;
+    }
+    > .ant-tabs-nav .ant-tabs-nav-operations { display: none; }
+    > .ant-tabs-nav .ant-tabs-tab { min-height: 44px; padding: 8px 14px; margin: 0; }
+    > .ant-tabs-nav .ant-tabs-tab + .ant-tabs-tab { margin-left: 12px; }
+    > .ant-tabs-nav .ant-tabs-ink-bar { height: 2px; }
+    > .ant-tabs-content-holder { min-width: 0; }
+    @media (max-width: 640px) {
+      > .ant-tabs-nav { padding-inline: 8px; }
+      > .ant-tabs-nav .ant-tabs-tab { padding: 8px 10px; }
+      > .ant-tabs-nav .ant-tabs-tab + .ant-tabs-tab { margin-left: 4px; }
+      > .ant-tabs-nav .ant-tabs-ink-bar { display: none; }
+    }
+  `,
   templateList: css`
     && .ant-tabs-nav {
       margin: 0; padding: 12px 16px 0;

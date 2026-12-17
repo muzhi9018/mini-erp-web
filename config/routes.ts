@@ -6,10 +6,12 @@
 
 export default [
   {
+    // 用户认证
     path: '/user',
     layout: false,
     routes: [
       {
+        // 登录页
         name: 'login',
         path: '/user/login',
         component: './user/login',
@@ -17,21 +19,25 @@ export default [
     ],
   },
   {
+    // 官网商品详情
     path: '/products/:slug',
     component: './website/products/detail',
     layout: false,
   },
   {
+    // 官网商品列表
     path: '/products',
     component: './website/products',
     layout: false,
   },
   {
+    // 官网首页
     path: '/',
     component: './website/home',
     layout: false,
   },
   {
+    // 欢迎页
     path: '/welcome',
     name: 'welcome',
     icon: 'smile',
@@ -65,23 +71,27 @@ export default [
     ],
   },
   {
+    // 商品管理
     path: '/product-manager',
     name: 'product-manager',
     icon: 'AppstoreOutlined',
     access: 'product-manager',
     routes: [
       {
+        // 商品管理默认入口，按权限重定向
         path: '/product-manager',
         component: './product-manager',
         hideInMenu: true,
       },
       {
+        // 商品档案列表
         path: '/product-manager/product',
         name: 'product',
         component: './product-manager/product',
         access: 'product-manager:product',
       },
       {
+        // 新增商品
         path: '/product-manager/product/create',
         name: 'create',
         component: './product-manager/product/create',
@@ -90,6 +100,7 @@ export default [
         parentKeys: ['/product-manager/product'],
       },
       {
+        // 商品详情
         path: '/product-manager/product/:id',
         name: 'detail',
         component: './product-manager/product/detail',
@@ -98,12 +109,14 @@ export default [
         parentKeys: ['/product-manager/product'],
       },
       {
+        // 商品分类管理
         path: '/product-manager/product-category',
         name: 'product-category',
         component: './product-manager/product-category',
         access: 'product-manager:product-category',
       },
       {
+        // 计量单位管理
         path: '/product-manager/product-unit',
         name: 'product-unit',
         component: './product-manager/product-unit',
@@ -125,12 +138,14 @@ export default [
         hideInMenu: true,
       },
       {
+        // 报价单列表
         path: '/sales-manager/quotation',
         name: 'quotation',
         component: './sales-manager/quotation',
         access: 'sales-manager:quotation',
       },
       {
+        // 新建报价单
         path: '/sales-manager/quotation/create',
         name: 'quotation-create',
         component: './sales-manager/quotation/create',
@@ -139,6 +154,7 @@ export default [
         parentKeys: ['/sales-manager/quotation'],
       },
       {
+        // 报价单详情
         path: '/sales-manager/quotation/:id',
         name: 'quotation-detail',
         component: './sales-manager/quotation/detail',
@@ -147,6 +163,7 @@ export default [
         parentKeys: ['/sales-manager/quotation'],
       },
       {
+        // 修改报价单
         path: '/sales-manager/quotation/:id/edit',
         name: 'quotation-edit',
         component: './sales-manager/quotation/edit',
@@ -155,6 +172,7 @@ export default [
         parentKeys: ['/sales-manager/quotation'],
       },
       {
+        // 复制生成新报价
         path: '/sales-manager/quotation/:id/copy',
         name: 'quotation-copy',
         component: './sales-manager/quotation/copy',
@@ -171,26 +189,28 @@ export default [
       },
       {
         // 订单列表对本人订单和全部订单两种查询授权都开放。
-        path: '/sales-manager/order',
-        name: 'order',
-        component: './sales-manager/order',
-        access: 'sales-manager:order',
+        path: '/sales-manager/sales-order',
+        name: 'sales-order',
+        component: './sales-manager/sales-order',
+        access: 'sales-manager:sales-order',
       },
       {
-        path: '/sales-manager/order/create',
-        name: 'order-create',
-        component: './sales-manager/order/create',
-        access: 'sales-manager:order:create',
+        // 新建销售订单
+        path: '/sales-manager/sales-order/create',
+        name: 'sales-order-create',
+        component: './sales-manager/sales-order/create',
+        access: 'sales-manager:sales-order:create',
         hideInMenu: true,
-        parentKeys: ['/sales-manager/order'],
+        parentKeys: ['/sales-manager/sales-order'],
       },
       {
-        path: '/sales-manager/order/:id',
-        name: 'order-detail',
-        component: './sales-manager/order/detail',
-        access: 'sales-manager:order:query',
+        // 销售订单详情
+        path: '/sales-manager/sales-order/:id',
+        name: 'sales-order-detail',
+        component: './sales-manager/sales-order/detail',
+        access: 'sales-manager:sales-order:query',
         hideInMenu: true,
-        parentKeys: ['/sales-manager/order'],
+        parentKeys: ['/sales-manager/sales-order'],
       },
     ],
   },
@@ -203,6 +223,7 @@ export default [
     parentKeys: ['/sales-manager/quotation-template'],
   },
   {
+    // 新建报价模板
     path: '/sales-manager/quotation-template/:scope/create',
     name: 'template-create',
     component: './sales-manager/quotation-template/create',
@@ -210,6 +231,7 @@ export default [
     parentKeys: ['/sales-manager/quotation-template'],
   },
   {
+    // 报价模板详情
     path: '/sales-manager/quotation-template/:scope/:id',
     name: 'template-detail',
     component: './sales-manager/quotation-template/detail',
@@ -217,11 +239,50 @@ export default [
     parentKeys: ['/sales-manager/quotation-template'],
   },
   {
+    // 修改报价模板
     path: '/sales-manager/quotation-template/:scope/:id/edit',
     name: 'template-edit',
     component: './sales-manager/quotation-template/edit',
     hideInMenu: true,
     parentKeys: ['/sales-manager/quotation-template'],
+  },
+  {
+    // 采购管理目录，按供应商与采购权限码分别授权。
+    path: '/purchase-manager',
+    name: 'purchase-manager',
+    icon: 'ShoppingCartOutlined',
+    access: 'purchase-manager',
+    routes: [
+      {
+        // 采购管理默认入口，按权限重定向
+        path: '/purchase-manager',
+        component: './purchase-manager',
+        hideInMenu: true,
+      },
+      {
+        // 采购单列表
+        path: '/purchase-manager/purchase-order',
+        name: 'purchase-order',
+        component: './purchase-manager/purchase-order',
+        access: 'purchase-manager:purchase-order',
+      },
+      {
+        // 采购单详情
+        path: '/purchase-manager/purchase-order/:id',
+        name: 'purchase-order-detail',
+        component: './purchase-manager/purchase-order/detail',
+        access: 'purchase-manager:purchase-order:query',
+        hideInMenu: true,
+        parentKeys: ['/purchase-manager/purchase-order'],
+      },
+      {
+        // 供应商管理
+        path: '/purchase-manager/supplier',
+        name: 'supplier',
+        component: './purchase-manager/supplier',
+        access: 'purchase-manager:supplier',
+      },
+    ],
   },
   {
     // 财务管理目录，页面按各自权限码单独授权。
@@ -231,35 +292,41 @@ export default [
     access: 'finance-manager',
     routes: [
       {
+        // 财务管理默认入口，按权限重定向
         path: '/finance-manager',
         component: './finance-manager',
         hideInMenu: true,
       },
       {
-        path: '/finance-manager/payment-review',
-        name: 'payment-review',
-        component: './finance-manager/payment-review',
-        access: 'finance-manager:payment-review:query',
+        // 销售订单收款审核
+        path: '/finance-manager/sales-order-payment',
+        name: 'sales-order-payment',
+        component: './finance-manager/sales-order-payment',
+        access: 'finance-manager:sales-order-payment',
       },
       {
+        // 收款账户配置
         path: '/finance-manager/payment-account',
         name: 'payment-account',
         component: './finance-manager/payment-account',
         access: 'finance-manager:payment-account:query',
       },
       {
+        // 成本项配置
         path: '/finance-manager/cost-item',
         name: 'cost-item',
         component: './finance-manager/cost-item',
         access: 'finance-manager:cost-item:query',
       },
       {
+        // 公司账户列表
         path: '/finance-manager/company-account',
         name: 'company-account',
         component: './finance-manager/company-account',
         access: 'finance-manager:company-account',
       },
       {
+        // 公司账户详情
         path: '/finance-manager/company-account/:id',
         name: 'company-account-detail',
         component: './finance-manager/company-account/detail',
@@ -268,33 +335,84 @@ export default [
         parentKeys: ['/finance-manager/company-account'],
       },
       {
+        // 资金流水
         path: '/finance-manager/fund-transaction',
         name: 'fund-transaction',
         component: './finance-manager/fund-transaction',
         access: 'finance-manager:fund-transaction',
       },
+      {
+        // 报销单列表
+        path: '/finance-manager/reimbursement-order',
+        name: 'reimbursement-order',
+        component: './finance-manager/reimbursement-order',
+        access: 'finance-manager:reimbursement-order',
+      },
+      {
+        // 报销单详情
+        path: '/finance-manager/reimbursement-order/:id',
+        name: 'reimbursement-order-detail',
+        component: './finance-manager/reimbursement-order/detail',
+        access: 'finance-manager:reimbursement-order:query',
+        hideInMenu: true,
+        parentKeys: ['/finance-manager/reimbursement-order'],
+      },
+      {
+        // 统一付款管理（付款汇总与供应商应付）
+        path: '/finance-manager/payment-order',
+        name: 'payment-order',
+        component: './finance-manager/payment-order',
+        access: 'finance-manager:payment-order',
+      },
+      {
+        // 付款单详情
+        path: '/finance-manager/payment-order/:id',
+        name: 'payment-order-detail',
+        component: './finance-manager/payment-order/detail',
+        access: 'finance-manager:payment-order-detail',
+        hideInMenu: true,
+        parentKeys: ['/finance-manager/payment-order'],
+      },
+      {
+        // 供应商应付详情
+        path: '/finance-manager/payable/:id',
+        name: 'payable-detail',
+        component: './finance-manager/payment-order/payable-detail',
+        access: 'finance-manager:payment-order:query',
+        hideInMenu: true,
+        parentKeys: ['/finance-manager/payment-order'],
+      },
     ],
   },
   {
+    // 团队管理
     path: '/team-manager',
     name: 'team-manager',
     icon: 'TeamOutlined',
     access: 'team-manager',
     routes: [
-      { path: '/team-manager', component: './team-manager', hideInMenu: true },
       {
+        // 团队管理默认入口，按权限重定向
+        path: '/team-manager',
+        component: './team-manager',
+        hideInMenu: true,
+      },
+      {
+        // 销售档案
         path: '/team-manager/salesperson',
         name: 'salesperson',
         component: './team-manager/salesperson',
         access: 'team-manager:salesperson:query',
       },
       {
+        // 代理档案
         path: '/team-manager/agent',
         name: 'agent',
         component: './team-manager/agent',
         access: 'team-manager:agent:query',
       },
       {
+        // 代理查看名下销售
         path: '/team-manager/my-salespeople',
         name: 'my-salespeople',
         component: './team-manager/my-salespeople',
@@ -365,6 +483,7 @@ export default [
     ],
   },
   {
+    // 404 兜底页
     component: './exception/404',
     layout: false,
     path: './*',

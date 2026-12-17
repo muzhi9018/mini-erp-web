@@ -6,8 +6,8 @@ import { useFinanceText } from './shared';
 export default function FinanceManagement() {
   const f = useFinanceText();
   const { hasPermission } = useAccess();
-  if (hasPermission('finance-manager:payment-review:query'))
-    return <Navigate replace to="/finance-manager/payment-review" />;
+  if (hasPermission('finance-manager:sales-order-payment:query'))
+    return <Navigate replace to="/finance-manager/sales-order-payment" />;
   if (hasPermission('finance-manager:payment-account:query'))
     return <Navigate replace to="/finance-manager/payment-account" />;
   if (hasPermission('finance-manager:cost-item:query'))
@@ -19,6 +19,10 @@ export default function FinanceManagement() {
     return <Navigate replace to="/finance-manager/company-account" />;
   if (hasPermission('finance-manager:fund-transaction:query'))
     return <Navigate replace to="/finance-manager/fund-transaction" />;
+  if (hasPermission('finance-manager:reimbursement-order:query'))
+    return <Navigate replace to="/finance-manager/reimbursement-order" />;
+  if (hasPermission('finance-manager:payment-order:query'))
+    return <Navigate replace to="/finance-manager/payment-order" />;
   return (
     <WorkspacePage title={f('title')}>
       <Alert showIcon type="warning" title={f('noAccess')} />

@@ -1,0 +1,330 @@
+import { useMutation } from '@tanstack/react-query';
+import {
+  Alert,
+  App,
+  Button,
+  DatePicker,
+  Input,
+  Modal,
+  Select,
+  type UploadFile,
+} from 'antd';
+import dayjs, { type Dayjs } from 'dayjs';
+import { useRef, useState } from 'react';
+import { useDirtyClose } from '@/pages/finance-manager/dirtyClose';
+import {
+  type IdempotentSubmission,
+  isVersionConflict,
+  nextSubmissionSafely,
+} from '@/pages/finance-manager/shared';
+import VoucherUpload, {
+  toUploadFiles,
+  uploadedIds,
+  uploadsReady,
+} from '@/pages/finance-manager/VoucherUpload';
+import { useStyles } from '@/pages/sales-manager/shared/style';
+import {
+  errorMessage,
+  Field,
+  GridTable,
+} from '@/pages/sales-manager/shared/ui';
+import { savePurchaseReceipt } from '@/services/purchase/purchaseOrderReceipt';
+import { PURCHASE_VOUCHER_MODEL } from '@/services/system/attachment';
+import {
+  receiptNeedsRemark,
+  validateNonNegativeDecimal,
+} from '../shared/model';
+import { usePurchaseText } from '../shared/ui';
+
+type ReceiptDraftRow = {
+  purchaseItemId: Purchase.Id;
+  productName: string;
+  specification?: string | null;
+  unitName?: string | null;
+  quantityScale?: number | null;
+  orderedQuantity: number;
+  quantity: string;
+  qualityPassed: boolean;
+};
+
+export default function PurchaseOrderReceiptModal({
+  order,
+  onCancel,
+  onSaved,
+}: {
+  order: Purchase.PurchaseOrder;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const p = usePurchaseText();
+  const { styles } = useStyles();
+  const { message } = App.useApp();
+
+  const existing = order.receipt;
+  const approvedItems = order.currentRevision?.items ?? [];
+
+  const [receivedDate, setReceivedDate] = useState<Dayjs>(
+    existing?.receivedDate ? dayjs(existing.receivedDate) : dayjs(),
+  );
+  // 已有验收记录时必须保留上次实际填写的数量、质量与说明，严禁自动重置为采购数量。
+  const [rows, setRows] = useState<ReceiptDraftRow[]>(() => {
+    const byItem = new Map(
+      (existing?.items ?? []).map((item) => [
+        String(item.purchaseItemId),
+        item,
+      ]),
+    );
+    return approvedItems.map((item) => {
+      const prev = byItem.get(String(item.id));
+      return {
+        purchaseItemId: String(item.id ?? ''),
+        productName: item.productName,
+        specification: item.specification,
+        unitName: item.unitName,
+        quantityScale: item.quantityScale,
+        orderedQuantity: item.quantity,
+        quantity: prev != null ? String(prev.quantity) : String(item.quantity),
+        qualityPassed: prev != null ? prev.qualityPassed : true,
+      };
+    });
+  });
+  const [remark, setRemark] = useState(existing?.remark ?? '');
+  const [files, setFiles] = useState<UploadFile[]>(() =>
+    toUploadFiles(existing?.attachments),
+  );
+  const [dirty, setDirty] = useState(false);
+  const [error, setError] = useState<string>();
+  const submissionRef = useRef<IdempotentSubmission | undefined>(undefined);
+
+  const overallQuality = rows.every((r) => r.qualityPassed) ? 'PASS' : 'FAIL';
+  const needsRemark = receiptNeedsRemark(rows);
+
+  const mutation = useMutation({
+    mutationFn: () => {
+      if (!receivedDate || receivedDate.isAfter(dayjs(), 'day')) {
+        throw new Error(p('receiptDateRequired'));
+      }
+      const parsedItems: Purchase.PurchaseOrderReceiptSaveInput['items'] = [];
+      for (let i = 0; i < rows.length; i += 1) {
+        const row = rows[i];
+        const maxScale = row.quantityScale != null ? row.quantityScale : 2;
+        const checked = validateNonNegativeDecimal(row.quantity, maxScale);
+        if (!checked.ok) {
+          throw new Error(
+            checked.reason === 'scale'
+              ? p('validationItemQtyScale', {
+                  index: i + 1,
+                  scale: checked.maxScale,
+                })
+              : p('validationItemQtyInvalid', { index: i + 1 }),
+          );
+        }
+        parsedItems.push({
+          purchaseItemId: row.purchaseItemId,
+          quantity: checked.value,
+          qualityPassed: row.qualityPassed,
+        });
+      }
+      if (needsRemark && !remark.trim()) {
+        throw new Error(p('receiptRemarkRequired'));
+      }
+      if (!uploadsReady(files)) {
+        throw new Error(p('receiptVoucherRequired'));
+      }
+      const payload: Purchase.PurchaseOrderReceiptSaveInput = {
+        purchaseOrderId: order.id,
+        version: existing?.version,
+        receivedDate: receivedDate.format('YYYY-MM-DD'),
+        remark: remark.trim() || null,
+        attachmentIds: uploadedIds(files),
+        items: parsedItems,
+      };
+      const submission = nextSubmissionSafely(submissionRef.current, payload);
+      if (!submission) throw new Error(p('randomUnavailable'));
+      submissionRef.current = submission;
+      return savePurchaseReceipt({
+        ...payload,
+        requestId: submission.requestId,
+      });
+    },
+    onSuccess: () => {
+      message.success(p('receiptSaved'));
+      allowNavigation();
+      onSaved();
+    },
+    onError: (cause) => {
+      setError(
+        isVersionConflict(cause)
+          ? p('versionConflict')
+          : errorMessage(cause, p('actionFailed')),
+      );
+    },
+  });
+
+  const { allowNavigation, close } = useDirtyClose(
+    dirty,
+    mutation.isPending,
+    onCancel,
+  );
+
+  return (
+    <Modal
+      open
+      destroyOnHidden
+      width={820}
+      title={existing ? p('updateReceipt') : p('recordReceipt')}
+      onCancel={close}
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button onClick={close} disabled={mutation.isPending}>
+            {p('cancel')}
+          </Button>
+          <Button
+            type="primary"
+            loading={mutation.isPending}
+            onClick={() => {
+              setError(undefined);
+              mutation.mutate();
+            }}
+          >
+            {p('save')}
+          </Button>
+        </div>
+      }
+    >
+      <div className={styles.stack} inert={mutation.isPending}>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label={p('receivedDate')} required>
+            {(id) => (
+              <DatePicker
+                id={id}
+                className="w-full"
+                format="YYYY-MM-DD"
+                value={receivedDate}
+                disabledDate={(d) => d.isAfter(dayjs(), 'day')}
+                onChange={(val) => {
+                  if (val) {
+                    setReceivedDate(val);
+                    setDirty(true);
+                  }
+                }}
+              />
+            )}
+          </Field>
+          <Field label={p('qualityStatus')} required>
+            {(id) => (
+              <Select
+                id={id}
+                value={overallQuality}
+                options={[
+                  { value: 'PASS', label: p('qualityPassed') },
+                  { value: 'FAIL', label: p('qualityFailed') },
+                ]}
+                onChange={(val) => {
+                  const passed = val === 'PASS';
+                  setRows((prev) =>
+                    prev.map((item) => ({ ...item, qualityPassed: passed })),
+                  );
+                  setDirty(true);
+                }}
+              />
+            )}
+          </Field>
+        </div>
+
+        <GridTable
+          minimum={620}
+          headers={[
+            p('itemName'),
+            p('orderedQty'),
+            `${p('receivedQty')} *`,
+            p('qualityStatus'),
+          ]}
+        >
+          {rows.map((row) => (
+            <tr key={String(row.purchaseItemId)}>
+              <td>
+                <strong>{row.productName}</strong>
+                {row.specification && (
+                  <div className={styles.muted}>{row.specification}</div>
+                )}
+              </td>
+              <td className="whitespace-nowrap">
+                {row.orderedQuantity} {row.unitName || ''}
+              </td>
+              <td>
+                <Input
+                  className="w-[130px]"
+                  inputMode="decimal"
+                  suffix={row.unitName || undefined}
+                  value={row.quantity}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setRows((prev) =>
+                      prev.map((item) =>
+                        item.purchaseItemId === row.purchaseItemId
+                          ? { ...item, quantity: nextVal }
+                          : item,
+                      ),
+                    );
+                    setDirty(true);
+                  }}
+                />
+              </td>
+              <td>
+                <Select
+                  className="w-[160px]"
+                  value={row.qualityPassed ? 'PASS' : 'FAIL'}
+                  options={[
+                    { value: 'PASS', label: p('qualityPassed') },
+                    { value: 'FAIL', label: p('qualityFailed') },
+                  ]}
+                  onChange={(val) => {
+                    setRows((prev) =>
+                      prev.map((item) =>
+                        item.purchaseItemId === row.purchaseItemId
+                          ? { ...item, qualityPassed: val === 'PASS' }
+                          : item,
+                      ),
+                    );
+                    setDirty(true);
+                  }}
+                />
+              </td>
+            </tr>
+          ))}
+        </GridTable>
+
+        <Field label={p('receiptRemark')} required={needsRemark}>
+          {(id) => (
+            <Input.TextArea
+              id={id}
+              rows={3}
+              maxLength={1024}
+              value={remark}
+              onChange={(e) => {
+                setRemark(e.target.value);
+                setDirty(true);
+              }}
+            />
+          )}
+        </Field>
+
+        <Field label={p('receiptVoucher')} required>
+          {() => (
+            <VoucherUpload
+              model={PURCHASE_VOUCHER_MODEL}
+              files={files}
+              onChange={(nextFiles) => {
+                setFiles(nextFiles);
+                setDirty(true);
+              }}
+            />
+          )}
+        </Field>
+
+        {error && <Alert showIcon type="error" title={error} />}
+      </div>
+    </Modal>
+  );
+}
