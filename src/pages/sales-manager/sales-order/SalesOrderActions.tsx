@@ -6,6 +6,7 @@ import { ReviewModal } from '@/pages/finance-manager/sales-order-payment';
 import { useUnsavedChanges } from '@/pages/product-manager/shared';
 import { listCostItemOptions } from '@/services/finance/costItem';
 import { listPaymentAccountOptions } from '@/services/finance/paymentAccount';
+import { getCompletion } from '@/services/finance/salesOrderFinance';
 import { listOrderPayments } from '@/services/finance/salesOrderPayment';
 import {
   cancelOrder,
@@ -22,6 +23,8 @@ import {
 import SalesOrderCompletionModal from './SalesOrderCompletionModal';
 import SalesOrderCostModal from './SalesOrderCostModal';
 import SalesOrderPaymentModal from './SalesOrderPaymentModal';
+import SalesOrderPostingModal from './SalesOrderPostingModal';
+import SalesOrderRevisionModal from './SalesOrderRevisionModal';
 import {
   lineName,
   orderDetailPath,
@@ -35,6 +38,9 @@ type Operation =
   | 'review'
   | 'cost'
   | 'complete'
+  | 'revise'
+  | 'post'
+  | 'result'
   | 'cancel'
   | 'remark';
 
@@ -61,6 +67,12 @@ export function useOrderPermissions() {
       has('finance-manager:sales-order-payment:review'),
     cost: finance && has('finance-manager:sales-order-cost:create'),
     complete: finance && has('finance-manager:sales-order-completion:create'),
+    revise: finance && has('finance-manager:sales-order-completion:revise'),
+    post: finance && has('finance-manager:sales-order-completion:post'),
+    postingQuery:
+      finance && has('finance-manager:sales-order-completion:posting-query'),
+    completionHistory:
+      finance && has('finance-manager:sales-order-completion:history'),
     cancel: writer && has('sales-manager:sales-order:cancel'),
     remark: writer && has('sales-manager:sales-order:update'),
   };
@@ -126,6 +138,22 @@ export default function SalesOrderActions({
     add('complete', 'completeOrder');
   if (open && permissions.pay) add('payment', 'recordPayment');
   if (open && permissions.cost) add('cost', 'addCost');
+  if (order.status === 'COMPLETED') {
+    const pendingPosting = order.postingStatus === 'PENDING_POSTING';
+    const retry =
+      Boolean(order.canRetryPosting) || Boolean(order.hasPostingFailure);
+    if (pendingPosting && permissions.post && order.canPost)
+      add('post', retry ? 'retryPosting' : 'manualPost');
+    if (pendingPosting && permissions.revise && order.canRevise)
+      add('revise', 'reviseBeforePosting');
+    if (order.postingStatus)
+      add(
+        'result',
+        order.postingStatus === 'LEGACY'
+          ? 'viewCompletionResult'
+          : 'postingResult',
+      );
+  }
   if (permissions.remark) add('remark', 'maintainRemarks');
   if (open && permissions.cancel) add('cancel', 'cancelOrder', true);
   const visible =
@@ -140,6 +168,14 @@ export default function SalesOrderActions({
         'order-payments',
         'order-costs',
         'order-completion',
+        'order-completion-eligibility',
+        'order-completion-revisions',
+        'posting-failures',
+        'order-posting-result',
+        'sales-commissions',
+        'sales-commission-stat',
+        'agent-commissions',
+        'agent-commission-stat',
         'order-changes',
         'review-payments',
       ].map((key) => client.invalidateQueries({ queryKey: [key] })),
@@ -235,18 +271,30 @@ function OrderOperation({
     enabled: operation === 'cost',
     retry: false,
   });
+  const completion = useQuery({
+    queryKey: ['order-completion', id],
+    queryFn: () => getCompletion(id),
+    enabled: operation === 'revise',
+    retry: false,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+  });
   const pending =
     query.isFetching ||
     (operation === 'payment' && accounts.isPending) ||
-    (operation === 'cost' && items.isPending);
+    (operation === 'cost' && items.isPending) ||
+    (operation === 'revise' && completion.isPending);
   const error =
     query.error ||
     (operation === 'payment' && accounts.error) ||
-    (operation === 'cost' && items.error);
+    (operation === 'cost' && items.error) ||
+    (operation === 'revise' && completion.error);
   const retry = () => {
     void query.refetch();
     if (operation === 'payment') void accounts.refetch();
     if (operation === 'cost') void items.refetch();
+    if (operation === 'revise') void completion.refetch();
   };
   if (pending || error || !query.data)
     return (
@@ -271,7 +319,54 @@ function OrderOperation({
     );
   if (operation === 'review')
     return <OrderReviews order={order} onClose={onClose} onSaved={onSaved} />;
-  if (order.status === 'COMPLETED' || order.status === 'CANCELLED')
+  if (operation === 'post' || operation === 'result')
+    return (
+      <SalesOrderPostingModal
+        orderId={order.id}
+        orderNumber={order.orderNumber}
+        customerName={order.customerName}
+        readOnly={operation === 'result'}
+        onClose={onClose}
+        onSaved={onSaved}
+      />
+    );
+  if (operation === 'revise') {
+    if (completion.data?.postingStatus !== 'PENDING_POSTING')
+      return (
+        <Modal
+          open
+          title={t('reviseBeforePosting')}
+          onCancel={onClose}
+          footer={<Button onClick={onClose}>{t('close')}</Button>}
+        >
+          <Alert
+            showIcon
+            type="warning"
+            title={t(
+              completion.data?.postingStatus === 'POSTED'
+                ? 'revisionLockedPosted'
+                : completion.data?.postingStatus === 'LEGACY'
+                  ? 'revisionLockedLegacy'
+                  : 'orderNoLongerOpen',
+            )}
+          />
+        </Modal>
+      );
+    return (
+      <SalesOrderRevisionModal
+        order={order}
+        completion={completion.data}
+        onCancel={onClose}
+        onSaved={onSaved}
+      />
+    );
+  }
+  if (
+    (operation === 'payment' ||
+      operation === 'cost' ||
+      operation === 'complete') &&
+    (order.status === 'COMPLETED' || order.status === 'CANCELLED')
+  )
     return (
       <Modal
         open

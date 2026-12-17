@@ -14,6 +14,7 @@ import {
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
+import { cny } from '@/pages/finance-manager/shared';
 import { listQuotations } from '@/services/sales/quotation';
 import { listOrders } from '@/services/sales/salesOrder';
 import { useStyles } from '../shared/style';
@@ -24,6 +25,7 @@ import {
   Paginator,
   QueryStatus,
 } from '../shared/ui';
+import { PostingStatusTag } from './completionShared';
 import ProfileFilter from './ProfileFilter';
 import SalesOrderActions from './SalesOrderActions';
 import {
@@ -262,7 +264,7 @@ export default function OrderList() {
         {query.data?.records.length ? (
           <>
             <GridTable
-              minimum={1080}
+              minimum={1320}
               alignRight={[3, 4]}
               headers={[
                 t('orderNumber'),
@@ -271,6 +273,7 @@ export default function OrderList() {
                 t('amount'),
                 t('progress'),
                 t('state'),
+                t('postingStatusLabel'),
                 t('createdAt'),
                 t('actions'),
               ]}
@@ -347,6 +350,53 @@ export default function OrderList() {
                       <div className={styles.muted}>
                         {t(invoiceKey(row.invoiceType))}
                       </div>
+                    </td>
+                    <td className="min-w-[210px]">
+                      {row.postingStatus ? (
+                        <div className="grid gap-1">
+                          <PostingStatusTag
+                            status={row.postingStatus}
+                            failure={row.hasPostingFailure}
+                          />
+                          {row.postingStatus === 'PENDING_POSTING' &&
+                            row.hasPostingFailure && (
+                              <span className={styles.muted}>
+                                {t('postingFailedHint')}
+                              </span>
+                            )}
+                          {row.postingStatus === 'PENDING_POSTING' &&
+                            row.autoPostAt && (
+                              <span className={styles.muted}>
+                                {t('postingPlanAt')}: {dateText(row.autoPostAt)}
+                              </span>
+                            )}
+                          {row.postedAt && (
+                            <span className={styles.muted}>
+                              {t('postingActualAt')}: {dateText(row.postedAt)}
+                              {row.postingSource === 'AUTO'
+                                ? ` · ${t('postingSourceAuto')}`
+                                : row.postingSource === 'MANUAL'
+                                  ? ` · ${t('postingSourceManual')}`
+                                  : ''}
+                            </span>
+                          )}
+                          {row.finalProfitAmount != null && (
+                            <span className={styles.money}>
+                              {t('finalProfit')}: {cny(row.finalProfitAmount)}
+                            </span>
+                          )}
+                          {(row.salespersonAmount != null ||
+                            row.agentAmount != null) && (
+                            <span className={styles.muted}>
+                              {t('salesNetCommission')}:{' '}
+                              {cny(row.salespersonAmount)} ·{' '}
+                              {t('agentCommission')}: {cny(row.agentAmount)}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className={styles.muted}>—</span>
+                      )}
                     </td>
                     <td className={`${styles.muted} whitespace-nowrap`}>
                       {dateText(row.gmtCreate)}

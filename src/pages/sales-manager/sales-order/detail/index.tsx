@@ -22,7 +22,7 @@ import {
   QueryStatus,
 } from '../../shared/ui';
 import SalesOrderActions, { useOrderPermissions } from '../SalesOrderActions';
-import SalesOrderCompletionModal from '../SalesOrderCompletionModal';
+import SalesOrderCompletionPanel from '../SalesOrderCompletionPanel';
 import SalesOrderCostModal from '../SalesOrderCostModal';
 import SalesOrderHistory from '../SalesOrderHistory';
 import SalesOrderPaymentModal from '../SalesOrderPaymentModal';
@@ -52,13 +52,11 @@ export default function OrderDetail() {
   const [paying, setPaying] = useState(false);
   const [correcting, setCorrecting] = useState<Finance.SalesOrderPayment>();
   const [costing, setCosting] = useState(false);
-  const [completing, setCompleting] = useState(false);
   const [viewingPayment, setViewingPayment] =
     useState<Finance.SalesOrderPayment>();
   const canPay = permissions.pay;
   const canCost = permissions.costRead;
   const canCostCreate = permissions.cost;
-  const canComplete = permissions.complete;
   const orderQuery = useQuery({
     queryKey: ['order', id],
     queryFn: () => getOrder(id),
@@ -99,6 +97,18 @@ export default function OrderDetail() {
     client.invalidateQueries({ queryKey: ['order-payments', id] });
     client.invalidateQueries({ queryKey: ['order-costs', id] });
     client.invalidateQueries({ queryKey: ['order-completion', id] });
+    client.invalidateQueries({
+      queryKey: ['order-completion-eligibility', id],
+    });
+    client.invalidateQueries({
+      queryKey: ['order-completion-revisions', id],
+    });
+    client.invalidateQueries({ queryKey: ['posting-failures', id] });
+    client.invalidateQueries({ queryKey: ['order-posting-result', id] });
+    client.invalidateQueries({ queryKey: ['sales-commissions'] });
+    client.invalidateQueries({ queryKey: ['sales-commission-stat'] });
+    client.invalidateQueries({ queryKey: ['agent-commissions'] });
+    client.invalidateQueries({ queryKey: ['agent-commission-stat'] });
     client.invalidateQueries({ queryKey: ['order-changes', id] });
     client.invalidateQueries({ queryKey: ['order-purchase-summary', id] });
     client.invalidateQueries({ queryKey: ['order-purchase-changes', id] });
@@ -150,8 +160,15 @@ export default function OrderDetail() {
       }
     >
       <div className={styles.stack}>
-        {order.status === 'COMPLETED' && (
-          <Alert showIcon type="success" title={t('closedNotice')} />
+        {order.status === 'COMPLETED' &&
+          order.postingStatus === 'PENDING_POSTING' && (
+            <Alert showIcon type="info" title={t('postingPendingAlert')} />
+          )}
+        {order.status === 'COMPLETED' && order.postingStatus === 'POSTED' && (
+          <Alert showIcon type="success" title={t('postingPostedAlert')} />
+        )}
+        {order.status === 'COMPLETED' && order.postingStatus === 'LEGACY' && (
+          <Alert showIcon type="info" title={t('postingLegacyAlert')} />
         )}
         {cancelled && (
           <Alert
@@ -541,83 +558,23 @@ export default function OrderDetail() {
         {tab === 'completion' &&
           (!canCost ? (
             <Alert showIcon type="warning" title={t('noCostPermission')} />
-          ) : closed && completion.isPending ? (
-            <QueryStatus pending />
-          ) : completion.error ? (
-            <QueryStatus
-              error={completion.error}
-              retry={() => completion.refetch()}
-            />
-          ) : closed && completion.data ? (
-            <Panel title={t('completionRecord')}>
-              <dl className={`${styles.total} !mt-0`}>
-                <div>
-                  <dt>{t('settlementAmount')}</dt>
-                  <dd>{money(completion.data.settlementAmount, 'CNY')}</dd>
-                </div>
-                <div>
-                  <dt>{t('purchaseCost')}</dt>
-                  <dd>{money(completion.data.purchaseCostAmount, 'CNY')}</dd>
-                </div>
-                <div>
-                  <dt>{t('otherCost')}</dt>
-                  <dd>{money(completion.data.otherCostAmount, 'CNY')}</dd>
-                </div>
-                <div>
-                  <dt>{t('totalCost')}</dt>
-                  <dd>{money(completion.data.totalCostAmount, 'CNY')}</dd>
-                </div>
-                <div>
-                  <dt>{t('profit')}</dt>
-                  <dd>{money(completion.data.profitAmount, 'CNY')}</dd>
-                </div>
-                <div>
-                  <dt>{t('referenceRateLabel')}</dt>
-                  <dd>
-                    {completion.data.referenceRate == null
-                      ? t('rateNotApplicable')
-                      : `${completion.data.referenceRate} · ${t(
-                          completion.data.referenceRateSource === 'MANUAL'
-                            ? 'rateManual'
-                            : completion.data.referenceRateSource === 'DERIVED'
-                              ? 'rateDerived'
-                              : 'rateNotApplicable',
-                        )}`}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{t('completedBy')}</dt>
-                  <dd>
-                    {completion.data.creatorName || '—'} ·{' '}
-                    {dateText(completion.data.gmtCreate)}
-                  </dd>
-                </div>
-              </dl>
-              <Alert
-                className="mt-4"
-                showIcon
-                type="success"
-                title={t('completionSavedNotice')}
-              />
-            </Panel>
           ) : (
-            <Panel title={t('completionRecord')}>
-              <div className="grid gap-3 py-6 text-center">
-                <p className={styles.muted}>{t('completionEmptyHint')}</p>
-                {canComplete &&
-                  order.status === 'PENDING_COMPLETION' &&
-                  !pending && (
-                    <div>
-                      <Button
-                        type="primary"
-                        onClick={() => setCompleting(true)}
-                      >
-                        {t('completeOrder')}
-                      </Button>
-                    </div>
-                  )}
-              </div>
-            </Panel>
+            <>
+              <SalesOrderCompletionPanel
+                order={order}
+                completion={completion.data}
+                completionPending={completion.isPending}
+                completionError={completion.error}
+                retryCompletion={() => void completion.refetch()}
+                costs={costs.data}
+                costsPending={costs.isPending}
+                costsError={costs.error}
+                retryCosts={() => void costs.refetch()}
+                refresh={refresh}
+                onShowPayments={() => setTab('payments')}
+              />
+              <SalesOrderPurchasePanel order={order} onSaved={refresh} />
+            </>
           ))}
         {tab === 'history' && <SalesOrderHistory order={order} />}
       </div>
@@ -647,16 +604,6 @@ export default function OrderDetail() {
           onCancel={() => setCosting(false)}
           onSaved={() => {
             setCosting(false);
-            refresh();
-          }}
-        />
-      )}
-      {completing && (
-        <SalesOrderCompletionModal
-          order={order}
-          onCancel={() => setCompleting(false)}
-          onSaved={() => {
-            setCompleting(false);
             refresh();
           }}
         />

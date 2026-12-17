@@ -382,6 +382,20 @@ export default [
         hideInMenu: true,
         parentKeys: ['/finance-manager/payment-order'],
       },
+      {
+        // 销售提成独立查询
+        path: '/finance-manager/sales-commission',
+        name: 'sales-commission',
+        component: './finance-manager/sales-commission',
+        access: 'finance-manager:sales-commission',
+      },
+      {
+        // 代理佣金独立查询
+        path: '/finance-manager/agent-commission',
+        name: 'agent-commission',
+        component: './finance-manager/agent-commission',
+        access: 'finance-manager:agent-commission',
+      },
     ],
   },
   {

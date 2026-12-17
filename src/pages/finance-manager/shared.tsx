@@ -37,6 +37,22 @@ export function cny(value?: string | number | null) {
   return `CNY ${negative ? '−' : ''}${grouped}.${fraction.padEnd(2, '0').slice(0, 2)}`;
 }
 
+/** 展示后端六位中间值，不参与任何计算；最终金额仍使用 cny 两位展示。 */
+export function cny6(value?: string | number | null) {
+  if (value == null || value === '') return '—';
+  const text =
+    typeof value === 'number'
+      ? Number.isFinite(value)
+        ? String(value)
+        : ''
+      : value.trim();
+  if (!/^-?\d+(?:\.\d+)?$/.test(text)) return '—';
+  const negative = text.startsWith('-');
+  const [whole, fraction = ''] = (negative ? text.slice(1) : text).split('.');
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return `CNY ${negative ? '−' : ''}${grouped}.${fraction.padEnd(6, '0').slice(0, 6)}`;
+}
+
 export function absAmount(value?: string | number | null) {
   if (value == null || value === '') return null;
   if (typeof value === 'number') return Math.abs(value);

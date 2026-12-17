@@ -360,4 +360,211 @@ export default {
     'Cancelled; all receipts are voided. Confirmed receipts before cancellation: {confirmed}. This does not record a refund.',
   secureRandomUnavailable:
     'Secure random generation is unavailable, so the submission ID cannot be created. Use HTTPS or a browser with secure random support and retry.',
+
+  postingPending: 'Completed · Pending posting',
+  postingPosted: 'Posted',
+  postingLegacy: 'Legacy completion',
+  postingFailed: 'Posting failed · Retry required',
+  postingFailedHint:
+    'A failed posting remains pending. Review the failure reason before retrying.',
+  postingSourceManual: 'Manual posting',
+  postingSourceAuto: 'Automatic posting',
+  postingSystemTask: 'System task',
+  postingPlanAt: 'Scheduled automatic posting',
+  postingActualAt: 'Actual posting time',
+  postingSourceLabel: 'Posting method',
+  postingStatusLabel: 'Posting status',
+  postingOperator: 'Posted by',
+  postingFailureLabel: 'Latest posting failure',
+  postingFailureHistory: 'Posting failure history',
+  postingFailureEmpty: 'No posting failure records.',
+  postingFailureReason: 'Failure reason',
+  postingFailureVersion: 'Attempted version',
+  postingResult: 'View posting result',
+  postingResultTitle: 'Posting result',
+  viewCompletionResult: 'View completion result',
+  manualPost: 'Post manually',
+  retryPosting: 'Retry posting',
+  manualPostTitle: 'Confirm manual posting',
+  postingConfirmNotice:
+    'Posting credits the company account, creates the single income transaction, and freezes net sales commission, agent commission, and final company profit. Financial data is permanently locked after posting.',
+  postingConfirm: 'Confirm posting and lock',
+  postingSuccess:
+    'Posted successfully. The income transaction and formal accruals are now effective.',
+  postingAlreadyDone:
+    'This order has already been posted. The formal result is shown and it will not be posted again.',
+  postingVersionChanged:
+    'The completion data changed. Review the latest version and amounts, then confirm again.',
+  postingResultUncertain:
+    'The posting result was not confirmed. The actual order state was re-read; review it before acting and do not post twice.',
+  postingFailedRetry: 'Posting failed. Review the reason and retry.',
+  postingAccount: 'Company posting account',
+  postingAccountUnavailable: 'Company posting account details are unavailable.',
+  postingCurrentVersion: 'Current completion version',
+  postingPlanDate: 'Scheduled posting time',
+  postingPreviewNotice:
+    'Pending posting preview. No balance or formal accrual has been created yet.',
+  postingFrozenNotice:
+    'Posted result is frozen; financial data can no longer be revised.',
+  postingLegacyNotice:
+    'Legacy completion records are read-only and do not participate in automatic posting, revisions, or formal accruals.',
+  postingPendingAlert:
+    'The order is completed and pending posting. No company account balance or formal accrual has been recorded yet.',
+  postingPostedAlert:
+    'The order is posted. The income transaction, sales commission, agent commission, and final company profit are frozen.',
+  postingFailedAlert:
+    'The latest posting attempt failed and the order remains pending. No partial balance, ledger, or accrual result was created.',
+  postingLegacyAlert:
+    'Legacy completion record is read-only and excluded from automatic posting and formal accruals.',
+  postingFailedStillPending:
+    'A failed posting remains pending and is not shown as posted.',
+  postingFlowNotice:
+    'Posting is executed by a backend manual action or a due automatic task. The page shows real state and sends formal requests only; local timers never decide automatic posting.',
+  postingNoAccountPermission:
+    'The current account lacks permission to query company account options, so posting accounts cannot be loaded.',
+  postingNoAccountOptions:
+    'No enabled, opened receipt company account is available. Ask finance to configure and open one first.',
+  postingAccountRequired:
+    'Select an enabled, opened CNY company posting account.',
+
+  settledAt: 'Actual settlement time',
+  settledAtRequired: 'Enter the actual settlement time.',
+  settledAtFuture: 'The actual settlement time cannot be later than now.',
+  settledAtBeforeOpening:
+    'The actual settlement time must be later than the selected account opening cutoff.',
+  settlementRemark: 'Settlement note',
+  referenceRateHint:
+    'For reconciliation and traceability only; it never changes the settlement amount.',
+  settlementAmountHint:
+    'CNY, zero allowed, up to two decimals. The same amount is used for internal revenue and posting.',
+  settlementVoucher: 'Settlement voucher',
+  settlementVoucherHint:
+    'Only successfully uploaded files are valid vouchers; images and PDF are supported.',
+  settlementPreviewTitle: 'Completion result preview (not effective yet)',
+  settlementPreviewStale:
+    'The inputs changed and the previous preview is invalid. Preview again.',
+  settlementCosts: 'Source cost reconciliation',
+  settlementCostsEmpty: 'No order costs.',
+  completionImpactNotice:
+    'Completion enters pending posting: no balance, income transaction, or formal accrual is created. It posts automatically 10 calendar days after the original completion time, or finance may post manually earlier.',
+  completionPreviewRequired:
+    'Request and review the backend preview result first.',
+  completeBlocked:
+    'The order has completion blockers. Resolve them and check again.',
+  eligibilityTitle: 'Completion eligibility and blockers',
+  eligibilityCompletable: 'Completion conditions are met',
+  eligibilityBlocked: 'Not completable yet',
+  eligibilityEmpty: 'No completion blockers.',
+  completionBlockerOrder: 'Order',
+  completionBlockerPayment: 'Receipts',
+  completionBlockerPurchase: 'Purchasing',
+  viewPurchase: 'View purchase order',
+  viewPayments: 'View receipts',
+  completionNotYet: 'Not completed',
+  completionNotYetHint:
+    'The order is not financially completed. No formal posting result is shown here.',
+  completionPendingTitle: 'Order completion and pending posting',
+  completionPostedTitle: 'Order completion and posted record',
+  completionLegacyTitle: 'Legacy completion record',
+  completionSettlementTitle:
+    'Service-provider CNY settlement and posting progress',
+  completionIdentityTitle: 'Business identities and rate snapshot',
+  completionProfitTitle: 'Commission calculation and final company profit',
+  completionCostsTitle: 'Order cost snapshot',
+  completionRevisionsTitle: 'Pre-posting revision history',
+  completionRevisionsEmpty: 'No pre-posting revisions.',
+  completionRevisionCount: 'Revision count',
+  completionOriginalAmount: 'Order amount in original currency',
+  completionTax: 'Order tax',
+  completionReceivable: 'Order receivable',
+  completionEffective: 'Current effective receipts',
+  completionPendingPayments: 'Receipts pending review',
+  completionReceiptNote:
+    'Customer receipts reconcile order payments only. Approval does not change company funds or account balance.',
+  completionCompanyAccount: 'Company posting account',
+  completionBank: 'Bank / branch',
+  completionAccountNo: 'Company account number',
+  completionAccountName: 'Company account name',
+  completionFundingSource: 'Fund source lookup',
+  completionViewLedger: 'View income transaction',
+  completionNoLedger:
+    'A single income transaction is created on posting; lookup requires fund transaction query permission.',
+  completionFrozenVersion: 'Posted version',
+  completionMonthPayout: 'Completion month / scheduled payout month',
+  salesNetCommission: 'Net sales commission',
+  agentCommission: 'Agent commission',
+  finalProfit: 'Final company profit',
+  grossCommission: 'Gross sales commission S',
+  agentCommissionShare: 'Agent share from sales A1',
+  agentProfitShare: 'Agent share from profit A2',
+  commissionBase: 'Commission base B',
+  snapshotSalesRate: 'Sales commission rate',
+  snapshotAgentSalesRate: 'Agent share from sales rate',
+  snapshotAgentProfitRate: 'Agent share from profit rate',
+
+  reviseBeforePosting: 'Revise pre-posting data',
+  revisionTitle: 'Pre-posting financial revision',
+  revisionReason: 'Revision reason',
+  revisionReasonRequired: 'Enter a revision reason.',
+  revisionReasonHint:
+    'Revisions retain before/after values, operator, and version. The original completion time and scheduled automatic posting time are not reset.',
+  revisionNotice:
+    'Revisions update pending-posting financial data only. They do not change balances or formal accruals and do not reset the scheduled automatic posting time.',
+  revisionPreview: 'Preview revision',
+  revisionSubmit: 'Save revision',
+  revisionSuccess:
+    'Revision saved. The original completion time and scheduled posting time are unchanged.',
+  revisionPreviewTitle: 'Revision preview (not saved yet)',
+  revisionCurrentVersion: 'Current version',
+  revisionNextVersion: 'Version after revision',
+  revisionBefore: 'Before',
+  revisionAfter: 'After',
+  revisionField: 'Field',
+  actionFailed: 'The operation failed. Please retry.',
+  amountPrecisionUnsafe:
+    'The amount exceeds the range that can be transmitted exactly by the frontend. Reduce the amount and submit again.',
+  amountRangeInvalid:
+    'The amount is outside the allowed range (absolute value must be less than 1,000,000,000,000,000,000) and may have at most two decimals.',
+  uploadInProgressOrFailed:
+    'Some vouchers are still uploading or failed. Fix or remove them before submitting.',
+  revisionChanged: 'Changed',
+  revisionUnchanged: 'Unchanged',
+  revisionCostsTitle: 'Manual cost adjustment',
+  revisionPurchaseCost:
+    'Purchase cost (read-only; adjust at the purchase source)',
+  revisionNoManualCostsPermission:
+    'The current account lacks cost item query/maintenance permission. Only settlement and account data can be revised; manual costs stay unchanged.',
+  revisionAddCost: 'Add manual cost',
+  revisionRemoveCost: 'Remove cost',
+  revisionLatestConflict:
+    'Completion data was updated (current version V{version}). Your inputs were kept; review the latest data and preview again.',
+  revisionApplyLatest: 'Apply latest version and keep inputs',
+  revisionLockedPosted:
+    'The order is posted and financial fields are locked; it cannot be revised.',
+  revisionLockedLegacy:
+    'Legacy completion records are read-only and cannot be revised.',
+  revisionSubmittedUncertain:
+    'The submission result is not confirmed: the latest record is still pending posting at the same version, and your inputs were kept. Recheck the latest result before acting again; the system will not submit automatically.',
+  revisionRecheckFailed:
+    'The submission result cannot be confirmed right now. Your inputs were kept; recheck the latest result before acting again. The system will not submit automatically.',
+  revisionRecheck: 'Recheck latest result',
+  revisionCheckingResult:
+    'The submission result is not confirmed. Reloading the latest completion record…',
+  revisionConflictAfterUncertain:
+    'The submission result is not confirmed. Financial data was updated (current version V{version}); your inputs were kept. Review the latest saved data, then explicitly load the latest version and preview again.',
+  revisionPostedAfterUncertain:
+    'The order has been posted and financial data is locked. Successful posting does not mean this revision was saved. Review the actual posted result below.',
+  revisionSubmitFailed: 'Revision save failed. Your inputs were kept.',
+  revisionPreviewFailed: 'Revision preview failed. Check the inputs.',
+  revisionVoucher: 'Settlement voucher changes',
+  revisionNoVoucher: 'No voucher',
+  revisionCostsBefore: 'Costs before revision',
+  revisionCostsAfter: 'Costs after revision',
+  revisionAccountUnavailable:
+    'The original company posting account is unavailable. Select an enabled, opened account.',
+  revisionCostInvalid:
+    'Check each manual cost item, its amount (greater than 0, up to two decimals), and occurred time.',
+  revisionVersionLabel: 'Version V{version}',
+  historyRevise: 'Pre-posting revision',
+  historyCompletion: 'Completion record',
 };

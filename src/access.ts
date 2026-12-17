@@ -32,6 +32,9 @@ export default function access(
     has('sales-manager:sales-order:query') ||
     has('sales-manager:sales-order:query-all');
   accessModel['sales-manager:sales-order'] = canSalesOrder;
+  accessModel['sales-manager:sales-order:query'] =
+    has('sales-manager:sales-order:query') ||
+    has('sales-manager:sales-order:query-all');
 
   const canPurchaseOrder = has('purchase-manager:purchase-order:query');
   const canSupplier = has('purchase-manager:supplier:query');
@@ -50,6 +53,8 @@ export default function access(
   );
   const canPaymentOrder = has('finance-manager:payment-order:query');
   const canPaymentOrderDetail = canPaymentOrder || canReimbursementOrder;
+  const canSalesCommission = has('finance-manager:sales-commission:query');
+  const canAgentCommission = has('finance-manager:agent-commission:query');
   // 余额查询与流水查询分别独立授权；仅保留实际可进入的财务页面入口，避免历史残留权限产生空菜单。
   accessModel['finance-manager:sales-order-payment'] = canSalesOrderPayment;
   accessModel['finance-manager:company-account'] = canCompanyAccount;
@@ -57,6 +62,8 @@ export default function access(
   accessModel['finance-manager:reimbursement-order'] = canReimbursementOrder;
   accessModel['finance-manager:payment-order'] = canPaymentOrder;
   accessModel['finance-manager:payment-order-detail'] = canPaymentOrderDetail;
+  accessModel['finance-manager:sales-commission'] = canSalesCommission;
+  accessModel['finance-manager:agent-commission'] = canAgentCommission;
   accessModel['finance-manager'] =
     canSalesOrderPayment ||
     canPaymentAccount ||
@@ -64,6 +71,8 @@ export default function access(
     canCompanyAccount ||
     canFundTransaction ||
     canReimbursementOrder ||
-    canPaymentOrder;
+    canPaymentOrder ||
+    canSalesCommission ||
+    canAgentCommission;
   return accessModel;
 }

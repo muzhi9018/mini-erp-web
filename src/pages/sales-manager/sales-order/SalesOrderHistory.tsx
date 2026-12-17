@@ -17,6 +17,7 @@ const actionKeys: Record<Sales.OrderChange['action'], TextKey> = {
   VOID: 'historyVoid',
   CANCEL: 'historyCancel',
   UPDATE_REMARK: 'maintainRemarks',
+  REVISE: 'historyRevise',
 };
 export default function SalesOrderHistory({ order }: { order: Sales.Order }) {
   const t = useOrderText();
@@ -47,9 +48,11 @@ export default function SalesOrderHistory({ order }: { order: Sales.Order }) {
                 {t(
                   change.targetType === 'PAYMENT'
                     ? 'paymentRecords'
-                    : change.targetType === 'ORDER_ITEM'
-                      ? 'lineRemark'
-                      : 'orderInfo',
+                    : change.targetType === 'COMPLETION'
+                      ? 'historyCompletion'
+                      : change.targetType === 'ORDER_ITEM'
+                        ? 'lineRemark'
+                        : 'orderInfo',
                 )}{' '}
                 #{change.targetId}
               </strong>

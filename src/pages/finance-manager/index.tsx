@@ -23,6 +23,10 @@ export default function FinanceManagement() {
     return <Navigate replace to="/finance-manager/reimbursement-order" />;
   if (hasPermission('finance-manager:payment-order:query'))
     return <Navigate replace to="/finance-manager/payment-order" />;
+  if (hasPermission('finance-manager:sales-commission:query'))
+    return <Navigate replace to="/finance-manager/sales-commission" />;
+  if (hasPermission('finance-manager:agent-commission:query'))
+    return <Navigate replace to="/finance-manager/agent-commission" />;
   return (
     <WorkspacePage title={f('title')}>
       <Alert showIcon type="warning" title={f('noAccess')} />

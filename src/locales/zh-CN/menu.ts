@@ -30,6 +30,8 @@ export default {
   'menu.finance-manager.payment-order': '付款管理',
   'menu.finance-manager.payment-order-detail': '付款单详情',
   'menu.finance-manager.payable-detail': '供应商应付详情',
+  'menu.finance-manager.sales-commission': '销售提成',
+  'menu.finance-manager.agent-commission': '代理佣金',
   'menu.template-create': '新建模板',
   'menu.template-detail': '模板详情',
   'menu.template-edit': '修改模板',

@@ -260,6 +260,21 @@ declare namespace Sales {
     cancelledBy?: Id | null;
     cancelRoleCode?: string | null;
     cancelledAt?: string | null;
+    completionId?: Id | null;
+    postingStatus?: Finance.PostingStatus | null;
+    postingSource?: Finance.PostingSource | null;
+    completionVersion?: number | null;
+    completionTime?: string | null;
+    autoPostAt?: string | null;
+    postedAt?: string | null;
+    grossCommission?: number | null;
+    salespersonAmount?: number | null;
+    agentAmount?: number | null;
+    finalProfitAmount?: number | null;
+    hasPostingFailure?: boolean | null;
+    canRevise?: boolean | null;
+    canPost?: boolean | null;
+    canRetryPosting?: boolean | null;
     quotationDiscountRate?: number | null;
     quotationDiscountedAmount?: number | null;
     gmtCreate: string;
@@ -271,10 +286,18 @@ declare namespace Sales {
   type OrderChange = {
     id: Id;
     orderId: Id;
-    targetType: 'ORDER' | 'ORDER_ITEM' | 'PAYMENT';
+    targetType: 'ORDER' | 'ORDER_ITEM' | 'PAYMENT' | 'COMPLETION';
     targetId: Id;
     targetVersion: Version;
-    action: 'CREATE' | 'UPDATE' | 'APPROVE' | 'REJECT' | 'VOID' | 'CANCEL' | 'UPDATE_REMARK';
+    action:
+      | 'CREATE'
+      | 'UPDATE'
+      | 'APPROVE'
+      | 'REJECT'
+      | 'VOID'
+      | 'CANCEL'
+      | 'UPDATE_REMARK'
+      | 'REVISE';
     createUser: Id;
     operatorRoleCode: string;
     gmtCreate: string;

@@ -10,6 +10,9 @@ declare namespace Finance {
   type SalesOrderPaymentSource = 'SALESPERSON' | 'FINANCE';
   type CostSource = 'MANUAL' | 'PURCHASE';
   type RateSource = 'MANUAL' | 'DERIVED' | 'NOT_APPLICABLE';
+  type PostingStatus = 'LEGACY' | 'PENDING_POSTING' | 'POSTED';
+  type PostingSource = 'MANUAL' | 'AUTO';
+  type CommissionStatus = 'CONFIRMED';
 
   type Attachment = {
     id: Id;
@@ -146,7 +149,12 @@ declare namespace Finance {
   type SalesOrderCompletionForm = {
     orderId: Id;
     settlementAmount: number;
+    accountId: Id;
+    accountVersion?: number | null;
+    settledAt: string;
     referenceRate?: number | null;
+    settlementRemark?: string | null;
+    attachmentIds?: Id[] | null;
   };
 
   type SalesOrderCompletionConfirmation = SalesOrderCompletionForm & {
@@ -154,23 +162,240 @@ declare namespace Finance {
   };
   type SalesOrderCompletionPreview = Omit<
     SalesOrderCompletion,
-    'id' | 'creatorName' | 'gmtCreate'
-  > & { previewVersion: string };
+    'id' | 'creatorName' | 'gmtCreate' | 'version'
+  > & { previewVersion: string; version?: number };
 
   type SalesOrderCompletion = {
     id: Id;
+    version: number;
     orderId: Id;
+    orderNumber?: string | null;
+    customerName?: string | null;
     orderAmount: number;
     settlementAmount: number;
     referenceRate?: number | null;
     referenceRateSource: RateSource;
+    accountId?: Id | null;
+    accountVersion?: number | null;
+    accountTitle?: string | null;
+    accountNo?: string | null;
+    accountName?: string | null;
+    bankName?: string | null;
+    branchName?: string | null;
+    settledAt?: string | null;
+    settlementRemark?: string | null;
+    attachmentIds?: Id[] | null;
+    attachments?: Attachment[] | null;
+    costs?: SalesOrderCost[] | null;
+    previewVersion?: string | null;
     purchaseCostAmount: number;
     otherCostAmount: number;
     totalCostAmount: number;
     profitAmount: number;
+    commissionBase?: number | null;
+    grossCommission?: number | null;
+    agentCommissionShare?: number | null;
+    agentProfitShare?: number | null;
+    salespersonAmount?: number | null;
+    agentAmount?: number | null;
+    finalProfitAmount?: number | null;
     referenceDifferenceAmount?: number | null;
+    postingStatus?: PostingStatus | null;
+    postingSource?: PostingSource | null;
+    autoPostAt?: string | null;
+    postedAt?: string | null;
+    postedByName?: string | null;
+    fundTransactionId?: Id | null;
+    hasPostingFailure?: boolean | null;
+    lastPostingFailure?: SalesOrderPostingFailure | null;
+    revisionCount?: number | null;
+    canRevise?: boolean | null;
+    canPost?: boolean | null;
+    canRetryPosting?: boolean | null;
+    completionMonth?: string | null;
+    payoutMonth?: string | null;
+    createRoleCode?: string | null;
     creatorName?: string | null;
     gmtCreate: string;
+    gmtModified?: string | null;
+  };
+
+  type OrderCompletionBlocker = {
+    type: 'ORDER' | 'PAYMENT' | 'PURCHASE';
+    code: string;
+    message: string;
+    purchaseOrderId?: Id | null;
+    purchaseNumber?: string | null;
+  };
+
+  type OrderCompletionEligibility = {
+    orderId: Id;
+    orderNumber?: string | null;
+    orderStatus: Sales.OrderStatus;
+    completable: boolean;
+    blockers: OrderCompletionBlocker[];
+  };
+
+  type CompletionManualCostInput = {
+    id?: Id;
+    costItemId: Id;
+    amount: number;
+    occurredAt?: string | null;
+    remark?: string | null;
+  };
+
+  type SalesOrderCompletionRevisionForm = SalesOrderCompletionForm & {
+    version: number;
+    manualCosts?: CompletionManualCostInput[] | null;
+    revisionReason?: string | null;
+  };
+
+  type SalesOrderCompletionRevisionConfirmation =
+    SalesOrderCompletionRevisionForm & {
+      previewVersion: string;
+      revisionReason: string;
+    };
+
+  type CompletionCostSnapshot = {
+    id?: Id | null;
+    costItemId?: Id | null;
+    costItemName?: string | null;
+    source?: CostSource | null;
+    purchaseOrderId?: Id | null;
+    amount: number;
+    occurredAt?: string | null;
+    remark?: string | null;
+  };
+
+  type CompletionSnapshot = {
+    id?: Id;
+    orderId?: Id;
+    version?: number;
+    settlementAmount?: number | null;
+    referenceRate?: number | null;
+    referenceRateSource?: RateSource | null;
+    accountId?: Id | null;
+    accountVersion?: number | null;
+    settledAt?: string | null;
+    settlementRemark?: string | null;
+    autoPostAt?: string | null;
+    attachmentIds?: Id[] | null;
+    purchaseCostAmount?: number | null;
+    otherCostAmount?: number | null;
+    totalCostAmount?: number | null;
+    profitAmount?: number | null;
+    commissionBase?: number | null;
+    grossCommission?: number | null;
+    agentCommissionShare?: number | null;
+    agentProfitShare?: number | null;
+    salespersonAmount?: number | null;
+    agentAmount?: number | null;
+    finalProfitAmount?: number | null;
+    costs?: CompletionCostSnapshot[] | null;
+    revisionReason?: string | null;
+  };
+
+  type SalesOrderPostingFailure = {
+    id: Id;
+    completionId?: Id;
+    completionVersion?: number;
+    createRoleCode?: string | null;
+    createUser?: Id | null;
+    operatorName?: string | null;
+    gmtCreate: string;
+    failureReason?: string | null;
+  };
+
+  type OrderCompletionRevision = {
+    id: Id;
+    orderId: Id;
+    completionId: Id;
+    targetVersion: number;
+    action: 'REVISE';
+    createUser?: Id | null;
+    creatorName?: string | null;
+    operatorRoleCode?: string | null;
+    gmtCreate: string;
+    beforeData?: CompletionSnapshot | null;
+    afterData?: CompletionSnapshot | null;
+    beforeAttachments?: Attachment[] | null;
+    afterAttachments?: Attachment[] | null;
+  };
+
+  type OrderPostingForm = {
+    orderId: Id;
+    version: number;
+  };
+
+  type CommissionQuery = {
+    orderNumber?: string;
+    customerName?: string;
+    salespersonId?: Id;
+    salespersonName?: string;
+    agentId?: Id;
+    agentName?: string;
+    completionMonth?: string;
+    payoutMonth?: string;
+    commissionStatus?: CommissionStatus;
+  };
+
+  type CommissionQueryPage = CommissionQuery & {
+    pageNum: number;
+    pageSize: number;
+  };
+
+  type SalesCommission = {
+    completionId: Id;
+    orderId: Id;
+    orderNumber: string;
+    customerName?: string | null;
+    orderCurrency?: Sales.Currency | null;
+    salespersonId?: Id | null;
+    salespersonName?: string | null;
+    agentId?: Id | null;
+    agentName?: string | null;
+    completionTime: string;
+    completionMonth: string;
+    payoutMonth: string;
+    postedAt?: string | null;
+    postingSource?: PostingSource | null;
+    orderAmount?: number | null;
+    settlementAmount?: number | null;
+    purchaseCostAmount?: number | null;
+    otherCostAmount?: number | null;
+    totalCostAmount?: number | null;
+    profitAmount?: number | null;
+    commissionBase?: number | null;
+    salespersonCommissionRate?: number | null;
+    agentCommissionShareRate?: number | null;
+    agentProfitShareRate?: number | null;
+    grossCommission?: number | null;
+    agentCommissionShare?: number | null;
+    agentProfitShare?: number | null;
+    salespersonAmount?: number | null;
+    agentAmount?: number | null;
+    finalProfitAmount?: number | null;
+    completionVersion?: number | null;
+    commissionStatus: CommissionStatus;
+    costs?: SalesOrderCost[] | null;
+  };
+
+  type AgentCommission = SalesCommission;
+
+  type SalesCommissionStat = {
+    count: number;
+    profitAmount?: number | null;
+    commissionBase?: number | null;
+    grossCommission?: number | null;
+    agentCommissionShare?: number | null;
+    salespersonAmount?: number | null;
+  };
+
+  type AgentCommissionStat = {
+    count: number;
+    agentCommissionShare?: number | null;
+    agentProfitShare?: number | null;
+    agentAmount?: number | null;
   };
 
   type AccountPurpose = 'RECEIPT' | 'PAYMENT' | 'BOTH';

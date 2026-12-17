@@ -30,6 +30,8 @@ export default {
   'menu.finance-manager.payment-order': 'Payments',
   'menu.finance-manager.payment-order-detail': 'Payment details',
   'menu.finance-manager.payable-detail': 'Supplier payable details',
+  'menu.finance-manager.sales-commission': 'Sales commissions',
+  'menu.finance-manager.agent-commission': 'Agent commissions',
   'menu.template-create': 'New template',
   'menu.template-detail': 'Template details',
   'menu.template-edit': 'Edit template',
