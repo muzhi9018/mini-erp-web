@@ -3,6 +3,8 @@ import { history, Link, useAccess, useParams } from '@umijs/max';
 import { Alert, Button, Progress } from 'antd';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
+import { payoutDetailPath } from '@/pages/finance-manager/payouts/path';
+import { PayoutChangeTimeline } from '@/pages/finance-manager/payouts/shared';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
   useFinanceScopeKey,
@@ -21,6 +23,11 @@ import {
   usePurchaseText,
   VoucherPreviewTrigger,
 } from '@/pages/purchase-manager/shared/ui';
+import {
+  ProblemChangeTimeline,
+  problemDetailPath,
+} from '@/pages/sales-manager/problem-order/shared';
+import { orderDetailPath } from '@/pages/sales-manager/sales-order/shared';
 import { useStyles } from '@/pages/sales-manager/shared/style';
 import {
   dateText,
@@ -33,16 +40,60 @@ import {
   getPaymentOrder,
   listPaymentOrderChanges,
 } from '@/services/finance/paymentOrder';
+import { getProblemPayments } from '@/services/sales/salesOrderProblem';
 import ExecutePaymentModal from '../ExecutePaymentModal';
 import UnknownResolveModal from '../UnknownResolveModal';
 
 export default function PaymentDetailPage() {
   const scopeKey = useFinanceScopeKey();
   const { id = '' } = useParams<{ id: string }>();
-  return <PaymentDetailContent key={`${scopeKey}-${id}`} id={id} />;
+  return (
+    <PaymentDetailContent
+      key={`${scopeKey}-${id}`}
+      id={id}
+      scopeKey={scopeKey}
+    />
+  );
 }
 
-function PaymentDetailContent({ id }: { id: string }) {
+function mapSnapshot(
+  value?: Record<string, unknown> | null,
+): Finance.PersonnelPayoutSnapshot | null {
+  if (!value) return null;
+  const numeric = (key: string) => {
+    const raw = value[key];
+    if (typeof raw === 'number') return raw;
+    if (raw != null && Number.isFinite(Number(raw))) return Number(raw);
+    return undefined;
+  };
+  return {
+    amount: numeric('totalAmount'),
+    paymentState: typeof value.status === 'string' ? value.status : undefined,
+    reason: typeof value.reason === 'string' ? value.reason : undefined,
+  };
+}
+
+function mapPersonnelChange(
+  entry: Purchase.PurchaseChange,
+): Finance.PersonnelPayoutChange {
+  return {
+    id: entry.id,
+    gmtCreate: entry.gmtCreate,
+    action: entry.action as Finance.PersonnelPayoutAction,
+    operatorRoleCode: entry.operatorRoleCode,
+    operatorName: entry.operatorName,
+    beforeData: mapSnapshot(entry.beforeData),
+    afterData: mapSnapshot(entry.afterData),
+  };
+}
+
+function PaymentDetailContent({
+  id,
+  scopeKey,
+}: {
+  id: string;
+  scopeKey: string;
+}) {
   const p = usePurchaseText();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
@@ -54,14 +105,14 @@ function PaymentDetailContent({ id }: { id: string }) {
   const [resolving, setResolving] = useState(false);
 
   const detailQuery = useQuery({
-    queryKey: ['payment-order', id],
+    queryKey: ['payment-order', scopeKey, id],
     queryFn: () => getPaymentOrder(id),
     enabled: Boolean(id),
     retry: false,
   });
 
   const changesQuery = useQuery({
-    queryKey: ['payment-order-changes', id],
+    queryKey: ['payment-order-changes', scopeKey, id],
     queryFn: () => listPaymentOrderChanges(id, 1, 50),
     enabled: Boolean(id),
     retry: false,
@@ -77,7 +128,7 @@ function PaymentDetailContent({ id }: { id: string }) {
     hasPermission('finance-manager:company-account:balance-query');
 
   const accountsQuery = useQuery({
-    queryKey: ['company-account-options', 'PAYMENT'],
+    queryKey: ['company-account-options', 'PAYMENT', scopeKey],
     queryFn: () => listCompanyAccountOptions('PAYMENT'),
     enabled: canAccountOptions,
     retry: false,
@@ -92,8 +143,22 @@ function PaymentDetailContent({ id }: { id: string }) {
   const onActionDone = () => {
     setPaying(false);
     setResolving(false);
-    refreshFinance(['account', 'ledger', 'purchase']);
+    refreshFinance(['account', 'ledger', 'purchase', 'problem']);
   };
+
+  const canProblemQuery = hasPermission(
+    'sales-manager:sales-order-problem:query',
+  );
+  const canOrderQuery =
+    hasPermission('sales-manager:sales-order:query') ||
+    hasPermission('sales-manager:sales-order:query-all');
+  const isCompensation = payment?.sourceType === 'COMPENSATION';
+  const problemPaymentsQuery = useQuery({
+    queryKey: ['sales-order-problem-payments', scopeKey, payment?.sourceId],
+    queryFn: () => getProblemPayments(payment?.sourceId as Sales.Id),
+    enabled: isCompensation && canProblemQuery && Boolean(payment?.sourceId),
+    retry: false,
+  });
 
   if (!payment) {
     return (
@@ -121,6 +186,19 @@ function PaymentDetailContent({ id }: { id: string }) {
     'finance-manager:reimbursement-order:query',
   );
   const canPayableQuery = hasPermission('finance-manager:payment-order:query');
+  const personnel =
+    payment.sourceType === 'PAYROLL' || payment.sourceType === 'COMMISSION';
+  const compensation = payment.sourceType === 'COMPENSATION';
+  const canReadPayrollSource =
+    financeWriter && hasPermission('finance-manager:sales-payroll:query');
+  const canReadCommissionSource =
+    financeWriter && hasPermission('finance-manager:agent-payout:query');
+  const canReadSource =
+    payment.sourceType === 'PAYROLL'
+      ? canReadPayrollSource
+      : payment.sourceType === 'COMMISSION'
+        ? canReadCommissionSource
+        : false;
 
   const stage = payment.paymentStage;
   const reimbursementId =
@@ -175,6 +253,43 @@ function PaymentDetailContent({ id }: { id: string }) {
               {p('payableDetailTitle')}
             </Button>
           )}
+          {canReadSource &&
+            payment.sourceId != null &&
+            (payment.sourceType === 'PAYROLL' ||
+              payment.sourceType === 'COMMISSION') && (
+              <Button
+                onClick={() =>
+                  history.push(
+                    payoutDetailPath(
+                      payment.sourceType === 'PAYROLL'
+                        ? 'PAYROLL'
+                        : 'COMMISSION',
+                      payment.sourceId as Finance.Id,
+                    ),
+                  )
+                }
+              >
+                {p('payRollbackBackToSource')}
+              </Button>
+            )}
+          {compensation && canProblemQuery && payment.sourceId != null && (
+            <Button
+              onClick={() =>
+                history.push(problemDetailPath(payment.sourceId as Sales.Id))
+              }
+            >
+              {p('compBackToProblem')}
+            </Button>
+          )}
+          {compensation && canOrderQuery && payment.orderId != null && (
+            <Button
+              onClick={() =>
+                history.push(orderDetailPath(payment.orderId as Sales.Id))
+              }
+            >
+              {p('compViewOrder')}
+            </Button>
+          )}
           {canExecutePay && payment.hasUnknownTransaction && (
             <Button type="primary" onClick={() => setResolving(true)}>
               {p('reimbActionResolveUnknown')}
@@ -183,7 +298,8 @@ function PaymentDetailContent({ id }: { id: string }) {
           {canExecutePay &&
             !payment.hasUnknownTransaction &&
             payment.executionStatus !== 'VOIDED' &&
-            payment.executionStatus !== 'PAID' && (
+            payment.executionStatus !== 'PAID' &&
+            (toCents(payment.remainingAmount) ?? 0n) > 0n && (
               <Button
                 type="primary"
                 disabled={!payment.executable}
@@ -226,7 +342,11 @@ function PaymentDetailContent({ id }: { id: string }) {
           <Alert showIcon type="warning" title={p('unknownBlockPayHint')} />
         )}
         {payment.hasPendingChange && (
-          <Alert showIcon type="warning" title={p('payPaused')} />
+          <Alert
+            showIcon
+            type="warning"
+            title={p(compensation ? 'compPausedHint' : 'payPaused')}
+          />
         )}
         {payment.executionStatus === 'VOIDED' && (
           <Alert showIcon type="error" title={p('payVoided')} />
@@ -289,6 +409,45 @@ function PaymentDetailContent({ id }: { id: string }) {
                   ) : (
                     payableNumber || purchaseOrderId
                   )
+                ) : payment.sourceType === 'PAYROLL' ||
+                  payment.sourceType === 'COMMISSION' ? (
+                  canReadSource && payment.sourceId != null ? (
+                    <Link
+                      to={payoutDetailPath(
+                        payment.sourceType,
+                        payment.sourceId,
+                      )}
+                    >
+                      {payment.sourceNumber || String(payment.sourceId)}
+                    </Link>
+                  ) : (
+                    payment.sourceNumber || '—'
+                  )
+                ) : compensation ? (
+                  <>
+                    <div>
+                      {canProblemQuery && payment.sourceId != null ? (
+                        <Link to={problemDetailPath(payment.sourceId)}>
+                          {payment.problemNumber ||
+                            payment.sourceNumber ||
+                            String(payment.sourceId)}
+                        </Link>
+                      ) : (
+                        payment.problemNumber || payment.sourceNumber || '—'
+                      )}
+                    </div>
+                    {payment.orderNumber && (
+                      <span className={styles.muted}>
+                        {canOrderQuery && payment.orderId != null ? (
+                          <Link to={orderDetailPath(payment.orderId)}>
+                            {payment.orderNumber}
+                          </Link>
+                        ) : (
+                          payment.orderNumber
+                        )}
+                      </span>
+                    )}
+                  </>
                 ) : (
                   payment.sourceNumber || '—'
                 )}
@@ -306,10 +465,15 @@ function PaymentDetailContent({ id }: { id: string }) {
               </dd>
             </div>
           </dl>
+          {compensation && (
+            <div className="mt-2 text-xs text-[var(--ant-color-text-secondary)]">
+              {p('compScopeLabel')}
+            </div>
+          )}
 
           <div className="mt-4 rounded border border-[var(--ant-color-primary-border)] bg-[var(--ant-color-primary-bg)] p-3">
             <div className="mb-1 text-xs font-semibold text-[var(--ant-color-primary-text)]">
-              {p('fixedPayeeCard')}
+              {p(compensation ? 'compFixedPayeeCard' : 'fixedPayeeCard')}
             </div>
             <div className="font-medium">
               {payment.accountName || payment.payeeName || '—'}
@@ -405,9 +569,17 @@ function PaymentDetailContent({ id }: { id: string }) {
           </div>
         </Panel>
 
-        {/* 底部双栏：核销明细 + 付款留痕 */}
+        {/* 底部双栏：核销/回写说明 + 付款留痕 */}
         <div className="grid gap-4 lg:grid-cols-2">
-          <Panel title={p('writeoffDetailCard')}>
+          <Panel
+            title={
+              compensation
+                ? p('compSourceCardTitle')
+                : personnel
+                  ? p('payoutSourceCard')
+                  : p('writeoffDetailCard')
+            }
+          >
             <dl className="mt-3 grid gap-2 sm:grid-cols-2">
               {payment.sourceType === 'REIMBURSEMENT' && reimbursementId ? (
                 <div>
@@ -439,6 +611,61 @@ function PaymentDetailContent({ id }: { id: string }) {
                     )}
                   </dd>
                 </div>
+              ) : personnel ? (
+                <div>
+                  <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+                    {p('paySourcePayout')}
+                  </dt>
+                  <dd className="m-0 font-semibold">
+                    {canReadSource && payment.sourceId != null ? (
+                      <Link
+                        to={payoutDetailPath(
+                          payment.sourceType === 'PAYROLL'
+                            ? 'PAYROLL'
+                            : 'COMMISSION',
+                          payment.sourceId,
+                        )}
+                      >
+                        {payment.sourceNumber || String(payment.sourceId)}
+                      </Link>
+                    ) : (
+                      payment.sourceNumber || '—'
+                    )}
+                  </dd>
+                </div>
+              ) : compensation ? (
+                <>
+                  <div>
+                    <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+                      {p('compColProblem')}
+                    </dt>
+                    <dd className="m-0 font-mono font-semibold">
+                      {canProblemQuery && payment.sourceId != null ? (
+                        <Link to={problemDetailPath(payment.sourceId)}>
+                          {payment.problemNumber ||
+                            payment.sourceNumber ||
+                            String(payment.sourceId)}
+                        </Link>
+                      ) : (
+                        payment.problemNumber || payment.sourceNumber || '—'
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+                      {p('compColOrder')}
+                    </dt>
+                    <dd className="m-0 font-mono font-semibold">
+                      {canOrderQuery && payment.orderId != null ? (
+                        <Link to={orderDetailPath(payment.orderId)}>
+                          {payment.orderNumber || String(payment.orderId)}
+                        </Link>
+                      ) : (
+                        payment.orderNumber || '—'
+                      )}
+                    </dd>
+                  </div>
+                </>
               ) : (
                 <div>
                   <dt className="text-xs text-[var(--ant-color-text-secondary)]">
@@ -459,24 +686,140 @@ function PaymentDetailContent({ id }: { id: string }) {
               </div>
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('plannedWriteoff')}
+                  {p(
+                    personnel || compensation
+                      ? 'payColLocked'
+                      : 'plannedWriteoff',
+                  )}
                 </dt>
-                <dd className="m-0 font-semibold">{cny(payment.amount)}</dd>
+                <dd className="m-0 font-semibold tabular-nums">
+                  {cny(payment.amount)}
+                </dd>
               </div>
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('actualWriteoff')}
+                  {p(
+                    personnel || compensation ? 'payColPaid' : 'actualWriteoff',
+                  )}
                 </dt>
-                <dd className="m-0 font-semibold text-[var(--ant-color-success)]">
+                <dd className="m-0 font-semibold tabular-nums text-[var(--ant-color-success)]">
                   {cny(payment.netPaidAmount)}
                 </dd>
               </div>
+              {compensation && problemPaymentsQuery.data && (
+                <>
+                  <div>
+                    <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+                      {p('compProblemConfirmedTotal')}
+                    </dt>
+                    <dd className="m-0 font-semibold tabular-nums">
+                      {cny(
+                        problemPaymentsQuery.data.confirmedCompensationAmount,
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+                      {p('compProblemPaidTotal')} /{' '}
+                      {p('compProblemRemainingTotal')}
+                    </dt>
+                    <dd className="m-0 font-semibold tabular-nums">
+                      {cny(problemPaymentsQuery.data.paidCompensationAmount)} /{' '}
+                      {cny(
+                        problemPaymentsQuery.data.remainingCompensationAmount,
+                      )}
+                    </dd>
+                  </div>
+                </>
+              )}
             </dl>
+            {personnel && (
+              <p className="mt-3 text-xs text-[var(--ant-color-text-secondary)]">
+                {p('payoutSourceCardHint')}
+              </p>
+            )}
+            {compensation && (
+              <p className="mt-3 text-xs text-[var(--ant-color-text-secondary)]">
+                {p('compSourceCardHint')}
+              </p>
+            )}
           </Panel>
 
           <Panel title={p('paymentAuditCard')}>
             <div className="mt-3">
-              <ChangeTimeline changes={changesQuery.data?.records} />
+              {personnel ? (
+                <PayoutChangeTimeline
+                  changes={(changesQuery.data?.records ?? []).map((entry) =>
+                    mapPersonnelChange(entry),
+                  )}
+                />
+              ) : compensation ? (
+                <ProblemChangeTimeline
+                  changes={(changesQuery.data?.records ?? []).map((entry) => {
+                    const mapCompSnap = (
+                      raw?: Record<string, unknown> | null,
+                    ): Sales.ProblemChangeSnapshot | null => {
+                      if (!raw) return null;
+                      const num = (k: string) =>
+                        typeof raw[k] === 'number'
+                          ? (raw[k] as number)
+                          : raw[k] != null && Number.isFinite(Number(raw[k]))
+                            ? Number(raw[k])
+                            : null;
+                      const str = (k: string) =>
+                        typeof raw[k] === 'string' ? (raw[k] as string) : null;
+                      return {
+                        ...(raw as Sales.ProblemChangeSnapshot),
+                        paymentNumber:
+                          str('paymentNumber') ?? str('documentNumber'),
+                        paymentAmount:
+                          num('paymentAmount') ?? num('totalAmount'),
+                        paymentNetPaid:
+                          num('paymentNetPaid') ?? num('paidAmount'),
+                        problemNetPaid:
+                          num('problemNetPaid') ?? num('paidAmount'),
+                        actionAmount: num('actionAmount'),
+                        reason: str('reason'),
+                        remark: str('remark'),
+                      };
+                    };
+                    const beforeSnap = mapCompSnap(entry.beforeData);
+                    const afterSnap = mapCompSnap(entry.afterData);
+                    if (
+                      entry.action === 'RECONFIRM' &&
+                      beforeSnap?.paymentAmount != null &&
+                      afterSnap?.paymentAmount != null &&
+                      beforeSnap.paymentAmount !== afterSnap.paymentAmount &&
+                      !afterSnap.adjustedPayments?.length
+                    ) {
+                      afterSnap.adjustedPayments = [
+                        {
+                          paymentOrderId: payment.id,
+                          paymentNumber:
+                            afterSnap.paymentNumber ?? payment.paymentNumber,
+                          beforeAmount: beforeSnap.paymentAmount,
+                          afterAmount: afterSnap.paymentAmount,
+                          paymentNetPaid: afterSnap.paymentNetPaid,
+                        },
+                      ];
+                    }
+                    return {
+                      id: entry.id,
+                      problemId: String(payment.sourceId ?? entry.targetId),
+                      problemVersion: entry.targetVersion,
+                      action: entry.action as Sales.ProblemChangeAction,
+                      operatorRoleCode: entry.operatorRoleCode,
+                      operatorName: entry.operatorName,
+                      beforeData: beforeSnap,
+                      afterData: afterSnap,
+                      gmtCreate: entry.gmtCreate,
+                    };
+                  })}
+                  canViewPayment={canPayableQuery}
+                />
+              ) : (
+                <ChangeTimeline changes={changesQuery.data?.records} />
+              )}
             </div>
           </Panel>
         </div>

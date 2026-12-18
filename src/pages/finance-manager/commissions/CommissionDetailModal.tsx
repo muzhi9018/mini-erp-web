@@ -6,20 +6,27 @@ import {
   getAgentCommissionDetail,
   getSalesCommissionDetail,
 } from '@/services/finance/commissions';
-import { cny, cny6, useFinanceText } from '../shared';
+import { businessMonthText, cny, cny6, useFinanceText } from '../shared';
+import CommissionPayoutStatusTag from './PayoutStatusTag';
 
 export default function CommissionDetailModal({
   kind,
   completionId,
+  scopeKey = '',
+  canOpenPayout = false,
+  onOpenPayout,
   onClose,
 }: {
   kind: 'sales' | 'agent';
   completionId: Finance.Id;
+  scopeKey?: string;
+  canOpenPayout?: boolean;
+  onOpenPayout?: (id: Finance.Id) => void;
   onClose: () => void;
 }) {
   const f = useFinanceText();
   const query = useQuery({
-    queryKey: ['commission-detail', kind, completionId],
+    queryKey: ['commission-detail', scopeKey, kind, completionId],
     queryFn: () =>
       kind === 'sales'
         ? getSalesCommissionDetail(completionId)
@@ -40,6 +47,14 @@ export default function CommissionDetailModal({
         : '—';
   const profit = Number(data?.profitAmount ?? 0);
   const finalProfit = Number(data?.finalProfitAmount ?? 0);
+  const payoutId =
+    kind === 'sales'
+      ? (data as Finance.SalesCommission | undefined)?.payrollId
+      : (data as Finance.AgentCommission | undefined)?.payoutId;
+  const payoutNumber =
+    kind === 'sales'
+      ? (data as Finance.SalesCommission | undefined)?.payrollNumber
+      : (data as Finance.AgentCommission | undefined)?.payoutNumber;
 
   return (
     <Modal
@@ -95,9 +110,12 @@ export default function CommissionDetailModal({
             />
             <Fact
               label={f('commissionCompletionMonth')}
-              value={data.completionMonth}
+              value={businessMonthText(data.completionMonth)}
             />
-            <Fact label={f('commissionPayoutMonth')} value={data.payoutMonth} />
+            <Fact
+              label={f('commissionPayoutMonth')}
+              value={businessMonthText(data.payoutMonth)}
+            />
             <Fact
               label={f('commissionPostedTime')}
               value={data.postedAt ? dateText(data.postedAt) : '—'}
@@ -121,9 +139,43 @@ export default function CommissionDetailModal({
                 </Tag>
               }
             />
+            <Fact
+              label={f('commissionPayoutStatus')}
+              value={
+                <CommissionPayoutStatusTag
+                  status={data.payoutStatus}
+                  kind={kind}
+                />
+              }
+            />
+            <Fact
+              label={f(
+                kind === 'sales'
+                  ? 'commissionPayrollNumber'
+                  : 'commissionPayoutNumber',
+              )}
+              value={
+                payoutId != null && canOpenPayout && onOpenPayout ? (
+                  <Button
+                    type="link"
+                    size="small"
+                    className="!h-auto !p-0"
+                    onClick={() => onOpenPayout(payoutId)}
+                  >
+                    {payoutNumber || String(payoutId)}
+                  </Button>
+                ) : (
+                  payoutNumber || f('commissionNotIncluded')
+                )
+              }
+            />
+            <Fact
+              label={f('commissionPaidAmount')}
+              value={data.payoutStatus === 'PAID' ? cny(data.paidAmount) : '—'}
+            />
           </dl>
 
-          <section className="grid gap-3">
+          <section className="grid min-w-0 gap-3">
             <h3 className="font-semibold">{f('commissionBasisTitle')}</h3>
             <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               <Fact
@@ -161,7 +213,7 @@ export default function CommissionDetailModal({
             </dl>
           </section>
 
-          <section className="grid gap-3">
+          <section className="grid min-w-0 gap-3">
             <h3 className="font-semibold">{f('commissionRatesTitle')}</h3>
             <dl className="grid gap-4 sm:grid-cols-3">
               <Fact

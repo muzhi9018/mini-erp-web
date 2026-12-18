@@ -15,6 +15,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useEffect, useRef, useState } from 'react';
 import { useDirtyClose } from '@/pages/finance-manager/dirtyClose';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
+import { useFinanceScopeKey } from '@/pages/finance-manager/role';
 import {
   centsText,
   cny,
@@ -52,6 +53,7 @@ import {
   getPaymentOrder,
   recordUnknownPaymentOrder,
 } from '@/services/finance/paymentOrder';
+import { getProblemPayments } from '@/services/sales/salesOrderProblem';
 import { FUND_TRANSACTION_VOUCHER_MODEL } from '@/services/system/attachment';
 import {
   clearPendingExecution,
@@ -75,9 +77,10 @@ export default function ExecutePaymentModal({
   const { hasPermission } = useAccess();
   const { message } = App.useApp();
   const refreshFinance = useFinanceRefresh();
+  const scopeKey = useFinanceScopeKey();
 
   const paymentQuery = useQuery({
-    queryKey: ['payment-order-exec', paymentId],
+    queryKey: ['payment-order-exec', scopeKey, paymentId],
     queryFn: () => getPaymentOrder(paymentId),
     retry: false,
     gcTime: 0,
@@ -94,14 +97,14 @@ export default function ExecutePaymentModal({
   );
 
   const accountsQuery = useQuery({
-    queryKey: ['company-account-options', 'PAYMENT'],
+    queryKey: ['company-account-options', 'PAYMENT', scopeKey],
     queryFn: () => listCompanyAccountOptions('PAYMENT'),
     enabled: canReadAccountOptions,
     retry: false,
   });
 
   const [pending, setPending] = useState<PendingExecution | undefined>(() =>
-    readPendingExecution(paymentId),
+    readPendingExecution(paymentId, scopeKey),
   );
   const [amountRaw, setAmountRaw] = useState(() =>
     pending ? String(pending.amount) : '',
@@ -130,23 +133,78 @@ export default function ExecutePaymentModal({
   const submissionRef = useRef<IdempotentSubmission | undefined>(undefined);
   const unknownSubRef = useRef<IdempotentSubmission | undefined>(undefined);
   const reconciledRef = useRef<string | undefined>(undefined);
+  const submitLockRef = useRef(false);
 
   const payment = paymentQuery.data;
+  const personnel =
+    payment?.sourceType === 'PAYROLL' || payment?.sourceType === 'COMMISSION';
+  const compensation = payment?.sourceType === 'COMPENSATION';
+  const canReadProblemPayments =
+    compensation &&
+    Boolean(payment?.sourceId) &&
+    hasPermission('sales-manager:sales-order-problem:query');
+  const problemPaymentsQuery = useQuery({
+    queryKey: ['sales-order-problem-payments', scopeKey, payment?.sourceId],
+    queryFn: () => getProblemPayments(payment?.sourceId as Sales.Id),
+    enabled: canReadProblemPayments,
+    retry: false,
+  });
+
+  const remainingCents = toCents(payment?.remainingAmount ?? 0) ?? 0n;
+  const problemRemainingCents =
+    compensation &&
+    problemPaymentsQuery.data?.remainingCompensationAmount != null
+      ? toCents(problemPaymentsQuery.data.remainingCompensationAmount)
+      : null;
+  const effectiveRemainingCents =
+    problemRemainingCents != null && problemRemainingCents < remainingCents
+      ? problemRemainingCents
+      : remainingCents;
 
   useEffect(() => {
-    if (payment && !initializedAmount && !pending) {
-      setAmountRaw(
-        payment.remainingAmount != null ? String(payment.remainingAmount) : '',
-      );
-      setInitializedAmount(true);
+    if (!payment || pending) return;
+    if (
+      payment.sourceType === 'PAYROLL' ||
+      payment.sourceType === 'COMMISSION'
+    ) {
+      if (!initializedAmount) {
+        setAmountRaw(String(payment.amount));
+        setInitializedAmount(true);
+      }
+      return;
     }
-  }, [initializedAmount, payment, pending]);
+    // 订单赔付在问题单最新剩余额度加载完成后，若用户尚未手动改写金额，同步默认金额为最新有效可付额。
+    if (
+      !initializedAmount ||
+      (!dirty && compensation && problemPaymentsQuery.isSuccess)
+    ) {
+      setAmountRaw(
+        effectiveRemainingCents <= 0n
+          ? ''
+          : effectiveRemainingCents === remainingCents &&
+              payment.remainingAmount != null
+            ? String(payment.remainingAmount)
+            : centsText(effectiveRemainingCents),
+      );
+      if (!initializedAmount) {
+        setInitializedAmount(true);
+      }
+    }
+  }, [
+    compensation,
+    dirty,
+    effectiveRemainingCents,
+    initializedAmount,
+    payment,
+    pending,
+    problemPaymentsQuery.isSuccess,
+  ]);
 
   // 超时后重新读取付款详情：服务端已记待核对或已实付时以服务端为准，否则保持本机锁定。
   useEffect(() => {
     if (!pending || !payment) return;
     if (payment.hasUnknownTransaction) {
-      clearPendingExecution(paymentId);
+      clearPendingExecution(paymentId, scopeKey);
       setPending(undefined);
       setRecordingUnknown(false);
       setError(undefined);
@@ -156,22 +214,30 @@ export default function ExecutePaymentModal({
     const nowCents = toCents(payment.netPaidAmount) ?? 0n;
     if (nowCents > beforeCents && reconciledRef.current !== pending.requestId) {
       reconciledRef.current = pending.requestId;
-      clearPendingExecution(paymentId);
+      clearPendingExecution(paymentId, scopeKey);
       setPending(undefined);
       message.success(p('pendingAppliedSuccess'));
       refreshFinance(['account', 'ledger', 'purchase']);
       onSaved(payment);
     }
-  }, [message, onSaved, p, payment, paymentId, pending, refreshFinance]);
+  }, [
+    message,
+    onSaved,
+    p,
+    payment,
+    paymentId,
+    pending,
+    refreshFinance,
+    scopeKey,
+  ]);
 
   const balanceQuery = useQuery({
-    queryKey: ['company-account-balance', accountId],
+    queryKey: ['company-account-balance', scopeKey, accountId],
     queryFn: () => getCompanyAccountBalance(accountId),
     enabled: Boolean(accountId) && canBalance,
     retry: false,
   });
 
-  const remainingCents = toCents(payment?.remainingAmount ?? 0) ?? 0n;
   const lockedCents = toCents(payment?.amount ?? 0) ?? 0n;
   const paidCents = toCents(payment?.netPaidAmount ?? 0) ?? 0n;
   const paidPercent =
@@ -179,12 +245,28 @@ export default function ExecutePaymentModal({
       ? Math.min(100, Number((paidCents * 100n) / lockedCents))
       : 0;
 
-  const parsedAmount = parseAmountResult(amountRaw, { positive: true });
+  const effectiveAmountRaw =
+    personnel && payment ? String(payment.amount) : amountRaw;
+  const parsedAmount = parseAmountResult(effectiveAmountRaw, {
+    positive: true,
+  });
   const inputCents =
     parsedAmount.value != null ? toCents(parsedAmount.value) : null;
-  const amountTooHigh = inputCents != null && inputCents > remainingCents;
+  const exceedsProblemRemaining =
+    compensation &&
+    inputCents != null &&
+    problemRemainingCents != null &&
+    inputCents > problemRemainingCents;
+  const amountTooHigh =
+    !personnel &&
+    inputCents != null &&
+    (inputCents > remainingCents || exceedsProblemRemaining);
+  const personnelAmountMismatch =
+    personnel && inputCents != null && inputCents !== lockedCents;
   const afterPayRemainingCents =
-    inputCents != null && !amountTooHigh ? remainingCents - inputCents : null;
+    inputCents != null && !amountTooHigh
+      ? effectiveRemainingCents - inputCents
+      : null;
 
   const accountBalanceCents =
     balanceQuery.data?.bookBalance != null
@@ -204,11 +286,22 @@ export default function ExecutePaymentModal({
     if (payment.hasUnknownTransaction) {
       return { error: p('unknownBlockPayHint') };
     }
+    if (personnel) {
+      if (inputCents == null || inputCents !== lockedCents) {
+        return { error: p('payPayoutPartialForbidden') };
+      }
+      if (payment.sourceVersion == null) {
+        return { error: p('payPayoutSourceVersionMissing') };
+      }
+    }
     if (parsedAmount.value == null || inputCents == null || inputCents <= 0n) {
       return { error: p('executePayAmountInvalid') };
     }
-    if (inputCents > remainingCents) {
+    if (!personnel && inputCents > remainingCents) {
       return { error: p('executePayAmountExceed') };
+    }
+    if (exceedsProblemRemaining) {
+      return { error: p('compExceedsProblemRemaining') };
     }
     if (!accountId) {
       return { error: p('executePayAccountRequired') };
@@ -226,6 +319,9 @@ export default function ExecutePaymentModal({
     const corePayload = {
       paymentId: payment.id,
       version: payment.version,
+      ...((personnel || compensation) && payment.sourceVersion != null
+        ? { sourceVersion: Number(payment.sourceVersion) }
+        : {}),
       accountId,
       amount: parsedAmount.value,
       occurredAt: occurredAt.toISOString(),
@@ -243,6 +339,10 @@ export default function ExecutePaymentModal({
         paymentId: String(payment.id),
         paymentNumber: payment.paymentNumber,
         version: payment.version,
+        sourceVersion:
+          (personnel || compensation) && payment.sourceVersion != null
+            ? Number(payment.sourceVersion)
+            : undefined,
         accountId,
         accountLabel: account
           ? `${account.title}（${account.bankName}）`
@@ -269,6 +369,9 @@ export default function ExecutePaymentModal({
       executePaymentOrder({
         paymentId: request.paymentId,
         version: request.version,
+        ...(request.sourceVersion != null
+          ? { sourceVersion: request.sourceVersion }
+          : {}),
         accountId: request.accountId,
         amount: request.amount,
         occurredAt: request.occurredAt,
@@ -277,7 +380,8 @@ export default function ExecutePaymentModal({
         requestId: request.requestId,
       }),
     onSuccess: (updated, request) => {
-      clearPendingExecution(request.paymentId);
+      submitLockRef.current = false;
+      clearPendingExecution(request.paymentId, scopeKey);
       setPending(undefined);
       message.success(p('executePaySuccess'));
       allowNavigation();
@@ -285,17 +389,26 @@ export default function ExecutePaymentModal({
       onSaved(updated);
     },
     onError: (cause, request) => {
+      submitLockRef.current = false;
       if (isUncertainError(cause)) {
         setPending(request);
-        savePendingExecution(request);
+        savePendingExecution(request, scopeKey);
         setError(p('uncertainResult'));
         void paymentQuery.refetch();
         return;
       }
-      clearPendingExecution(request.paymentId);
+      clearPendingExecution(request.paymentId, scopeKey);
       setPending(undefined);
       if (isVersionConflict(cause)) {
-        setError(p('versionConflict'));
+        setError(p('payPayoutSourceVersionConflict'));
+        void paymentQuery.refetch();
+      } else if (
+        payoutErrorCode(cause) === 'finance.payout.snapshot-mismatch'
+      ) {
+        setError(p('payPayoutSnapshotMismatch'));
+        void paymentQuery.refetch();
+      } else if (payoutErrorCode(cause) === 'finance.payout.already-paid') {
+        setError(p('payPayoutPaidNoRepay'));
         void paymentQuery.refetch();
       } else {
         setError(errorMessage(cause, p('actionFailed')));
@@ -313,6 +426,7 @@ export default function ExecutePaymentModal({
     let base: {
       paymentId: string;
       version: number;
+      sourceVersion?: number;
       accountId: string;
       amount: number;
       occurredAt: string;
@@ -323,6 +437,9 @@ export default function ExecutePaymentModal({
       base = {
         paymentId: pending.paymentId,
         version: payment.version,
+        ...(pending.sourceVersion != null
+          ? { sourceVersion: pending.sourceVersion }
+          : {}),
         accountId: pending.accountId,
         amount: pending.amount,
         occurredAt: pending.occurredAt,
@@ -333,6 +450,14 @@ export default function ExecutePaymentModal({
       if (payment.hasUnknownTransaction) {
         return { error: p('unknownBlockPayHint') };
       }
+      if (personnel) {
+        if (inputCents == null || inputCents !== lockedCents) {
+          return { error: p('payPayoutPartialForbidden') };
+        }
+        if (payment.sourceVersion == null) {
+          return { error: p('payPayoutSourceVersionMissing') };
+        }
+      }
       if (
         parsedAmount.value == null ||
         inputCents == null ||
@@ -340,8 +465,11 @@ export default function ExecutePaymentModal({
       ) {
         return { error: p('executePayAmountInvalid') };
       }
-      if (inputCents > remainingCents) {
+      if (!personnel && inputCents > remainingCents) {
         return { error: p('executePayAmountExceed') };
+      }
+      if (exceedsProblemRemaining) {
+        return { error: p('compExceedsProblemRemaining') };
       }
       if (!accountId) {
         return { error: p('executePayAccountRequired') };
@@ -352,6 +480,9 @@ export default function ExecutePaymentModal({
       base = {
         paymentId: String(payment.id),
         version: payment.version,
+        ...((personnel || compensation) && payment.sourceVersion != null
+          ? { sourceVersion: Number(payment.sourceVersion) }
+          : {}),
         accountId,
         amount: parsedAmount.value,
         occurredAt: occurredAt.toISOString(),
@@ -372,7 +503,8 @@ export default function ExecutePaymentModal({
     mutationFn: (input: Finance.PaymentOrderUnknownInput) =>
       recordUnknownPaymentOrder(input),
     onSuccess: (updated, input) => {
-      clearPendingExecution(input.paymentId);
+      submitLockRef.current = false;
+      clearPendingExecution(input.paymentId, scopeKey);
       setPending(undefined);
       message.success(p('recordUnknownSuccess'));
       setRecordingUnknown(false);
@@ -381,8 +513,9 @@ export default function ExecutePaymentModal({
       onSaved(updated);
     },
     onError: (cause) => {
+      submitLockRef.current = false;
       if (isVersionConflict(cause)) {
-        setError(p('versionConflict'));
+        setError(p('payPayoutSourceVersionConflict'));
         void paymentQuery.refetch();
       } else if (isUncertainError(cause)) {
         setError(p('uncertainResult'));
@@ -403,26 +536,28 @@ export default function ExecutePaymentModal({
       ?.response?.status === 403;
 
   const handleExecute = () => {
-    if (busy || pending) return;
+    if (busy || pending || submitLockRef.current) return;
     setError(undefined);
     const built = buildPendingExecution();
     if (!built.pending) {
       setError(built.error);
       return;
     }
-    savePendingExecution(built.pending);
+    submitLockRef.current = true;
+    savePendingExecution(built.pending, scopeKey);
     setPending(built.pending);
     executeMutation.mutate(built.pending);
   };
 
   const handleRecordUnknown = () => {
-    if (busy) return;
+    if (busy || submitLockRef.current) return;
     setError(undefined);
     const built = buildUnknownInput();
     if (!built.input) {
       setError(built.error);
       return;
     }
+    submitLockRef.current = true;
     unknownMutation.mutate(built.input);
   };
 
@@ -519,6 +654,11 @@ export default function ExecutePaymentModal({
               <div className="text-left text-xs text-[var(--ant-color-text-secondary)]">
                 {error ? (
                   <span className="text-[var(--ant-color-error)]">{error}</span>
+                ) : personnel && payment ? (
+                  <span>
+                    {cny(payment.amount)} · {p('payPayoutLockedHint')} ·{' '}
+                    {payment.accountName || payment.payeeName}
+                  </span>
                 ) : inputCents != null && afterPayRemainingCents != null ? (
                   <span>
                     {cny(centsText(inputCents))} ·{' '}
@@ -591,6 +731,7 @@ export default function ExecutePaymentModal({
                         disabled={
                           busy ||
                           !payment.executable ||
+                          (!personnel && effectiveRemainingCents <= 0n) ||
                           balanceInsufficient ||
                           accountError403
                         }
@@ -655,10 +796,17 @@ export default function ExecutePaymentModal({
                   <PaymentExecutionStatusTag status={payment.executionStatus} />
                 </div>
                 <span className={styles.muted}>
-                  {payment.sourceNumber ||
-                    payment.reimbursementNumber ||
-                    payment.purchaseNumber ||
-                    ''}
+                  {compensation
+                    ? [
+                        payment.problemNumber || payment.sourceNumber,
+                        payment.orderNumber,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')
+                    : payment.sourceNumber ||
+                      payment.reimbursementNumber ||
+                      payment.purchaseNumber ||
+                      ''}
                 </span>
               </div>
 
@@ -678,15 +826,44 @@ export default function ExecutePaymentModal({
                 <div>
                   <div className={styles.muted}>{p('payColRemaining')}</div>
                   <div className="font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
-                    {cny(payment.remainingAmount)}
+                    {cny(
+                      compensation &&
+                        problemRemainingCents != null &&
+                        problemRemainingCents < remainingCents
+                        ? centsText(effectiveRemainingCents)
+                        : payment.remainingAmount,
+                    )}
                   </div>
                 </div>
               </div>
               <Progress percent={paidPercent} size="small" />
+              {personnel && (
+                <Alert
+                  showIcon
+                  type="info"
+                  className="mt-3"
+                  title={p('payPayoutLockedHint')}
+                />
+              )}
+              {compensation && (
+                <Alert
+                  showIcon
+                  type="info"
+                  className="mt-3"
+                  title={p('compExecHint')}
+                  description={
+                    problemRemainingCents != null
+                      ? p('compProblemRemainingCap', {
+                          remaining: cny(centsText(problemRemainingCents)),
+                        })
+                      : undefined
+                  }
+                />
+              )}
 
               <div className="mt-3 rounded border border-[var(--ant-color-primary-border)] bg-[var(--ant-color-primary-bg)] p-3">
                 <div className="mb-1 text-xs font-semibold text-[var(--ant-color-primary-text)]">
-                  {p('fixedPayeeCard')}
+                  {p(compensation ? 'compFixedPayeeCard' : 'fixedPayeeCard')}
                 </div>
                 <div className="text-sm font-medium">
                   {payment.accountName || payment.payeeName || '—'}
@@ -709,55 +886,88 @@ export default function ExecutePaymentModal({
               )}
 
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label={p('executePayAmount')} required>
-                  {(id) => (
-                    <div>
-                      <Input
-                        id={id}
-                        prefix="¥"
-                        inputMode="decimal"
-                        disabled={Boolean(pending)}
-                        value={amountRaw}
-                        suffix={
-                          !pending &&
-                          inputCents !== remainingCents &&
-                          remainingCents > 0n ? (
-                            <Button
-                              type="link"
-                              size="small"
-                              className="!h-auto !p-0 text-xs"
-                              onClick={() => {
-                                setAmountRaw(centsText(remainingCents));
-                                setDirty(true);
-                              }}
-                            >
-                              {p('fillFullRemaining')}
-                            </Button>
-                          ) : undefined
-                        }
-                        onChange={(e) => {
-                          setAmountRaw(e.target.value);
-                          setDirty(true);
-                        }}
-                      />
-                      {inputCents != null && afterPayRemainingCents != null && (
+                <Field
+                  label={
+                    personnel
+                      ? p('payPayoutAmountLabel')
+                      : p('executePayAmount')
+                  }
+                  required
+                >
+                  {(id) =>
+                    personnel ? (
+                      <div>
+                        <div
+                          id={id}
+                          className="rounded border border-[var(--ant-color-border-secondary)] px-3 py-1.5 font-semibold tabular-nums"
+                        >
+                          {cny(payment.amount)}
+                        </div>
                         <div className="mt-1 text-xs text-[var(--ant-color-text-tertiary)]">
-                          {afterPayRemainingCents === 0n
-                            ? p('executePayFullHint')
-                            : p('executePayPartialHint', {
-                                remaining: cny(
-                                  centsText(afterPayRemainingCents),
-                                ),
-                              })}
+                          {p('payPayoutReceiptLocked')}
                         </div>
-                      )}
-                      {amountTooHigh && (
-                        <div className="mt-1 text-xs text-[var(--ant-color-error)]">
-                          {p('executePayAmountExceed')}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                        {personnelAmountMismatch && (
+                          <div className="mt-1 text-xs text-[var(--ant-color-error)]">
+                            {p('payPayoutPartialForbidden')}
+                          </div>
+                        )}
+                      </div>
+                    ) : (
+                      <div>
+                        <Input
+                          id={id}
+                          prefix="¥"
+                          inputMode="decimal"
+                          disabled={Boolean(pending)}
+                          value={amountRaw}
+                          suffix={
+                            !pending &&
+                            inputCents !== effectiveRemainingCents &&
+                            effectiveRemainingCents > 0n ? (
+                              <Button
+                                type="link"
+                                size="small"
+                                className="!h-auto !p-0 text-xs"
+                                onClick={() => {
+                                  setAmountRaw(
+                                    centsText(effectiveRemainingCents),
+                                  );
+                                  setDirty(true);
+                                }}
+                              >
+                                {p('fillFullRemaining')}
+                              </Button>
+                            ) : undefined
+                          }
+                          onChange={(e) => {
+                            setAmountRaw(e.target.value);
+                            setDirty(true);
+                          }}
+                        />
+                        {inputCents != null &&
+                          afterPayRemainingCents != null && (
+                            <div className="mt-1 text-xs text-[var(--ant-color-text-tertiary)]">
+                              {afterPayRemainingCents === 0n
+                                ? p('executePayFullHint')
+                                : p('executePayPartialHint', {
+                                    remaining: cny(
+                                      centsText(afterPayRemainingCents),
+                                    ),
+                                  })}
+                            </div>
+                          )}
+                        {amountTooHigh && (
+                          <div className="mt-1 text-xs text-[var(--ant-color-error)]">
+                            {p(
+                              exceedsProblemRemaining
+                                ? 'compExceedsProblemRemaining'
+                                : 'executePayAmountExceed',
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )
+                  }
                 </Field>
 
                 <Field label={p('executePayAccount')} required>
@@ -890,4 +1100,8 @@ export default function ExecutePaymentModal({
       )}
     </>
   );
+}
+
+function payoutErrorCode(error: unknown) {
+  return (error as { info?: { code?: string } } | undefined)?.info?.code ?? '';
 }

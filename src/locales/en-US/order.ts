@@ -183,6 +183,7 @@ export default {
   paymentRecords: 'Payments',
   costRecords: 'Order costs',
   completionRecord: 'Completion',
+  problemRecords: 'Problem orders',
   sections: 'Order sections',
   closedNotice:
     'Completed. Products, transaction and financial results are locked. Authorized users can edit remarks.',

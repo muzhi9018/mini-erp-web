@@ -171,6 +171,7 @@ export default {
   paymentRecords: '收款记录',
   costRecords: '订单成本',
   completionRecord: '完结记录',
+  problemRecords: '问题订单',
   sections: '订单详情分区',
   closedNotice: '已完结 · 商品、成交与财务结果锁定，可按权限维护备注。',
   effectivePaid: '生效收款',

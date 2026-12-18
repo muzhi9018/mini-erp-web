@@ -4,6 +4,7 @@ import { Alert, App, Button, Input, Modal, Radio, type UploadFile } from 'antd';
 import { useRef, useState } from 'react';
 import { useDirtyClose } from '@/pages/finance-manager/dirtyClose';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
+import { useFinanceScopeKey } from '@/pages/finance-manager/role';
 import {
   absAmount,
   cny,
@@ -50,9 +51,10 @@ export default function UnknownResolveModal({
   const { hasPermission } = useAccess();
   const { message } = App.useApp();
   const refreshFinance = useFinanceRefresh();
+  const scopeKey = useFinanceScopeKey();
 
   const paymentQuery = useQuery({
-    queryKey: ['payment-order-unknown', paymentId],
+    queryKey: ['payment-order-unknown', scopeKey, paymentId],
     queryFn: () => getPaymentOrder(paymentId),
     retry: false,
     gcTime: 0,
@@ -65,6 +67,7 @@ export default function UnknownResolveModal({
   const [error, setError] = useState<string>();
   const [dirty, setDirty] = useState(false);
   const submissionRef = useRef<IdempotentSubmission | undefined>(undefined);
+  const resolveLockRef = useRef(false);
 
   const payment = paymentQuery.data;
   const unknownTxn = (payment?.transactions ?? []).find(
@@ -78,7 +81,7 @@ export default function UnknownResolveModal({
     hasPermission('finance-manager:company-account:reconciliation') ||
     hasPermission('finance-manager:fund-transaction:query');
   const accountsQuery = useQuery({
-    queryKey: ['company-account-options', 'PAYMENT'],
+    queryKey: ['company-account-options', 'PAYMENT', scopeKey],
     queryFn: () => listCompanyAccountOptions('PAYMENT'),
     enabled: canReadAccounts && Boolean(unknownTxn?.accountId),
     retry: false,
@@ -93,10 +96,16 @@ export default function UnknownResolveModal({
       : unknownTxn?.accountId != null
         ? String(unknownTxn.accountId)
         : '—');
+  const personnel =
+    payment?.sourceType === 'PAYROLL' || payment?.sourceType === 'COMMISSION';
+  const compensation = payment?.sourceType === 'COMPENSATION';
 
   const successMutation = useMutation({
     mutationFn: () => {
       if (!payment || !unknownTxn) throw new Error(p('actionFailed'));
+      if (personnel && payment.sourceVersion == null) {
+        throw new Error(p('payPayoutSourceVersionMissing'));
+      }
       const newIds = uploadedIds(files);
       const hasAnyReceipt =
         (files.length > 0 && uploadsReady(files)) ||
@@ -107,6 +116,9 @@ export default function UnknownResolveModal({
       const corePayload = {
         paymentId: payment.id,
         version: payment.version,
+        ...((personnel || compensation) && payment.sourceVersion != null
+          ? { sourceVersion: Number(payment.sourceVersion) }
+          : {}),
         transactionId: unknownTxn.id,
         transactionVersion: Number(unknownTxn.version ?? 0),
         attachmentIds: newIds.length > 0 ? newIds : undefined,
@@ -123,13 +135,15 @@ export default function UnknownResolveModal({
       });
     },
     onSuccess: (updated) => {
-      clearPendingExecution(paymentId);
+      resolveLockRef.current = false;
+      clearPendingExecution(paymentId, scopeKey);
       message.success(p('resolveSuccessDone'));
       allowNavigation();
       refreshFinance(['account', 'ledger', 'purchase']);
       onSaved(updated);
     },
     onError: (cause) => {
+      resolveLockRef.current = false;
       if (isVersionConflict(cause)) {
         setError(p('versionConflict'));
         void paymentQuery.refetch();
@@ -142,12 +156,18 @@ export default function UnknownResolveModal({
   const failedMutation = useMutation({
     mutationFn: () => {
       if (!payment || !unknownTxn) throw new Error(p('actionFailed'));
+      if (personnel && payment.sourceVersion == null) {
+        throw new Error(p('payPayoutSourceVersionMissing'));
+      }
       if (!failedReason.trim()) {
         throw new Error(p('resolveFailedReasonRequired'));
       }
       const corePayload = {
         paymentId: payment.id,
         version: payment.version,
+        ...((personnel || compensation) && payment.sourceVersion != null
+          ? { sourceVersion: Number(payment.sourceVersion) }
+          : {}),
         transactionId: unknownTxn.id,
         transactionVersion: Number(unknownTxn.version ?? 0),
         reason: failedReason.trim(),
@@ -164,13 +184,15 @@ export default function UnknownResolveModal({
       });
     },
     onSuccess: (updated) => {
-      clearPendingExecution(paymentId);
+      resolveLockRef.current = false;
+      clearPendingExecution(paymentId, scopeKey);
       message.success(p('resolveFailedDone'));
       allowNavigation();
       refreshFinance(['account', 'ledger', 'purchase']);
       onSaved(updated);
     },
     onError: (cause) => {
+      resolveLockRef.current = false;
       if (isVersionConflict(cause)) {
         setError(p('versionConflict'));
         void paymentQuery.refetch();
@@ -182,6 +204,16 @@ export default function UnknownResolveModal({
 
   const busy = successMutation.isPending || failedMutation.isPending;
   const { allowNavigation, close } = useDirtyClose(dirty, busy, onCancel);
+  const handleResolve = () => {
+    if (busy || resolveLockRef.current) return;
+    setError(undefined);
+    resolveLockRef.current = true;
+    if (choice === 'SUCCESS') {
+      successMutation.mutate();
+    } else {
+      failedMutation.mutate();
+    }
+  };
 
   return (
     <Modal
@@ -200,10 +232,7 @@ export default function UnknownResolveModal({
               <Button
                 type="primary"
                 loading={successMutation.isPending}
-                onClick={() => {
-                  setError(undefined);
-                  successMutation.mutate();
-                }}
+                onClick={handleResolve}
               >
                 {p('resolveSuccessBtn')}
               </Button>
@@ -212,10 +241,7 @@ export default function UnknownResolveModal({
                 type="primary"
                 danger
                 loading={failedMutation.isPending}
-                onClick={() => {
-                  setError(undefined);
-                  failedMutation.mutate();
-                }}
+                onClick={handleResolve}
               >
                 {p('resolveFailedBtn')}
               </Button>

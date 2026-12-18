@@ -397,6 +397,7 @@ declare namespace Purchase {
     action: string;
     operatorRoleCode?: string | null;
     operatorName?: string | null;
+    recordType?: string | null;
     beforeData?: Record<string, unknown> | null;
     afterData?: Record<string, unknown> | null;
     beforeAttachments?: Attachment[];

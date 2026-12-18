@@ -7,6 +7,7 @@ import network from './zh-CN/network';
 import order from './zh-CN/order';
 import pages from './zh-CN/pages';
 import passwordVault from './zh-CN/passwordVault';
+import problem from './zh-CN/problem';
 import productCatalog from './zh-CN/productCatalog';
 import productCategory from './zh-CN/productCategory';
 import productUnit from './zh-CN/productUnit';
@@ -41,6 +42,9 @@ export default {
   ),
   ...Object.fromEntries(
     Object.entries(order).map(([key, value]) => [`order.${key}`, value]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(problem).map(([key, value]) => [`problem.${key}`, value]),
   ),
   ...Object.fromEntries(
     Object.entries(finance).map(([key, value]) => [`finance.${key}`, value]),

@@ -613,4 +613,70 @@ export default {
   unlinkedHistoryTime: '解除时间',
   orderCompletionBlockersTitle:
     '以下关联采购尚未整单闭环，暂不能完结销售订单：',
+
+  payFilterSourceKeyword: '付款单号 / 来源发放单 / 人员',
+  payFilterMonthDisabled: '发放月份筛选待后端补充 payoutMonth 字段',
+  payFilterOrderDisabled: '关联订单号筛选待后端补充 orderNumber 字段',
+  payColPeriod: '发放月 / 计划发放日',
+  payColPayrollSplit: '底薪 / 提成',
+  payColAgentCount: '佣金笔数',
+  payColReceiptAccount: '收款资料',
+  payColProgress: '进度 / 状态',
+  payPayrollEmpty:
+    '暂无员工薪资付款单。销售工资单复核通过后自动生成整单付款单。',
+  payCommissionEmpty:
+    '暂无代理佣金付款单。代理佣金发放单复核通过后自动生成整单付款单。',
+  payGoPayroll: '前往销售薪资',
+  payGoAgentPayout: '前往代理发放',
+  paySourcePayout: '来源发放单',
+  payPayoutLockedHint:
+    '员工薪资 / 代理佣金为整单全额发放，金额只读，不支持分笔或部分支付。',
+  payPayoutAmountLabel: '整单发放金额（只读，CNY）',
+  payPayoutPartialForbidden:
+    '工资及佣金只允许按整单全额一次支付，不支持拆分金额',
+  payPayoutSourceVersionConflict:
+    '来源发放单已更新，已重新读取最新版本，请核对后重试',
+  payPayoutSnapshotMismatch:
+    '收款对象、收款资料或金额与来源发放单不一致，请核对最新单据',
+  payPayoutSourceVersionMissing:
+    '来源发放单版本缺失，无法提交整单发放，请刷新后重试',
+  payRollbackBackToSource: '查看来源发放单',
+  payoutSourceCard: '来源发放单与回执说明',
+  payoutSourceCardHint:
+    '人员发放为整单支付，不核销采购应付，不重复扣减订单利润。',
+  payoutSourceInfo: '来源信息',
+  payPayoutPaidNoRepay: '已全额发放，不能重复或分笔支付',
+  payPayoutZeroNoPay: '零应发无需发放',
+  payPayoutNotApproved: '来源发放单尚未复核通过',
+  payPayoutSourceAmountMismatch: '收款对象、收款资料或金额与来源发放单不一致',
+  payPayoutNoPermission: '缺少付款查询或来源查询权限',
+  payPayoutReceiptLocked: '整单应发金额由来源发放单锁定',
+  payPayoutChangeAction: '操作',
+  payPayoutNoSourceDetail: '缺少来源发放单查询权限，无法展开底薪/笔数明细',
+
+  // Order Compensation (F5)
+  compTabEmpty:
+    '暂无订单赔付付款单。请先在「问题订单」完成财务确认并安排赔付后，再在此执行实际支付。',
+  compGoProblemList: '前往问题订单',
+  compColProblem: '来源问题单',
+  compColOrder: '关联原订单',
+  compBackToProblem: '回查问题单',
+  compViewOrder: '查看原订单',
+  compFixedPayeeCard:
+    '固定收款资料（问题单手填快照 · 保留前导零，执行时不可改写历史）',
+  compScopeLabel: '独立赔付 · 不核销采购应付，不重复扣减经营结果',
+  compSourceCardTitle: '源问题单与赔付回写说明',
+  compSourceCardHint:
+    '实际赔付扣减公司人民币账户余额并同步回写源问题单已付及剩余待付金额，不核销采购应付、不计入报销或薪资、不重复扣减经营结果。',
+  compExecHint:
+    '订单赔付支持按确认额度分笔或全额实付，本次金额不得超过当前付款单剩余额度及问题单整体剩余待付额度。',
+  compProblemRemainingCap: '问题单整体剩余待付：{remaining}',
+  compExceedsProblemRemaining: '本次实付金额不能超过问题单整体剩余待付额度',
+  compPayeeSubLabel: '赔付收款人',
+  compPausedHint:
+    '源问题单存在待确认财务变更，当前暂停支付执行，重新确认后恢复',
+  compFilterPlaceholder: '付款单号 / 问题单号 / 原订单号',
+  compProblemConfirmedTotal: '问题单确认赔付总额',
+  compProblemPaidTotal: '问题单累计已付',
+  compProblemRemainingTotal: '问题单剩余待付',
 };

@@ -212,6 +212,40 @@ export default [
         hideInMenu: true,
         parentKeys: ['/sales-manager/sales-order'],
       },
+      {
+        // 问题订单列表
+        path: '/sales-manager/problem-order',
+        name: 'problem-order',
+        component: './sales-manager/problem-order',
+        access: 'sales-manager:sales-order-problem',
+      },
+      {
+        // 新建问题单
+        path: '/sales-manager/problem-order/create',
+        name: 'problem-order-create',
+        component: './sales-manager/problem-order/create',
+        access: 'sales-manager:sales-order-problem:create',
+        hideInMenu: true,
+        parentKeys: ['/sales-manager/problem-order'],
+      },
+      {
+        // 编辑问题单
+        path: '/sales-manager/problem-order/:id/edit',
+        name: 'problem-order-edit',
+        component: './sales-manager/problem-order/edit',
+        access: 'sales-manager:sales-order-problem:update',
+        hideInMenu: true,
+        parentKeys: ['/sales-manager/problem-order'],
+      },
+      {
+        // 问题单详情
+        path: '/sales-manager/problem-order/:id',
+        name: 'problem-order-detail',
+        component: './sales-manager/problem-order/detail',
+        access: 'sales-manager:sales-order-problem:query',
+        hideInMenu: true,
+        parentKeys: ['/sales-manager/problem-order'],
+      },
     ],
   },
   {
@@ -395,6 +429,38 @@ export default [
         name: 'agent-commission',
         component: './finance-manager/agent-commission',
         access: 'finance-manager:agent-commission',
+      },
+      {
+        // 销售薪资月度发放
+        path: '/finance-manager/sales-payroll',
+        name: 'sales-payroll',
+        component: './finance-manager/sales-payroll',
+        access: 'finance-manager:sales-payroll',
+      },
+      {
+        // 销售薪资发放单详情
+        path: '/finance-manager/sales-payroll/:id',
+        name: 'sales-payroll-detail',
+        component: './finance-manager/sales-payroll/detail',
+        access: 'finance-manager:sales-payroll',
+        hideInMenu: true,
+        parentKeys: ['/finance-manager/sales-payroll'],
+      },
+      {
+        // 代理发放月度发放
+        path: '/finance-manager/agent-payout',
+        name: 'agent-payout',
+        component: './finance-manager/agent-payout',
+        access: 'finance-manager:agent-payout',
+      },
+      {
+        // 代理佣金发放单详情
+        path: '/finance-manager/agent-payout/:id',
+        name: 'agent-payout-detail',
+        component: './finance-manager/agent-payout/detail',
+        access: 'finance-manager:agent-payout',
+        hideInMenu: true,
+        parentKeys: ['/finance-manager/agent-payout'],
       },
     ],
   },

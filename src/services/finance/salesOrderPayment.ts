@@ -38,3 +38,14 @@ export const rejectPayment = (
   rejectReason: string,
 ): Promise<Finance.SalesOrderPayment> =>
   doPost('/orderPayment/reject', { ...reference, rejectReason }, write);
+
+export const recordProviderRefund = (
+  form: Finance.SalesOrderPaymentRefundForm,
+): Promise<Finance.SalesOrderPaymentRefund> =>
+  doPost('/orderPayment/provider-refund', form, write);
+
+export const listProviderRefunds = (params: {
+  orderId?: Finance.Id;
+  paymentId?: Finance.Id;
+}): Promise<Finance.SalesOrderPaymentRefund[]> =>
+  doGet('/orderPayment/provider-refund/list', params);

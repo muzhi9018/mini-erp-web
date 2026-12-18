@@ -2,6 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useAccess } from '@umijs/max';
 import { Alert, Button, Descriptions, Modal, Spin } from 'antd';
 import { useEffect, useState } from 'react';
+import { paymentDetailPath } from '@/pages/purchase-manager/shared/ui';
+import { problemDetailPath } from '@/pages/sales-manager/problem-order/shared';
 import { useStyles } from '@/pages/sales-manager/shared/style';
 import {
   dateText,
@@ -583,13 +585,57 @@ export default function FundDetailModal({
                   {
                     key: 'sourceNumber',
                     label: f('sourceNumber'),
-                    children: sourceQuery.data.sourceNumber ?? '—',
+                    children:
+                      sourceQuery.data.sourceDetailId &&
+                      hasPermission('finance-manager:payment-order:query') &&
+                      (sourceQuery.data.problemId != null ||
+                        sourceQuery.data.transactionType === 'PAYMENT' ||
+                        sourceQuery.data.transactionType === 'PAYROLL' ||
+                        sourceQuery.data.transactionType === 'COMMISSION') ? (
+                        <Link
+                          to={paymentDetailPath(
+                            String(sourceQuery.data.sourceDetailId),
+                          )}
+                        >
+                          {sourceQuery.data.sourceNumber ??
+                            sourceQuery.data.sourceDetailId}
+                        </Link>
+                      ) : (
+                        (sourceQuery.data.sourceNumber ?? '—')
+                      ),
                   },
                   {
                     key: 'sourceId',
                     label: f('sourceId'),
                     children: sourceQuery.data.sourceId ?? '—',
                   },
+                  ...(sourceQuery.data.problemId ||
+                  sourceQuery.data.problemNumber
+                    ? [
+                        {
+                          key: 'problem',
+                          label: f('problemNumber'),
+                          children:
+                            sourceQuery.data.problemId &&
+                            hasPermission(
+                              'sales-manager:sales-order-problem:query',
+                            ) ? (
+                              <Link
+                                to={problemDetailPath(
+                                  String(sourceQuery.data.problemId),
+                                )}
+                              >
+                                {sourceQuery.data.problemNumber ??
+                                  sourceQuery.data.problemId}
+                              </Link>
+                            ) : (
+                              (sourceQuery.data.problemNumber ??
+                              sourceQuery.data.problemId ??
+                              '—')
+                            ),
+                        },
+                      ]
+                    : []),
                   {
                     key: 'order',
                     label: f('orderNumber'),

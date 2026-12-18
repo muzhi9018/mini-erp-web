@@ -3,6 +3,7 @@ export type PendingExecution = {
   paymentId: string;
   paymentNumber: string;
   version: number;
+  sourceVersion?: number | null;
   accountId: string;
   accountLabel: string;
   amount: number;
@@ -15,14 +16,15 @@ export type PendingExecution = {
   recordedAt: string;
 };
 
-const key = (paymentId: string | number) =>
-  `payment-execution-pending:${String(paymentId)}`;
+const key = (scopeKey: string, paymentId: string | number) =>
+  `payment-execution-pending:${scopeKey}:${String(paymentId)}`;
 
 export function readPendingExecution(
   paymentId: string | number,
+  scopeKey = '',
 ): PendingExecution | undefined {
   try {
-    const raw = sessionStorage.getItem(key(paymentId));
+    const raw = sessionStorage.getItem(key(scopeKey, paymentId));
     if (!raw) return undefined;
     const parsed = JSON.parse(raw) as PendingExecution;
     if (!parsed?.requestId || !parsed?.paymentId) return undefined;
@@ -32,17 +34,23 @@ export function readPendingExecution(
   }
 }
 
-export function savePendingExecution(pending: PendingExecution) {
+export function savePendingExecution(pending: PendingExecution, scopeKey = '') {
   try {
-    sessionStorage.setItem(key(pending.paymentId), JSON.stringify(pending));
+    sessionStorage.setItem(
+      key(scopeKey, pending.paymentId),
+      JSON.stringify(pending),
+    );
   } catch {
     // 会话存储不可用时仅依赖当前弹窗实例状态锁定
   }
 }
 
-export function clearPendingExecution(paymentId: string | number) {
+export function clearPendingExecution(
+  paymentId: string | number,
+  scopeKey = '',
+) {
   try {
-    sessionStorage.removeItem(key(paymentId));
+    sessionStorage.removeItem(key(scopeKey, paymentId));
   } catch {
     // 会话存储不可用时忽略
   }

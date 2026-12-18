@@ -22,6 +22,28 @@ export function cleanInput(value?: string | null) {
   return value?.trim() || undefined;
 }
 
+/** 后端月份契约为 YYYY-MM；兼容历史缓存里的月首日/时间后缀时不走时区转换。 */
+export function normalizeBusinessMonth(value?: string | null) {
+  const match = value?.trim().match(/^(\d{4})-(0[1-9]|1[0-2])(?:$|[-T\s])/);
+  return match ? `${match[1]}-${match[2]}` : undefined;
+}
+
+export function businessMonthText(value?: string | null) {
+  return normalizeBusinessMonth(value) ?? (value?.trim() || '—');
+}
+
+/** 计划发放日契约为 YYYY-MM-DD，直接截取日期部分避免时区跨日。 */
+export function normalizeBusinessDate(value?: string | null) {
+  const match = value
+    ?.trim()
+    .match(/^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(?:$|[T\s])/);
+  return match ? `${match[1]}-${match[2]}-${match[3]}` : undefined;
+}
+
+export function businessDateText(value?: string | null) {
+  return normalizeBusinessDate(value) ?? (value?.trim() || '—');
+}
+
 export function cny(value?: string | number | null) {
   if (value == null || value === '') return '—';
   const text =

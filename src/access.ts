@@ -31,10 +31,20 @@ export default function access(
     has('sales-manager:sales-order') ||
     has('sales-manager:sales-order:query') ||
     has('sales-manager:sales-order:query-all');
+  const canSalesOrderProblem =
+    has('sales-manager:sales-order-problem') ||
+    has('sales-manager:sales-order-problem:query');
   accessModel['sales-manager:sales-order'] = canSalesOrder;
   accessModel['sales-manager:sales-order:query'] =
     has('sales-manager:sales-order:query') ||
     has('sales-manager:sales-order:query-all');
+  accessModel['sales-manager:sales-order-problem'] = canSalesOrderProblem;
+  accessModel['sales-manager'] =
+    has('sales-manager') ||
+    has('sales-manager:quotation') ||
+    has('sales-manager:quotation-template') ||
+    canSalesOrder ||
+    canSalesOrderProblem;
 
   const canPurchaseOrder = has('purchase-manager:purchase-order:query');
   const canSupplier = has('purchase-manager:supplier:query');
@@ -55,6 +65,8 @@ export default function access(
   const canPaymentOrderDetail = canPaymentOrder || canReimbursementOrder;
   const canSalesCommission = has('finance-manager:sales-commission:query');
   const canAgentCommission = has('finance-manager:agent-commission:query');
+  const canSalesPayroll = has('finance-manager:sales-payroll:query');
+  const canAgentPayout = has('finance-manager:agent-payout:query');
   // 余额查询与流水查询分别独立授权；仅保留实际可进入的财务页面入口，避免历史残留权限产生空菜单。
   accessModel['finance-manager:sales-order-payment'] = canSalesOrderPayment;
   accessModel['finance-manager:company-account'] = canCompanyAccount;
@@ -64,6 +76,8 @@ export default function access(
   accessModel['finance-manager:payment-order-detail'] = canPaymentOrderDetail;
   accessModel['finance-manager:sales-commission'] = canSalesCommission;
   accessModel['finance-manager:agent-commission'] = canAgentCommission;
+  accessModel['finance-manager:sales-payroll'] = canSalesPayroll;
+  accessModel['finance-manager:agent-payout'] = canAgentPayout;
   accessModel['finance-manager'] =
     canSalesOrderPayment ||
     canPaymentAccount ||
@@ -73,6 +87,8 @@ export default function access(
     canReimbursementOrder ||
     canPaymentOrder ||
     canSalesCommission ||
-    canAgentCommission;
+    canAgentCommission ||
+    canSalesPayroll ||
+    canAgentPayout;
   return accessModel;
 }

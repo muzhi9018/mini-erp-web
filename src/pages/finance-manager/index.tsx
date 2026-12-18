@@ -27,6 +27,10 @@ export default function FinanceManagement() {
     return <Navigate replace to="/finance-manager/sales-commission" />;
   if (hasPermission('finance-manager:agent-commission:query'))
     return <Navigate replace to="/finance-manager/agent-commission" />;
+  if (hasPermission('finance-manager:sales-payroll:query'))
+    return <Navigate replace to="/finance-manager/sales-payroll" />;
+  if (hasPermission('finance-manager:agent-payout:query'))
+    return <Navigate replace to="/finance-manager/agent-payout" />;
   return (
     <WorkspacePage title={f('title')}>
       <Alert showIcon type="warning" title={f('noAccess')} />

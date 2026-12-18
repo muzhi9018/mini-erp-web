@@ -7,6 +7,7 @@ import network from './en-US/network';
 import order from './en-US/order';
 import pages from './en-US/pages';
 import passwordVault from './en-US/passwordVault';
+import problem from './en-US/problem';
 import productCatalog from './en-US/productCatalog';
 import productCategory from './en-US/productCategory';
 import productUnit from './en-US/productUnit';
@@ -41,6 +42,9 @@ export default {
   ),
   ...Object.fromEntries(
     Object.entries(order).map(([key, value]) => [`order.${key}`, value]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(problem).map(([key, value]) => [`problem.${key}`, value]),
   ),
   ...Object.fromEntries(
     Object.entries(finance).map(([key, value]) => [`finance.${key}`, value]),

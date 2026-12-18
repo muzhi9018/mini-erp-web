@@ -13,6 +13,7 @@ declare namespace Finance {
   type PostingStatus = 'LEGACY' | 'PENDING_POSTING' | 'POSTED';
   type PostingSource = 'MANUAL' | 'AUTO';
   type CommissionStatus = 'CONFIRMED';
+  type CommissionPayoutStatus = 'PENDING' | 'INCLUDED' | 'PAID';
 
   type Attachment = {
     id: Id;
@@ -53,6 +54,47 @@ declare namespace Finance {
     recorderName?: string | null;
     gmtCreate: string;
     attachments?: Attachment[] | null;
+    providerRefundedAmount?: number | null;
+    providerRemainingRefundableAmount?: number | null;
+    providerRefunds?: SalesOrderPaymentRefund[] | null;
+  };
+
+  type SalesOrderPaymentRefund = {
+    id: Id;
+    orderId: Id;
+    paymentId: Id;
+    currency: Sales.Currency;
+    amount: number;
+    refundedAt: string;
+    paymentAccountId?: Id | null;
+    accountTitle?: string | null;
+    accountNo?: string | null;
+    accountName?: string | null;
+    bankCode?: string | null;
+    bankName?: string | null;
+    branchName?: string | null;
+    reason: string;
+    remark?: string | null;
+    operatorRoleCode?: string | null;
+    operatorName?: string | null;
+    orderNumber?: string | null;
+    customerName?: string | null;
+    paymentCategory?: SalesOrderPaymentCategory | null;
+    paymentAmount?: number | null;
+    requestId?: string | null;
+    gmtCreate?: string;
+    attachments?: Attachment[] | null;
+  };
+
+  type SalesOrderPaymentRefundForm = {
+    requestId: string;
+    paymentId: Id;
+    currency?: Sales.Currency;
+    amount: number;
+    refundedAt: string;
+    reason: string;
+    remark?: string | null;
+    attachmentIds: Id[];
   };
 
   type SalesOrderPaymentForm = {
@@ -131,6 +173,7 @@ declare namespace Finance {
     costItemId: Id;
     costItemName: string;
     source: CostSource;
+    purchaseOrderId?: Id | null;
     amount: number;
     occurredAt: string;
     remark?: string | null;
@@ -377,10 +420,17 @@ declare namespace Finance {
     finalProfitAmount?: number | null;
     completionVersion?: number | null;
     commissionStatus: CommissionStatus;
+    payoutStatus?: CommissionPayoutStatus | null;
+    payrollId?: Id | null;
+    payrollNumber?: string | null;
+    paidAmount?: number | null;
     costs?: SalesOrderCost[] | null;
   };
 
-  type AgentCommission = SalesCommission;
+  type AgentCommission = SalesCommission & {
+    payoutId?: Id | null;
+    payoutNumber?: string | null;
+  };
 
   type SalesCommissionStat = {
     count: number;
@@ -650,6 +700,8 @@ declare namespace Finance {
     orderCurrency?: Sales.Currency | null;
     counterparty?: string | null;
     originalTransactionId?: Id | null;
+    problemId?: Id | null;
+    problemNumber?: string | null;
   };
 
   type FundTransactionRefundState = {
@@ -717,7 +769,13 @@ declare namespace Finance {
     | 'PAUSED'
     | 'VOIDED';
 
-  type PaymentTab = 'ALL' | 'EMPLOYEE' | 'SUPPLIER';
+  type PaymentTab =
+    | 'ALL'
+    | 'EMPLOYEE'
+    | 'SUPPLIER'
+    | 'COMPENSATION'
+    | 'PAYROLL'
+    | 'COMMISSION';
 
   type PaymentOrderStatus = 'ACTIVE' | 'VOIDED';
 
@@ -734,6 +792,7 @@ declare namespace Finance {
     purchaseNumber?: string | null;
     payableNumber?: string | null;
     reimbursementNumber?: string | null;
+    problemNumber?: string | null;
     orderId?: Id | null;
     orderNumber?: string | null;
     amount: number;
@@ -753,6 +812,7 @@ declare namespace Finance {
     blockReason?: string | null;
     latestTransactionId?: Id | null;
     latestExecutionId?: Id | null;
+    sourceVersion?: number | null;
     transactions?: FundTransaction[];
     tab?: PaymentTab;
     keyword?: string;
@@ -856,6 +916,9 @@ declare namespace Finance {
     executableCount: number;
     employeeExecutableCount: number;
     supplierExecutableCount: number;
+    compensationExecutableCount?: number;
+    payrollExecutableCount?: number;
+    commissionExecutableCount?: number;
     lockedAmount: number;
     netPaidAmount: number;
     remainingAmount: number;
@@ -864,6 +927,7 @@ declare namespace Finance {
   type PaymentOrderExecuteInput = {
     paymentId: Id;
     version: number;
+    sourceVersion?: number;
     accountId: Id;
     amount: number;
     occurredAt: string;
@@ -875,6 +939,7 @@ declare namespace Finance {
   type PaymentOrderUnknownInput = {
     paymentId: Id;
     version: number;
+    sourceVersion?: number;
     accountId: Id;
     amount: number;
     occurredAt: string;
@@ -887,6 +952,7 @@ declare namespace Finance {
   type PaymentOrderConfirmSuccessInput = {
     paymentId: Id;
     version: number;
+    sourceVersion?: number;
     transactionId: Id;
     transactionVersion: number;
     attachmentIds?: Id[];
@@ -896,6 +962,7 @@ declare namespace Finance {
   type PaymentOrderConfirmFailedInput = {
     paymentId: Id;
     version: number;
+    sourceVersion?: number;
     transactionId: Id;
     transactionVersion: number;
     reason: string;
@@ -957,5 +1024,339 @@ declare namespace Finance {
     companyReimbursedAmount: number;
     companyDirectPaidAmount: number;
     supplierCumulativeReceived: number;
+  };
+
+  type PersonnelPayoutStatus = 'DRAFT' | 'PENDING' | 'REJECTED' | 'APPROVED';
+  type PersonnelPaymentState =
+    | 'NO_PAYMENT'
+    | 'PENDING'
+    | 'UNKNOWN'
+    | 'PAID';
+  type PersonnelPayoutAction =
+    | 'GENERATE'
+    | 'GENERATE_FAILED'
+    | 'UPDATE_ACCOUNT'
+    | 'SUBMIT'
+    | 'REJECT'
+    | 'APPROVE'
+    | 'SUPPLEMENT'
+    | 'RECORD_UNKNOWN'
+    | 'CONFIRM_FAILED'
+    | 'PAID';
+
+  type SalesPayrollItem = {
+    id: Id;
+    payrollId: Id;
+    completionId: Id;
+    originalItemId?: Id | null;
+    amount: number;
+    orderId?: Id | null;
+    orderNumber?: string | null;
+    customerName?: string | null;
+    completionTime?: string | null;
+    postedAt?: string | null;
+    completionMonth?: string | null;
+    entitledAmount?: number | null;
+    paidAmount?: number | null;
+  };
+
+  type AgentPayoutItem = {
+    id: Id;
+    payoutId: Id;
+    completionId: Id;
+    originalItemId?: Id | null;
+    amount: number;
+    orderId?: Id | null;
+    orderNumber?: string | null;
+    customerName?: string | null;
+    salespersonName?: string | null;
+    completionTime?: string | null;
+    postedAt?: string | null;
+    completionMonth?: string | null;
+    agentCommissionShare?: number | null;
+    agentProfitShare?: number | null;
+    entitledAmount?: number | null;
+    paidAmount?: number | null;
+  };
+
+  type SalesPayroll = {
+    id: Id;
+    payrollNumber: string;
+    payoutMonth: string;
+    salespersonId: Id;
+    salespersonName: string;
+    originalPayrollId?: Id | null;
+    supplementReason?: string | null;
+    salespersonVersion?: number | null;
+    baseSalary: number;
+    commissionAmount: number;
+    amount: number;
+    status: PersonnelPayoutStatus;
+    accountName?: string | null;
+    bankName?: string | null;
+    accountNo?: string | null;
+    submittedAt?: string | null;
+    reviewedBy?: Id | null;
+    reviewRoleCode?: string | null;
+    reviewedAt?: string | null;
+    rejectReason?: string | null;
+    version: number;
+    createUser?: Id | null;
+    gmtCreate?: string;
+    gmtModified?: string;
+    completionMonth?: string;
+    plannedPaymentDate?: string;
+    paymentState?: PersonnelPaymentState;
+    paymentOrderId?: Id | null;
+    paymentNumber?: string | null;
+    paidAmount?: number;
+    remainingAmount?: number;
+    hasUnknownTransaction?: boolean;
+    paidBaseSalary?: number;
+    reviewerName?: string | null;
+    submitterName?: string | null;
+    items?: SalesPayrollItem[] | null;
+    paymentTransactions?: FundTransaction[] | null;
+    canUpdateAccount?: boolean;
+    canSubmit?: boolean;
+    canReview?: boolean;
+    canPay?: boolean;
+    blockReason?: string | null;
+    requestId?: string | null;
+    orderNumber?: string | null;
+    paymentStateFilter?: PersonnelPaymentState | null;
+  };
+
+  type AgentPayout = {
+    id: Id;
+    payoutNumber: string;
+    payoutMonth: string;
+    agentId: Id;
+    agentName: string;
+    originalPayoutId?: Id | null;
+    supplementReason?: string | null;
+    amount: number;
+    status: PersonnelPayoutStatus;
+    accountName?: string | null;
+    bankName?: string | null;
+    accountNo?: string | null;
+    submittedAt?: string | null;
+    reviewedBy?: Id | null;
+    reviewRoleCode?: string | null;
+    reviewedAt?: string | null;
+    rejectReason?: string | null;
+    version: number;
+    createUser?: Id | null;
+    gmtCreate?: string;
+    gmtModified?: string;
+    completionMonth?: string;
+    plannedPaymentDate?: string;
+    paymentState?: PersonnelPaymentState;
+    paymentOrderId?: Id | null;
+    paymentNumber?: string | null;
+    paidAmount?: number;
+    remainingAmount?: number;
+    hasUnknownTransaction?: boolean;
+    reviewerName?: string | null;
+    submitterName?: string | null;
+    items?: AgentPayoutItem[] | null;
+    paymentTransactions?: FundTransaction[] | null;
+    canUpdateAccount?: boolean;
+    canSubmit?: boolean;
+    canReview?: boolean;
+    canPay?: boolean;
+    blockReason?: string | null;
+    requestId?: string | null;
+    orderNumber?: string | null;
+    paymentStateFilter?: PersonnelPaymentState | null;
+  };
+
+  type PersonnelPayoutStat = {
+    totalCount: number;
+    pendingReviewCount: number;
+    approvedCount: number;
+    rejectedCount: number;
+    paidCount: number;
+    unknownCount: number;
+    noPaymentCount: number;
+    totalAmount: number;
+    paidAmount: number;
+    remainingAmount: number;
+  };
+
+  type SalesPayrollQuery = {
+    payoutMonth?: string;
+    salespersonId?: Id;
+    salespersonName?: string;
+    payrollNumber?: string;
+    orderNumber?: string;
+    status?: PersonnelPayoutStatus;
+    paymentState?: PersonnelPaymentState;
+    pageNum?: number;
+    pageSize?: number;
+  };
+
+  type AgentPayoutQuery = {
+    payoutMonth?: string;
+    agentId?: Id;
+    agentName?: string;
+    payoutNumber?: string;
+    orderNumber?: string;
+    status?: PersonnelPayoutStatus;
+    paymentState?: PersonnelPaymentState;
+    pageNum?: number;
+    pageSize?: number;
+  };
+
+  type PersonnelPayoutGenerateInput = {
+    payoutMonth: string;
+    payeeId: Id;
+    requestId: string;
+  };
+
+  type PersonnelPayoutActionInput = {
+    id: Id;
+    version: number;
+    requestId: string;
+  };
+
+  type PersonnelPayoutRejectInput = PersonnelPayoutActionInput & {
+    reason: string;
+  };
+
+  type PersonnelPayoutAccountInput = {
+    id: Id;
+    version: number;
+    requestId: string;
+    accountName: string;
+    bankName: string;
+    accountNo: string;
+  };
+
+  type PersonnelPayoutSupplementItemInput = {
+    completionId: Id;
+    originalItemId?: Id | null;
+    amount: number;
+  };
+
+  type PersonnelPayoutSupplementInput = {
+    originalId: Id;
+    reason: string;
+    requestId: string;
+    items: PersonnelPayoutSupplementItemInput[];
+  };
+
+  type PersonnelPayoutMissing = {
+    payeeId: Id;
+    payeeName: string;
+    profileStatus?: string | null;
+    baseSalary?: number | null;
+    reasonCode?: string | null;
+    reasonMessage?: string | null;
+    lastFailureAt?: string | null;
+    lastFailureReason?: string | null;
+    lastOperatorName?: string | null;
+    lastOperatorRoleCode?: string | null;
+  };
+
+  type PersonnelPayoutItemSnapshot = {
+    completionId?: Id | null;
+    orderNumber?: string | null;
+    customerName?: string | null;
+    amount?: number | null;
+    entitledAmount?: number | null;
+    originalItemId?: Id | null;
+  };
+
+  type PersonnelPayoutSnapshot = {
+    payoutType?: string | null;
+    payoutMonth?: string | null;
+    payoutId?: Id | null;
+    payoutVersion?: number | null;
+    status?: string | null;
+    paymentState?: string | null;
+    payeeId?: Id | null;
+    payeeName?: string | null;
+    amount?: number | null;
+    baseSalary?: number | null;
+    commissionAmount?: number | null;
+    documentNumber?: string | null;
+    originalPayoutId?: Id | null;
+    supplementReason?: string | null;
+    accountName?: string | null;
+    bankName?: string | null;
+    accountNo?: string | null;
+    submittedAt?: string | null;
+    reviewedBy?: Id | null;
+    reviewRoleCode?: string | null;
+    reviewedAt?: string | null;
+    rejectReason?: string | null;
+    paymentOrderId?: Id | null;
+    paymentNumber?: string | null;
+    transactionId?: Id | null;
+    executionId?: Id | null;
+    reason?: string | null;
+    failureCode?: string | null;
+    failureMessage?: string | null;
+    items?: PersonnelPayoutItemSnapshot[] | null;
+  };
+
+  type PersonnelPayoutChange = {
+    id: Id;
+    gmtCreate?: string;
+    createUser?: Id | null;
+    payoutType?: string | null;
+    payoutMonth?: string | null;
+    payeeId?: Id | null;
+    payoutId?: Id | null;
+    payoutVersion?: number | null;
+    failureReason?: string | null;
+    action: PersonnelPayoutAction;
+    operatorRoleCode?: string | null;
+    operatorName?: string | null;
+    beforeData?: PersonnelPayoutSnapshot | null;
+    afterData?: PersonnelPayoutSnapshot | null;
+    requestId?: string | null;
+  };
+
+  type SalesPayrollMonth = {
+    payoutMonth: string;
+    completionMonth: string;
+    plannedPaymentDate: string;
+    pendingPosting: boolean;
+    pendingPostingMessage?: string | null;
+    generated: SalesPayroll[];
+    missing: PersonnelPayoutMissing[];
+    failures: PersonnelPayoutChange[];
+    canGenerate: boolean;
+    blockCode?: string | null;
+    blockMessage?: string | null;
+  };
+
+  type AgentPayoutPreviewAgent = {
+    agentId: Id;
+    agentName: string;
+    orderCount: number;
+    amount: number;
+    existingPayoutAmount?: number | null;
+    payoutId?: Id | null;
+    payoutNumber?: string | null;
+    payoutStatus?: PersonnelPayoutStatus | null;
+    paymentState?: PersonnelPaymentState | null;
+    canGenerate: boolean;
+    items?: AgentPayoutItem[] | null;
+  };
+
+  type AgentPayoutPreview = {
+    payoutMonth: string;
+    completionMonth: string;
+    plannedPaymentDate: string;
+    pendingPosting: boolean;
+    pendingPostingMessage?: string | null;
+    agents: AgentPayoutPreviewAgent[];
+    failures: PersonnelPayoutChange[];
+    canGenerate: boolean;
+    blockCode?: string | null;
+    blockMessage?: string | null;
   };
 }

@@ -7,6 +7,7 @@ import network from './zh-TW/network';
 import order from './zh-TW/order';
 import pages from './zh-TW/pages';
 import passwordVault from './zh-TW/passwordVault';
+import problem from './zh-TW/problem';
 import productCatalog from './zh-TW/productCatalog';
 import productCategory from './zh-TW/productCategory';
 import productUnit from './zh-TW/productUnit';
@@ -41,6 +42,9 @@ export default {
   ),
   ...Object.fromEntries(
     Object.entries(order).map(([key, value]) => [`order.${key}`, value]),
+  ),
+  ...Object.fromEntries(
+    Object.entries(problem).map(([key, value]) => [`problem.${key}`, value]),
   ),
   ...Object.fromEntries(
     Object.entries(finance).map(([key, value]) => [`finance.${key}`, value]),

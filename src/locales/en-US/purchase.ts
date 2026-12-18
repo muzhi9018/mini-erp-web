@@ -637,4 +637,78 @@ export default {
   unlinkedHistoryTime: 'Unlinked time',
   orderCompletionBlockersTitle:
     'Linked purchases are not fully closed yet; order completion is blocked:',
+
+  payFilterSourceKeyword: 'Payment / source payout / person',
+  payFilterMonthDisabled:
+    'Payout month filter requires backend payoutMonth support',
+  payFilterOrderDisabled:
+    'Related order filter requires backend orderNumber support',
+  payColPeriod: 'Payout month / planned date',
+  payColPayrollSplit: 'Base salary / commission',
+  payColAgentCount: 'Commission items',
+  payColReceiptAccount: 'Payee details',
+  payColProgress: 'Progress / status',
+  payPayrollEmpty:
+    'No employee payroll payment orders yet. One is generated after the payroll order is approved.',
+  payCommissionEmpty:
+    'No agent commission payment orders yet. One is generated after the payout order is approved.',
+  payGoPayroll: 'Go to sales payroll',
+  payGoAgentPayout: 'Go to agent payouts',
+  paySourcePayout: 'Source payout order',
+  payPayoutLockedHint:
+    'Employee payroll and agent commission are paid in full as one order; the amount is read-only and partial payment is not supported.',
+  payPayoutAmountLabel: 'Full payout amount (read-only, CNY)',
+  payPayoutPartialForbidden:
+    'Payroll and commission only allow one full-order payment; partial amounts are not supported',
+  payPayoutSourceVersionConflict:
+    'The source payout order changed; latest version reloaded, review before retrying',
+  payPayoutSnapshotMismatch:
+    'Payee, account or amount no longer matches the source payout order; review the latest order',
+  payPayoutSourceVersionMissing:
+    'Source payout version is missing; refresh before submitting the full payout',
+  payRollbackBackToSource: 'View source payout order',
+  payoutSourceCard: 'Source payout and receipt notes',
+  payoutSourceCardHint:
+    'Personnel payouts are whole-order payments; they do not write off purchase payables or deduct order profit again.',
+  payoutSourceInfo: 'Source information',
+  payPayoutPaidNoRepay:
+    'Paid in full; repeating or splitting payment is not allowed',
+  payPayoutZeroNoPay: 'Zero payable requires no payment',
+  payPayoutNotApproved: 'Source payout order is not approved yet',
+  payPayoutSourceAmountMismatch:
+    'Payee, account or amount does not match the source payout order',
+  payPayoutNoPermission: 'Missing payment or source query permission',
+  payPayoutReceiptLocked:
+    'Full payable amount is locked by the source payout order',
+  payPayoutChangeAction: 'Action',
+  payPayoutNoSourceDetail:
+    'Missing source payout query permission; base salary / item count details are unavailable',
+
+  // Order Compensation (F5)
+  compTabEmpty:
+    'No compensation payment orders yet. Confirm compensation and arrange a payment order from Problem Orders first.',
+  compGoProblemList: 'Go to problem orders',
+  compColProblem: 'Source problem',
+  compColOrder: 'Original order',
+  compBackToProblem: 'View problem order',
+  compViewOrder: 'View original order',
+  compFixedPayeeCard:
+    'Fixed payee details (manual snapshot from problem order · leading zeros preserved)',
+  compScopeLabel:
+    'Independent compensation · does not write off purchase payables or deduct operating result again',
+  compSourceCardTitle: 'Source problem & compensation writeback',
+  compSourceCardHint:
+    'Actual compensation payments deduct the CNY company account balance and update paid/remaining totals on the source problem order without touching purchase payables, reimbursements, payroll, or operating result.',
+  compExecHint:
+    'Compensation payments support partial or full disbursement within both the payment order remaining balance and the source problem remaining quota.',
+  compProblemRemainingCap: 'Problem overall remaining: {remaining}',
+  compExceedsProblemRemaining:
+    'Amount cannot exceed the source problem overall remaining compensation',
+  compPayeeSubLabel: 'Compensation payee',
+  compPausedHint:
+    'Paused due to a pending financial revision on the source problem order; resumes after reconfirmation',
+  compFilterPlaceholder: 'Payment no. / Problem no. / Order no.',
+  compProblemConfirmedTotal: 'Problem confirmed compensation',
+  compProblemPaidTotal: 'Problem cumulative paid',
+  compProblemRemainingTotal: 'Problem remaining unpaid',
 };

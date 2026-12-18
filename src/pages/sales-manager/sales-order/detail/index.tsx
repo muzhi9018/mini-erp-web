@@ -4,13 +4,17 @@ import { Alert, Button } from 'antd';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import { ReviewModal } from '@/pages/finance-manager/sales-order-payment';
+import { toCents, useFinanceText } from '@/pages/finance-manager/shared';
 import { listCostItemOptions } from '@/services/finance/costItem';
 import { listPaymentAccountOptions } from '@/services/finance/paymentAccount';
 import {
   getCompletion,
   listOrderCosts,
 } from '@/services/finance/salesOrderFinance';
-import { listOrderPayments } from '@/services/finance/salesOrderPayment';
+import {
+  listOrderPayments,
+  listProviderRefunds,
+} from '@/services/finance/salesOrderPayment';
 import { getOrder } from '@/services/sales/salesOrder';
 import { useStyles } from '../../shared/style';
 import {
@@ -26,6 +30,7 @@ import SalesOrderCompletionPanel from '../SalesOrderCompletionPanel';
 import SalesOrderCostModal from '../SalesOrderCostModal';
 import SalesOrderHistory from '../SalesOrderHistory';
 import SalesOrderPaymentModal from '../SalesOrderPaymentModal';
+import SalesOrderProblemPanel from '../SalesOrderProblemPanel';
 import SalesOrderPurchasePanel from '../SalesOrderPurchasePanel';
 import {
   invoiceKey,
@@ -41,6 +46,7 @@ import {
 
 export default function OrderDetail() {
   const t = useOrderText();
+  const f = useFinanceText();
   const permissions = useOrderPermissions();
   const { styles } = useStyles();
   const client = useQueryClient();
@@ -68,6 +74,12 @@ export default function OrderDetail() {
     queryKey: ['order-payments', id, paymentPage],
     queryFn: () => listOrderPayments(id, paymentPage, 15),
     enabled: Boolean(id) && permissions.receipt,
+    retry: false,
+  });
+  const providerRefundsQuery = useQuery({
+    queryKey: ['order-provider-refunds', id],
+    queryFn: () => listProviderRefunds({ orderId: id }),
+    enabled: Boolean(id) && permissions.receipt && tab === 'payments',
     retry: false,
   });
   const costs = useQuery({
@@ -114,6 +126,9 @@ export default function OrderDetail() {
     client.invalidateQueries({ queryKey: ['order-purchase-changes', id] });
     client.invalidateQueries({ queryKey: ['orders'] });
     client.invalidateQueries({ queryKey: ['review-payments'] });
+    client.invalidateQueries({ queryKey: ['sales-order-problems'] });
+    client.invalidateQueries({ queryKey: ['sales-order-problem'] });
+    client.invalidateQueries({ queryKey: ['sales-order-problem-stat'] });
   };
   if (!order) {
     return (
@@ -280,6 +295,7 @@ export default function OrderDetail() {
               : []),
             ['costs', t('costRecords')],
             ['completion', t('completionRecord')],
+            ['problems', `${t('problemRecords')} (${order.problemCount ?? 0})`],
             ['history', t('changeHistory')],
           ].map(([value, label]) => (
             <Button
@@ -389,6 +405,18 @@ export default function OrderDetail() {
                       </td>
                       <td>
                         <PaymentStatusTag status={payment.status} />
+                        {payment.status === 'EFFECTIVE' &&
+                          (toCents(payment.providerRefundedAmount ?? 0) ?? 0n) >
+                            0n && (
+                            <div className="mt-1 text-xs tabular-nums text-[var(--ant-color-warning-text-active)]">
+                              {f('providerRefundInlineTag', {
+                                amount: money(
+                                  payment.providerRefundedAmount ?? 0,
+                                  order.currency,
+                                ),
+                              })}
+                            </div>
+                          )}
                         {payment.rejectReason && (
                           <div className={styles.muted}>
                             {payment.rejectReason}
@@ -405,7 +433,13 @@ export default function OrderDetail() {
                             size="small"
                             onClick={() => setViewingPayment(payment)}
                           >
-                            {t('view')}
+                            {permissions.review &&
+                            payment.status === 'EFFECTIVE' &&
+                            (toCents(
+                              payment.providerRemainingRefundableAmount ?? 0,
+                            ) ?? 0n) > 0n
+                              ? f('providerRefundViewOrRecord')
+                              : t('view')}
                           </Button>
                           {canPay &&
                             !closed &&
@@ -454,6 +488,61 @@ export default function OrderDetail() {
                 retry={() => payments.refetch()}
               />
             )}
+            {providerRefundsQuery.data &&
+              providerRefundsQuery.data.length > 0 && (
+                <div className="mt-4 grid gap-2 border-t border-[var(--ant-color-border-secondary)] pt-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="m-0 text-sm font-semibold">
+                      {f('providerRefundSectionTitle')}
+                    </h3>
+                    <span className={styles.muted}>
+                      {f('providerRefundOrderNoLedgerHint', {
+                        currency: order.currency,
+                      })}
+                    </span>
+                  </div>
+                  <GridTable
+                    minimum={840}
+                    alignRight={[1]}
+                    headers={[
+                      f('providerRefundTimeLabel'),
+                      `${f('providerRefundAmountLabel')} (${order.currency})`,
+                      f('account'),
+                      f('providerRefundReasonLabel'),
+                      f('recorder'),
+                    ]}
+                  >
+                    {providerRefundsQuery.data.map((ref) => (
+                      <tr key={String(ref.id)}>
+                        <td className="whitespace-nowrap text-xs tabular-nums">
+                          {dateText(ref.refundedAt)}
+                        </td>
+                        <td className="quote-right font-semibold tabular-nums">
+                          {money(ref.amount, ref.currency)}
+                        </td>
+                        <td className="text-xs">
+                          <div>{ref.accountTitle || '—'}</div>
+                          <div className={`${styles.muted} font-mono`}>
+                            {ref.accountNo || '—'}
+                          </div>
+                        </td>
+                        <td className="text-xs">
+                          <div>{ref.reason}</div>
+                          {ref.remark && (
+                            <div className={styles.muted}>{ref.remark}</div>
+                          )}
+                        </td>
+                        <td className="text-xs">
+                          <div>{ref.operatorName || '—'}</div>
+                          <div className={styles.muted}>
+                            {ref.gmtCreate ? dateText(ref.gmtCreate) : '—'}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </GridTable>
+                </div>
+              )}
           </Panel>
         )}
         {tab === 'costs' &&
@@ -574,8 +663,10 @@ export default function OrderDetail() {
                 onShowPayments={() => setTab('payments')}
               />
               <SalesOrderPurchasePanel order={order} onSaved={refresh} />
+              <SalesOrderProblemPanel order={order} />
             </>
           ))}
+        {tab === 'problems' && <SalesOrderProblemPanel order={order} />}
         {tab === 'history' && <SalesOrderHistory order={order} />}
       </div>
       {(paying || correcting) && (

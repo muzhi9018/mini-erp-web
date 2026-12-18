@@ -15,6 +15,7 @@ import dayjs from 'dayjs';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import { cny } from '@/pages/finance-manager/shared';
+import { useProblemText } from '@/pages/sales-manager/problem-order/shared';
 import { listQuotations } from '@/services/sales/quotation';
 import { listOrders } from '@/services/sales/salesOrder';
 import { useStyles } from '../shared/style';
@@ -41,6 +42,7 @@ const { RangePicker } = DatePicker;
 
 export default function OrderList() {
   const t = useOrderText();
+  const pt = useProblemText();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const { initialState } = useModel('@@initialState');
@@ -391,6 +393,26 @@ export default function OrderList() {
                               {t('salesNetCommission')}:{' '}
                               {cny(row.salespersonAmount)} ·{' '}
                               {t('agentCommission')}: {cny(row.agentAmount)}
+                            </span>
+                          )}
+                          {(row.problemCount ?? 0) > 0 && (
+                            <span className={styles.muted}>
+                              {pt('pickerLinkedProblems', {
+                                count: row.problemCount ?? 0,
+                              })}
+                              {(row.effectiveProblemNewLossAmount ?? 0) > 0
+                                ? ` · ${pt('newLossInline', {
+                                    amount: cny(
+                                      row.effectiveProblemNewLossAmount ?? 0,
+                                    ),
+                                  })}`
+                                : ''}
+                              {row.postingStatus === 'POSTED' &&
+                              row.adjustedOperatingResult != null
+                                ? ` · ${pt('orderPanelAdjustedResult')} ${cny(
+                                    row.adjustedOperatingResult,
+                                  )}`
+                                : ''}
                             </span>
                           )}
                         </div>

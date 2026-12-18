@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useAccess } from '@umijs/max';
+import { history, Link, useAccess } from '@umijs/max';
 import {
   Alert,
   Button,
@@ -14,7 +14,13 @@ import dayjs from 'dayjs';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useFinanceScopeKey } from '@/pages/finance-manager/role';
-import { cny, cny6, useFinanceText } from '@/pages/finance-manager/shared';
+import {
+  businessMonthText,
+  cny,
+  cny6,
+  normalizeBusinessMonth,
+  useFinanceText,
+} from '@/pages/finance-manager/shared';
 import { orderDetailPath } from '@/pages/sales-manager/sales-order/shared';
 import { useStyles } from '@/pages/sales-manager/shared/style';
 import {
@@ -29,7 +35,9 @@ import {
   listAgentCommissions,
   listSalesCommissions,
 } from '@/services/finance/commissions';
+import { payoutDetailPath } from '../payouts/path';
 import CommissionDetailModal from './CommissionDetailModal';
+import CommissionPayoutStatusTag from './PayoutStatusTag';
 
 type CommissionKind = 'sales' | 'agent';
 
@@ -54,10 +62,16 @@ export function buildCommissionQuery(
       ? { salespersonName: applied.salespersonName }
       : {}),
     ...(!isSales && applied.agentName ? { agentName: applied.agentName } : {}),
-    ...(applied.completionMonth
-      ? { completionMonth: applied.completionMonth }
+    ...(normalizeBusinessMonth(applied.completionMonth)
+      ? {
+          completionMonth: normalizeBusinessMonth(
+            applied.completionMonth,
+          ) as string,
+        }
       : {}),
-    ...(applied.payoutMonth ? { payoutMonth: applied.payoutMonth } : {}),
+    ...(normalizeBusinessMonth(applied.payoutMonth)
+      ? { payoutMonth: normalizeBusinessMonth(applied.payoutMonth) as string }
+      : {}),
     ...(applied.commissionStatus
       ? { commissionStatus: applied.commissionStatus }
       : {}),
@@ -65,15 +79,22 @@ export function buildCommissionQuery(
 }
 
 function monthValue(month?: string) {
-  return month && /^\d{4}-\d{2}$/.test(month) ? dayjs(`${month}-01`) : null;
+  const normalized = normalizeBusinessMonth(month);
+  return normalized ? dayjs(`${normalized}-01`) : null;
 }
 
 export default function CommissionList({ kind }: { kind: CommissionKind }) {
   const scopeKey = useFinanceScopeKey();
-  return <CommissionContent key={scopeKey} kind={kind} />;
+  return <CommissionContent key={scopeKey} kind={kind} scopeKey={scopeKey} />;
 }
 
-function CommissionContent({ kind }: { kind: CommissionKind }) {
+function CommissionContent({
+  kind,
+  scopeKey,
+}: {
+  kind: CommissionKind;
+  scopeKey: string;
+}) {
   const f = useFinanceText();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
@@ -85,6 +106,11 @@ function CommissionContent({ kind }: { kind: CommissionKind }) {
   const canOpenOrder =
     hasPermission('sales-manager:sales-order:query') ||
     hasPermission('sales-manager:sales-order:query-all');
+  const canOpenPayroll = hasPermission('finance-manager:sales-payroll:query');
+  const canOpenAgentPayout = hasPermission(
+    'finance-manager:agent-payout:query',
+  );
+  const canOpenPayout = isSales ? canOpenPayroll : canOpenAgentPayout;
 
   const [orderNumber, setOrderNumber] = useState('');
   const [customerName, setCustomerName] = useState('');
@@ -101,7 +127,7 @@ function CommissionContent({ kind }: { kind: CommissionKind }) {
   const listKey = isSales ? 'sales-commissions' : 'agent-commissions';
   const statKey = isSales ? 'sales-commission-stat' : 'agent-commission-stat';
   const listQuery = useQuery({
-    queryKey: [listKey, queryBase, page],
+    queryKey: [listKey, scopeKey, queryBase, page],
     queryFn: () =>
       isSales
         ? listSalesCommissions({
@@ -118,7 +144,7 @@ function CommissionContent({ kind }: { kind: CommissionKind }) {
     retry: false,
   });
   const statQuery = useQuery({
-    queryKey: [statKey, queryBase],
+    queryKey: [statKey, scopeKey, queryBase],
     queryFn: () =>
       isSales
         ? getSalesCommissionStat(queryBase)
@@ -372,6 +398,10 @@ function CommissionContent({ kind }: { kind: CommissionKind }) {
               <SalesTable
                 rows={listQuery.data.records as Finance.SalesCommission[]}
                 canOpenOrder={canOpenOrder}
+                canOpenPayout={canOpenPayroll}
+                onOpenPayout={(payoutId) =>
+                  history.push(payoutDetailPath('PAYROLL', payoutId))
+                }
                 onView={setDetailId}
                 sourceText={sourceText}
               />
@@ -379,6 +409,10 @@ function CommissionContent({ kind }: { kind: CommissionKind }) {
               <AgentTable
                 rows={listQuery.data.records as Finance.AgentCommission[]}
                 canOpenOrder={canOpenOrder}
+                canOpenPayout={canOpenAgentPayout}
+                onOpenPayout={(payoutId) =>
+                  history.push(payoutDetailPath('COMMISSION', payoutId))
+                }
                 onView={setDetailId}
                 sourceText={sourceText}
               />
@@ -404,6 +438,16 @@ function CommissionContent({ kind }: { kind: CommissionKind }) {
         <CommissionDetailModal
           kind={kind}
           completionId={detailId}
+          scopeKey={scopeKey}
+          canOpenPayout={canOpenPayout}
+          onOpenPayout={(payoutId) =>
+            history.push(
+              payoutDetailPath(
+                kind === 'sales' ? 'PAYROLL' : 'COMMISSION',
+                payoutId,
+              ),
+            )
+          }
           onClose={() => setDetailId(undefined)}
         />
       )}
@@ -414,11 +458,15 @@ function CommissionContent({ kind }: { kind: CommissionKind }) {
 function SalesTable({
   rows,
   canOpenOrder,
+  canOpenPayout,
+  onOpenPayout,
   onView,
   sourceText,
 }: {
   rows: Finance.SalesCommission[];
   canOpenOrder: boolean;
+  canOpenPayout: boolean;
+  onOpenPayout: (id: Finance.Id) => void;
   onView: (id: Finance.Id) => void;
   sourceText: (source?: Finance.PostingSource | null) => string;
 }) {
@@ -426,14 +474,17 @@ function SalesTable({
   const { styles } = useStyles();
   return (
     <GridTable
-      minimum={1040}
-      alignRight={[4]}
+      minimum={1380}
+      alignRight={[4, 7]}
       headers={[
         f('commissionOrder'),
         f('commissionSalesperson'),
         f('commissionCompletionAndPayoutMonth'),
         f('commissionPostedAt'),
         f('commissionSalesAmount'),
+        f('commissionPayoutStatus'),
+        f('commissionPayrollNumber'),
+        f('commissionPaidAmount'),
         f('commissionStatusLabel'),
         f('commissionActions'),
       ]}
@@ -450,8 +501,10 @@ function SalesTable({
           </td>
           <td>{row.salespersonName || '—'}</td>
           <td className="whitespace-nowrap">
-            <strong>{row.completionMonth}</strong>
-            <div className={styles.muted}>{row.payoutMonth}</div>
+            <strong>{businessMonthText(row.completionMonth)}</strong>
+            <div className={styles.muted}>
+              {businessMonthText(row.payoutMonth)}
+            </div>
           </td>
           <td className="whitespace-nowrap">
             {row.postedAt ? dateText(row.postedAt) : '—'}
@@ -459,6 +512,26 @@ function SalesTable({
           </td>
           <td className="quote-right whitespace-nowrap">
             <strong>{cny(row.salespersonAmount)}</strong>
+          </td>
+          <td>
+            <CommissionPayoutStatusTag status={row.payoutStatus} kind="sales" />
+          </td>
+          <td>
+            {row.payrollId != null && canOpenPayout ? (
+              <Button
+                type="link"
+                size="small"
+                className="!p-0"
+                onClick={() => onOpenPayout(row.payrollId as Finance.Id)}
+              >
+                {row.payrollNumber || String(row.payrollId)}
+              </Button>
+            ) : (
+              row.payrollNumber || f('commissionNotIncluded')
+            )}
+          </td>
+          <td className="quote-right whitespace-nowrap">
+            {row.payoutStatus === 'PAID' ? cny(row.paidAmount) : '—'}
           </td>
           <td>
             <Tag color="blue">{f('commissionConfirmed')}</Tag>
@@ -481,11 +554,15 @@ function SalesTable({
 function AgentTable({
   rows,
   canOpenOrder,
+  canOpenPayout,
+  onOpenPayout,
   onView,
   sourceText,
 }: {
   rows: Finance.AgentCommission[];
   canOpenOrder: boolean;
+  canOpenPayout: boolean;
+  onOpenPayout: (id: Finance.Id) => void;
   onView: (id: Finance.Id) => void;
   sourceText: (source?: Finance.PostingSource | null) => string;
 }) {
@@ -493,8 +570,8 @@ function AgentTable({
   const { styles } = useStyles();
   return (
     <GridTable
-      minimum={1320}
-      alignRight={[5, 6, 7]}
+      minimum={1700}
+      alignRight={[5, 6, 7, 10]}
       headers={[
         f('commissionOrder'),
         f('commissionSalesperson'),
@@ -504,6 +581,9 @@ function AgentTable({
         f('commissionA1'),
         f('commissionA2'),
         f('commissionAgentAmount'),
+        f('commissionPayoutStatus'),
+        f('commissionPayoutNumber'),
+        f('commissionPaidAmount'),
         f('commissionStatusLabel'),
         f('commissionActions'),
       ]}
@@ -521,8 +601,10 @@ function AgentTable({
           <td>{row.salespersonName || '—'}</td>
           <td>{row.agentName || '—'}</td>
           <td className="whitespace-nowrap">
-            <strong>{row.completionMonth}</strong>
-            <div className={styles.muted}>{row.payoutMonth}</div>
+            <strong>{businessMonthText(row.completionMonth)}</strong>
+            <div className={styles.muted}>
+              {businessMonthText(row.payoutMonth)}
+            </div>
           </td>
           <td className="whitespace-nowrap">
             {row.postedAt ? dateText(row.postedAt) : '—'}
@@ -536,6 +618,26 @@ function AgentTable({
           </td>
           <td className="quote-right whitespace-nowrap">
             <strong>{cny(row.agentAmount)}</strong>
+          </td>
+          <td>
+            <CommissionPayoutStatusTag status={row.payoutStatus} kind="agent" />
+          </td>
+          <td>
+            {row.payoutId != null && canOpenPayout ? (
+              <Button
+                type="link"
+                size="small"
+                className="!p-0"
+                onClick={() => onOpenPayout(row.payoutId as Finance.Id)}
+              >
+                {row.payoutNumber || String(row.payoutId)}
+              </Button>
+            ) : (
+              row.payoutNumber || f('commissionNotIncluded')
+            )}
+          </td>
+          <td className="quote-right whitespace-nowrap">
+            {row.payoutStatus === 'PAID' ? cny(row.paidAmount) : '—'}
           </td>
           <td>
             <Tag color="blue">{f('commissionConfirmed')}</Tag>

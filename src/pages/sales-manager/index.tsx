@@ -12,7 +12,9 @@ export default function QuotationManagement() {
             ? '/sales-manager/quotation-template'
             : hasPermission('sales-manager:sales-order')
               ? '/sales-manager/sales-order'
-              : '/sales-manager/quotation'
+              : hasPermission('sales-manager:sales-order-problem')
+                ? '/sales-manager/problem-order'
+                : '/sales-manager/quotation'
       }
     />
   );

@@ -102,7 +102,7 @@ export function ReverseModal({
   const finish = (ledger: string) => {
     message.success(f('reverseSuccess', { ledger }));
     allowNavigation();
-    refresh(['ledger']);
+    refresh(['account', 'ledger', 'purchase', 'problem']);
     onDone();
     onClose();
   };
@@ -286,7 +286,7 @@ export function CorrectModal({
       }),
     );
     allowNavigation();
-    refresh(['ledger']);
+    refresh(['account', 'ledger', 'purchase', 'problem']);
     onDone();
     onClose();
   };
@@ -666,7 +666,7 @@ export function RefundModal({
   const finish = (ledger: string) => {
     message.success(f('refundSuccess', { ledger }));
     allowNavigation();
-    refresh(['ledger']);
+    refresh(['account', 'ledger', 'purchase', 'problem']);
     onDone();
     onClose();
   };

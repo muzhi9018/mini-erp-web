@@ -277,6 +277,10 @@ declare namespace Sales {
     canRetryPosting?: boolean | null;
     quotationDiscountRate?: number | null;
     quotationDiscountedAmount?: number | null;
+    problemCount?: number | null;
+    effectiveProblemNewLossAmount?: number | null;
+    adjustedOperatingResult?: number | null;
+    problems?: ProblemSummary[] | null;
     gmtCreate: string;
     items?: OrderLine[];
   };
@@ -333,5 +337,435 @@ declare namespace Sales {
     pageSize: number;
     productId?: Id;
     categoryId?: Id;
+  };
+
+  type ProblemStatus = 'DRAFT' | 'PROCESSING' | 'CLOSED' | 'VOIDED';
+  type ProblemRevisionStatus = 'DRAFT' | 'CONFIRMED' | 'SUPERSEDED' | 'VOIDED';
+  type ProblemFinanceConfirmStatus =
+    | 'UNCONFIRMED'
+    | 'CONFIRMED'
+    | 'CHANGE_PENDING';
+  type ProblemCompensationProgress =
+    | 'NO_COMPENSATION'
+    | 'PENDING'
+    | 'PARTIAL'
+    | 'PAID'
+    | 'UNKNOWN';
+  type ProblemDeductionStatus = 'NONE' | 'PENDING';
+  type ProblemType =
+    | 'QUALITY'
+    | 'DAMAGE_SHORTAGE'
+    | 'DELAY'
+    | 'RESHIPMENT'
+    | 'DISCOUNT'
+    | 'OTHER';
+  type ProblemLossSourceType =
+    | 'ORDER_SETTLEMENT'
+    | 'ORDER_COST'
+    | 'PURCHASE_ORDER'
+    | 'PROBLEM_LOSS_ITEM';
+  type ProblemChangeAction =
+    | 'CREATE_DRAFT'
+    | 'CREATE'
+    | 'UPDATE'
+    | 'START_PROCESSING'
+    | 'SUPPLEMENT_RESOLUTION'
+    | 'CONFIRM'
+    | 'SUBMIT_CHANGE'
+    | 'RECONFIRM'
+    | 'CLOSE'
+    | 'VOID'
+    | 'ARRANGE_PAYMENT'
+    | 'OFFLINE_PAYMENT'
+    | 'EXECUTE_PAYMENT'
+    | 'RECORD_UNKNOWN'
+    | 'CONFIRM_SUCCESS'
+    | 'CONFIRM_FAILED'
+    | 'FUND_REFUND'
+    | 'FUND_REVERSE'
+    | 'FUND_CORRECT';
+
+  type ProblemLossItem = {
+    id?: Id;
+    revisionId?: Id;
+    description: string;
+    amount: number;
+    sourceType?: ProblemLossSourceType | null;
+    sourceId?: Id | null;
+    sourceLabel?: string | null;
+    sortOrder?: number | null;
+  };
+
+  type ProblemRevision = {
+    id: Id;
+    problemId: Id;
+    previousRevisionId?: Id | null;
+    changeReason?: string | null;
+    status: ProblemRevisionStatus;
+    lossAmount?: number | null;
+    newLossAmount?: number | null;
+    lossRemark?: string | null;
+    compensationAmount?: number | null;
+    compensationRemark?: string | null;
+    deductionAmount?: number | null;
+    deductionSalespersonId?: Id | null;
+    deductionSalespersonName?: string | null;
+    deductionReason?: string | null;
+    deductionBasis?: string | null;
+    confirmedBy?: Id | null;
+    confirmerName?: string | null;
+    confirmRoleCode?: string | null;
+    confirmedAt?: string | null;
+    version: number;
+    lossItems?: ProblemLossItem[] | null;
+    plannedCompanyBearAmount?: number | null;
+    creatorName?: string | null;
+    gmtCreate?: string;
+    gmtModified?: string;
+  };
+
+  type ProblemSummary = {
+    id: Id;
+    problemNumber: string;
+    title: string;
+    problemType?: ProblemType | null;
+    discoveredDate?: string | null;
+    status: ProblemStatus;
+    financeConfirmStatus: ProblemFinanceConfirmStatus;
+    compensationProgress: ProblemCompensationProgress;
+    deductionStatus: ProblemDeductionStatus;
+    originalLossAmount?: number | null;
+    confirmedLossAmount?: number | null;
+    newLossAmount?: number | null;
+    confirmedCompensationAmount?: number | null;
+    paidCompensationAmount?: number | null;
+    remainingCompensationAmount?: number | null;
+    deductionAmount?: number | null;
+    gmtCreate?: string;
+  };
+
+  type Problem = {
+    id: Id;
+    version: number;
+    problemNumber: string;
+    orderId: Id;
+    title: string;
+    problemType?: ProblemType | null;
+    discoveredDate: string;
+    description: string;
+    cause: string;
+    resolution?: string | null;
+    originalLossAmount?: number | null;
+    status: ProblemStatus;
+    voidReason?: string | null;
+    gmtCreate?: string;
+    gmtModified?: string;
+    createUser?: Id | null;
+    creatorName?: string | null;
+    orderNumber?: string | null;
+    customerName?: string | null;
+    contactName?: string | null;
+    salespersonId?: Id | null;
+    salespersonName?: string | null;
+    agentId?: Id | null;
+    agentName?: string | null;
+    orderCurrency?: Currency | null;
+    orderStatus?: OrderStatus | null;
+    orderTotalAmount?: number | null;
+    orderTaxAmount?: number | null;
+    orderReceivableAmount?: number | null;
+    financeConfirmStatus: ProblemFinanceConfirmStatus;
+    compensationProgress: ProblemCompensationProgress;
+    deductionStatus: ProblemDeductionStatus;
+    orderLocked?: boolean | null;
+    confirmedLossAmount?: number | null;
+    confirmedNewLossAmount?: number | null;
+    confirmedCompensationAmount?: number | null;
+    confirmedDeductionAmount?: number | null;
+    plannedCompanyBearAmount?: number | null;
+    scheduledCompensationAmount?: number | null;
+    unexecutedScheduledAmount?: number | null;
+    paidCompensationAmount?: number | null;
+    remainingCompensationAmount?: number | null;
+    schedulableCompensationAmount?: number | null;
+    hasUnknownTransaction?: boolean | null;
+    orderPosted?: boolean | null;
+    orderOriginalFinalProfit?: number | null;
+    orderTotalEffectiveNewLoss?: number | null;
+    orderAdjustedOperatingResult?: number | null;
+    salesCommissionTotal?: number | null;
+    salesCommissionUsedByOthers?: number | null;
+    salesCommissionAvailable?: number | null;
+    salesCommissionDeductible?: boolean | null;
+    confirmedRevision?: ProblemRevision | null;
+    draftRevision?: ProblemRevision | null;
+    attachments?: Finance.Attachment[] | null;
+    payments?: Finance.PaymentOrder[] | null;
+    transactions?: Finance.FundTransaction[] | null;
+    canEdit?: boolean | null;
+    canStartProcessing?: boolean | null;
+    canSupplement?: boolean | null;
+    canConfirm?: boolean | null;
+    canSubmitChange?: boolean | null;
+    canReconfirm?: boolean | null;
+    canArrangePayment?: boolean | null;
+    canClose?: boolean | null;
+    closeBlockReasons?: string[] | null;
+    canVoid?: boolean | null;
+    voidBlockReason?: string | null;
+  };
+
+  type ProblemQuery = {
+    problemNumber?: string;
+    orderId?: Id;
+    orderNumber?: string;
+    customerName?: string;
+    salespersonId?: Id;
+    salespersonName?: string;
+    problemType?: ProblemType;
+    status?: ProblemStatus;
+    financeConfirmStatus?: ProblemFinanceConfirmStatus;
+    compensationProgress?: ProblemCompensationProgress;
+    deductionStatus?: ProblemDeductionStatus;
+    discoveredFrom?: string;
+    discoveredTo?: string;
+    pageNum?: number;
+    pageSize?: number;
+  };
+
+  type CurrencyAmount = {
+    currency: Currency;
+    amount: number;
+    count: number;
+  };
+
+  type ProblemStat = {
+    totalCount: number;
+    draftCount: number;
+    processingCount: number;
+    closedCount: number;
+    voidedCount: number;
+    confirmedLossAmount: number;
+    newLossAmount: number;
+    confirmedCompensationAmount: number;
+    paidCompensationAmount: number;
+    remainingCompensationAmount: number;
+    originalLossByCurrency?: CurrencyAmount[] | null;
+  };
+
+  type ProblemOrderOption = {
+    id: Id;
+    orderNumber: string;
+    customerName?: string | null;
+    contactName?: string | null;
+    salespersonId?: Id | null;
+    salespersonName?: string | null;
+    agentId?: Id | null;
+    agentName?: string | null;
+    currency: Currency;
+    status: OrderStatus;
+    totalAmount: number;
+    taxAmount?: number | null;
+    receivableAmount?: number | null;
+    problemCount: number;
+    postingStatus?: Finance.PostingStatus | null;
+    finalProfitAmount?: number | null;
+    effectiveNewLossAmount?: number | null;
+    adjustedOperatingResult?: number | null;
+    salesCommissionTotal?: number | null;
+    salesCommissionUsed?: number | null;
+    salesCommissionAvailable?: number | null;
+    salesCommissionDeductible?: boolean | null;
+    gmtCreate?: string;
+  };
+
+  type ProblemOrderOptionQuery = {
+    keyword?: string;
+    salespersonId?: Id;
+    currency?: Currency;
+    status?: OrderStatus;
+    pageNum?: number;
+    pageSize?: number;
+  };
+
+  type ProblemDraftFinancialInput = {
+    lossAmount?: number | null;
+    newLossAmount?: number | null;
+    lossRemark?: string | null;
+    lossItems?: ProblemLossItem[] | null;
+    compensationAmount?: number | null;
+    compensationRemark?: string | null;
+    deductionAmount?: number | null;
+    deductionReason?: string | null;
+    deductionBasis?: string | null;
+  };
+
+  type ProblemSaveInput = ProblemDraftFinancialInput & {
+    id?: Id;
+    version?: number;
+    requestId: string;
+    orderId?: Id;
+    title: string;
+    problemType?: ProblemType | null;
+    discoveredDate: string;
+    description: string;
+    cause: string;
+    resolution?: string | null;
+    originalLossAmount?: number | null;
+    submit?: boolean;
+    attachmentIds?: Id[];
+  };
+
+  type ProblemSupplementInput = {
+    id: Id;
+    version: number;
+    requestId: string;
+    resolution?: string | null;
+    attachmentIds?: Id[];
+  };
+
+  type ProblemConfirmInput = {
+    id: Id;
+    version: number;
+    requestId: string;
+    changeReason?: string | null;
+    lossAmount: number;
+    newLossAmount?: number | null;
+    lossRemark?: string | null;
+    lossItems?: ProblemLossItem[] | null;
+    compensationAmount?: number | null;
+    compensationRemark?: string | null;
+    deductionAmount?: number | null;
+    deductionReason?: string | null;
+    deductionBasis?: string | null;
+    confirmedRevisionVersion?: number | null;
+    draftRevisionVersion?: number | null;
+  };
+
+  type ProblemActionInput = {
+    id: Id;
+    version: number;
+    requestId: string;
+    reason?: string | null;
+    draftRevisionId?: Id | null;
+    draftRevisionVersion?: number | null;
+    confirmedRevisionVersion?: number | null;
+  };
+
+  type ProblemPaymentAdjustmentSnapshot = {
+    paymentOrderId?: Id | null;
+    paymentNumber?: string | null;
+    beforeVersion?: number | null;
+    afterVersion?: number | null;
+    beforeAmount?: number | null;
+    afterAmount?: number | null;
+    paymentNetPaid?: number | null;
+  };
+
+  type ProblemChangeSnapshot = {
+    problemId?: Id | null;
+    problemNumber?: string | null;
+    orderId?: Id | null;
+    version?: number | null;
+    status?: ProblemStatus | null;
+    financeConfirmStatus?: ProblemFinanceConfirmStatus | null;
+    title?: string | null;
+    problemType?: ProblemType | null;
+    discoveredDate?: string | null;
+    description?: string | null;
+    cause?: string | null;
+    resolution?: string | null;
+    originalLossAmount?: number | null;
+    voidReason?: string | null;
+    attachmentIds?: Id[] | null;
+    revisionId?: Id | null;
+    revisionStatus?: ProblemRevisionStatus | null;
+    revisionVersion?: number | null;
+    previousRevisionId?: Id | null;
+    lossAmount?: number | null;
+    newLossAmount?: number | null;
+    lossRemark?: string | null;
+    compensationAmount?: number | null;
+    compensationRemark?: string | null;
+    deductionAmount?: number | null;
+    deductionSalespersonId?: Id | null;
+    deductionReason?: string | null;
+    deductionBasis?: string | null;
+    lossItems?: ProblemLossItem[] | null;
+    lossDelta?: number | null;
+    newLossDelta?: number | null;
+    compensationDelta?: number | null;
+    deductionDelta?: number | null;
+    reason?: string | null;
+    paymentOrderId?: Id | null;
+    paymentNumber?: string | null;
+    paymentVersion?: number | null;
+    paymentAmount?: number | null;
+    paymentNetPaid?: number | null;
+    actionAmount?: number | null;
+    problemNetPaid?: number | null;
+    payeeName?: string | null;
+    accountName?: string | null;
+    bankName?: string | null;
+    accountNo?: string | null;
+    companyAccountId?: Id | null;
+    occurredAt?: string | null;
+    executionId?: Id | null;
+    fundTransactionId?: Id | null;
+    voidedPaymentIds?: Id[] | null;
+    adjustedPayments?: ProblemPaymentAdjustmentSnapshot[] | null;
+    reopenedFromClosed?: boolean | null;
+    reopenReason?: string | null;
+    remark?: string | null;
+  };
+
+  type ProblemChange = {
+    id: Id;
+    problemId: Id;
+    problemVersion?: number | null;
+    revisionId?: Id | null;
+    action: ProblemChangeAction;
+    operatorRoleCode?: string | null;
+    operatorName?: string | null;
+    beforeData?: ProblemChangeSnapshot | null;
+    afterData?: ProblemChangeSnapshot | null;
+    requestId?: string | null;
+    gmtCreate: string;
+  };
+
+  type ProblemPayments = {
+    problemId: Id;
+    problemNumber: string;
+    orderId: Id;
+    orderNumber: string;
+    status: ProblemStatus;
+    financeConfirmStatus: ProblemFinanceConfirmStatus;
+    compensationProgress: ProblemCompensationProgress;
+    confirmedCompensationAmount: number;
+    scheduledCompensationAmount: number;
+    unexecutedScheduledAmount: number;
+    paidCompensationAmount: number;
+    remainingCompensationAmount: number;
+    schedulableCompensationAmount: number;
+    hasUnknownTransaction: boolean;
+    canArrangePayment: boolean;
+    arrangeBlockReason?: string | null;
+    payments?: Finance.PaymentOrder[] | null;
+    transactions?: Finance.FundTransaction[] | null;
+  };
+
+  type ProblemCompensationPaymentInput = {
+    problemId: Id;
+    problemVersion: number;
+    requestId: string;
+    payeeName: string;
+    accountName: string;
+    bankName: string;
+    accountNo: string;
+    amount: number;
+    accountId?: Id | null;
+    occurredAt?: string | null;
+    attachmentIds?: Id[] | null;
+    remark?: string | null;
   };
 }

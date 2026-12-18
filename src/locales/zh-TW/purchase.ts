@@ -613,4 +613,70 @@ export default {
   unlinkedHistoryTime: '解除時間',
   orderCompletionBlockersTitle:
     '以下關聯採購尚未整單閉環，暫不能完結銷售訂單：',
+
+  payFilterSourceKeyword: '付款單號 / 來源發放單 / 人員',
+  payFilterMonthDisabled: '發放月份篩選待後端補充 payoutMonth 欄位',
+  payFilterOrderDisabled: '關聯訂單號篩選待後端補充 orderNumber 欄位',
+  payColPeriod: '發放月 / 計畫發放日',
+  payColPayrollSplit: '底薪 / 提成',
+  payColAgentCount: '佣金筆數',
+  payColReceiptAccount: '收款資料',
+  payColProgress: '進度 / 狀態',
+  payPayrollEmpty:
+    '暫無員工薪資付款單。銷售工資單複核通過後自動生成整單付款單。',
+  payCommissionEmpty:
+    '暫無代理佣金付款單。代理佣金發放單複核通過後自動生成整單付款單。',
+  payGoPayroll: '前往銷售薪資',
+  payGoAgentPayout: '前往代理發放',
+  paySourcePayout: '來源發放單',
+  payPayoutLockedHint:
+    '員工薪資 / 代理佣金為整單全額發放，金額唯讀，不支援分筆或部分支付。',
+  payPayoutAmountLabel: '整單發放金額（唯讀，CNY）',
+  payPayoutPartialForbidden:
+    '工資及佣金只允許按整單全額一次支付，不支援拆分金額',
+  payPayoutSourceVersionConflict:
+    '來源發放單已更新，已重新讀取最新版本，請核對後重試',
+  payPayoutSnapshotMismatch:
+    '收款對象、收款資料或金額與來源發放單不一致，請核對最新單據',
+  payPayoutSourceVersionMissing:
+    '來源發放單版本缺失，無法提交整單發放，請刷新後重試',
+  payRollbackBackToSource: '查看來源發放單',
+  payoutSourceCard: '來源發放單與回執說明',
+  payoutSourceCardHint:
+    '人員發放為整單支付，不核銷採購應付，不重複扣減訂單利潤。',
+  payoutSourceInfo: '來源資訊',
+  payPayoutPaidNoRepay: '已全額發放，不能重複或分筆支付',
+  payPayoutZeroNoPay: '零應發無需發放',
+  payPayoutNotApproved: '來源發放單尚未複核通過',
+  payPayoutSourceAmountMismatch: '收款對象、收款資料或金額與來源發放單不一致',
+  payPayoutNoPermission: '缺少付款查詢或來源查詢權限',
+  payPayoutReceiptLocked: '整單應發金額由來源發放單鎖定',
+  payPayoutChangeAction: '操作',
+  payPayoutNoSourceDetail: '缺少來源發放單查詢權限，無法展開底薪/筆數明細',
+
+  // Order Compensation (F5)
+  compTabEmpty:
+    '暫無訂單賠付付款單。請先在「問題訂單」完成財務確認並安排賠付後，再在此執行實際支付。',
+  compGoProblemList: '前往問題訂單',
+  compColProblem: '來源問題單',
+  compColOrder: '關聯原訂單',
+  compBackToProblem: '回查問題單',
+  compViewOrder: '查看原訂單',
+  compFixedPayeeCard:
+    '固定收款資料（問題單手填快照 · 保留前導零，執行時不可改寫歷史）',
+  compScopeLabel: '獨立賠付 · 不核銷採購應付，不重複扣減經營結果',
+  compSourceCardTitle: '源問題單與賠付回寫說明',
+  compSourceCardHint:
+    '實際賠付扣減公司人民幣帳戶餘額並同步回寫源問題單已付及剩餘待付金額，不核銷採購應付、不計入報銷或薪資、不重複扣減經營結果。',
+  compExecHint:
+    '訂單賠付支援按確認額度分筆或全額實付，本次金額不得超過目前付款單剩餘額度及問題單整體剩餘待付額度。',
+  compProblemRemainingCap: '問題單整體剩餘待付：{remaining}',
+  compExceedsProblemRemaining: '本次實付金額不能超過問題單整體剩餘待付額度',
+  compPayeeSubLabel: '賠付收款人',
+  compPausedHint:
+    '源問題單存在待確認財務變更，目前暫停支付執行，重新確認後恢復',
+  compFilterPlaceholder: '付款單號 / 問題單號 / 原訂單號',
+  compProblemConfirmedTotal: '問題單確認賠付總額',
+  compProblemPaidTotal: '問題單累計已付',
+  compProblemRemainingTotal: '問題單剩餘待付',
 };

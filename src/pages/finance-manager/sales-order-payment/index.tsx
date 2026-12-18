@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useAccess, useModel, useSearchParams } from '@umijs/max';
-import { Alert, App, Button, Input, Modal, Select } from 'antd';
+import { Alert, App, Button, Input, Modal, Select, Tag } from 'antd';
 import { useEffect, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useUnsavedChanges } from '@/pages/product-manager/shared';
@@ -26,7 +26,8 @@ import {
   listReviewPayments,
   rejectPayment,
 } from '@/services/finance/salesOrderPayment';
-import { useFinanceText } from '../shared';
+import { toCents, useFinanceText } from '../shared';
+import ProviderRefundModal from './ProviderRefundModal';
 import Voucher from './Voucher';
 
 export default function PaymentReview() {
@@ -195,6 +196,18 @@ export default function PaymentReview() {
                   <td>{payment.recorderName || '—'}</td>
                   <td>
                     <PaymentStatusTag status={payment.status} />
+                    {payment.status === 'EFFECTIVE' &&
+                      (toCents(payment.providerRefundedAmount ?? 0) ?? 0n) >
+                        0n && (
+                        <div className="mt-1 text-xs tabular-nums text-[var(--ant-color-warning-text-active)]">
+                          {f('providerRefundInlineTag', {
+                            amount: money(
+                              payment.providerRefundedAmount ?? 0,
+                              payment.orderCurrency,
+                            ),
+                          })}
+                        </div>
+                      )}
                   </td>
                   <td>
                     <div className={styles.templateActions}>
@@ -273,6 +286,7 @@ export function ReviewModal({
   const [readyVouchers, setReadyVouchers] = useState<Record<string, boolean>>(
     {},
   );
+  const [recordingProviderRefund, setRecordingProviderRefund] = useState(false);
   const query = useQuery({
     queryKey: ['payment', id],
     queryFn: () => getPayment(id),
@@ -372,196 +386,362 @@ export function ReviewModal({
     payment?.status === 'PENDING' &&
     payment.orderStatus !== 'COMPLETED' &&
     payment.orderStatus !== 'CANCELLED';
+  const providerRefundedCents =
+    toCents(payment?.providerRefundedAmount ?? 0) ?? 0n;
+  const providerRemainingCents =
+    payment?.status === 'EFFECTIVE'
+      ? (toCents(
+          payment.providerRemainingRefundableAmount ??
+            Math.max(0, payment.amount - (payment.providerRefundedAmount ?? 0)),
+        ) ?? 0n)
+      : 0n;
+  const canRecordProviderRefund =
+    canReview && payment?.status === 'EFFECTIVE' && providerRemainingCents > 0n;
+  const providerRefunds = payment?.providerRefunds ?? [];
   return (
-    <Modal
-      open
-      width={680}
-      title={actionable ? f('reviewTitle') : f('viewTitle')}
-      onCancel={close}
-      footer={
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button disabled={submitting} onClick={close}>
-            {f('close')}
-          </Button>
-          {actionable && (
-            <>
-              <Button
-                danger
-                loading={reject.isPending}
-                disabled={busy}
-                onClick={() => {
-                  if (busy) return;
-                  if (!reason.trim()) {
-                    setError(f('reasonRequired'));
-                    return;
-                  }
-                  reject.mutate();
-                }}
-              >
-                {f('reject')}
-              </Button>
-              <Button
-                type="primary"
-                loading={approve.isPending}
-                disabled={!vouchersReady || busy}
-                onClick={() => vouchersReady && !busy && approve.mutate()}
-              >
-                {f('approve')}
-              </Button>
-            </>
-          )}
-        </div>
-      }
-    >
-      {!payment ? (
-        <QueryStatus
-          pending={query.isPending}
-          error={query.error}
-          retry={() => query.refetch()}
-        />
-      ) : (
-        <div className={styles.stack}>
-          <Alert
-            showIcon
-            type="info"
-            title={t('paymentVersion', { version: payment.version })}
-          />
-          {(needsReview || versionChanged) && (
-            <Alert
-              showIcon
-              type="warning"
-              title={t('paymentVersionChanged')}
-              action={
+    <>
+      <Modal
+        open
+        width={680}
+        title={actionable ? f('reviewTitle') : f('viewTitle')}
+        onCancel={close}
+        footer={
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button disabled={submitting} onClick={close}>
+              {f('close')}
+            </Button>
+            {actionable && (
+              <>
                 <Button
-                  disabled={query.isFetching || query.isError}
+                  danger
+                  loading={reject.isPending}
+                  disabled={busy}
                   onClick={() => {
-                    setReviewedVersion(String(payment.version));
-                    setNeedsReview(false);
-                    setError(undefined);
+                    if (busy) return;
+                    if (!reason.trim()) {
+                      setError(f('reasonRequired'));
+                      return;
+                    }
+                    reject.mutate();
                   }}
                 >
-                  {t('confirmLatestVersion')}
+                  {f('reject')}
                 </Button>
-              }
-            />
-          )}
-          {payment.status === 'VOIDED' && (
-            <Alert
-              showIcon
-              type="warning"
-              title={t('paymentVoided')}
-              description={t('statusBeforeVoid', {
-                status: t(
-                  payment.statusBeforeVoid === 'EFFECTIVE'
-                    ? 'paymentEffective'
-                    : payment.statusBeforeVoid === 'REJECTED'
-                      ? 'paymentRejected'
-                      : 'paymentPending',
-                ),
-              })}
-            />
-          )}
-          <Alert
-            showIcon
-            type="info"
-            title={f('reviewSummary', {
-              number: payment.orderNumber,
-              customer: payment.customerName ?? '—',
-            })}
-          />
-          <dl className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <dt className={styles.muted}>{f('category')}</dt>
-              <dd>{t(paymentCategoryKey(payment.category))}</dd>
-            </div>
-            <div>
-              <dt className={styles.muted}>{f('amount')}</dt>
-              <dd>{money(payment.amount, payment.orderCurrency)}</dd>
-            </div>
-            <div>
-              <dt className={styles.muted}>{f('account')}</dt>
-              <dd>
-                {payment.accountTitle}
-                <div className={styles.muted}>
-                  {payment.accountName} · {payment.accountNo}
-                </div>
-                <div className={styles.muted}>
-                  {[payment.bankName, payment.branchName]
-                    .filter(Boolean)
-                    .join(' / ') || '—'}
-                </div>
-              </dd>
-            </div>
-            <div>
-              <dt className={styles.muted}>{f('recorder')}</dt>
-              <dd>
-                {payment.recorderName || '—'} · {dateText(payment.gmtCreate)}
-              </dd>
-            </div>
-            <div>
-              <dt className={styles.muted}>{f('paidAt')}</dt>
-              <dd>{dateText(payment.paidAt)}</dd>
-            </div>
-            <div>
-              <dt className={styles.muted}>{f('status')}</dt>
-              <dd>
-                <PaymentStatusTag status={payment.status} />
-              </dd>
-            </div>
-          </dl>
-          {payment.remark && <p className={styles.prose}>{payment.remark}</p>}
-          {payment.rejectReason && (
-            <Alert showIcon type="error" title={payment.rejectReason} />
-          )}
-          <div>
-            <h3 className="font-semibold">{f('vouchers')}</h3>
-            {payment.attachments?.length ? (
-              <div className="mt-2 grid gap-2">
-                {payment.attachments.map((file) => {
-                  const key = voucherKey(file);
-                  return (
-                    <Voucher
-                      key={key}
-                      file={file}
-                      onStatus={(ready) =>
-                        setReadyVouchers((current) =>
-                          current[key] === ready
-                            ? current
-                            : { ...current, [key]: ready },
-                        )
-                      }
-                      onRetry={() => {
-                        setReadyVouchers({});
-                        setVoucherAttempt((current) => current + 1);
-                        void query.refetch();
-                      }}
-                    />
-                  );
-                })}
-              </div>
-            ) : (
-              <Alert showIcon type="warning" title={f('noVoucher')} />
+                <Button
+                  type="primary"
+                  loading={approve.isPending}
+                  disabled={!vouchersReady || busy}
+                  onClick={() => vouchersReady && !busy && approve.mutate()}
+                >
+                  {f('approve')}
+                </Button>
+              </>
             )}
           </div>
-          {actionable && (
-            <Field label={f('rejectReason')}>
-              {(id) => (
-                <Input.TextArea
-                  id={id}
-                  rows={2}
-                  maxLength={512}
-                  value={reason}
-                  onChange={(event) => setReason(event.target.value)}
-                />
+        }
+      >
+        {!payment ? (
+          <QueryStatus
+            pending={query.isPending}
+            error={query.error}
+            retry={() => query.refetch()}
+          />
+        ) : (
+          <div className={styles.stack}>
+            <Alert
+              showIcon
+              type="info"
+              title={t('paymentVersion', { version: payment.version })}
+            />
+            {(needsReview || versionChanged) && (
+              <Alert
+                showIcon
+                type="warning"
+                title={t('paymentVersionChanged')}
+                action={
+                  <Button
+                    disabled={query.isFetching || query.isError}
+                    onClick={() => {
+                      setReviewedVersion(String(payment.version));
+                      setNeedsReview(false);
+                      setError(undefined);
+                    }}
+                  >
+                    {t('confirmLatestVersion')}
+                  </Button>
+                }
+              />
+            )}
+            {payment.status === 'VOIDED' && (
+              <Alert
+                showIcon
+                type="warning"
+                title={t('paymentVoided')}
+                description={t('statusBeforeVoid', {
+                  status: t(
+                    payment.statusBeforeVoid === 'EFFECTIVE'
+                      ? 'paymentEffective'
+                      : payment.statusBeforeVoid === 'REJECTED'
+                        ? 'paymentRejected'
+                        : 'paymentPending',
+                  ),
+                })}
+              />
+            )}
+            <Alert
+              showIcon
+              type="info"
+              title={f('reviewSummary', {
+                number: payment.orderNumber,
+                customer: payment.customerName ?? '—',
+              })}
+            />
+            <dl className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <dt className={styles.muted}>{f('category')}</dt>
+                <dd>{t(paymentCategoryKey(payment.category))}</dd>
+              </div>
+              <div>
+                <dt className={styles.muted}>{f('amount')}</dt>
+                <dd>{money(payment.amount, payment.orderCurrency)}</dd>
+              </div>
+              <div>
+                <dt className={styles.muted}>{f('account')}</dt>
+                <dd>
+                  {payment.accountTitle}
+                  <div className={styles.muted}>
+                    {payment.accountName} · {payment.accountNo}
+                  </div>
+                  <div className={styles.muted}>
+                    {[payment.bankName, payment.branchName]
+                      .filter(Boolean)
+                      .join(' / ') || '—'}
+                  </div>
+                </dd>
+              </div>
+              <div>
+                <dt className={styles.muted}>{f('recorder')}</dt>
+                <dd>
+                  {payment.recorderName || '—'} · {dateText(payment.gmtCreate)}
+                </dd>
+              </div>
+              <div>
+                <dt className={styles.muted}>{f('paidAt')}</dt>
+                <dd>{dateText(payment.paidAt)}</dd>
+              </div>
+              <div>
+                <dt className={styles.muted}>{f('status')}</dt>
+                <dd>
+                  <PaymentStatusTag status={payment.status} />
+                </dd>
+              </div>
+            </dl>
+            {payment.remark && <p className={styles.prose}>{payment.remark}</p>}
+            {payment.rejectReason && (
+              <Alert showIcon type="error" title={payment.rejectReason} />
+            )}
+            <div>
+              <h3 className="font-semibold">{f('vouchers')}</h3>
+              {payment.attachments?.length ? (
+                <div className="mt-2 grid gap-2">
+                  {payment.attachments.map((file) => {
+                    const key = voucherKey(file);
+                    return (
+                      <Voucher
+                        key={key}
+                        file={file}
+                        onStatus={(ready) =>
+                          setReadyVouchers((current) =>
+                            current[key] === ready
+                              ? current
+                              : { ...current, [key]: ready },
+                          )
+                        }
+                        onRetry={() => {
+                          setReadyVouchers({});
+                          setVoucherAttempt((current) => current + 1);
+                          void query.refetch();
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              ) : (
+                <Alert showIcon type="warning" title={f('noVoucher')} />
               )}
-            </Field>
-          )}
-          {query.isError && (
-            <QueryStatus error={query.error} retry={() => query.refetch()} />
-          )}
-          {error && <Alert showIcon type="error" title={error} />}
-        </div>
+            </div>
+            {payment.status === 'EFFECTIVE' && (
+              <section className="grid gap-3 rounded-lg border border-[var(--ant-color-border-secondary)] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="m-0 text-sm font-semibold">
+                      {f('providerRefundSectionTitle')}
+                    </h3>
+                    <Tag
+                      color={
+                        providerRefundedCents === 0n
+                          ? 'default'
+                          : providerRemainingCents === 0n
+                            ? 'orange'
+                            : 'gold'
+                      }
+                    >
+                      {f(
+                        providerRefundedCents === 0n
+                          ? 'providerRefundStatusNone'
+                          : providerRemainingCents === 0n
+                            ? 'providerRefundStatusFull'
+                            : 'providerRefundStatusPartial',
+                      )}
+                    </Tag>
+                  </div>
+                  {canRecordProviderRefund && (
+                    <Button
+                      size="small"
+                      type="primary"
+                      onClick={() => setRecordingProviderRefund(true)}
+                    >
+                      {f('providerRefundRecordBtn')}
+                    </Button>
+                  )}
+                </div>
+                <Alert
+                  showIcon
+                  type="info"
+                  title={f('providerRefundBoundaryNotice', {
+                    currency: payment.orderCurrency,
+                  })}
+                />
+                <dl className="grid gap-2 text-xs tabular-nums sm:grid-cols-3">
+                  <div>
+                    <dt className={styles.muted}>
+                      {f('providerRefundOriginalAmt')}
+                    </dt>
+                    <dd className="m-0 font-semibold">
+                      {money(payment.amount, payment.orderCurrency)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className={styles.muted}>
+                      {f('providerRefundRecordedAmt')}
+                    </dt>
+                    <dd className="m-0 font-semibold text-[var(--ant-color-warning-text-active)]">
+                      {money(
+                        payment.providerRefundedAmount ?? 0,
+                        payment.orderCurrency,
+                      )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className={styles.muted}>
+                      {f('providerRefundRemainingAmt')}
+                    </dt>
+                    <dd className="m-0 font-semibold text-[var(--ant-color-primary-text)]">
+                      {money(
+                        payment.providerRemainingRefundableAmount ??
+                          Math.max(
+                            0,
+                            payment.amount -
+                              (payment.providerRefundedAmount ?? 0),
+                          ),
+                        payment.orderCurrency,
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+                {providerRefunds.length > 0 ? (
+                  <div className="grid gap-2">
+                    {providerRefunds.map((ref) => (
+                      <div
+                        key={String(ref.id)}
+                        className="grid gap-2 rounded border border-[var(--ant-color-border-secondary)] p-2.5 text-xs"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Tag color="blue">{ref.currency}</Tag>
+                            <strong className="tabular-nums">
+                              {money(ref.amount, ref.currency)}
+                            </strong>
+                            <span className={styles.muted}>
+                              {dateText(ref.refundedAt)}
+                            </span>
+                          </div>
+                          <span className={styles.muted}>
+                            {ref.operatorName || '—'}
+                            {ref.operatorRoleCode
+                              ? ` (${ref.operatorRoleCode})`
+                              : ''}
+                            {ref.gmtCreate
+                              ? ` · ${dateText(ref.gmtCreate)}`
+                              : ''}
+                          </span>
+                        </div>
+                        <div>
+                          <span className={styles.muted}>
+                            {f('providerRefundReasonLabel')}：
+                          </span>
+                          {ref.reason}
+                          {ref.remark ? `（${ref.remark}）` : ''}
+                        </div>
+                        {ref.accountTitle && (
+                          <div className={styles.muted}>
+                            {ref.accountTitle} · {ref.accountName || '—'} ·{' '}
+                            <span className="font-mono">
+                              {ref.accountNo || '—'}
+                            </span>
+                          </div>
+                        )}
+                        {ref.attachments && ref.attachments.length > 0 && (
+                          <div className="grid gap-1.5">
+                            {ref.attachments.map((file) => (
+                              <Voucher
+                                key={`pr-${ref.id}-${file.id}`}
+                                file={file}
+                                onStatus={() => {}}
+                                onRetry={() => void query.refetch()}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className={styles.muted}>{f('providerRefundEmpty')}</div>
+                )}
+              </section>
+            )}
+            {actionable && (
+              <Field label={f('rejectReason')}>
+                {(id) => (
+                  <Input.TextArea
+                    id={id}
+                    rows={2}
+                    maxLength={512}
+                    value={reason}
+                    onChange={(event) => setReason(event.target.value)}
+                  />
+                )}
+              </Field>
+            )}
+            {query.isError && (
+              <QueryStatus error={query.error} retry={() => query.refetch()} />
+            )}
+            {error && <Alert showIcon type="error" title={error} />}
+          </div>
+        )}
+      </Modal>
+      {payment && recordingProviderRefund && (
+        <ProviderRefundModal
+          payment={payment}
+          onCancel={() => setRecordingProviderRefund(false)}
+          onSaved={() => {
+            setRecordingProviderRefund(false);
+            void query.refetch();
+            onSaved?.();
+          }}
+        />
       )}
-    </Modal>
+    </>
   );
 }

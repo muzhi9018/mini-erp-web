@@ -44,7 +44,7 @@ export const useStyles = createStyles(({ css, token }) => ({
     .ant-input-prefix { margin: 0; }
     .ant-input-prefix svg { width: 16px; height: 16px; }
   `,
-  tableScroll: css`overflow-x: auto; max-width: 100%;`,
+  tableScroll: css`overflow-x: auto; max-width: 100%; min-width: 0;`,
   table: css`
     width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px;
     th, td { padding: 10px 12px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }

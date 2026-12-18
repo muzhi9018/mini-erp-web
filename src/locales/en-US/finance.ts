@@ -243,6 +243,7 @@ export default {
   operatorRole: 'Operator role',
   orderCurrency: 'Order currency',
   orderNumber: 'Order number',
+  problemNumber: 'Problem order number',
   orderStatus: 'Order status',
   originalAmount: 'Original amount',
   periodBookBalance: 'Period book balance',
@@ -540,10 +541,438 @@ export default {
   commissionSixPrecisionNote:
     'S, A1, and A2 display the backend six-decimal intermediate values; final amounts display two decimals. Displayed values are never recalculated.',
   commissionF4Notice:
-    'This phase creates formal accrual sources only; it does not create payroll, commission payout orders, review, or payment records.',
+    'Commissions link back to generated monthly payout orders; generation, review and payment are handled in Sales payroll, Agent payouts and Payments.',
   commissionRetry: 'Retry',
   commissionFiltersTitle: 'Filters',
   commissionDetailLoading: 'Loading calculation basis…',
   commissionSourceManual: 'Manual posting',
   commissionSourceAuto: 'Automatic posting',
+
+  commissionPayoutStatus: 'Payout stage',
+  commissionPayoutPending: 'Pending inclusion',
+  commissionPayoutIncluded: 'Included, pending payment',
+  commissionPayoutPendingAgent: 'Pending settlement',
+  commissionPayoutIncludedAgent: 'Pending full payment',
+  commissionPayoutPaid: 'Paid',
+  commissionPayrollNumber: 'Payroll',
+  commissionPayoutNumber: 'Payout order',
+  commissionPaidAmount: 'Paid commission',
+  commissionNotIncluded: 'Not included',
+  commissionPayoutDetailLabel: 'Payout link',
+
+  payoutsTitle: 'Sales payroll',
+  payoutsSubtitle:
+    'Summarize prior-month completed and posted sales commissions plus base salary by payout month; pay the whole order after review.',
+  payoutAgentTitle: 'Agent payouts',
+  payoutAgentSubtitle:
+    'Independently summarize prior-month completed and posted agent commission A1/A2 by payout month; pay the whole order after review.',
+  payoutNoAccess: 'You do not have permission to view this payout order.',
+  payoutMonth: 'Payout month',
+  payoutCompletionMonth: 'Completion month',
+  payoutPlannedDate: 'Planned payment date',
+  payoutMonthHint:
+    'Months are interpreted in Asia/Taipei time; prior-month completed orders are paid on the 15th of this month.',
+  payoutQuery: 'Query',
+  payoutReset: 'Reset',
+  payoutFilterMonth: 'Payout month',
+  payoutFilterPerson: 'Person',
+  payoutFilterNumber: 'Payout number',
+  payoutFilterOrderNumber: 'Related order number',
+  payoutFilterStatus: 'Review status',
+  payoutFilterPaymentState: 'Payment progress',
+  payoutAllStatuses: 'All review statuses',
+  payoutAllPaymentStates: 'All payment progress',
+  payoutColDoc: 'Payout number',
+  payoutColPerson: 'Person',
+  payoutColMonth: 'Payout / completion month',
+  payoutColAmount: 'Total payable',
+  payoutColPaid: 'Paid / unpaid',
+  payoutColStatus: 'Review status',
+  payoutColPaymentState: 'Payment progress',
+  payoutColActions: 'Actions',
+  payoutStatusDraft: 'Pending verification',
+  payoutStatusPending: 'Pending review',
+  payoutStatusRejected: 'Rejected',
+  payoutStatusApproved: 'Approved',
+  payoutPaymentPending: 'Pending full payment',
+  payoutPaymentUnknown: 'Result unknown',
+  payoutPaymentPaid: 'Paid',
+  payoutPaymentNoPayment: 'No payment required',
+  payoutStatusLabel: 'Review status',
+  payoutPaymentStateLabel: 'Payment progress',
+  payoutDetail: 'Details',
+  payoutBack: 'Back to list',
+  payoutViewPayment: 'View payment order',
+  payoutPayNow: 'Go to payment',
+  payoutResolveUnknown: 'Resolve original result',
+  payoutOpenPayroll: 'View payroll',
+  payoutOpenPayout: 'View payout order',
+  payoutViewOrder: 'View order',
+  payoutActions: 'Actions',
+  payoutActionAccount: 'Edit payee details',
+  payoutActionSubmit: 'Submit for review',
+  payoutActionApprove: 'Approve',
+  payoutActionReject: 'Reject',
+  payoutActionSupplement: 'Positive supplement',
+  payoutActionGenerate: 'Generate payroll manually',
+  payoutActionGenerateAgent: 'Generate payout order',
+  payoutActionPreview: 'Preview',
+  payoutInfoTitle: 'Payout information',
+  payoutCompositionTitle: 'Amount composition',
+  payoutItemsTitle: 'Source order items',
+  payoutChangesTitle: 'Operation history',
+  payoutTransactionsTitle: 'Payments and receipts',
+  payoutSupplementInfoTitle: 'Supplement link',
+  payoutBaseSalary: 'Base salary (snapshot at generation)',
+  payoutCommissionAmount: 'Total sales commission',
+  payoutAmount: 'Total payable',
+  payoutPaidAmount: 'Paid',
+  payoutRemainingAmount: 'Remaining unpaid',
+  payoutPaidBaseSalary: 'Paid base salary',
+  payoutAgentA1: 'Total A1',
+  payoutAgentA2: 'Total A2',
+  payoutAgentAmount: 'Total commission',
+  payoutAgentItemCount: 'Commission items',
+  payoutOrderNumber: 'Source order',
+  payoutCustomer: 'Customer',
+  payoutCompletionTime: 'Completion time',
+  payoutPostedAt: 'Posted date',
+  payoutEntitledAmount: 'Frozen entitlement',
+  payoutItemAmount: 'Allocated this time',
+  payoutItemPaid: 'Commission written back',
+  payoutItemPaidAgent: 'Agent commission written back',
+  payoutItemKind: 'Allocation type',
+  payoutItemKindNormal: 'Normal allocation',
+  payoutItemKindSupplement: 'Positive supplement',
+  payoutOriginalItem: 'Original item ID',
+  payoutAccountTitle: 'Payee details snapshot',
+  payoutAccountName: 'Account name',
+  payoutBankName: 'Bank',
+  payoutAccountNo: 'Account number',
+  payoutReviewTitle: 'Review information',
+  payoutSubmitter: 'Submitted by',
+  payoutSubmittedAt: 'Submitted at',
+  payoutReviewer: 'Reviewed by',
+  payoutReviewedAt: 'Reviewed at',
+  payoutReviewRole: 'Review role',
+  payoutRejectReason: 'Rejection reason',
+  payoutReviewOpinion: 'Review opinion',
+  payoutVersion: 'Payout version',
+  payoutNumberLabel: 'Payout number',
+  payoutPersonLabel: 'Person',
+  payoutOriginalDoc: 'Original regular payout',
+  payoutSupplementReason: 'Supplement reason',
+  payoutSupplementReasonLabel: 'Supplement reason and basis',
+  payoutBlockReason: 'Current blocking reason',
+  payoutPendingPostingTitle: 'Prior-month posting is incomplete',
+  payoutPendingPostingLink: 'Go to orders to check pending posting sources',
+  payoutBlockFutureMonth:
+    'Payout month {month} has not arrived yet and cannot be generated in advance.',
+  payoutBlockCompletionMonthNotEnded:
+    'The completion month has not ended yet; generation is not available.',
+  payoutBlockPendingPosting:
+    'The completion month still has pending posting or posting failures; generation is blocked.',
+  payoutBlockManualGenerateNotAllowed:
+    'There is no system job failure record for this payout month; payroll is generated automatically by the monthly job and cannot be created manually.',
+  payoutBlockBaseSalaryMissing:
+    'All salespeople pending generation have no base salary configured; complete their profiles first.',
+  payoutBlockExistingOnly:
+    'This month already has regular payout orders and no missing people; existing orders are neither overwritten nor rebuilt.',
+  payoutBlockCommissionExisting:
+    'All agent commission payouts for this month are already generated; existing orders are neither overwritten nor rebuilt.',
+  payoutGenerateNoPermission:
+    'The current account cannot generate payroll manually and can only view the monthly result.',
+  payoutGenerateCommissionNoPermission:
+    'The current account cannot generate agent commission payouts and can only view the monthly preview.',
+  payoutMonthPanelTitle: 'Monthly generation result',
+  payoutMonthPanelHint:
+    'Normally generated by the monthly job; manual generation appears only for failed months with remaining missing people and permission, and only fills missing people.',
+  payoutGeneratedTitle: 'Generated payout orders',
+  payoutGeneratedAmount: 'Generated payout amount',
+  payoutGeneratedKeepNote:
+    'Generated payouts keep the amount and sources snapshotted at generation time and are not overwritten by the latest profile settings or preview; differences are handled through positive supplements.',
+  payoutMissingTitle: 'People not generated',
+  payoutFailuresTitle: 'Failure records',
+  payoutMissingSalaryUnset:
+    'Base salary not configured; complete it in the salesperson profile first',
+  payoutMissingSalaryZeroHint: 'Explicit 0 is valid',
+  payoutGoSalesperson: 'Go to salesperson profile',
+  payoutGoAgentProfile: 'Go to agent profile',
+  payoutRefreshMonth: 'Refresh monthly result',
+  payoutMissingNeverGenerated:
+    'Not generated yet; wait for job retry or finance backfill',
+  payoutMissingPendingPosting:
+    'Prior-month posting is still pending; generation is temporarily blocked',
+  payoutMissingManualNotAllowed:
+    'There is no system job failure record for this month, so manual backfill is not allowed; wait for the monthly job.',
+  payoutLastFailure: 'Last failure',
+  payoutLastOperator: 'Last operator',
+  payoutLastFailureAt: 'Failed at',
+  payoutGenerateTitle: 'Generate payroll manually',
+  payoutGenerateHint:
+    'Only fills missing payroll orders for the selected payout month; generated orders are not overwritten, base salary and sales commission are not duplicated, and generation does not pay out. Confirm month again: {month}.',
+  payoutGeneratePersonHint:
+    'Will generate for {count} missing people one by one, each with its own request; results are reported per person.',
+  payoutGenerateCommissionTitle: 'Generate agent commission payouts',
+  payoutGenerateCommissionHint:
+    'Summarizes prior-month completed and posted agent commissions for the selected payout month; generated commission payouts are not regenerated, and each generated payout requires review and full payment. Confirm month again: {month}.',
+  payoutGenerateCommissionPersonHint:
+    'Will call generation for {count} agents without a payout one by one, each with its own request; results are reported per person.',
+  payoutGenerateConfirm: 'Confirm generation',
+  payoutGenerateRunning: 'Generating…',
+  payoutGenerateResultTitle: 'Generation result (per person)',
+  payoutGenerateSuccess: '{name}: generated payout {number}',
+  payoutGenerateExisting: '{name}: existing payout {number} returned',
+  payoutGenerateCommissionSuccess:
+    '{name}: generated commission payout {number}',
+  payoutGenerateCommissionExisting:
+    '{name}: existing commission payout {number} returned; the generated amount is not overwritten',
+  payoutGenerateExistingMismatch:
+    '{name}: existing payout {number}; generated order amount {generated}, current preview amount {preview}. The original order was not overwritten; handle the difference through a positive supplement.',
+  payoutGenerateCommissionExistingMismatch:
+    '{name}: existing commission payout {number}; generated order amount {generated}, current preview amount {preview}. The original order was not overwritten; handle the difference through a positive supplement.',
+  payoutGenerateFailed: '{name}: {reason}',
+  payoutGenerateTimeout:
+    '{name}: result not confirmed; monthly result has been re-read. Do not resubmit; retry with the original request after confirming it was not generated',
+  payoutGenerateCommissionTimeout:
+    '{name}: result not confirmed; monthly preview has been re-read. Do not resubmit; retry with the original request after confirming it was not generated',
+  payoutGenerateDone: 'Manual backfill finished; monthly progress refreshed',
+  payoutGenerateCommissionDone:
+    'Agent commission payouts generated; monthly settlement results refreshed.',
+  payoutGenerateSummaryAllSuccess:
+    'Successfully generated {count} payroll orders.',
+  payoutGenerateCommissionSummaryAllSuccess:
+    'Successfully generated {count} agent commission payout orders.',
+  payoutGenerateSummaryAllExisting:
+    'All matching payroll orders already exist; no duplicates were generated.',
+  payoutGenerateCommissionSummaryAllExisting:
+    'All matching agent commission payout orders already exist; no duplicates were generated.',
+  payoutGenerateSummarySuccessAndExisting:
+    'Generated {success} new and found {existing} existing; no duplicates were created.',
+  payoutGenerateSummaryAllFailed:
+    'Generation failed for all {failed} people; check the failure reasons.',
+  payoutGenerateSummaryPartialFailed:
+    'Generated {success}, failed {failed}; check the failure reasons.',
+  payoutGenerateSummaryMixedFailed:
+    'Generated {success} new, {existing} existing, and {failed} failed; check the failure reasons.',
+  payoutGenerateSummaryExistingAndFailed:
+    '{existing} already existed (not duplicated) and {failed} failed; check the failure reasons.',
+  payoutGenerateSummaryUnknown:
+    'Some submission results are uncertain ({details}); verify the original submission before retrying to avoid duplicates.',
+  payoutGenerateSummaryNoExecuted: 'No generation requests were executed.',
+  payoutGenerateCountSuccess: '{count} succeeded',
+  payoutGenerateCountExisting: '{count} existing',
+  payoutGenerateCountFailed: '{count} failed',
+  payoutGenerateCountUnknown: '{count} uncertain',
+  payoutGenerateCountSkipped: '{count} skipped',
+  payoutGenerateWithSkipped: '{summary} {skipped} skipped.',
+  payoutGenerateRefreshFailedAfterAction:
+    '{summary} Failed to refresh latest data; refresh manually to verify and do not resubmit.',
+  payoutGenerateRefreshFailedAfterFailure:
+    '{summary} Failed to refresh latest data; please refresh manually later.',
+  payoutGenerateRefreshErrorDetail:
+    'Failed to refresh latest data ({reason}); refresh the page manually to verify and do not resubmit.',
+  payoutGenerateRefreshErrorDetailFailed:
+    'Failed to refresh latest data ({reason}); refresh the page manually later.',
+  payoutGenerateNeedSalary:
+    'Base salary not configured; complete the profile before generating',
+  payoutGenerateStale:
+    'Monthly result has changed; reload it before generating again',
+  payoutGenerateCommissionStale:
+    'Monthly preview has changed; reload it before generating again',
+  payoutGenerateFutureBlocked:
+    'The selected payout month has not arrived yet; payroll cannot be generated in advance.',
+  payoutGenerateCommissionFutureBlocked:
+    'The selected payout month has not arrived yet; agent commission payouts cannot be generated in advance.',
+  payoutGenerateSkipped:
+    'Not processed (previous result is uncertain; reload before continuing)',
+  payoutGenerateCheckConfirm:
+    'I confirm payout month {month}: only missing people are generated; base salary and commission are not duplicated',
+  payoutGenerateCommissionCheckConfirm:
+    'I confirm the payout month and agent commission amounts, and only generate commission payouts that do not exist yet.',
+  payoutGenerateClose: 'Close',
+  payoutPendingPostingBlocked:
+    'The completion month still has pending posting or posting failures; generation is blocked until posting completes and the result is reloaded.',
+  payoutPreviewTitle: 'Agent commission monthly preview',
+  payoutPreviewHint:
+    'Summarizes prior-month completed and posted per-order agent commissions by payout month; agent payouts settle independently.',
+  payoutPreviewComposition: 'Per-order commission (A1 / A2 / total)',
+  payoutPreviewOrderCount: 'Commission items',
+  payoutPreviewExisting: 'Generated',
+  payoutPreviewNotGenerated: 'Not generated',
+  payoutPreviewCanGenerate: 'Can generate',
+  payoutPreviewGenerateAll: 'Generate all available payout orders',
+  payoutPreviewGenerateAllHint:
+    'Will generate commission payouts for {count} agents one by one, each with its own request; each payout requires review and full payment, with no automatic payment.',
+  payoutPreviewCurrentAmount: 'Current preview total',
+  payoutPreviewExistingAmount: 'Generated payout amount',
+  payoutPreviewAmountMismatch: 'Amount mismatch',
+  payoutPreviewAmountMismatchNote:
+    'Generated payout amount {generated}, current preview amount {preview}; the original payout is not overwritten automatically. Handle the difference through a positive supplement.',
+  payoutPreviewExistingAmountUnavailable: 'Unavailable',
+  payoutPreviewExistingAmountMissingNote:
+    'A commission payout already exists, but its generated amount is currently unavailable. Reload the preview or open the payout details to verify; do not generate again.',
+  payoutPreviewNoAgents:
+    'No posted agent commission sources for this payout month.',
+  payoutPreviewFailures: 'Failure records',
+  payoutPreviewDone: 'Agent commission generation finished; preview refreshed',
+  payoutPreviewItems: 'Per-order A1 / A2 / total',
+  payoutSupplementAllocated: 'Supplemented to date',
+  payoutSupplementRemaining: 'Remaining eligible',
+  payoutSupplementEstimated:
+    'Estimated from current sources; the server validates the final amount',
+  payoutSupplementOriginalItems: 'Original order difference items',
+  payoutSupplementMissed: 'Missed sources (pending inclusion)',
+  payoutSupplementMissedAgent: 'Missed sources (pending commission)',
+  payoutSupplementMissedEmpty: 'No missed sources pending inclusion',
+  payoutSupplementOriginalEmpty: 'The original payout has no difference items',
+  payoutSupplementSelect: 'Select source',
+  payoutSupplementAmount: 'Supplement amount',
+  payoutSupplementReasonRequired: 'Enter the supplement reason and basis',
+  payoutSupplementItemsRequired: 'Select at least one supplement source',
+  payoutSupplementAmountInvalid:
+    'Supplement amount must be greater than 0 with at most 2 decimals',
+  payoutSupplementExceeds:
+    'Supplement amount cannot exceed the eligible amount',
+  payoutSupplementSubmit: 'Submit supplement order',
+  payoutSupplementSuccess:
+    'Supplement order {number} generated; verification, review and full payment are still required',
+  payoutSupplementNoSourcesPermission:
+    'Missing commission query permission; missed sources cannot be loaded, but difference items from the original order are still available.',
+  payoutSupplementNoAgentSourcesPermission:
+    'Missing agent commission query permission; missed sources cannot be loaded, but difference items from the original order are still available.',
+  payoutSupplementOriginalLabel: 'Original item',
+  payoutSupplementMissedLabel: 'Missed source',
+  payoutSupplementFullAmount:
+    'Amount equals the frozen entitlement; missed-source supplements must be full amount',
+  payoutSupplementRemainingUnknown:
+    'Existing supplement records were not fully loaded; rely on server validation',
+  payoutReceiverTitle: 'Edit payee details',
+  payoutReceiverHint:
+    'Only maintains this payout order’s current payee snapshot; account numbers are stored as text and keep leading zeros; historical orders are unchanged. Incomplete details cannot be submitted or paid.',
+  payoutReceiverSaved: 'Payee snapshot saved',
+  payoutReceiverNameRequired: 'Enter the account name',
+  payoutReceiverBankRequired: 'Enter the bank name',
+  payoutReceiverAccountRequired: 'Enter the account number',
+  payoutReceiverAccountLabel: 'Account number',
+  payoutReceiverBankLabel: 'Bank',
+  payoutReceiverNameLabel: 'Account name',
+  payoutReviewSubmitTitle: 'Submit for review',
+  payoutReviewSubmitHint:
+    'Confirm the amount composition and payee details before submitting. Payout version V{version}; it will enter pending review.',
+  payoutReviewSubmitDone: 'Submitted for review',
+  payoutApproveTitle: 'Approve review',
+  payoutApproveHint:
+    'Approval creates the single active payment order in the same transaction: {amount} to {payee}.',
+  payoutApproveDone: 'Review approved; payment order {number} generated',
+  payoutRejectTitle: 'Reject review',
+  payoutRejectHint:
+    'A rejection reason is required; after rejection payee details can be corrected and resubmitted.',
+  payoutRejectReasonRequired: 'Enter the rejection reason',
+  payoutRejectDone: 'Payout order rejected',
+  payoutVersionConflict:
+    'The data version changed; latest details were reloaded. Review before submitting again',
+  payoutActionFailed: 'Operation failed, please retry',
+  payoutUncertain:
+    'Submission result is uncertain and input is preserved; refresh details and retry with identical content (same request ID) only after confirming it did not take effect',
+  payoutDetailLoading: 'Loading payout order…',
+  payoutDetailFailed: 'Failed to load the payout order, please retry',
+  payoutChangesLoading: 'Loading operation history…',
+  payoutNoChanges: 'No operation history yet',
+  payoutNoTransactions: 'No payment records yet',
+  payoutTransactionsHint:
+    'Shows execution, refund, reversal and replacement records only; unsuccessful payouts are not shown as paid.',
+  payoutNotPurchaseWriteoff:
+    'Payroll and agent commission are paid as a whole order; they do not write off purchase payables or deduct order profit again.',
+  payoutZeroNoPayment:
+    'Zero payable requires no payment: no payee details, review submission, payment order or zero-amount ledger entry is created.',
+  payoutAlreadyPaid:
+    'Already paid; receipts remain available and payment is not reopened',
+  payoutSourceLinkMissingPermission:
+    'Missing permission to view the source payout order',
+  payoutRefreshFailed:
+    'Operation succeeded but refreshing latest data failed; refresh manually later and do not resubmit',
+  payoutSelfScopeHint:
+    'Read-only self scope: only your own payout orders, composition, sources, progress and receipts are shown.',
+  payoutSupplementReverseTitle: 'Related supplement orders',
+  payoutSupplementReverseEmpty: 'No related supplement orders',
+  payoutSourceItemsTitle: 'Sources and receipts',
+  payoutReadonlyNote:
+    'Approved or paid orders are read-only; cancel, rebuild or release-source actions are not provided.',
+  payoutSearchPersonPlaceholder: 'Person name',
+  payoutSearchNumberPlaceholder: 'Payout number',
+  payoutSearchOrderPlaceholder: 'Related order number',
+  payoutPaymentNumberLabel: 'Payment number',
+  payoutPlan: 'Planned date',
+  payoutNoItems: 'No per-order sources yet',
+  payoutNoMissing: 'No missing people for this month',
+  payoutNoFailures: 'No failure records',
+  payoutNoGenerated: 'No payroll generated yet',
+  payoutNoGeneratedAgent: 'No agent commission payouts generated yet',
+  payoutMonthZeroHint: '0 is a valid base salary; empty means not configured.',
+  payoutBaseSalaryShort: 'Base salary',
+  payoutCommissionShort: 'Commission',
+  payoutAgentCountShort: 'Commission items',
+  payoutChangeGenerate: 'Generate payout order',
+  payoutChangeGenerateFailed: 'Generation failed',
+  payoutChangeUpdateAccount: 'Update payee details',
+  payoutChangeSubmit: 'Submit for review',
+  payoutChangeReject: 'Review rejected',
+  payoutChangeApprove: 'Review approved',
+  payoutChangeSupplement: 'Positive supplement',
+  payoutChangeRecordUnknown: 'Recorded result unknown',
+  payoutChangeConfirmFailed: 'Confirmed original transaction failed',
+  payoutChangePaid: 'Whole-order payout succeeded',
+  payoutProfileStatus: 'Profile status',
+  payoutSalaryColumn: 'Base salary',
+  payoutReason: 'Reason / latest failure',
+  payoutFailureReason: 'Failure reason',
+  payoutEmptyFiltered: 'No payout orders match the filters',
+  payoutUnsetShort: 'Not configured',
+  payoutGeneratedSummary:
+    'Generated {count} · missing {missing} · failures {failures}',
+
+  // F22 Provider-side original-currency refund reconciliation
+  providerRefundModalTitle: 'Record Provider-Side Original Currency Refund',
+  providerRefundSubmitBtn: 'Confirm Reconciliation Record',
+  providerRefundSuccess:
+    'Provider-side original-currency refund recorded (no company CNY ledger created)',
+  providerRefundBoundaryNotice:
+    'This record only reconciles provider-side customer refunds in original currency ({currency}). Original effective receipts stay read-only; no company CNY ledger or cash balance change is generated, and no reference FX conversion is applied. Record actual company CNY refunds separately in Fund Transactions.',
+  providerRefundOriginalAmt: 'Original effective receipt',
+  providerRefundRecordedAmt: 'Recorded provider refunds',
+  providerRefundRemainingAmt: 'Remaining refundable',
+  providerRefundCurrency: 'Refund currency',
+  providerRefundCurrencyLocked:
+    'Locked to original order currency; no auto FX conversion',
+  providerRefundAmountLabel: 'Provider refund amount',
+  providerRefundFillRemaining: 'Fill remaining',
+  providerRefundTimeLabel: 'Actual provider refund time',
+  providerRefundRemarkPlaceholder: 'Optional: reconciliation notes or ref no.',
+  providerRefundReasonLabel: 'Refund reason & basis',
+  providerRefundReasonPlaceholder:
+    'Enter actual provider-side refund reason and basis (required)',
+  providerRefundVoucherLabel: 'Provider refund voucher',
+  providerRefundAmountInvalid:
+    'Refund amount must be > 0 with at most 2 decimals',
+  providerRefundAmountExceeds:
+    'Refund amount exceeds remaining reconcilable amount ({max})',
+  providerRefundTimeFuture: 'Provider refund time cannot be in the future',
+  providerRefundTimeBeforePaid:
+    'Provider refund time cannot be earlier than original payment time',
+  providerRefundReasonRequired:
+    'Please enter the provider-side refund reason and basis',
+  providerRefundVoucherRequired:
+    'Please upload at least one provider refund voucher',
+  providerRefundInlineTag: 'Provider refunded {amount}',
+  providerRefundSectionTitle: 'Provider-Side Original Currency Refund',
+  providerRefundStatusNone: 'No provider refund',
+  providerRefundStatusPartial: 'Partial original-currency refund',
+  providerRefundStatusFull: 'Full original-currency refund',
+  providerRefundRecordBtn: 'Record provider-side refund',
+  providerRefundEmpty:
+    'No provider-side original-currency refund records for this receipt',
+  providerRefundViewOrRecord: 'View / Reconcile Refund',
+  providerRefundOrderNoLedgerHint:
+    'Original currency ({currency}) reconciliation only; no company CNY ledger',
 };

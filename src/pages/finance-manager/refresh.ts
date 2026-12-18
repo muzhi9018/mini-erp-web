@@ -7,7 +7,8 @@ export type FinanceCacheScope =
   | 'ledger'
   | 'reconciliation'
   | 'voucher'
-  | 'purchase';
+  | 'purchase'
+  | 'problem';
 
 const SCOPE_KEYS: Record<FinanceCacheScope, string[]> = {
   account: [
@@ -40,6 +41,8 @@ const SCOPE_KEYS: Record<FinanceCacheScope, string[]> = {
     'payment-order-exec',
     'payment-order-unknown',
     'payment-order-changes',
+    'payment-order-source-payroll',
+    'payment-order-source-commission',
     'purchase-payables',
     'purchase-payable',
     'reimbursement-orders',
@@ -61,6 +64,31 @@ const SCOPE_KEYS: Record<FinanceCacheScope, string[]> = {
     'sales-commission-stat',
     'agent-commissions',
     'agent-commission-stat',
+    'commission-detail',
+    'sales-payrolls',
+    'sales-payroll-stat',
+    'sales-payroll',
+    'sales-payroll-month',
+    'sales-payroll-changes',
+    'sales-payroll-supplements',
+    'agent-payouts',
+    'agent-payout-stat',
+    'agent-payout',
+    'agent-payout-preview',
+    'agent-payout-changes',
+    'agent-payout-supplements',
+    'sales-order-problems',
+    'sales-order-problem-stat',
+    'sales-order-problem',
+    'sales-order-problem-revisions',
+    'sales-order-problem-changes',
+    'sales-order-problem-payments',
+    'sales-order-problem-order-options',
+    'problem-loss-source-completion',
+    'problem-loss-source-costs',
+    'problem-loss-source-purchases',
+    'problem-loss-source-problems',
+    'problem-loss-source-revisions',
   ],
   reconciliation: [
     'company-account-reconciliations',
@@ -100,6 +128,27 @@ const SCOPE_KEYS: Record<FinanceCacheScope, string[]> = {
     'order-purchase-changes',
     'order-costs',
     'order-completion',
+  ],
+  problem: [
+    'sales-order-problems',
+    'sales-order-problem-stat',
+    'sales-order-problem',
+    'sales-order-problem-revisions',
+    'sales-order-problem-changes',
+    'sales-order-problem-payments',
+    'sales-order-problem-order-options',
+    'problem-loss-source-completion',
+    'problem-loss-source-costs',
+    'problem-loss-source-purchases',
+    'problem-loss-source-problems',
+    'problem-loss-source-revisions',
+    'orders',
+    'order',
+    'payment-orders',
+    'payment-order',
+    'payment-order-exec',
+    'payment-order-unknown',
+    'payment-order-changes',
   ],
 };
 
