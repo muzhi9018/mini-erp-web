@@ -12,21 +12,28 @@ import {
   Upload,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { centsText, toCents } from '@/pages/finance-manager/shared';
 import { useUnsavedChanges } from '@/pages/product-manager/shared';
 import {
   createPayment,
   getPayment,
   updatePayment,
 } from '@/services/finance/salesOrderPayment';
+import { getOrder } from '@/services/sales/salesOrder';
 import {
   ORDER_PAYMENT_VOUCHER_MODEL,
   uploadAttachment,
 } from '@/services/system/attachment';
 import { createUuidV4 } from '@/utils/uuid';
 import { useStyles } from '../shared/style';
-import { errorMessage, Field } from '../shared/ui';
-import { PaymentStatusTag, paymentCategoryKey, useOrderText } from './shared';
+import { errorMessage, Field, money } from '../shared/ui';
+import {
+  isPaymentOverpayError,
+  PaymentStatusTag,
+  paymentCategoryKey,
+  useOrderText,
+} from './shared';
 
 const categories: Record<
   Sales.PaymentMethod,
@@ -55,8 +62,10 @@ export default function SalesOrderPaymentModal({
   const { message, modal } = App.useApp();
   const [base, setBase] = useState(correct);
   const editing = base?.status === 'PENDING';
+  const [orderSummary, setOrderSummary] = useState(order);
   const [latest, setLatest] = useState<Finance.SalesOrderPayment>();
   const [uncertain, setUncertain] = useState(false);
+  const [overpayRejected, setOverpayRejected] = useState(false);
   const submitted = useRef<
     Finance.SalesOrderPaymentForm | Finance.SalesOrderPaymentUpdate | undefined
   >(undefined);
@@ -65,6 +74,22 @@ export default function SalesOrderPaymentModal({
   const [category, setCategory] = useState<Finance.SalesOrderPaymentCategory>(
     correct?.category ?? categories[order.paymentMethod][0],
   );
+  useEffect(() => {
+    setOrderSummary(order);
+  }, [order]);
+  useEffect(() => {
+    let active = true;
+    Promise.resolve(getOrder(order.id))
+      .then((fresh) => {
+        if (active && fresh) setOrderSummary(fresh);
+      })
+      .catch(() => {
+        /* Keep the passed order summary if the refresh fails. */
+      });
+    return () => {
+      active = false;
+    };
+  }, [order.id]);
   const [amount, setAmount] = useState(correct ? String(correct.amount) : '');
   const [accountId, setAccountId] = useState(correct?.paymentAccountId ?? '');
   const [paidAt, setPaidAt] = useState<Dayjs>(
@@ -90,6 +115,48 @@ export default function SalesOrderPaymentModal({
     .filter((file) => file.status === 'done' && file.response?.id)
     .map((file) => String(file.response.id));
   const vouchersReady = files.length > 0 && doneIds.length === files.length;
+  const totalCents = toCents(orderSummary.totalAmount);
+  const taxCents = toCents(orderSummary.taxAmount);
+  const receivableCents =
+    orderSummary.receivableAmount != null
+      ? toCents(orderSummary.receivableAmount)
+      : totalCents != null && taxCents != null
+        ? totalCents + taxCents
+        : null;
+  const effectiveCents =
+    toCents(orderSummary.effectivePaymentAmount ?? 0) ?? 0n;
+  const pendingCents = toCents(orderSummary.pendingPaymentAmount ?? 0) ?? 0n;
+  const selfPendingCents = editing && base ? (toCents(base.amount) ?? 0n) : 0n;
+  const pendingOccupiedCents =
+    editing && pendingCents > selfPendingCents
+      ? pendingCents - selfPendingCents
+      : editing
+        ? 0n
+        : pendingCents;
+  const availableCents =
+    receivableCents == null
+      ? null
+      : receivableCents - effectiveCents - pendingOccupiedCents;
+  const availableDisplayCents =
+    availableCents == null ? null : availableCents > 0n ? availableCents : 0n;
+  const availableText =
+    availableDisplayCents == null
+      ? '—'
+      : money(centsText(availableDisplayCents), orderSummary.currency);
+  const amountCents = /^\d+(\.\d{1,2})?$/.test(amount.trim())
+    ? toCents(amount.trim())
+    : null;
+  const limitError =
+    availableCents != null &&
+    amountCents != null &&
+    amountCents > 0n &&
+    amountCents > availableCents
+      ? t('paymentAmountExceeds', { amount: availableText })
+      : undefined;
+  const overpayError = overpayRejected
+    ? t('paymentAmountExceeds', { amount: availableText })
+    : undefined;
+  const shownError = limitError ?? overpayError ?? error;
   const mutation = useMutation({
     mutationFn: (
       input: Finance.SalesOrderPaymentForm | Finance.SalesOrderPaymentUpdate,
@@ -109,13 +176,33 @@ export default function SalesOrderPaymentModal({
       onSaved();
     },
     onError: async (cause) => {
+      if (isPaymentOverpayError(cause)) {
+        setOverpayRejected(true);
+        setError(undefined);
+        setUncertain(false);
+        void getOrder(order.id)
+          .then((fresh) => setOrderSummary(fresh))
+          .catch(() => {
+            /* Keep the last backend summary if refresh fails. */
+          });
+        return;
+      }
+      setOverpayRejected(false);
       setError(errorMessage(cause, t('paymentFailed')));
       const unknown =
         !(cause instanceof Error) || cause.name !== 'BusinessError';
       setUncertain(unknown);
       if (!unknown && editing && base) {
         try {
-          setLatest(await getPayment(base.id));
+          const fresh = await getPayment(base.id);
+          if (String(fresh.version) !== String(base.version)) {
+            setLatest(fresh);
+            void getOrder(order.id)
+              .then((latestOrder) => setOrderSummary(latestOrder))
+              .catch(() => {
+                /* Keep the last backend summary if refresh fails. */
+              });
+          }
         } catch {
           /* Preserve the submitted draft. */
         }
@@ -155,6 +242,12 @@ export default function SalesOrderPaymentModal({
     setLatest(undefined);
     setDirty(false);
     setError(undefined);
+    setOverpayRejected(false);
+    void getOrder(order.id)
+      .then((fresh) => setOrderSummary(fresh))
+      .catch(() => {
+        /* Keep the last backend summary if refresh fails. */
+      });
   };
   const submit = () => {
     if (inFlight.current || mutation.isPending) return;
@@ -169,7 +262,13 @@ export default function SalesOrderPaymentModal({
       !Number.isFinite(value) ||
       value <= 0
     ) {
+      setOverpayRejected(false);
       setError(t('amountInvalid'));
+      return;
+    }
+    if (limitError) {
+      setOverpayRejected(false);
+      setError(undefined);
       return;
     }
     if (!account && !(editing && accountId === base?.paymentAccountId)) {
@@ -225,7 +324,10 @@ export default function SalesOrderPaymentModal({
           <Button onClick={close}>{t('cancel')}</Button>
           <Button
             type="primary"
-            disabled={!uncertain && (!vouchersReady || Boolean(latest))}
+            disabled={
+              !uncertain &&
+              (!vouchersReady || Boolean(latest) || Boolean(limitError))
+            }
             loading={mutation.isPending}
             onClick={submit}
           >
@@ -262,6 +364,27 @@ export default function SalesOrderPaymentModal({
             currency: order.currency,
           })}
         />
+        {receivableCents != null && (
+          <Alert
+            showIcon
+            type="info"
+            title={t(editing ? 'paymentAvailableEditing' : 'paymentAvailable', {
+              available: availableText,
+              receivable: money(
+                centsText(receivableCents),
+                orderSummary.currency,
+              ),
+              effective: money(
+                centsText(effectiveCents),
+                orderSummary.currency,
+              ),
+              pending: money(
+                centsText(pendingOccupiedCents),
+                orderSummary.currency,
+              ),
+            })}
+          />
+        )}
         {correct?.status === 'REJECTED' && (
           <Alert
             showIcon
@@ -310,7 +433,13 @@ export default function SalesOrderPaymentModal({
                 inputMode="decimal"
                 value={amount}
                 prefix={order.currency === 'TWD' ? 'NT$' : '¥'}
-                onChange={(event) => setAmount(event.target.value)}
+                status={limitError ? 'error' : undefined}
+                aria-invalid={Boolean(limitError)}
+                onChange={(event) => {
+                  setAmount(event.target.value);
+                  setOverpayRejected(false);
+                  setError(undefined);
+                }}
               />
             )}
           </Field>
@@ -417,7 +546,7 @@ export default function SalesOrderPaymentModal({
             <span className={styles.muted}>{t('voucherHint')}</span>
           </div>
         </div>
-        {error && <Alert showIcon type="error" title={error} />}
+        {shownError && <Alert showIcon type="error" title={shownError} />}
       </div>
     </Modal>
   );

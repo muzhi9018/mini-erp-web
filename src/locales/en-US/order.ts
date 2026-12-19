@@ -249,6 +249,14 @@ export default {
   amountInvalid: 'Amount must be greater than 0 with at most two decimals.',
   uploadFailed: 'Voucher upload failed. Please retry.',
   paymentFailed: 'Saving the payment failed. Please retry.',
+  paymentAvailable:
+    'Maximum collectible for this entry: {available}. Receivable {receivable}, effective {effective}, pending hold {pending}. Pending payments are not counted as received until approved.',
+  paymentAvailableEditing:
+    "Maximum collectible for this entry: {available}. Receivable {receivable}, effective {effective}, other pending hold {pending} (excluding this receipt's previous amount). This pending payment is not counted as received until approved.",
+  paymentAmountExceeds:
+    'This payment amount exceeds the maximum collectible amount {amount}. Change the amount before submitting.',
+  paymentAmountExceedsApprove:
+    "This payment now exceeds the order's remaining collectible amount and cannot be approved. Reject it or ask sales to correct it.",
   paymentFormHint:
     'Order {number} · fixed {currency}. The server determines the source and result from your permissions.',
   fixPayment: 'Correct and resubmit',
@@ -393,7 +401,7 @@ export default {
   postingSuccess:
     'Posted successfully. The income transaction and formal accruals are now effective.',
   postingAlreadyDone:
-    'This order has already been posted. The formal result is shown and it will not be posted again.',
+    'This order has already been posted; no need to repeat. The original posting result is shown.',
   postingVersionChanged:
     'The completion data changed. Review the latest version and amounts, then confirm again.',
   postingResultUncertain:

@@ -452,7 +452,8 @@ export default {
   secureRandomUnavailable:
     'Secure random generation is unavailable, so the submission ID cannot be created. Use HTTPS or a browser with secure random support and retry.',
   refreshFailedAfterSuccess:
-    'The operation succeeded, but refreshing the latest data failed. Refresh manually later to view the result; do not submit again.',
+    'The operation succeeded, but refreshing the latest data failed. Select Retry refresh.',
+  refreshFailedRetry: 'Retry refresh',
 
   salesCommissionTitle: 'Sales commissions',
   salesCommissionSubtitle:

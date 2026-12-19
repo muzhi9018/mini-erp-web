@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { history, useParams } from '@umijs/max';
+import { history, useIntl, useParams } from '@umijs/max';
 import { Alert, Button } from 'antd';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
@@ -47,6 +47,7 @@ import {
 export default function OrderDetail() {
   const t = useOrderText();
   const f = useFinanceText();
+  const intl = useIntl();
   const permissions = useOrderPermissions();
   const { styles } = useStyles();
   const client = useQueryClient();
@@ -83,13 +84,13 @@ export default function OrderDetail() {
     retry: false,
   });
   const costs = useQuery({
-    queryKey: ['order-costs', id],
+    queryKey: ['order-costs', id, intl.locale],
     queryFn: () => listOrderCosts(id),
     enabled: Boolean(id) && canCost,
     retry: false,
   });
   const completion = useQuery({
-    queryKey: ['order-completion', id],
+    queryKey: ['order-completion', id, intl.locale],
     queryFn: () => getCompletion(id),
     enabled: Boolean(id) && canCost,
     retry: false,

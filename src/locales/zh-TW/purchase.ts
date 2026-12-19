@@ -653,6 +653,11 @@ export default {
   payPayoutReceiptLocked: '整單應發金額由來源發放單鎖定',
   payPayoutChangeAction: '操作',
   payPayoutNoSourceDetail: '缺少來源發放單查詢權限，無法展開底薪/筆數明細',
+  paySourceUpdatedByType:
+    '{type}付款單已更新，已重新讀取最新版本，請核對後重試',
+  paySourceMismatchByType:
+    '收款對象、收款資料或金額與{type}不一致，請核對最新單據',
+  payPaidNoRepayByType: '{type}已付清，不能重複支付',
 
   // Order Compensation (F5)
   compTabEmpty:

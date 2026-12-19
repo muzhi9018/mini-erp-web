@@ -12,6 +12,7 @@ export default {
   'component.globalHeader.event': '待辦',
   'component.globalHeader.event.empty': '妳已完成所有待辦',
   'component.globalHeader.language': '切換語言',
+  'component.globalHeader.openApiDocs': 'OpenAPI 文件',
   'component.globalHeader.themeSettings': '主題設定',
   'component.globalHeader.changePassword': '修改密碼',
   'component.globalHeader.changePassword.oldPassword': '原密碼',

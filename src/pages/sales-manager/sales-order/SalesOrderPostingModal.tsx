@@ -40,6 +40,7 @@ export default function SalesOrderPostingModal({
   const [override, setOverride] =
     useState<Finance.SalesOrderCompletion | null>();
   const [error, setError] = useState<string>();
+  const [replayNotice, setReplayNotice] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const query = useQuery({
@@ -102,7 +103,13 @@ export default function SalesOrderPostingModal({
         version: attemptedVersion,
       });
       setOverride(result);
-      message.success(t('postingSuccess'));
+      if (result.alreadyPosted) {
+        setReplayNotice(true);
+        message.info(t('postingAlreadyDone'));
+      } else {
+        setReplayNotice(false);
+        message.success(t('postingSuccess'));
+      }
       refreshAfterPosting();
     } catch (cause) {
       const uncertain = isUncertainError(cause);
@@ -114,7 +121,8 @@ export default function SalesOrderPostingModal({
         // Keep the original failure message and allow an explicit retry.
       }
       if (latest?.postingStatus === 'POSTED') {
-        message.success(t('postingAlreadyDone'));
+        setReplayNotice(true);
+        message.info(t('postingAlreadyDone'));
         refreshAfterPosting();
         return;
       }
@@ -196,7 +204,15 @@ export default function SalesOrderPostingModal({
     >
       <div className={styles.stack} inert={submitting}>
         {isPosted && (
-          <Alert showIcon type="success" title={t('postingPostedAlert')} />
+          <Alert
+            showIcon
+            type={replayNotice || current.alreadyPosted ? 'info' : 'success'}
+            title={t(
+              replayNotice || current.alreadyPosted
+                ? 'postingAlreadyDone'
+                : 'postingPostedAlert',
+            )}
+          />
         )}
         {isPending && current.hasPostingFailure && (
           <Alert

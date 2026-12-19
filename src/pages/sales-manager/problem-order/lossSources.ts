@@ -1,5 +1,5 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { useAccess } from '@umijs/max';
+import { useAccess, useIntl } from '@umijs/max';
 import { useMemo } from 'react';
 import { useFinanceScopeKey } from '@/pages/finance-manager/role';
 import {
@@ -619,6 +619,7 @@ export function useOrderLossSources({
   includeNonProblemSources?: boolean;
 }) {
   const { hasPermission } = useAccess();
+  const intl = useIntl();
   const scopeKey = useFinanceScopeKey();
 
   const canCostQuery =
@@ -633,7 +634,12 @@ export function useOrderLossSources({
   );
 
   const completionQuery = useQuery({
-    queryKey: ['problem-loss-source-completion', scopeKey, orderId],
+    queryKey: [
+      'problem-loss-source-completion',
+      scopeKey,
+      orderId,
+      intl.locale,
+    ],
     queryFn: () => getCompletion(orderId as Sales.Id),
     enabled:
       Boolean(orderId) && includeNonProblemSources && canCostQuery && !disabled,
@@ -641,7 +647,7 @@ export function useOrderLossSources({
   });
 
   const costsQuery = useQuery({
-    queryKey: ['problem-loss-source-costs', scopeKey, orderId],
+    queryKey: ['problem-loss-source-costs', scopeKey, orderId, intl.locale],
     queryFn: () => listOrderCosts(orderId as Sales.Id),
     enabled:
       Boolean(orderId) && includeNonProblemSources && canCostQuery && !disabled,

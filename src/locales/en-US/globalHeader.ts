@@ -13,6 +13,7 @@ export default {
   'component.globalHeader.event': 'Event',
   'component.globalHeader.event.empty': 'You have viewed all events.',
   'component.globalHeader.language': 'Switch language',
+  'component.globalHeader.openApiDocs': 'OpenAPI docs',
   'component.globalHeader.themeSettings': 'Theme settings',
   'component.globalHeader.changePassword': 'Change password',
   'component.globalHeader.changePassword.oldPassword': 'Current password',

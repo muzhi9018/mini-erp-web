@@ -21,7 +21,6 @@ import {
   updateCompanyAccount,
 } from '@/services/finance/companyAccount';
 import { confirmCompanyAccountOpening } from '@/services/finance/companyAccountOpening';
-import { useFinanceRefresh } from '../refresh';
 import {
   amountErrorKey,
   cny,
@@ -144,7 +143,6 @@ export default function AccountFormModal({
   const f = useFinanceText();
   const { styles } = useStyles();
   const { message, modal } = App.useApp();
-  const refresh = useFinanceRefresh();
   const [form] = Form.useForm<AccountValues>();
   const editing = Boolean(account);
   const [version, setVersion] = useState<Finance.Version | undefined>(
@@ -215,7 +213,6 @@ export default function AccountFormModal({
 
   const refreshAfterChange = (_accountId?: Finance.Id) => {
     onSaved();
-    refresh(['account']);
   };
 
   const submit = async () => {

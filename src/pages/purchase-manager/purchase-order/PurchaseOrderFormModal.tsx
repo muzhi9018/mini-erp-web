@@ -205,6 +205,25 @@ export default function PurchaseOrderFormModal({
   const orderTriggerRef = useRef<HTMLButtonElement>(null);
   const presetLoadedRef = useRef(false);
 
+  // 输入变化后旧校验错误立即失效，提交时再按最新值重新校验。
+  useEffect(() => {
+    setError(undefined);
+  }, [
+    lines,
+    supplierId,
+    businessDate,
+    advanceMode,
+    partialAdvanceRaw,
+    employeeId,
+    advancedAt,
+    advanceFiles,
+    paymentTerm,
+    depositRaw,
+    invoiceRequired,
+    changeReason,
+    linkedOrderId,
+  ]);
+
   const suppliersQuery = useQuery({
     queryKey: ['supplier-options'],
     queryFn: listSupplierOptions,

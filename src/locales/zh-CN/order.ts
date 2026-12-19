@@ -234,6 +234,14 @@ export default {
   amountInvalid: '金额须大于 0，最多两位小数。',
   uploadFailed: '凭证上传失败，请重试。',
   paymentFailed: '保存收款失败，请重试。',
+  paymentAvailable:
+    '本次最多可收 {available}。含税应收 {receivable}，已生效 {effective}，待审占用 {pending}；待审不计入已收，审核通过后才计入。',
+  paymentAvailableEditing:
+    '本次最多可收 {available}。含税应收 {receivable}，已生效 {effective}，其他待审占用 {pending}（不含本笔原金额）；本笔待审不计入已收，审核通过后才计入。',
+  paymentAmountExceeds:
+    '本次收款金额超过本次最多可收金额 {amount}，请修改金额后再提交。',
+  paymentAmountExceedsApprove:
+    '本次收款金额已超过订单目前可收金额，不能审核通过；请驳回或待销售修改后重新审核。',
   paymentFormHint:
     '订单 {number} · 固定 {currency}。录入来源与保存结果由服务端按当前账号权限判断。',
   fixPayment: '补正并重新提交',
@@ -364,7 +372,7 @@ export default {
     '入账成功后将增加公司账户余额、生成唯一收入流水，并冻结销售净提成、代理佣金及公司最终利润；入账后财务数据永久锁定。',
   postingConfirm: '确认入账并锁定',
   postingSuccess: '入账成功，收入流水与正式计提已生效。',
-  postingAlreadyDone: '该订单已完成入账，已展示正式结果，不会重复入账。',
+  postingAlreadyDone: '订单已入账，无需重复操作；已显示原入账结果。',
   postingVersionChanged: '订单完结资料已更新，请核对最新版本与金额后再次确认。',
   postingResultUncertain:
     '入账结果尚未确认，已重新读取订单真实状态；请核对后再操作，不要重复入账。',

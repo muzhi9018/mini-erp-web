@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useUnsavedChanges } from '@/pages/product-manager/shared';
 import {
+  isPaymentOverpayError,
   orderDetailPath,
   PaymentStatusTag,
   paymentCategoryKey,
@@ -319,7 +320,11 @@ export function ReviewModal({
     onClose();
   };
   const reviewFailed = (cause: unknown) => {
-    setError(errorMessage(cause, f('actionFailed')));
+    setError(
+      isPaymentOverpayError(cause)
+        ? t('paymentAmountExceedsApprove')
+        : errorMessage(cause, f('actionFailed')),
+    );
     setNeedsReview(true);
     setReadyVouchers({});
     setVoucherAttempt((value) => value + 1);

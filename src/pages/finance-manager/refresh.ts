@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { App } from 'antd';
+import { App, Button } from 'antd';
+import { createElement } from 'react';
 import { useFinanceText } from './shared';
 
 export type FinanceCacheScope =
@@ -161,7 +162,7 @@ export async function refreshFinanceCaches(
   for (const scope of scopes) {
     for (const key of SCOPE_KEYS[scope]) keys.add(key);
   }
-  await Promise.all(
+  const results = await Promise.allSettled(
     [...keys].map(async (key) => {
       await client.invalidateQueries({
         queryKey: [key],
@@ -173,6 +174,8 @@ export async function refreshFinanceCaches(
       );
     }),
   );
+  const failed = results.find((result) => result.status === 'rejected');
+  if (failed?.status === 'rejected') throw failed.reason;
 }
 
 export function useFinanceRefresh() {
@@ -180,8 +183,36 @@ export function useFinanceRefresh() {
   const { message } = App.useApp();
   const f = useFinanceText();
   return (scopes: FinanceCacheScope[]) => {
-    void refreshFinanceCaches(client, scopes).catch(() => {
-      message.warning(f('refreshFailedAfterSuccess'));
-    });
+    const key = `finance-refresh-${scopes.join('-')}`;
+    const run = async (): Promise<void> => {
+      try {
+        await refreshFinanceCaches(client, scopes);
+        message.destroy(key);
+      } catch {
+        message.open({
+          key,
+          type: 'warning',
+          duration: 8,
+          content: createElement(
+            'span',
+            null,
+            `${f('refreshFailedAfterSuccess')} `,
+            createElement(
+              Button,
+              {
+                type: 'link',
+                size: 'small',
+                onClick: () => {
+                  message.destroy(key);
+                  void run();
+                },
+              },
+              f('refreshFailedRetry'),
+            ),
+          ),
+        });
+      }
+    };
+    return run();
   };
 }

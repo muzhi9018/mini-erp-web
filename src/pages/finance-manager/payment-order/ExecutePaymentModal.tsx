@@ -139,6 +139,30 @@ export default function ExecutePaymentModal({
   const personnel =
     payment?.sourceType === 'PAYROLL' || payment?.sourceType === 'COMMISSION';
   const compensation = payment?.sourceType === 'COMPENSATION';
+  const paymentKindKey =
+    payment?.sourceType === 'PURCHASE' && payment.paymentStage
+      ? stageLabelKey(payment.paymentStage)
+      : paymentTypeLabelKey(payment?.sourceType);
+  const paymentErrorText = (kind: 'conflict' | 'mismatch' | 'paid') => {
+    if (personnel) {
+      return p(
+        kind === 'conflict'
+          ? 'payPayoutSourceVersionConflict'
+          : kind === 'mismatch'
+            ? 'payPayoutSnapshotMismatch'
+            : 'payPayoutPaidNoRepay',
+      );
+    }
+    const type = p(paymentKindKey);
+    return p(
+      kind === 'conflict'
+        ? 'paySourceUpdatedByType'
+        : kind === 'mismatch'
+          ? 'paySourceMismatchByType'
+          : 'payPaidNoRepayByType',
+      { type },
+    );
+  };
   const canReadProblemPayments =
     compensation &&
     Boolean(payment?.sourceId) &&
@@ -400,15 +424,15 @@ export default function ExecutePaymentModal({
       clearPendingExecution(request.paymentId, scopeKey);
       setPending(undefined);
       if (isVersionConflict(cause)) {
-        setError(p('payPayoutSourceVersionConflict'));
+        setError(paymentErrorText('conflict'));
         void paymentQuery.refetch();
       } else if (
         payoutErrorCode(cause) === 'finance.payout.snapshot-mismatch'
       ) {
-        setError(p('payPayoutSnapshotMismatch'));
+        setError(paymentErrorText('mismatch'));
         void paymentQuery.refetch();
       } else if (payoutErrorCode(cause) === 'finance.payout.already-paid') {
-        setError(p('payPayoutPaidNoRepay'));
+        setError(paymentErrorText('paid'));
         void paymentQuery.refetch();
       } else {
         setError(errorMessage(cause, p('actionFailed')));
@@ -515,7 +539,7 @@ export default function ExecutePaymentModal({
     onError: (cause) => {
       submitLockRef.current = false;
       if (isVersionConflict(cause)) {
-        setError(p('payPayoutSourceVersionConflict'));
+        setError(paymentErrorText('conflict'));
         void paymentQuery.refetch();
       } else if (isUncertainError(cause)) {
         setError(p('uncertainResult'));

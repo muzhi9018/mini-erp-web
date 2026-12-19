@@ -1,6 +1,6 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useAccess } from '@umijs/max';
+import { useAccess, useIntl } from '@umijs/max';
 import { Alert, App, Button, Input, Modal, Select } from 'antd';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
@@ -22,6 +22,7 @@ import { accountStatusKey, useFinanceText } from '../shared';
 
 export default function CostItems() {
   const f = useFinanceText();
+  const intl = useIntl();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const { message, modal } = App.useApp();
@@ -43,7 +44,7 @@ export default function CostItems() {
     source,
   };
   const query = useQuery({
-    queryKey: ['cost-items', params],
+    queryKey: ['cost-items', params, intl.locale],
     queryFn: () => listCostItems(params),
     retry: false,
   });

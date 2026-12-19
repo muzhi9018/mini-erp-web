@@ -81,6 +81,89 @@ export async function getInitialState(): Promise<{
   };
 }
 
+type ThemeSettingDrawerProps = Omit<
+  React.ComponentProps<typeof SettingDrawer>,
+  'collapse' | 'onCollapseChange' | 'drawerProps'
+> & {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+};
+
+function ThemeSettingDrawer({
+  open,
+  onOpenChange,
+  ...props
+}: ThemeSettingDrawerProps) {
+  const triggerRef = React.useRef<HTMLElement | null>(null);
+  const pendingRestoreRef = React.useRef(false);
+
+  const restoreTriggerFocus = () => {
+    const target = triggerRef.current;
+    if (target?.isConnected) {
+      window.setTimeout(() => target.focus({ preventScroll: true }), 0);
+    }
+  };
+
+  // SettingDrawer 自带的手柄是 div 且层级为 0，打开后被抽屉遮住；补成可访问开关并置于抽屉之上。
+  React.useEffect(() => {
+    const handle = document.querySelector<HTMLElement>(
+      '.ant-pro-setting-drawer-handle',
+    );
+    if (!handle) return;
+    triggerRef.current = handle;
+    handle.style.zIndex = '1001';
+    handle.setAttribute('role', 'button');
+    handle.setAttribute('tabindex', '0');
+    handle.setAttribute(
+      'aria-label',
+      getIntl().formatMessage({
+        id: 'component.globalHeader.themeSettings',
+        defaultMessage: '主题设置',
+      }),
+    );
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        handle.click();
+      }
+    };
+    handle.addEventListener('keydown', onKeyDown);
+    return () => handle.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  React.useEffect(() => {
+    if (open) {
+      pendingRestoreRef.current = true;
+      return;
+    }
+    if (!pendingRestoreRef.current) return;
+    const timer = window.setTimeout(() => {
+      if (!pendingRestoreRef.current) return;
+      pendingRestoreRef.current = false;
+      restoreTriggerFocus();
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+
+  return (
+    <SettingDrawer
+      {...props}
+      collapse={open}
+      onCollapseChange={onOpenChange}
+      drawerProps={{
+        closable: true,
+        keyboard: true,
+        onClose: () => onOpenChange(false),
+        afterOpenChange: (visible) => {
+          if (visible || !pendingRestoreRef.current) return;
+          pendingRestoreRef.current = false;
+          restoreTriggerFocus();
+        },
+      }}
+    />
+  );
+}
+
 // ProLayout 支持的api https://procomponents.ant.design/components/layout
 export const layout: RunTimeLayoutConfig = ({
   initialState,
@@ -91,7 +174,11 @@ export const layout: RunTimeLayoutConfig = ({
   const isDark = settings?.navTheme === 'realDark';
   const isPrototypeBlue = colorPrimary === erpTheme.prototypeBlue.color;
   const lightTheme: ThemeConfig = isDark
-    ? { token: erpTheme.tokens, components: erpTheme.components }
+    ? {
+        algorithm: theme.darkAlgorithm,
+        token: { ...erpTheme.tokens, colorPrimary },
+        components: erpTheme.components,
+      }
     : {
         token: {
           ...erpTheme.tokens,
@@ -192,7 +279,12 @@ export const layout: RunTimeLayoutConfig = ({
       ? [
           <Link key="openapi" to="/umi/plugin/openapi" target="_blank">
             <LinkOutlined />
-            <span>OpenAPI 文档</span>
+            <span>
+              {getIntl().formatMessage({
+                id: 'component.globalHeader.openApiDocs',
+                defaultMessage: 'OpenAPI 文档',
+              })}
+            </span>
           </Link>,
         ]
       : [],
@@ -233,7 +325,14 @@ export const layout: RunTimeLayoutConfig = ({
       >
         <App className="flex min-h-0 flex-1 flex-col">
           {children}
-          <SettingDrawer
+          <ThemeSettingDrawer
+            open={Boolean(initialState?.settingDrawerOpen)}
+            onOpenChange={(open) => {
+              setInitialState((s) => ({
+                ...s,
+                settingDrawerOpen: open,
+              }));
+            }}
             disableUrlParams
             enableDarkTheme
             colorList={erpTheme.colorPresets.map((preset) => ({
@@ -242,13 +341,6 @@ export const layout: RunTimeLayoutConfig = ({
                 id: `app.setting.themecolor.${preset.key}`,
               }),
             }))}
-            collapse={initialState?.settingDrawerOpen}
-            onCollapseChange={(open) => {
-              setInitialState((s) => ({
-                ...s,
-                settingDrawerOpen: open,
-              }));
-            }}
             settings={{ ...settings, colorPrimary }}
             onSettingChange={(settings) => {
               setInitialState((s) => ({

@@ -91,6 +91,59 @@ export function paymentCategoryKey(
         : 'categoryCash';
 }
 
+export const PAYMENT_OVERPAY_ERROR_CODE =
+  'order.payment.amount-exceeds-receivable';
+
+/**
+ * 后端以业务错误码为准；当前异常响应仍只带本地化 message 时，按三语固定文案兜底识别。
+ */
+export function isPaymentOverpayError(error: unknown): boolean {
+  const detail = error as
+    | {
+        message?: string;
+        info?: {
+          code?: string | number;
+          errorCode?: string;
+          message?: string;
+          data?: {
+            code?: string | number;
+            errorCode?: string;
+            message?: string;
+          };
+        };
+        response?: {
+          data?: {
+            code?: string | number;
+            errorCode?: string;
+            message?: string;
+          };
+        };
+      }
+    | undefined;
+  const codes = [
+    detail?.info?.code,
+    detail?.info?.errorCode,
+    detail?.info?.data?.code,
+    detail?.info?.data?.errorCode,
+    detail?.response?.data?.code,
+    detail?.response?.data?.errorCode,
+  ]
+    .filter((value) => value != null)
+    .map(String);
+  if (codes.includes(PAYMENT_OVERPAY_ERROR_CODE)) return true;
+  const messages = [
+    detail?.message,
+    detail?.info?.message,
+    detail?.info?.data?.message,
+    detail?.response?.data?.message,
+  ]
+    .filter((value): value is string => typeof value === 'string')
+    .join(' ');
+  return /本次收款金额超过订单剩余可收金额|本次收款金額超過訂單剩餘可收金額|The payment amount exceeds the remaining collectible amount/i.test(
+    messages,
+  );
+}
+
 export function invoiceKey(type: Sales.InvoiceType): TextKey {
   return type === 'TAX_RATE'
     ? 'invoiceRate'

@@ -414,8 +414,8 @@ export default {
   useServerValue: '采用服务器最新值',
   secureRandomUnavailable:
     '当前环境缺少安全随机数能力，无法生成提交标识；请使用 HTTPS 或支持安全随机数的浏览器后重试。',
-  refreshFailedAfterSuccess:
-    '操作已成功，但刷新最新数据失败；请稍后手动刷新查看结果，不要重复提交。',
+  refreshFailedAfterSuccess: '操作已成功，但刷新最新数据失败；请点击重试刷新。',
+  refreshFailedRetry: '重试刷新',
 
   salesCommissionTitle: '销售提成',
   salesCommissionSubtitle:

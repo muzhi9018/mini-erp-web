@@ -683,6 +683,11 @@ export default {
   payPayoutChangeAction: 'Action',
   payPayoutNoSourceDetail:
     'Missing source payout query permission; base salary / item count details are unavailable',
+  paySourceUpdatedByType:
+    '{type} payment order was updated. Latest version reloaded; review before retrying',
+  paySourceMismatchByType:
+    'Payee, account or amount no longer matches {type}; review the latest order',
+  payPaidNoRepayByType: '{type} is paid in full and cannot be paid again',
 
   // Order Compensation (F5)
   compTabEmpty:

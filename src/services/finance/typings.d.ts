@@ -255,6 +255,7 @@ declare namespace Finance {
     canRevise?: boolean | null;
     canPost?: boolean | null;
     canRetryPosting?: boolean | null;
+    alreadyPosted?: boolean | null;
     completionMonth?: string | null;
     payoutMonth?: string | null;
     createRoleCode?: string | null;

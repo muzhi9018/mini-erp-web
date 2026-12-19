@@ -234,6 +234,14 @@ export default {
   amountInvalid: '金額須大於 0，最多兩位小數。',
   uploadFailed: '憑證上傳失敗，請重試。',
   paymentFailed: '儲存收款失敗，請重試。',
+  paymentAvailable:
+    '本次最多可收 {available}。含稅應收 {receivable}，已生效 {effective}，待審佔用 {pending}；待審不計入已收，審核通過後才計入。',
+  paymentAvailableEditing:
+    '本次最多可收 {available}。含稅應收 {receivable}，已生效 {effective}，其他待審佔用 {pending}（不含本筆原金額）；本筆待審不計入已收，審核通過後才計入。',
+  paymentAmountExceeds:
+    '本次收款金額超過本次最多可收金額 {amount}，請修改金額後再提交。',
+  paymentAmountExceedsApprove:
+    '本次收款金額已超過訂單目前可收金額，不能審核通過；請駁回或待銷售修改後重新審核。',
   paymentFormHint:
     '訂單 {number} · 固定 {currency}。錄入來源與儲存結果由服務端依目前帳號權限判斷。',
   fixPayment: '補正並重新提交',
@@ -364,7 +372,7 @@ export default {
     '入帳成功後將增加公司帳戶餘額、產生唯一收入流水，並凍結銷售淨提成、代理佣金及公司最終利潤；入帳後財務資料永久鎖定。',
   postingConfirm: '確認入帳並鎖定',
   postingSuccess: '入帳成功，收入流水與正式計提已生效。',
-  postingAlreadyDone: '該訂單已完成入帳，已展示正式結果，不會重複入帳。',
+  postingAlreadyDone: '訂單已入帳，無需重複操作；已顯示原入帳結果。',
   postingVersionChanged: '訂單完結資料已更新，請核對最新版本與金額後再次確認。',
   postingResultUncertain:
     '入帳結果尚未確認，已重新讀取訂單真實狀態；請核對後再操作，不要重複入帳。',

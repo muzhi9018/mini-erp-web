@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useIntl } from '@umijs/max';
 import { Alert, Button, Modal, Spin, Tag } from 'antd';
 import type { ReactNode } from 'react';
 import { dateText, GridTable, money } from '@/pages/sales-manager/shared/ui';
@@ -25,8 +26,9 @@ export default function CommissionDetailModal({
   onClose: () => void;
 }) {
   const f = useFinanceText();
+  const intl = useIntl();
   const query = useQuery({
-    queryKey: ['commission-detail', scopeKey, kind, completionId],
+    queryKey: ['commission-detail', scopeKey, kind, completionId, intl.locale],
     queryFn: () =>
       kind === 'sales'
         ? getSalesCommissionDetail(completionId)

@@ -653,6 +653,11 @@ export default {
   payPayoutReceiptLocked: '整单应发金额由来源发放单锁定',
   payPayoutChangeAction: '操作',
   payPayoutNoSourceDetail: '缺少来源发放单查询权限，无法展开底薪/笔数明细',
+  paySourceUpdatedByType:
+    '{type}付款单已更新，已重新读取最新版本，请核对后重试',
+  paySourceMismatchByType:
+    '收款对象、收款资料或金额与{type}不一致，请核对最新单据',
+  payPaidNoRepayByType: '{type}已付清，不能重复支付',
 
   // Order Compensation (F5)
   compTabEmpty:
