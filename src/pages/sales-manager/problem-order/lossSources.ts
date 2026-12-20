@@ -1,7 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useAccess, useIntl } from '@umijs/max';
 import { useMemo } from 'react';
-import { useFinanceScopeKey } from '@/pages/finance-manager/role';
+import { useUserScopeKey } from '@/hooks/useUserScopeKey';
 import {
   centsText,
   cny,
@@ -620,7 +620,7 @@ export function useOrderLossSources({
 }) {
   const { hasPermission } = useAccess();
   const intl = useIntl();
-  const scopeKey = useFinanceScopeKey();
+  const scopeKey = useUserScopeKey();
 
   const canCostQuery =
     hasPermission('sales-manager:sales-order:query-all') ||

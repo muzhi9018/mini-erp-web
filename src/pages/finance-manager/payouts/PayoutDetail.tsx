@@ -2,7 +2,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { history, Link, useAccess, useParams } from '@umijs/max';
 import { Alert, Button, Empty, Tag } from 'antd';
 import { useState } from 'react';
+import { GridTable } from '@/components/GridTable';
+import { Panel } from '@/components/Panel';
+import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useStyles } from '@/components/WorkspacePage/index.style';
 import {
   useFinanceScopeKey,
   useFinanceWriter,
@@ -17,13 +21,6 @@ import {
 } from '@/pages/finance-manager/shared';
 import { usePurchaseText } from '@/pages/purchase-manager/shared/ui';
 import { orderDetailPath } from '@/pages/sales-manager/sales-order/shared';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  dateText,
-  GridTable,
-  Panel,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
 import {
   getAgentPayout,
   getSalesPayroll,
@@ -32,6 +29,7 @@ import {
   listSalesPayrollChanges,
   listSalesPayrolls,
 } from '@/services/finance/payouts';
+import { dateText } from '@/utils/date';
 import PayoutActionModal, { type PayoutActionType } from './PayoutActionModal';
 import {
   type PayoutKind,

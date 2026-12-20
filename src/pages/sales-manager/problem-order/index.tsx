@@ -3,29 +3,28 @@ import { history, Link, useAccess, useModel } from '@umijs/max';
 import { Alert, Button, DatePicker, Empty, Input, Select, Tag } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
+import { GridTable } from '@/components/GridTable';
+import { Paginator } from '@/components/Paginator';
+import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useUserScopeKey } from '@/hooks/useUserScopeKey';
 import ExecutePaymentModal from '@/pages/finance-manager/payment-order/ExecutePaymentModal';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
-import { useFinanceScopeKey } from '@/pages/finance-manager/role';
-import { cleanInput, cny } from '@/pages/finance-manager/shared';
+import { cny } from '@/pages/finance-manager/shared';
 import {
   ActionCell,
   type RowActionItem,
 } from '@/pages/purchase-manager/shared/ui';
 import { orderDetailPath } from '@/pages/sales-manager/sales-order/shared';
 import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  GridTable,
-  money,
-  Paginator,
-  pageSize,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
+import { pageSize } from '@/pages/sales-manager/shared/ui';
 import {
   getProblemDetail,
   listProblems,
   statProblems,
 } from '@/services/sales/salesOrderProblem';
+import { money } from '@/utils/money';
+import { cleanInput } from '@/utils/string';
 import {
   ArrangeCompensationModal,
   CloseProblemModal,
@@ -102,7 +101,7 @@ type ModalIntent =
   | undefined;
 
 export default function ProblemOrderListPage() {
-  const scopeKey = useFinanceScopeKey();
+  const scopeKey = useUserScopeKey();
   return <ProblemOrderListContent key={scopeKey} scopeKey={scopeKey} />;
 }
 
@@ -604,7 +603,7 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
                   );
                 })}
               </GridTable>
-              <footer className={styles.templatePager}>
+              <footer className={styles.listPager}>
                 <span className={styles.muted}>
                   {t('recordCount', { count: listQuery.data.total })}
                 </span>

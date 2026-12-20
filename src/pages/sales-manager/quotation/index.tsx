@@ -1,7 +1,8 @@
 import { PlusOutlined } from '@ant-design/icons';
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess } from '@umijs/max';
-import { Alert, Button, DatePicker, Pagination, Select } from 'antd';
+import { Alert, Button, DatePicker, Select } from 'antd';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
@@ -9,7 +10,6 @@ import { listQuotations } from '@/services/sales/quotation';
 import { useStyles } from '../shared/style';
 import {
   dateText,
-  GridTable,
   money,
   QueryStatus,
   QuoteStatus,
@@ -21,7 +21,11 @@ import {
   useSearch,
   useText,
 } from '../shared/ui';
-import { useQuotationActions } from './shared';
+import {
+  createQuotationPagination,
+  useDeletePageFallback,
+  useQuotationActions,
+} from './shared';
 
 export default function QuotationList() {
   const t = useText();
@@ -29,7 +33,7 @@ export default function QuotationList() {
   const { hasPermission } = useAccess();
   const canQuery = hasPermission(quotePermission('query'));
   const search = useSearch();
-  const [page, setPage] = useState(1);
+  const { page, setPage } = search;
   const [pageSize, setPageSize] = useState(10);
   const [state, setState] = useState<'open' | 'generated'>();
   const [from, setFrom] = useState<string>();
@@ -49,7 +53,72 @@ export default function QuotationList() {
     enabled: canQuery && validDates,
     retry: false,
   });
-  const { actions, dialog } = useQuotationActions(false);
+  const records = query.data?.records ?? [];
+  const deletePageFallback = useDeletePageFallback(
+    page,
+    records.length,
+    setPage,
+  );
+  const { actions, dialog } = useQuotationActions(false, deletePageFallback);
+  const columns: ProColumns<Sales.QuotationSummary>[] = [
+    {
+      title: t('titleAndNumber'),
+      key: 'title',
+      render: (_, row) => (
+        <div className={styles.listTitle}>
+          <Link to={quoteDetailPath(String(row.id))}>{row.title}</Link>
+          <span className={`${styles.muted} font-mono`}>{row.quoteNumber}</span>
+        </div>
+      ),
+    },
+    {
+      title: t('customerName'),
+      dataIndex: 'customerName',
+      key: 'customerName',
+      render: (_, row) => row.customerName || '—',
+    },
+    {
+      title: t('date'),
+      dataIndex: 'quotedAt',
+      key: 'quotedAt',
+      render: (_, row) => (
+        <span className={styles.money}>{dateText(row.quotedAt)}</span>
+      ),
+    },
+    {
+      title: t('state'),
+      key: 'state',
+      render: (_, row) => <QuoteStatus generated={row.orderGenerated} />,
+    },
+    {
+      title: t('total'),
+      key: 'total',
+      align: 'right',
+      render: (_, row) => (
+        <span className="whitespace-nowrap">
+          <strong>{money(row.totalAmount, row.currency)}</strong>
+          <div className={styles.amountCaption}>{row.currency}</div>
+        </span>
+      ),
+    },
+    {
+      title: t('actions'),
+      key: 'actions',
+      valueType: 'option',
+      render: (_, row) => (
+        <div className={styles.rowActions}>
+          <Button
+            type="link"
+            size="small"
+            onClick={() => history.push(quoteDetailPath(String(row.id)))}
+          >
+            {t('view')}
+          </Button>
+          {actions({ ...row, id: String(row.id) })}
+        </div>
+      ),
+    },
+  ];
   return (
     <WorkspacePage
       title={t('management')}
@@ -66,17 +135,14 @@ export default function QuotationList() {
         )
       }
     >
-      <section className={`${styles.panel} ${styles.quoteList}`}>
+      <section className={`${styles.panel} ${styles.listRows}`}>
         {canQuery ? (
           <>
             <div className={styles.filters}>
               <Search
                 label={t('findQuote')}
                 value={search.value}
-                onChange={(value) => {
-                  search.setValue(value);
-                  setPage(1);
-                }}
+                onChange={search.setValue}
               />
               <Select
                 aria-label={t('state')}
@@ -119,7 +185,6 @@ export default function QuotationList() {
                 type="link"
                 onClick={() => {
                   search.reset();
-                  setPage(1);
                   setState(undefined);
                   setFrom(undefined);
                   setTo(undefined);
@@ -130,96 +195,45 @@ export default function QuotationList() {
             </div>
             {!validDates ? (
               <Alert showIcon type="error" title={t('dateInvalid')} />
-            ) : query.data?.records.length ? (
-              <GridTable
-                minimum={830}
-                alignRight={[4, 5]}
-                headers={[
-                  t('titleAndNumber'),
-                  t('customerName'),
-                  t('date'),
-                  t('state'),
-                  t('total'),
-                  t('actions'),
-                ]}
-              >
-                {query.data.records.map((row) => (
-                  <tr key={String(row.id)}>
-                    <td className={styles.listTitle}>
-                      <Link to={quoteDetailPath(String(row.id))}>
-                        {row.title}
-                      </Link>
-                      <span className={`${styles.muted} font-mono`}>
-                        {row.quoteNumber}
-                      </span>
-                    </td>
-                    <td>{row.customerName || '—'}</td>
-                    <td className={styles.money}>{dateText(row.quotedAt)}</td>
-                    <td>
-                      <QuoteStatus generated={row.orderGenerated} />
-                    </td>
-                    <td className="quote-right whitespace-nowrap">
-                      <strong>{money(row.totalAmount, row.currency)}</strong>
-                      <div className={styles.amountCaption}>{row.currency}</div>
-                    </td>
-                    <td>
-                      <div className={styles.templateActions}>
-                        <Button
-                          type="link"
-                          size="small"
-                          onClick={() =>
-                            history.push(quoteDetailPath(String(row.id)))
-                          }
-                        >
-                          {t('view')}
-                        </Button>
-                        {actions({ ...row, id: String(row.id) })}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </GridTable>
-            ) : query.data ? (
-              <TemplateEmpty
-                title={t('noQuotes')}
-                hint={t('quoteSearchHint')}
-              />
             ) : (
-              <QueryStatus
-                pending={query.isPending}
-                error={query.error}
-                retry={() => query.refetch()}
+              <ProTable<Sales.QuotationSummary>
+                rowKey={(row) => String(row.id)}
+                columns={columns}
+                dataSource={records}
+                loading={query.isFetching}
+                options={false}
+                dateFormatter="string"
+                search={false}
+                pagination={
+                  query.data
+                    ? createQuotationPagination({
+                        current: page,
+                        pageSize,
+                        total: query.data.total,
+                        t,
+                        onPageChange: setPage,
+                        onPageSizeChange: setPageSize,
+                      })
+                    : false
+                }
+                locale={{
+                  emptyText: query.error ? (
+                    <QueryStatus
+                      pending={false}
+                      error={query.error}
+                      retry={() => query.refetch()}
+                    />
+                  ) : query.data ? (
+                    <TemplateEmpty
+                      title={t('noQuotes')}
+                      hint={t('quoteSearchHint')}
+                    />
+                  ) : (
+                    <QueryStatus pending />
+                  ),
+                }}
+                scroll={{ x: 830 }}
               />
-            )}
-            {validDates && query.data && (
-              <footer className={styles.templatePager}>
-                <span className={styles.muted}>
-                  {t('templateRecordCount', { count: query.data.total })}
-                </span>
-                <div className="flex items-center gap-2">
-                  <Select
-                    aria-label={t('templatePageSize')}
-                    size="small"
-                    value={pageSize}
-                    options={[5, 10, 20].map((value) => ({
-                      value,
-                      label: t('templatePageSizeOption', { count: value }),
-                    }))}
-                    onChange={(value) => {
-                      setPageSize(value);
-                      setPage(1);
-                    }}
-                  />
-                  <Pagination
-                    simple={{ readOnly: true }}
-                    current={page}
-                    total={Math.max(1, query.data.total)}
-                    pageSize={pageSize}
-                    onChange={setPage}
-                    showSizeChanger={false}
-                  />
-                </div>
-              </footer>
             )}
           </>
         ) : (

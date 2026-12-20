@@ -1,11 +1,122 @@
 import { useAccess } from '@umijs/max';
-import { Alert, Button, Tag } from 'antd';
+import {
+  Alert,
+  Button,
+  DatePicker,
+  Input,
+  Select,
+  Tag,
+  type UploadFile,
+} from 'antd';
+import dayjs, { type Dayjs } from 'dayjs';
 import type { ReactNode } from 'react';
-import { cny, cny6 } from '@/pages/finance-manager/shared';
+import { cny, cny6, parseAmountResult } from '@/pages/finance-manager/shared';
+import VoucherUpload, {
+  uploadedIds,
+} from '@/pages/finance-manager/VoucherUpload';
 import { purchaseDetailPath } from '@/pages/purchase-manager/shared/ui';
+import { ORDER_SETTLEMENT_VOUCHER_MODEL } from '@/services/system/attachment';
 import { useStyles as useOrderStyles } from '../shared/style';
-import { dateText, GridTable, QueryStatus } from '../shared/ui';
-import { orderDetailPath, useOrderText } from './shared';
+import {
+  dateText,
+  errorMessage,
+  Field,
+  GridTable,
+  QueryStatus,
+} from '../shared/ui';
+import { orderDetailPath, type TextKey, useOrderText } from './shared';
+
+export function isValidSettlementReferenceRate(value: string) {
+  const text = value.trim();
+  if (!text) return true;
+  const number = Number(text);
+  return (
+    /^\d+(?:\.\d{1,6})?$/.test(text) &&
+    Number.isFinite(number) &&
+    number > 0 &&
+    number < 100000000000000
+  );
+}
+
+export type SettlementBaseForm = Pick<
+  Finance.SalesOrderCompletionForm,
+  | 'orderId'
+  | 'settlementAmount'
+  | 'accountId'
+  | 'accountVersion'
+  | 'settledAt'
+  | 'referenceRate'
+  | 'settlementRemark'
+  | 'attachmentIds'
+>;
+
+export function buildSettlementBase({
+  orderId,
+  settlementAmount,
+  accountId,
+  accounts,
+  settledAt,
+  referenceRate,
+  settlementRemark,
+  files,
+}: {
+  orderId: Sales.Id;
+  settlementAmount: string;
+  accountId: string;
+  accounts: Finance.CompanyAccount[];
+  settledAt: Dayjs;
+  referenceRate: string;
+  settlementRemark: string;
+  files: UploadFile[];
+}):
+  | { form: SettlementBaseForm; error?: undefined }
+  | { form?: undefined; error: TextKey } {
+  const parsed = parseAmountResult(settlementAmount, { allowZero: true });
+  if (parsed.value == null) {
+    if (!settlementAmount.trim()) return { error: 'settlementRequired' };
+    return {
+      error:
+        parsed.reason === 'precision'
+          ? 'amountPrecisionUnsafe'
+          : parsed.reason === 'range'
+            ? 'amountRangeInvalid'
+            : 'settlementInvalid',
+    };
+  }
+  const selectedAccount = accounts.find(
+    (account) => String(account.id) === String(accountId),
+  );
+  if (!accountId || !selectedAccount) {
+    return { error: 'postingAccountRequired' };
+  }
+  if (!settledAt.isValid()) return { error: 'settledAtRequired' };
+  if (settledAt.isAfter(dayjs())) return { error: 'settledAtFuture' };
+  if (
+    selectedAccount.cutoffAt &&
+    !settledAt.isAfter(dayjs(selectedAccount.cutoffAt))
+  ) {
+    return { error: 'settledAtBeforeOpening' };
+  }
+  if (!isValidSettlementReferenceRate(referenceRate)) {
+    return { error: 'rateInvalid' };
+  }
+  if (files.some((file) => file.status !== 'done' || !file.response?.id)) {
+    return { error: 'uploadInProgressOrFailed' };
+  }
+  const rateText = referenceRate.trim();
+  return {
+    form: {
+      orderId,
+      settlementAmount: parsed.value,
+      accountId: selectedAccount.id,
+      accountVersion: Number(selectedAccount.version),
+      settledAt: settledAt.toISOString(),
+      referenceRate: rateText ? Number(rateText) : null,
+      settlementRemark: settlementRemark.trim() || null,
+      attachmentIds: uploadedIds(files),
+    },
+  };
+}
 
 export function errorCode(error: unknown): string {
   const detail = error as
@@ -154,6 +265,166 @@ export function CompletionBreakdown({
           <dd>{cny(data.finalProfitAmount)}</dd>
         </div>
       </dl>
+    </div>
+  );
+}
+
+export function SettlementAccountStatus({
+  pending,
+  error,
+  hasAccounts,
+  retry,
+}: {
+  pending: boolean;
+  error: unknown;
+  hasAccounts: boolean;
+  retry: () => void;
+}) {
+  const t = useOrderText();
+  return (
+    <>
+      {!pending && !error && !hasAccounts && (
+        <Alert showIcon type="warning" title={t('postingNoAccountOptions')} />
+      )}
+      {error && (
+        <Alert
+          showIcon
+          type="error"
+          title={t('postingNoAccountPermission')}
+          description={errorMessage(error, t('actionFailed'))}
+          action={
+            <Button size="small" onClick={retry}>
+              {t('reloadLatest')}
+            </Button>
+          }
+        />
+      )}
+    </>
+  );
+}
+
+export type SettlementFieldValues = {
+  settlementAmount: string;
+  accountId: string;
+  settledAt: Dayjs;
+  referenceRate: string;
+  settlementRemark: string;
+  files: UploadFile[];
+};
+
+export function SettlementFields({
+  orderCurrency,
+  values,
+  onChange,
+  accounts,
+  accountsPending,
+  disabled,
+}: {
+  orderCurrency: Sales.Currency;
+  values: SettlementFieldValues;
+  onChange: (patch: Partial<SettlementFieldValues>) => void;
+  accounts: Finance.CompanyAccount[];
+  accountsPending: boolean;
+  disabled: boolean;
+}) {
+  const t = useOrderText();
+  const { styles } = useOrderStyles();
+  const {
+    settlementAmount,
+    accountId,
+    settledAt,
+    referenceRate,
+    settlementRemark,
+    files,
+  } = values;
+  return (
+    <div className={styles.fields}>
+      <Field label={t('settlementAmount')} required>
+        {(id) => (
+          <Input
+            id={id}
+            inputMode="decimal"
+            prefix="¥"
+            disabled={disabled}
+            value={settlementAmount}
+            onChange={(event) =>
+              onChange({ settlementAmount: event.target.value })
+            }
+          />
+        )}
+      </Field>
+      <Field label={t('completionCompanyAccount')} required>
+        {(id) => (
+          <Select
+            id={id}
+            value={accountId || undefined}
+            loading={accountsPending}
+            disabled={disabled}
+            placeholder={t('postingAccount')}
+            options={accounts.map((account) => ({
+              value: account.id,
+              label: `${account.title} · ${account.accountNo}`,
+            }))}
+            onChange={(value) => onChange({ accountId: value })}
+          />
+        )}
+      </Field>
+      <Field label={t('settledAt')} required>
+        {(id) => (
+          <DatePicker
+            id={id}
+            showTime
+            allowClear={false}
+            className="w-full"
+            disabled={disabled}
+            value={settledAt}
+            onChange={(value) => value && onChange({ settledAt: value })}
+          />
+        )}
+      </Field>
+      <Field label={t('referenceRate', { currency: orderCurrency })}>
+        {(id) => (
+          <Input
+            id={id}
+            inputMode="decimal"
+            disabled={disabled}
+            value={referenceRate}
+            placeholder={t('ratePlaceholder')}
+            onChange={(event) =>
+              onChange({ referenceRate: event.target.value })
+            }
+          />
+        )}
+      </Field>
+      <div className="col-span-2">
+        <Field label={t('settlementRemark')}>
+          {(id) => (
+            <Input.TextArea
+              id={id}
+              rows={3}
+              maxLength={1024}
+              disabled={disabled}
+              value={settlementRemark}
+              onChange={(event) =>
+                onChange({ settlementRemark: event.target.value })
+              }
+            />
+          )}
+        </Field>
+      </div>
+      <div className="col-span-2">
+        <Field label={t('settlementVoucher')}>
+          {() => (
+            <VoucherUpload
+              files={files}
+              model={ORDER_SETTLEMENT_VOUCHER_MODEL}
+              disabled={disabled}
+              onChange={(nextFiles) => onChange({ files: nextFiles })}
+            />
+          )}
+        </Field>
+        <p className={`${styles.muted} !mt-1`}>{t('settlementVoucherHint')}</p>
+      </div>
     </div>
   );
 }

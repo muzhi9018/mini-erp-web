@@ -1,8 +1,9 @@
 import { CopyOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { history, useAccess, useModel } from '@umijs/max';
-import { App, Button, Modal } from 'antd';
-import { useState } from 'react';
+import type { TablePaginationConfig } from 'antd';
+import { App, Button, Modal, Radio } from 'antd';
+import { useEffect, useRef, useState } from 'react';
 import { deleteQuotation, getQuotation } from '@/services/sales/quotation';
 import {
   quoteDetailPath,
@@ -10,6 +11,70 @@ import {
   quotePermission,
   useText,
 } from '../shared/ui';
+
+export function createQuotationPagination({
+  current,
+  pageSize,
+  total,
+  t,
+  onPageChange,
+  onPageSizeChange,
+}: {
+  current: number;
+  pageSize: number;
+  total: number;
+  t: ReturnType<typeof useText>;
+  onPageChange: (page: number) => void;
+  onPageSizeChange: (pageSize: number) => void;
+}): TablePaginationConfig {
+  return {
+    current,
+    pageSize,
+    total,
+    showSizeChanger: {
+      'aria-label': t('templatePageSize'),
+      options: [5, 10, 20].map((value) => ({
+        value,
+        label: t('templatePageSizeOption', { count: value }),
+      })),
+    },
+    showTotal: (count) => t('templateRecordCount', { count }),
+    onChange: (nextPage, nextSize) => {
+      if (nextSize !== pageSize) {
+        onPageSizeChange(nextSize);
+        onPageChange(1);
+      } else onPageChange(nextPage);
+    },
+  };
+}
+
+export function useDeletePageFallback(
+  page: number,
+  recordCount: number,
+  setPage: (page: number) => void,
+) {
+  const pageRef = useRef(page);
+  pageRef.current = page;
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  return () => {
+    if (
+      !mountedRef.current ||
+      page <= 1 ||
+      recordCount !== 1 ||
+      pageRef.current !== page
+    ) {
+      return false;
+    }
+    setPage(page - 1);
+    return true;
+  };
+}
 
 export function useQuotationDetail(id: string, enabled: boolean) {
   return useQuery({
@@ -30,7 +95,10 @@ type ActionRecord = {
   orderGenerated: boolean;
 };
 
-export function useQuotationActions(fromDetailPage: boolean) {
+export function useQuotationActions(
+  fromDetailPage: boolean,
+  onDeleted?: () => boolean,
+) {
   const t = useText();
   const { hasPermission } = useAccess();
   const { initialState } = useModel('@@initialState');
@@ -97,13 +165,27 @@ export function useQuotationActions(fromDetailPage: boolean) {
               okText: t('delete'),
               okButtonProps: { danger: true },
               onOk: async () => {
-                await deleteQuotation({
-                  id: String(row.id),
-                  version: row.version,
-                });
-                await client.invalidateQueries({ queryKey: ['quotations'] });
-                message.success(t('quoteDeleted'));
-                if (fromDetailPage) history.replace(quotePath);
+                try {
+                  await deleteQuotation({
+                    id: String(row.id),
+                    version: row.version,
+                  });
+                  // 删除末页唯一记录后跳过旧页的立即重取，由新页码查询刷新列表。
+                  if (onDeleted?.() === true) {
+                    await client.invalidateQueries({
+                      queryKey: ['quotations'],
+                      refetchType: 'none',
+                    });
+                  } else {
+                    await client.invalidateQueries({
+                      queryKey: ['quotations'],
+                    });
+                  }
+                  message.success(t('quoteDeleted'));
+                  if (fromDetailPage) history.replace(quotePath);
+                } catch {
+                  /* Global request handler reports errors; keep the list unchanged for retry. */
+                }
               },
             })
           }
@@ -131,25 +213,30 @@ export function useQuotationActions(fromDetailPage: boolean) {
         <div>
           {t('source')} · {copy.quoteNumber} · {copy.title}
         </div>
-        {([false, true] as const).map((clear) => (
-          <label
-            key={String(clear)}
-            className="flex cursor-pointer items-start gap-3 rounded-lg border border-solid border-current/15 p-3"
-          >
-            <input
-              type="radio"
-              name="copy-customer"
-              className="mt-1"
-              checked={clearCustomer === clear}
-              onChange={() => setClearCustomer(clear)}
-            />
-            <span>
-              <strong>{t(clear ? 'clearCustomer' : 'keepCustomer')}</strong>
-              <br />
-              {t(clear ? 'clearCustomerHint' : 'keepCustomerHint')}
-            </span>
-          </label>
-        ))}
+        <Radio.Group
+          name="copy-customer"
+          className="grid gap-3"
+          value={clearCustomer}
+          onChange={(event) => setClearCustomer(event.target.value === true)}
+        >
+          {([false, true] as const).map((clear) => (
+            <Radio
+              key={String(clear)}
+              value={clear}
+              className="flex w-full items-start gap-3 rounded-lg border border-solid border-current/15 p-3"
+              styles={{
+                root: { marginInlineEnd: 0 },
+                label: { flex: 1, minWidth: 0 },
+              }}
+            >
+              <span>
+                <strong>{t(clear ? 'clearCustomer' : 'keepCustomer')}</strong>
+                <br />
+                {t(clear ? 'clearCustomerHint' : 'keepCustomerHint')}
+              </span>
+            </Radio>
+          ))}
+        </Radio.Group>
       </div>
     </Modal>
   );

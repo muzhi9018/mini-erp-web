@@ -1,30 +1,55 @@
+import { ModalForm, ProFormText } from '@ant-design/pro-components';
 import { useMutation } from '@tanstack/react-query';
-import { Alert, App, Button, Input, Modal } from 'antd';
+import { Alert, App, Button, Form, Modal } from 'antd';
 import { useRef, useState } from 'react';
-import { useDirtyClose } from '@/pages/finance-manager/dirtyClose';
+import { GridTable } from '@/components/GridTable';
+import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useDirtyClose } from '@/hooks/useDirtyClose';
 import {
-  cleanInput,
   cny,
   type IdempotentSubmission,
   isVersionConflict,
   nextSubmissionSafely,
 } from '@/pages/finance-manager/shared';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  errorMessage,
-  Field,
-  GridTable,
-} from '@/pages/sales-manager/shared/ui';
 import {
   createSupplier,
   previewSupplierSync,
   updateSupplier,
 } from '@/services/purchase/supplier';
+import { errorMessage } from '@/utils/error';
+import { cleanInput } from '@/utils/string';
 import {
   SupplierStatusTag,
   stageLabelKey,
   usePurchaseText,
 } from '../shared/ui';
+
+type SupplierFormValues = {
+  name: string;
+  contactName: string;
+  contactPhone: string;
+  accountName: string;
+  bankName: string;
+  accountNo: string;
+};
+
+const requiredRule = (message: string) => [
+  { required: true, whitespace: true, message },
+];
+
+function buildPayload(
+  values: SupplierFormValues,
+): Purchase.SupplierCreateInput {
+  return {
+    name: values.name.trim(),
+    contactName: cleanInput(values.contactName) ?? null,
+    contactPhone: cleanInput(values.contactPhone) ?? null,
+    accountName: values.accountName.trim(),
+    bankName: values.bankName.trim(),
+    // 严格保留原始文本与前导零，严禁转为数字。
+    accountNo: values.accountNo.trim(),
+  };
+}
 
 export default function SupplierFormModal({
   supplier,
@@ -38,72 +63,39 @@ export default function SupplierFormModal({
   const p = usePurchaseText();
   const { styles } = useStyles();
   const { message } = App.useApp();
-  const [name, setName] = useState(supplier?.name ?? '');
-  const [contactName, setContactName] = useState(supplier?.contactName ?? '');
-  const [contactPhone, setContactPhone] = useState(
-    supplier?.contactPhone ?? '',
-  );
-  const [accountName, setAccountName] = useState(supplier?.accountName ?? '');
-  const [bankName, setBankName] = useState(supplier?.bankName ?? '');
-  const [accountNo, setAccountNo] = useState(supplier?.accountNo ?? '');
+  const [form] = Form.useForm<SupplierFormValues>();
+  const initialValues: SupplierFormValues = {
+    name: supplier?.name ?? '',
+    contactName: supplier?.contactName ?? '',
+    contactPhone: supplier?.contactPhone ?? '',
+    accountName: supplier?.accountName ?? '',
+    bankName: supplier?.bankName ?? '',
+    accountNo: supplier?.accountNo ?? '',
+  };
+  const watchedValues = Form.useWatch((values) => values, form);
+  const currentValues = { ...initialValues, ...watchedValues };
   const [error, setError] = useState<string>();
-  const [syncPreview, setSyncPreview] =
-    useState<Purchase.SupplierSyncPreview>();
+  const [syncPreview, setSyncPreview] = useState<{
+    preview: Purchase.SupplierSyncPreview;
+    payload: Purchase.SupplierCreateInput;
+  }>();
   const submissionRef = useRef<IdempotentSubmission | undefined>(undefined);
 
   const dirty = supplier
-    ? name !== (supplier.name ?? '') ||
-      contactName !== (supplier.contactName ?? '') ||
-      contactPhone !== (supplier.contactPhone ?? '') ||
-      accountName !== (supplier.accountName ?? '') ||
-      bankName !== (supplier.bankName ?? '') ||
-      accountNo !== (supplier.accountNo ?? '')
+    ? currentValues.name !== initialValues.name ||
+      currentValues.contactName !== initialValues.contactName ||
+      currentValues.contactPhone !== initialValues.contactPhone ||
+      currentValues.accountName !== initialValues.accountName ||
+      currentValues.bankName !== initialValues.bankName ||
+      currentValues.accountNo !== initialValues.accountNo
     : Boolean(
-        name ||
-          contactName ||
-          contactPhone ||
-          accountName ||
-          bankName ||
-          accountNo,
+        currentValues.name ||
+          currentValues.contactName ||
+          currentValues.contactPhone ||
+          currentValues.accountName ||
+          currentValues.bankName ||
+          currentValues.accountNo,
       );
-
-  const bankChanged = Boolean(
-    supplier &&
-      (accountName.trim() !== (supplier.accountName ?? '') ||
-        bankName.trim() !== (supplier.bankName ?? '') ||
-        accountNo.trim() !== (supplier.accountNo ?? '')),
-  );
-
-  const buildPayload = (): Purchase.SupplierCreateInput => ({
-    name: name.trim(),
-    contactName: cleanInput(contactName) ?? null,
-    contactPhone: cleanInput(contactPhone) ?? null,
-    accountName: accountName.trim(),
-    bankName: bankName.trim(),
-    // 严格保留原始文本与前导零，严禁转为数字。
-    accountNo: accountNo.trim(),
-  });
-
-  const validate = () => {
-    if (!name.trim()) {
-      setError(p('supplierNameRequired'));
-      return false;
-    }
-    if (!accountName.trim()) {
-      setError(p('accountNameRequired'));
-      return false;
-    }
-    if (!bankName.trim()) {
-      setError(p('bankNameRequired'));
-      return false;
-    }
-    if (!accountNo.trim()) {
-      setError(p('accountNoRequired'));
-      return false;
-    }
-    setError(undefined);
-    return true;
-  };
 
   const previewMutation = useMutation({
     mutationFn: (payload: Purchase.SupplierUpdateInput) =>
@@ -112,10 +104,11 @@ export default function SupplierFormModal({
 
   const saveMutation = useMutation({
     mutationFn: async (opts: {
+      payload: Purchase.SupplierCreateInput;
       syncUnpaidPayments?: boolean;
       syncTargets?: Pick<Purchase.PaymentSyncTarget, 'paymentId' | 'version'>[];
     }) => {
-      const base = buildPayload();
+      const base = opts.payload;
       const submission = nextSubmissionSafely(submissionRef.current, {
         ...base,
         id: supplier?.id,
@@ -142,7 +135,7 @@ export default function SupplierFormModal({
         message.success(
           p('supplierSyncDone', { count: vars.syncTargets?.length ?? 0 }),
         );
-      } else if (syncPreview?.affectedPayments.length) {
+      } else if (syncPreview?.preview.affectedPayments.length) {
         message.success(p('supplierSyncDoneOnly'));
       } else {
         message.success(p('saved'));
@@ -164,15 +157,32 @@ export default function SupplierFormModal({
   const busy = previewMutation.isPending || saveMutation.isPending;
   const { allowNavigation, close } = useDirtyClose(dirty, busy, onCancel);
 
-  const handlePrimarySave = async () => {
-    if (busy || !validate()) return;
+  const closeSyncPreview = () => {
+    if (saveMutation.isPending) return;
+    setSyncPreview(undefined);
+  };
+
+  const handlePrimarySave = async (values: SupplierFormValues) => {
+    if (busy) return false;
+    setError(undefined);
+    const payload = buildPayload(values);
+    const bankChanged = Boolean(
+      supplier &&
+        (values.accountName.trim() !== (supplier.accountName ?? '') ||
+          values.bankName.trim() !== (supplier.bankName ?? '') ||
+          values.accountNo.trim() !== (supplier.accountNo ?? '')),
+    );
     if (!supplier || !bankChanged) {
-      saveMutation.mutate({});
-      return;
+      try {
+        await saveMutation.mutateAsync({ payload });
+      } catch {
+        /* onError keeps the form open with its original values. */
+      }
+      return false;
     }
     try {
       const preview = await previewMutation.mutateAsync({
-        ...buildPayload(),
+        ...payload,
         id: supplier.id,
         version: supplier.version,
       });
@@ -180,9 +190,16 @@ export default function SupplierFormModal({
         preview.paymentAccountChanged &&
         preview.affectedPayments.length > 0
       ) {
-        setSyncPreview(preview);
+        setSyncPreview({ preview, payload });
       } else {
-        saveMutation.mutate({ syncUnpaidPayments: false });
+        try {
+          await saveMutation.mutateAsync({
+            payload,
+            syncUnpaidPayments: false,
+          });
+        } catch {
+          /* onError keeps the form open with its original values. */
+        }
       }
     } catch (cause) {
       setError(
@@ -191,30 +208,28 @@ export default function SupplierFormModal({
           : errorMessage(cause, p('actionFailed')),
       );
     }
+    return false;
   };
 
   return (
     <>
-      <Modal
+      <ModalForm<SupplierFormValues>
+        form={form}
         open
-        destroyOnHidden
         width={640}
         title={supplier ? p('editSupplier') : p('newSupplier')}
-        onCancel={close}
-        footer={
-          <div className="flex justify-end gap-2">
-            <Button onClick={close} disabled={busy}>
-              {p('cancel')}
-            </Button>
-            <Button
-              type="primary"
-              loading={busy}
-              onClick={() => void handlePrimarySave()}
-            >
-              {p('save')}
-            </Button>
-          </div>
-        }
+        initialValues={initialValues}
+        loading={busy}
+        disabled={busy}
+        autoFocusFirstInput={false}
+        onFinish={handlePrimarySave}
+        modalProps={{
+          destroyOnHidden: true,
+          onCancel: close,
+          okText: p('save'),
+          cancelText: p('cancel'),
+        }}
+        submitter={{ resetButtonProps: { disabled: busy } }}
       >
         <div className={styles.stack} inert={busy}>
           {supplier && (
@@ -231,74 +246,47 @@ export default function SupplierFormModal({
           )}
           <div className={styles.fields}>
             <div className="col-span-2">
-              <Field label={p('supplierName')} required>
-                {(id) => (
-                  <Input
-                    id={id}
-                    maxLength={128}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                )}
-              </Field>
+              <ProFormText
+                name="name"
+                label={p('supplierName')}
+                fieldProps={{ maxLength: 128 }}
+                rules={requiredRule(p('supplierNameRequired'))}
+              />
             </div>
-            <Field label={p('contactName')}>
-              {(id) => (
-                <Input
-                  id={id}
-                  maxLength={64}
-                  value={contactName}
-                  onChange={(e) => setContactName(e.target.value)}
-                />
-              )}
-            </Field>
-            <Field label={p('contactPhone')}>
-              {(id) => (
-                <Input
-                  id={id}
-                  maxLength={64}
-                  value={contactPhone}
-                  onChange={(e) => setContactPhone(e.target.value)}
-                />
-              )}
-            </Field>
+            <ProFormText
+              name="contactName"
+              label={p('contactName')}
+              fieldProps={{ maxLength: 64 }}
+            />
+            <ProFormText
+              name="contactPhone"
+              label={p('contactPhone')}
+              fieldProps={{ maxLength: 64 }}
+            />
             <div className="col-span-2">
-              <Field label={p('accountName')} required>
-                {(id) => (
-                  <Input
-                    id={id}
-                    maxLength={128}
-                    value={accountName}
-                    onChange={(e) => setAccountName(e.target.value)}
-                  />
-                )}
-              </Field>
+              <ProFormText
+                name="accountName"
+                label={p('accountName')}
+                fieldProps={{ maxLength: 128 }}
+                rules={requiredRule(p('accountNameRequired'))}
+              />
             </div>
-            <Field label={p('bankName')} required>
-              {(id) => (
-                <Input
-                  id={id}
-                  maxLength={128}
-                  value={bankName}
-                  onChange={(e) => setBankName(e.target.value)}
-                />
-              )}
-            </Field>
-            <Field label={p('accountNo')} required>
-              {(id) => (
-                <Input
-                  id={id}
-                  maxLength={64}
-                  className="font-mono"
-                  value={accountNo}
-                  onChange={(e) => setAccountNo(e.target.value)}
-                />
-              )}
-            </Field>
+            <ProFormText
+              name="bankName"
+              label={p('bankName')}
+              fieldProps={{ maxLength: 128 }}
+              rules={requiredRule(p('bankNameRequired'))}
+            />
+            <ProFormText
+              name="accountNo"
+              label={p('accountNo')}
+              fieldProps={{ maxLength: 64, className: 'font-mono' }}
+              rules={requiredRule(p('accountNoRequired'))}
+            />
           </div>
           {error && <Alert showIcon type="error" title={error} />}
         </div>
-      </Modal>
+      </ModalForm>
 
       {syncPreview && (
         <Modal
@@ -306,12 +294,12 @@ export default function SupplierFormModal({
           destroyOnHidden
           width={780}
           title={p('supplierSyncTitle')}
-          onCancel={() => !saveMutation.isPending && setSyncPreview(undefined)}
+          onCancel={closeSyncPreview}
           footer={
             <div className="flex flex-wrap justify-end gap-2">
               <Button
                 disabled={saveMutation.isPending}
-                onClick={() => setSyncPreview(undefined)}
+                onClick={closeSyncPreview}
               >
                 {p('cancel')}
               </Button>
@@ -322,7 +310,10 @@ export default function SupplierFormModal({
                   !saveMutation.variables?.syncUnpaidPayments
                 }
                 onClick={() =>
-                  saveMutation.mutate({ syncUnpaidPayments: false })
+                  saveMutation.mutate({
+                    payload: syncPreview.payload,
+                    syncUnpaidPayments: false,
+                  })
                 }
               >
                 {p('supplierSyncOnlyProfile')}
@@ -336,11 +327,14 @@ export default function SupplierFormModal({
                 }
                 onClick={() =>
                   saveMutation.mutate({
+                    payload: syncPreview.payload,
                     syncUnpaidPayments: true,
-                    syncTargets: syncPreview.affectedPayments.map((item) => ({
-                      paymentId: item.paymentId,
-                      version: item.version,
-                    })),
+                    syncTargets: syncPreview.preview.affectedPayments.map(
+                      (item) => ({
+                        paymentId: item.paymentId,
+                        version: item.version,
+                      }),
+                    ),
                   })
                 }
               >
@@ -359,12 +353,12 @@ export default function SupplierFormModal({
                   {p('supplierSyncOld')}
                 </div>
                 <div className="font-medium">
-                  {syncPreview.oldAccountName || '—'}
+                  {syncPreview.preview.oldAccountName || '—'}
                 </div>
                 <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {syncPreview.oldBankName || '—'} ·{' '}
+                  {syncPreview.preview.oldBankName || '—'} ·{' '}
                   <span className="font-mono">
-                    {syncPreview.oldAccountNo || '—'}
+                    {syncPreview.preview.oldAccountNo || '—'}
                   </span>
                 </div>
               </div>
@@ -373,12 +367,12 @@ export default function SupplierFormModal({
                   {p('supplierSyncNew')}
                 </div>
                 <div className="font-medium">
-                  {syncPreview.newAccountName || '—'}
+                  {syncPreview.preview.newAccountName || '—'}
                 </div>
                 <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {syncPreview.newBankName || '—'} ·{' '}
+                  {syncPreview.preview.newBankName || '—'} ·{' '}
                   <span className="font-mono">
-                    {syncPreview.newAccountNo || '—'}
+                    {syncPreview.preview.newAccountNo || '—'}
                   </span>
                 </div>
               </div>
@@ -394,7 +388,7 @@ export default function SupplierFormModal({
                 p('bankInfo'),
               ]}
             >
-              {syncPreview.affectedPayments.map((item) => (
+              {syncPreview.preview.affectedPayments.map((item) => (
                 <tr key={String(item.paymentId)}>
                   <td>
                     <strong>{item.paymentNumber || item.paymentId}</strong>

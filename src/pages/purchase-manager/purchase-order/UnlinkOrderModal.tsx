@@ -1,11 +1,12 @@
 import { useMutation } from '@tanstack/react-query';
-import { Alert, App, Button, Input, Modal } from 'antd';
+import { Alert, App, Input, Modal } from 'antd';
 import { useState } from 'react';
-import { useDirtyClose } from '@/pages/finance-manager/dirtyClose';
+import { Field } from '@/components/Field';
+import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { cny, isVersionConflict } from '@/pages/finance-manager/shared';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import { errorMessage, Field } from '@/pages/sales-manager/shared/ui';
 import { unlinkPurchaseOrder } from '@/services/purchase/purchaseOrder';
+import { errorMessage } from '@/utils/error';
 import { usePurchaseText } from '../shared/ui';
 
 export default function UnlinkOrderModal({
@@ -56,23 +57,14 @@ export default function UnlinkOrderModal({
       width={600}
       title={p('unlinkModalTitle')}
       onCancel={close}
-      footer={
-        <div className="flex justify-end gap-2">
-          <Button onClick={close} disabled={mutation.isPending}>
-            {p('cancel')}
-          </Button>
-          <Button
-            type="primary"
-            loading={mutation.isPending}
-            onClick={() => {
-              setError(undefined);
-              mutation.mutate();
-            }}
-          >
-            {p('unlinkConfirmBtn')}
-          </Button>
-        </div>
-      }
+      onOk={() => {
+        setError(undefined);
+        mutation.mutate();
+      }}
+      okText={p('unlinkConfirmBtn')}
+      cancelText={p('cancel')}
+      confirmLoading={mutation.isPending}
+      cancelButtonProps={{ disabled: mutation.isPending }}
     >
       <div className={styles.stack} inert={mutation.isPending}>
         <Alert showIcon type="info" title={p('unlinkModalBanner')} />

@@ -1,5 +1,6 @@
 import { Button, Tag } from 'antd';
-import { dateText, GridTable } from '@/pages/sales-manager/shared/ui';
+import { GridTable } from '@/components/GridTable';
+import { dateText } from '@/utils/date';
 import { absAmount, cny, type FinanceTextKey, useFinanceText } from '../shared';
 
 const typeKeys: Record<Finance.TransactionType, FinanceTextKey> = {

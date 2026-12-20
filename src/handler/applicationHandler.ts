@@ -1,5 +1,4 @@
 import { history } from '@umijs/max';
-import { stringify } from 'querystring';
 
 /**
  * 退出登录处理器
@@ -14,9 +13,9 @@ export function logoutHandler() {
   if (window.location.pathname !== '/user/login' && !redirect) {
     history.replace({
       pathname: '/user/login',
-      search: stringify({
+      search: new URLSearchParams({
         redirect: pathname.replaceAll(CONTEXT_PATH ?? '', '') + search,
-      }),
+      }).toString(),
     });
   }
 }

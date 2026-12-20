@@ -1,17 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { history, Link, useAccess } from '@umijs/max';
-import {
-  Alert,
-  Button,
-  DatePicker,
-  Empty,
-  Input,
-  Select,
-  Spin,
-  Tag,
-} from 'antd';
+import { Link, useAccess } from '@umijs/max';
+import { Alert, Button, DatePicker, Empty, Spin, Tag } from 'antd';
 import { useEffect, useState } from 'react';
+import { GridTable } from '@/components/GridTable';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useStyles } from '@/components/WorkspacePage/index.style';
 import {
   useFinanceScopeKey,
   useFinanceWriter,
@@ -24,18 +17,13 @@ import {
   toCents,
   useFinanceText,
 } from '@/pages/finance-manager/shared';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  dateText,
-  errorMessage,
-  GridTable,
-  Paginator,
-} from '@/pages/sales-manager/shared/ui';
 import {
   listAgentPayouts,
   previewAgentPayouts,
   statAgentPayouts,
 } from '@/services/finance/payouts';
+import { dateText } from '@/utils/date';
+import { errorMessage } from '@/utils/error';
 import GenerateModal, { type GenerateTarget } from '../payouts/GenerateModal';
 import {
   cleanPayoutFilter,
@@ -47,9 +35,18 @@ import { payoutDetailPath } from '../payouts/path';
 import {
   currentTaipeiMonth,
   monthToDayjs,
+  PayoutFailureList,
+  PayoutFilters,
+  PayoutListFeedback,
+  PayoutListFooter,
   PayoutPaymentStateTag,
+  PayoutPendingPostingAlert,
   PayoutReviewStatusTag,
+  PayoutRowActions,
+  PayoutSummary,
   payoutBlockKey,
+  payoutListHeaders,
+  payoutPaymentActions,
 } from '../payouts/shared';
 
 const paymentPath = '/finance-manager/payment-order';
@@ -258,33 +255,11 @@ function AgentPayoutList({ scopeKey }: { scopeKey: string }) {
                 />
               ) : preview ? (
                 <div className="grid min-w-0 grid-cols-1 gap-3">
-                  {preview.pendingPosting && (
-                    <Alert
-                      showIcon
-                      type="warning"
-                      title={f('payoutPendingPostingTitle')}
-                      description={
-                        <div className="grid gap-2">
-                          <div>
-                            {preview.pendingPostingMessage ||
-                              f('payoutPendingPostingBlocked')}
-                          </div>
-                          {canOpenOrder && (
-                            <div>
-                              <Button
-                                size="small"
-                                onClick={() =>
-                                  history.push('/sales-manager/sales-order')
-                                }
-                              >
-                                {f('payoutPendingPostingLink')}
-                              </Button>
-                            </div>
-                          )}
-                        </div>
-                      }
-                    />
-                  )}
+                  <PayoutPendingPostingAlert
+                    pending={preview.pendingPosting}
+                    message={preview.pendingPostingMessage}
+                    canOpenOrder={canOpenOrder}
+                  />
                   {canGeneratePermission &&
                     preview.blockCode &&
                     preview.blockCode !== 'PENDING_POSTING' && (
@@ -499,284 +474,113 @@ function AgentPayoutList({ scopeKey }: { scopeKey: string }) {
                       description={f('payoutPreviewNoAgents')}
                     />
                   )}
-                  {failures.length > 0 && (
-                    <div>
-                      <h3 className="mb-2 text-sm font-semibold">
-                        {f('payoutPreviewFailures')}
-                      </h3>
-                      <div className="grid gap-1 text-xs">
-                        {failures.map((row) => (
-                          <div
-                            key={String(row.id)}
-                            className="rounded border border-[var(--ant-color-border-secondary)] px-2 py-1"
-                          >
-                            {row.payeeId != null ? String(row.payeeId) : '—'}
-                            {' · '}
-                            {row.failureReason || f('payoutFailureReason')}
-                            {row.operatorName ? ` · ${row.operatorName}` : ''}
-                            {row.gmtCreate
-                              ? ` · ${dateText(row.gmtCreate)}`
-                              : ''}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  <PayoutFailureList
+                    title={f('payoutPreviewFailures')}
+                    failures={failures}
+                  />
                 </div>
               ) : null}
             </div>
           </section>
         )}
 
-        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{f('payoutColDoc')}</div>
-            <div className="mt-1 text-xl font-bold tabular-nums">
-              {stat ? stat.totalCount : '—'}
-            </div>
-          </div>
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{f('payoutAmount')}</div>
-            <div className="mt-1 text-xl font-bold tabular-nums">
-              {stat ? cny(stat.totalAmount) : '—'}
-            </div>
-          </div>
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{f('payoutPaidAmount')}</div>
-            <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-success)]">
-              {stat ? cny(stat.paidAmount) : '—'}
-            </div>
-          </div>
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{f('payoutRemainingAmount')}</div>
-            <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-warning-text-active)]">
-              {stat ? cny(stat.remainingAmount) : '—'}
-            </div>
-          </div>
-        </div>
+        <PayoutSummary stat={stat} />
 
-        <section className={`${styles.panel} ${styles.quoteList}`}>
-          <div className={styles.filters}>
-            <DatePicker
-              picker="month"
-              format="YYYY-MM"
-              aria-label={f('payoutFilterMonth')}
-              placeholder={f('payoutFilterMonth')}
-              value={monthToDayjs(draft.payoutMonth)}
-              onChange={(value) =>
-                setDraft({
-                  ...draft,
-                  payoutMonth: value ? value.format('YYYY-MM') : undefined,
-                })
-              }
-            />
-            {financeWriter && (
-              <Input
-                className="w-[160px]"
-                allowClear
-                aria-label={f('payoutFilterPerson')}
-                placeholder={f('payoutSearchPersonPlaceholder')}
-                maxLength={128}
-                value={draft.personName ?? ''}
-                onChange={(event) =>
-                  setDraft({ ...draft, personName: event.target.value })
-                }
-                onPressEnter={applyFilters}
-              />
-            )}
-            <Input
-              className="w-[180px]"
-              allowClear
-              aria-label={f('payoutFilterNumber')}
-              placeholder={f('payoutSearchNumberPlaceholder')}
-              maxLength={64}
-              value={draft.number ?? ''}
-              onChange={(event) =>
-                setDraft({ ...draft, number: event.target.value })
-              }
-              onPressEnter={applyFilters}
-            />
-            <Input
-              className="w-[180px]"
-              allowClear
-              aria-label={f('payoutFilterOrderNumber')}
-              placeholder={f('payoutSearchOrderPlaceholder')}
-              maxLength={64}
-              value={draft.orderNumber ?? ''}
-              onChange={(event) =>
-                setDraft({ ...draft, orderNumber: event.target.value })
-              }
-              onPressEnter={applyFilters}
-            />
-            <Select
-              className="w-[150px]"
-              allowClear
-              aria-label={f('payoutFilterStatus')}
-              placeholder={f('payoutAllStatuses')}
-              value={draft.status}
-              options={[
-                { value: 'DRAFT', label: f('payoutStatusDraft') },
-                { value: 'PENDING', label: f('payoutStatusPending') },
-                { value: 'REJECTED', label: f('payoutStatusRejected') },
-                { value: 'APPROVED', label: f('payoutStatusApproved') },
-              ]}
-              onChange={(value) => setDraft({ ...draft, status: value })}
-            />
-            <Select
-              className="w-[160px]"
-              allowClear
-              aria-label={f('payoutFilterPaymentState')}
-              placeholder={f('payoutAllPaymentStates')}
-              value={draft.paymentState}
-              options={[
-                { value: 'PENDING', label: f('payoutPaymentPending') },
-                { value: 'UNKNOWN', label: f('payoutPaymentUnknown') },
-                { value: 'PAID', label: f('payoutPaymentPaid') },
-                { value: 'NO_PAYMENT', label: f('payoutPaymentNoPayment') },
-              ]}
-              onChange={(value) => setDraft({ ...draft, paymentState: value })}
-            />
-            <Button type="primary" onClick={applyFilters}>
-              {f('payoutQuery')}
-            </Button>
-            <Button onClick={resetFilters}>{f('payoutReset')}</Button>
-          </div>
+        <section className={`${styles.panel} ${styles.listRows}`}>
+          <PayoutFilters
+            draft={draft}
+            onChange={setDraft}
+            canFilterPerson={financeWriter}
+            onApply={applyFilters}
+            onReset={resetFilters}
+          />
 
-          {listQuery.isPending ? (
-            <div className="flex justify-center py-8">
-              <Spin />
-            </div>
-          ) : listQuery.error ? (
-            <div className="p-4">
-              <Alert
-                showIcon
-                type="error"
-                title={errorMessage(listQuery.error, f('payoutActionFailed'))}
-                action={
-                  <Button size="small" onClick={() => void listQuery.refetch()}>
-                    {f('payoutQuery')}
-                  </Button>
-                }
-              />
-            </div>
-          ) : !listQuery.data?.records.length ? (
-            <div className="py-10">
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description={f(
-                  Object.keys(clean).length
-                    ? 'payoutEmptyFiltered'
-                    : 'payoutNoGeneratedAgent',
-                )}
-              />
-            </div>
-          ) : (
-            <>
-              <GridTable
-                minimum={1120}
-                alignRight={[3, 4]}
-                headers={[
-                  f('payoutColDoc'),
-                  f('payoutColPerson'),
-                  f('payoutColMonth'),
-                  f('payoutColAmount'),
-                  f('payoutColPaid'),
-                  f('payoutColStatus'),
-                  f('payoutColPaymentState'),
-                  f('payoutColActions'),
-                ]}
-              >
-                {listQuery.data.records.map((row) => {
-                  const canViewPayment =
-                    canPaymentQuery && row.paymentOrderId != null;
-                  const canGoPay =
-                    canPaymentQuery &&
-                    row.canPay &&
-                    row.paymentState !== 'PAID';
-                  const canResolve =
-                    canPaymentQuery &&
-                    row.paymentState === 'UNKNOWN' &&
-                    row.paymentNumber != null;
-                  const keyword = row.paymentNumber || row.payoutNumber;
-                  return (
-                    <tr key={String(row.id)}>
-                      <td className={styles.listTitle}>
-                        <Link to={payoutDetailPath('COMMISSION', row.id)}>
-                          {row.payoutNumber}
-                        </Link>
-                        {row.originalPayoutId != null && (
-                          <Tag color="orange" className="ml-1">
-                            {f('payoutItemKindSupplement')}
-                          </Tag>
-                        )}
-                        <span className={styles.muted}>
-                          {row.plannedPaymentDate
-                            ? `${f('payoutPlan')} ${businessDateText(row.plannedPaymentDate)}`
-                            : ''}
-                        </span>
-                      </td>
-                      <td>{row.agentName}</td>
-                      <td className="whitespace-nowrap">
-                        <strong>{businessMonthText(row.payoutMonth)}</strong>
-                        <div className={styles.muted}>
-                          {businessMonthText(row.completionMonth)}
-                        </div>
-                      </td>
-                      <td className="quote-right whitespace-nowrap">
-                        <strong>{cny(row.amount)}</strong>
-                      </td>
-                      <td className="quote-right whitespace-nowrap">
-                        <div>{cny(row.paidAmount)}</div>
-                        <div className={`${styles.muted} text-xs`}>
-                          {cny(row.remainingAmount)}
-                        </div>
-                      </td>
-                      <td>
-                        <PayoutReviewStatusTag status={row.status} />
-                      </td>
-                      <td>
-                        <PayoutPaymentStateTag state={row.paymentState} />
-                      </td>
-                      <td>
-                        <div className={styles.templateActions}>
+          <PayoutListFeedback
+            pending={listQuery.isPending}
+            error={listQuery.error}
+            retry={() => void listQuery.refetch()}
+            empty={
+              !listQuery.data?.records.length
+                ? f(
+                    Object.keys(clean).length
+                      ? 'payoutEmptyFiltered'
+                      : 'payoutNoGeneratedAgent',
+                  )
+                : undefined
+            }
+          >
+            {listQuery.data?.records.length ? (
+              <>
+                <GridTable
+                  minimum={1120}
+                  alignRight={[3, 4]}
+                  headers={payoutListHeaders(f)}
+                >
+                  {listQuery.data.records.map((row) => {
+                    const actions = payoutPaymentActions(canPaymentQuery, row);
+                    const keyword = row.paymentNumber || row.payoutNumber;
+                    return (
+                      <tr key={String(row.id)}>
+                        <td className={styles.listTitle}>
                           <Link to={payoutDetailPath('COMMISSION', row.id)}>
-                            {f('payoutDetail')}
+                            {row.payoutNumber}
                           </Link>
-                          {canViewPayment && row.paymentOrderId && (
-                            <Link
-                              to={`${paymentPath}/${encodeURIComponent(String(row.paymentOrderId))}?from=COMMISSION`}
-                            >
-                              {f('payoutViewPayment')}
-                            </Link>
+                          {row.originalPayoutId != null && (
+                            <Tag color="orange" className="ml-1">
+                              {f('payoutItemKindSupplement')}
+                            </Tag>
                           )}
-                          {canResolve && (
-                            <Link to={paymentLink(keyword)}>
-                              {f('payoutResolveUnknown')}
-                            </Link>
-                          )}
-                          {!canResolve && canGoPay && (
-                            <Link to={paymentLink(keyword)}>
-                              {f('payoutPayNow')}
-                            </Link>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </GridTable>
-              <footer className={styles.templatePager}>
-                <span className={styles.muted}>
-                  {f('recordCount', { count: listQuery.data.total })}
-                </span>
-                <Paginator
+                          <span className={styles.muted}>
+                            {row.plannedPaymentDate
+                              ? `${f('payoutPlan')} ${businessDateText(row.plannedPaymentDate)}`
+                              : ''}
+                          </span>
+                        </td>
+                        <td>{row.agentName}</td>
+                        <td className="whitespace-nowrap">
+                          <strong>{businessMonthText(row.payoutMonth)}</strong>
+                          <div className={styles.muted}>
+                            {businessMonthText(row.completionMonth)}
+                          </div>
+                        </td>
+                        <td className="quote-right whitespace-nowrap">
+                          <strong>{cny(row.amount)}</strong>
+                        </td>
+                        <td className="quote-right whitespace-nowrap">
+                          <div>{cny(row.paidAmount)}</div>
+                          <div className={`${styles.muted} text-xs`}>
+                            {cny(row.remainingAmount)}
+                          </div>
+                        </td>
+                        <td>
+                          <PayoutReviewStatusTag status={row.status} />
+                        </td>
+                        <td>
+                          <PayoutPaymentStateTag state={row.paymentState} />
+                        </td>
+                        <td>
+                          <PayoutRowActions
+                            kind="COMMISSION"
+                            id={row.id}
+                            paymentOrderId={row.paymentOrderId}
+                            canViewPayment={actions.canViewPayment}
+                            canResolve={actions.canResolve}
+                            canGoPay={actions.canGoPay}
+                            paymentLink={paymentLink(keyword)}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </GridTable>
+                <PayoutListFooter
                   page={page}
                   total={listQuery.data.total}
                   onChange={setPage}
                 />
-              </footer>
-            </>
-          )}
+              </>
+            ) : null}
+          </PayoutListFeedback>
         </section>
       </div>
 

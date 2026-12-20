@@ -2,39 +2,32 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
 import { Alert, App, Button, Input, Modal, Radio, type UploadFile } from 'antd';
 import { useRef, useState } from 'react';
-import { useDirtyClose } from '@/pages/finance-manager/dirtyClose';
+import { Field } from '@/components/Field';
+import { QueryStatus } from '@/components/QueryStatus';
+import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import { useFinanceScopeKey } from '@/pages/finance-manager/role';
 import {
-  absAmount,
-  cny,
   type IdempotentSubmission,
   isVersionConflict,
   nextSubmissionSafely,
 } from '@/pages/finance-manager/shared';
+import { useCompanyAccountOptions } from '@/pages/finance-manager/useCompanyAccountOptions';
 import VoucherUpload, {
   toUploadFiles,
   uploadedIds,
   uploadsReady,
 } from '@/pages/finance-manager/VoucherUpload';
-import {
-  usePurchaseText,
-  VoucherPreviewTrigger,
-} from '@/pages/purchase-manager/shared/ui';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  dateText,
-  errorMessage,
-  Field,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
-import { listCompanyAccountOptions } from '@/services/finance/companyAccount';
+import { usePurchaseText } from '@/pages/purchase-manager/shared/ui';
 import {
   confirmUnknownPaymentOrderFailed,
   confirmUnknownPaymentOrderSuccess,
   getPaymentOrder,
 } from '@/services/finance/paymentOrder';
 import { FUND_TRANSACTION_VOUCHER_MODEL } from '@/services/system/attachment';
+import { errorMessage } from '@/utils/error';
+import { UnknownTransactionSummary } from './components/UnknownTransactionSummary';
 import { clearPendingExecution } from './pendingExecution';
 
 export default function UnknownResolveModal({
@@ -80,11 +73,9 @@ export default function UnknownResolveModal({
     hasPermission('finance-manager:company-account:balance-query') ||
     hasPermission('finance-manager:company-account:reconciliation') ||
     hasPermission('finance-manager:fund-transaction:query');
-  const accountsQuery = useQuery({
-    queryKey: ['company-account-options', 'PAYMENT', scopeKey],
-    queryFn: () => listCompanyAccountOptions('PAYMENT'),
+  const accountsQuery = useCompanyAccountOptions('PAYMENT', {
+    scopeKey,
     enabled: canReadAccounts && Boolean(unknownTxn?.accountId),
-    retry: false,
   });
   const resolvedAccount = (accountsQuery.data ?? []).find(
     (account) => String(account.id) === String(unknownTxn?.accountId),
@@ -264,60 +255,11 @@ export default function UnknownResolveModal({
         <div className={styles.stack} inert={busy}>
           <Alert showIcon type="warning" title={p('resolveUnknownHint')} />
 
-          <dl className="grid gap-2 rounded border border-[var(--ant-color-warning-border)] bg-[var(--ant-color-warning-bg)] p-3 sm:grid-cols-2">
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('resolvePaymentNo')}
-              </dt>
-              <dd className="m-0 font-semibold">{payment.paymentNumber}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('resolveOriginalTxnNo')}
-              </dt>
-              <dd className="m-0 font-semibold">
-                {unknownTxn.ledgerNumber || '—'}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('resolveOriginalAccount')}
-              </dt>
-              <dd className="m-0">{accountLabel}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('colTxnAmount')}
-              </dt>
-              <dd className="m-0 font-semibold">
-                {cny(absAmount(unknownTxn.amount))}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('executePayTime')}
-              </dt>
-              <dd className="m-0">
-                {unknownTxn.occurredAt ? dateText(unknownTxn.occurredAt) : '—'}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('executePayReceipt')}
-              </dt>
-              <dd className="m-0">
-                <VoucherPreviewTrigger attachments={existingAttachments} />
-              </dd>
-            </div>
-            {unknownTxn.reason && (
-              <div className="sm:col-span-2">
-                <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('recordUnknownReason')}
-                </dt>
-                <dd className="m-0">{unknownTxn.reason}</dd>
-              </div>
-            )}
-          </dl>
+          <UnknownTransactionSummary
+            payment={payment}
+            transaction={unknownTxn}
+            accountLabel={accountLabel}
+          />
 
           <Radio.Group
             value={choice}

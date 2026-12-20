@@ -7,13 +7,15 @@ import {
   DatePicker,
   Input,
   Modal,
-  Progress,
   Select,
   type UploadFile,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useEffect, useRef, useState } from 'react';
-import { useDirtyClose } from '@/pages/finance-manager/dirtyClose';
+import { Field } from '@/components/Field';
+import { QueryStatus } from '@/components/QueryStatus';
+import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import { useFinanceScopeKey } from '@/pages/finance-manager/role';
 import {
@@ -27,27 +29,17 @@ import {
   parseAmountResult,
   toCents,
 } from '@/pages/finance-manager/shared';
+import { useCompanyAccountOptions } from '@/pages/finance-manager/useCompanyAccountOptions';
 import VoucherUpload, {
   uploadedIds,
   uploadsReady,
 } from '@/pages/finance-manager/VoucherUpload';
 import {
-  PaymentExecutionStatusTag,
   paymentTypeLabelKey,
   stageLabelKey,
   usePurchaseText,
 } from '@/pages/purchase-manager/shared/ui';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  dateText,
-  errorMessage,
-  Field,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
-import {
-  getCompanyAccountBalance,
-  listCompanyAccountOptions,
-} from '@/services/finance/companyAccount';
+import { getCompanyAccountBalance } from '@/services/finance/companyAccount';
 import {
   executePaymentOrder,
   getPaymentOrder,
@@ -55,6 +47,9 @@ import {
 } from '@/services/finance/paymentOrder';
 import { getProblemPayments } from '@/services/sales/salesOrderProblem';
 import { FUND_TRANSACTION_VOUCHER_MODEL } from '@/services/system/attachment';
+import { errorMessage } from '@/utils/error';
+import { PaymentExecutionSummary } from './components/PaymentExecutionSummary';
+import { PendingExecutionAlert } from './components/PendingExecutionAlert';
 import {
   clearPendingExecution,
   type PendingExecution,
@@ -96,11 +91,9 @@ export default function ExecutePaymentModal({
     'finance-manager:company-account:balance-query',
   );
 
-  const accountsQuery = useQuery({
-    queryKey: ['company-account-options', 'PAYMENT', scopeKey],
-    queryFn: () => listCompanyAccountOptions('PAYMENT'),
+  const accountsQuery = useCompanyAccountOptions('PAYMENT', {
+    scopeKey,
     enabled: canReadAccountOptions,
-    retry: false,
   });
 
   const [pending, setPending] = useState<PendingExecution | undefined>(() =>
@@ -608,62 +601,6 @@ export default function ExecutePaymentModal({
     }
   };
 
-  const pendingFields = pending && (
-    <Alert
-      showIcon
-      type="warning"
-      title={p('pendingExecutionTitle')}
-      description={
-        <div className="grid gap-2">
-          <div>{p('pendingExecutionHint')}</div>
-          <dl className="grid gap-2 sm:grid-cols-2">
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('payColDoc')}
-              </dt>
-              <dd className="m-0 font-semibold">{pending.paymentNumber}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('executePayAmount')}
-              </dt>
-              <dd className="m-0 font-semibold">{cny(pending.amount)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('executePayAccount')}
-              </dt>
-              <dd className="m-0">{pending.accountLabel}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('executePayTime')}
-              </dt>
-              <dd className="m-0">{dateText(pending.occurredAt)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('executePayReceipt')}
-              </dt>
-              <dd className="m-0">
-                {pending.vouchers.map((voucher) => voucher.name).join('、') ||
-                  '—'}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('pendingExecutionRequestId')}
-              </dt>
-              <dd className="m-0 break-all font-mono text-xs">
-                {pending.requestId}
-              </dd>
-            </div>
-          </dl>
-        </div>
-      }
-    />
-  );
-
   return (
     <>
       <Modal
@@ -804,100 +741,18 @@ export default function ExecutePaymentModal({
                 title={payment.blockReason || p('actionFailed')}
               />
             )}
-            {pendingFields}
+            <PendingExecutionAlert pending={pending} />
 
             {/* 卡片 1：付款单与固定收款资料（只读） */}
-            <section className={`${styles.panel} p-4`}>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <strong>{payment.paymentNumber}</strong>
-                  <span>{p(paymentTypeLabelKey(payment.sourceType))}</span>
-                  {payment.paymentStage && (
-                    <span className={styles.muted}>
-                      {p(stageLabelKey(payment.paymentStage))}
-                    </span>
-                  )}
-                  <PaymentExecutionStatusTag status={payment.executionStatus} />
-                </div>
-                <span className={styles.muted}>
-                  {compensation
-                    ? [
-                        payment.problemNumber || payment.sourceNumber,
-                        payment.orderNumber,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')
-                    : payment.sourceNumber ||
-                      payment.reimbursementNumber ||
-                      payment.purchaseNumber ||
-                      ''}
-                </span>
-              </div>
-
-              <div className="mb-3 grid gap-3 sm:grid-cols-3">
-                <div>
-                  <div className={styles.muted}>{p('payColLocked')}</div>
-                  <div className="font-semibold tabular-nums">
-                    {cny(payment.amount)}
-                  </div>
-                </div>
-                <div>
-                  <div className={styles.muted}>{p('payColPaid')}</div>
-                  <div className="font-semibold tabular-nums text-[var(--ant-color-success)]">
-                    {cny(payment.netPaidAmount)}
-                  </div>
-                </div>
-                <div>
-                  <div className={styles.muted}>{p('payColRemaining')}</div>
-                  <div className="font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
-                    {cny(
-                      compensation &&
-                        problemRemainingCents != null &&
-                        problemRemainingCents < remainingCents
-                        ? centsText(effectiveRemainingCents)
-                        : payment.remainingAmount,
-                    )}
-                  </div>
-                </div>
-              </div>
-              <Progress percent={paidPercent} size="small" />
-              {personnel && (
-                <Alert
-                  showIcon
-                  type="info"
-                  className="mt-3"
-                  title={p('payPayoutLockedHint')}
-                />
-              )}
-              {compensation && (
-                <Alert
-                  showIcon
-                  type="info"
-                  className="mt-3"
-                  title={p('compExecHint')}
-                  description={
-                    problemRemainingCents != null
-                      ? p('compProblemRemainingCap', {
-                          remaining: cny(centsText(problemRemainingCents)),
-                        })
-                      : undefined
-                  }
-                />
-              )}
-
-              <div className="mt-3 rounded border border-[var(--ant-color-primary-border)] bg-[var(--ant-color-primary-bg)] p-3">
-                <div className="mb-1 text-xs font-semibold text-[var(--ant-color-primary-text)]">
-                  {p(compensation ? 'compFixedPayeeCard' : 'fixedPayeeCard')}
-                </div>
-                <div className="text-sm font-medium">
-                  {payment.accountName || payment.payeeName || '—'}
-                </div>
-                <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {payment.bankName || '—'} ·{' '}
-                  <span className="font-mono">{payment.accountNo || '—'}</span>
-                </div>
-              </div>
-            </section>
+            <PaymentExecutionSummary
+              payment={payment}
+              personnel={personnel}
+              compensation={compensation}
+              remainingCents={remainingCents}
+              effectiveRemainingCents={effectiveRemainingCents}
+              problemRemainingCents={problemRemainingCents}
+              paidPercent={paidPercent}
+            />
 
             {/* 卡片 2：本次实付登记 */}
             <section className="grid gap-3 rounded-lg border border-[var(--ant-color-border-secondary)] p-4">

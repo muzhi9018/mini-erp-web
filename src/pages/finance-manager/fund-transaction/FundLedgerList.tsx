@@ -1,28 +1,19 @@
 import { ReloadOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import {
-  Alert,
-  Button,
-  Card,
-  DatePicker,
-  Input,
-  Select,
-  Statistic,
-} from 'antd';
+import { Alert, Button, DatePicker, Input, Select } from 'antd';
 import type { Dayjs } from 'dayjs';
 import { useEffect, useState } from 'react';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  errorMessage,
-  Paginator,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
+import { Paginator } from '@/components/Paginator';
+import { QueryStatus } from '@/components/QueryStatus';
+import { useStyles } from '@/components/WorkspacePage/index.style';
 import {
   listFundTransactions,
   statFundTransactions,
 } from '@/services/finance/fundTransaction';
-import { cny, useFinanceText } from '../shared';
+import { errorMessage } from '@/utils/error';
+import { useFinanceText } from '../shared';
 import FundDetailModal from './FundDetailModal';
+import { FundLedgerStats } from './FundLedgerStats';
 import { loadKeywordLedger, summarizeLedger } from './ledgerQuery';
 import { LedgerTable, transactionTypeKey, transactionTypes } from './shared';
 import { useAccountFilterOptions } from './useAccountFilterOptions';
@@ -153,52 +144,12 @@ export default function FundLedgerList({
   };
   return (
     <div className={styles.stack}>
-      {statError && (
-        <Alert
-          showIcon
-          type="error"
-          title={errorMessage(statError, f('actionFailed'))}
-          action={
-            <Button size="small" onClick={refetchStat}>
-              {f('refresh')}
-            </Button>
-          }
-        />
-      )}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card size="small">
-          <Statistic
-            title={f('statIncome')}
-            value={stat ? cny(stat.income) : '—'}
-            loading={statPending}
-          />
-          <div className={styles.muted}>{f('statIncomeHint')}</div>
-        </Card>
-        <Card size="small">
-          <Statistic
-            title={f('statExpense')}
-            value={stat ? cny(stat.expense) : '—'}
-            loading={statPending}
-          />
-          <div className={styles.muted}>{f('statExpenseHint')}</div>
-        </Card>
-        <Card size="small">
-          <Statistic
-            title={f('statNet')}
-            value={stat ? cny(stat.net) : '—'}
-            loading={statPending}
-          />
-          <div className={styles.muted}>{f('statNetHint')}</div>
-        </Card>
-        <Card size="small">
-          <Statistic
-            title={f('statCount')}
-            value={stat?.count ?? '—'}
-            loading={statPending}
-          />
-          <div className={styles.muted}>{f('statCountHint')}</div>
-        </Card>
-      </div>
+      <FundLedgerStats
+        stat={stat}
+        pending={statPending}
+        error={statError}
+        onRefresh={refetchStat}
+      />
       {optionsQuery.isError && (
         <Alert
           showIcon
@@ -215,7 +166,7 @@ export default function FundLedgerList({
       {optionsQuery.limited && !optionsQuery.isError && (
         <Alert showIcon type="info" title={f('accountFilterLimitedHint')} />
       )}
-      <section className={`${styles.panel} ${styles.quoteList}`}>
+      <section className={`${styles.panel} ${styles.listRows}`}>
         <div className={styles.filters}>
           <Input
             aria-label={f('keywordSearch')}
@@ -342,7 +293,7 @@ export default function FundLedgerList({
               canBalance={canBalance}
               onView={setDetailId}
             />
-            <footer className={styles.templatePager}>
+            <footer className={styles.listPager}>
               <span className={styles.muted}>
                 {f('recordCount', { count: total })}
               </span>

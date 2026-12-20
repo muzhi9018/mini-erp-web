@@ -1,10 +1,13 @@
 import { useIntl } from '@umijs/max';
 import { Button, Dropdown, Empty, Modal, Tag, Timeline, Tooltip } from 'antd';
 import { useState } from 'react';
+import { useStyles } from '@/components/WorkspacePage/index.style';
 import zh from '@/locales/zh-CN/purchase';
 import Voucher from '@/pages/finance-manager/sales-order-payment/Voucher';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import { dateText } from '@/pages/sales-manager/shared/ui';
+import { cny } from '@/pages/finance-manager/shared';
+import { dateText } from '@/utils/date';
+import { splitRowActions } from '@/utils/splitRowActions';
+import type { PaidProtectionViolation } from './model';
 
 export const purchasePath = '/purchase-manager/purchase-order';
 export const supplierPath = '/purchase-manager/supplier';
@@ -175,6 +178,32 @@ export function stageLabelKey(
   return 'stageFull';
 }
 
+export function formatPaidProtectionViolation(
+  v: PaidProtectionViolation,
+  p: ReturnType<typeof usePurchaseText>,
+) {
+  if (v.code === 'ADVANCE_LOWER') {
+    return p('paidProtectionAdvanceLower', {
+      next: cny(v.next),
+      paid: cny(v.paid),
+    });
+  }
+  if (v.code === 'DIRECT_LOWER') {
+    return p('paidProtectionDirectLower', {
+      next: cny(v.next),
+      paid: cny(v.paid),
+    });
+  }
+  if (v.code === 'EMPLOYEE_CHANGED') return p('paidProtectionEmployeeChanged');
+  if (v.code === 'SUPPLIER_CHANGED') return p('paidProtectionSupplierChanged');
+  if (v.code === 'TERM_CHANGED') return p('paidProtectionTermChanged');
+  return p('paidProtectionStageLower', {
+    stage: p(stageLabelKey(v.stage)),
+    next: cny(v.next),
+    paid: cny(v.paid),
+  });
+}
+
 export function paymentTypeLabelKey(
   sourceType?: Finance.PaymentSourceType | null,
 ): PurchaseTextKey {
@@ -217,8 +246,7 @@ export type RowActionItem = {
 export function ActionCell({ actions }: { actions: RowActionItem[] }) {
   const p = usePurchaseText();
   const { styles } = useStyles();
-  const visible = actions.length > 3 ? actions.slice(0, 2) : actions;
-  const more = actions.length > 3 ? actions.slice(2) : [];
+  const { visible, more } = splitRowActions(actions, 2);
 
   const renderBtn = (item: RowActionItem) => {
     const btn = (
@@ -244,7 +272,7 @@ export function ActionCell({ actions }: { actions: RowActionItem[] }) {
   };
 
   return (
-    <div className={styles.templateActions}>
+    <div className={styles.rowActions}>
       {visible.map(renderBtn)}
       {more.length > 0 && (
         <Dropdown

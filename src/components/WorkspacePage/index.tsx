@@ -2,6 +2,8 @@ import { PageContainer } from '@ant-design/pro-components';
 import type { ReactNode } from 'react';
 import { useStyles } from './index.style';
 
+export { useStyles } from './index.style';
+
 export type WorkspacePageProps = {
   title: string;
   subtitle?: ReactNode;

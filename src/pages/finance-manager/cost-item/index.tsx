@@ -1,24 +1,31 @@
 import { PlusOutlined } from '@ant-design/icons';
+import {
+  type ProColumns,
+  ProFormText,
+  ProFormTextArea,
+  ProTable,
+} from '@ant-design/pro-components';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAccess, useIntl } from '@umijs/max';
-import { Alert, App, Button, Input, Modal, Select } from 'antd';
+import { Alert, App, Button, Input, Select } from 'antd';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  errorMessage,
-  Field,
-  GridTable,
-  Paginator,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
+import { useStyles } from '@/components/WorkspacePage/index.style';
 import {
   changeCostItemStatus,
   createCostItem,
   listCostItems,
   updateCostItem,
 } from '@/services/finance/costItem';
-import { accountStatusKey, useFinanceText } from '../shared';
+import { errorMessage } from '@/utils/error';
+import {
+  createFinancePagination,
+  FinanceRecordModalForm,
+  FinanceStatusSelect,
+  FinanceStatusText,
+  FinanceTableEmpty,
+  useFinanceText,
+} from '../shared';
 
 export default function CostItems() {
   const f = useFinanceText();
@@ -66,6 +73,92 @@ export default function CostItems() {
     setSource(undefined);
     setPage(1);
   };
+  const columns: ProColumns<Finance.CostItem>[] = [
+    {
+      title: f('costItemName'),
+      dataIndex: 'name',
+      key: 'name',
+      render: (_, item) => (
+        <>
+          <strong>{item.name}</strong>
+          {item.source === 'PURCHASE' && (
+            <div className={styles.muted}>{f('systemHint')}</div>
+          )}
+        </>
+      ),
+    },
+    {
+      title: f('description'),
+      dataIndex: 'description',
+      key: 'description',
+      render: (_, item) => item.description || '—',
+    },
+    {
+      title: f('source'),
+      dataIndex: 'source',
+      key: 'source',
+      render: (_, item) =>
+        f(item.source === 'PURCHASE' ? 'sourcePurchase' : 'sourceManual'),
+    },
+    {
+      title: f('status'),
+      dataIndex: 'status',
+      key: 'status',
+      render: (_, item) => <FinanceStatusText status={item.status} />,
+    },
+    {
+      title: f('actions'),
+      key: 'actions',
+      valueType: 'option',
+      render: (_, item) => (
+        <div className={styles.rowActions}>
+          {item.source === 'MANUAL' ? (
+            <>
+              {canUpdate && (
+                <Button
+                  type="link"
+                  size="small"
+                  onClick={() => setEditing(item)}
+                >
+                  {f('edit')}
+                </Button>
+              )}
+              {canStatus && (
+                <Button
+                  type="link"
+                  size="small"
+                  danger={item.status === 'ENABLED'}
+                  onClick={() =>
+                    modal.confirm({
+                      title: f(
+                        item.status === 'ENABLED'
+                          ? 'disableTitle'
+                          : 'enableTitle',
+                      ),
+                      content: f('statusHint'),
+                      okText: f('confirm'),
+                      cancelText: f('cancel'),
+                      onOk: () =>
+                        toggleMutation.mutate({
+                          id: item.id,
+                          version: item.version,
+                          status:
+                            item.status === 'ENABLED' ? 'DISABLED' : 'ENABLED',
+                        }),
+                    })
+                  }
+                >
+                  {f(item.status === 'ENABLED' ? 'disable' : 'enable')}
+                </Button>
+              )}
+            </>
+          ) : (
+            <span className={styles.muted}>{f('readonly')}</span>
+          )}
+        </div>
+      ),
+    },
+  ];
   return (
     <WorkspacePage
       title={f('costItemsTitle')}
@@ -82,7 +175,7 @@ export default function CostItems() {
         )
       }
     >
-      <section className={`${styles.panel} ${styles.quoteList}`}>
+      <section className={`${styles.panel} ${styles.listRows}`}>
         <div className={styles.filters}>
           <Input
             className={styles.search}
@@ -112,16 +205,8 @@ export default function CostItems() {
               setPage(1);
             }}
           />
-          <Select
-            aria-label={f('status')}
-            className="w-[130px]"
-            allowClear
-            placeholder={f('allStatuses')}
+          <FinanceStatusSelect
             value={status}
-            options={(['ENABLED', 'DISABLED'] as const).map((value) => ({
-              value,
-              label: f(accountStatusKey(value)),
-            }))}
             onChange={(value) => {
               setStatus(value);
               setPage(1);
@@ -137,130 +222,41 @@ export default function CostItems() {
           type="info"
           title={f('costItemsHint')}
         />
-        {query.data?.records.length ? (
-          <>
-            <GridTable
-              minimum={760}
-              headers={[
-                f('costItemName'),
-                f('description'),
-                f('source'),
-                f('status'),
-                f('actions'),
-              ]}
-            >
-              {query.data.records.map((item) => (
-                <tr key={String(item.id)}>
-                  <td>
-                    <strong>{item.name}</strong>
-                    {item.source === 'PURCHASE' && (
-                      <div className={styles.muted}>{f('systemHint')}</div>
-                    )}
-                  </td>
-                  <td>{item.description || '—'}</td>
-                  <td>
-                    {f(
-                      item.source === 'PURCHASE'
-                        ? 'sourcePurchase'
-                        : 'sourceManual',
-                    )}
-                  </td>
-                  <td>
-                    <span
-                      className={
-                        item.status === 'ENABLED'
-                          ? 'text-green-600'
-                          : styles.muted
-                      }
-                    >
-                      {f(accountStatusKey(item.status))}
-                    </span>
-                  </td>
-                  <td>
-                    <div className={styles.templateActions}>
-                      {item.source === 'MANUAL' ? (
-                        <>
-                          {canUpdate && (
-                            <Button
-                              type="link"
-                              size="small"
-                              onClick={() => setEditing(item)}
-                            >
-                              {f('edit')}
-                            </Button>
-                          )}
-                          {canStatus && (
-                            <Button
-                              type="link"
-                              size="small"
-                              danger={item.status === 'ENABLED'}
-                              onClick={() =>
-                                modal.confirm({
-                                  title: f(
-                                    item.status === 'ENABLED'
-                                      ? 'disableTitle'
-                                      : 'enableTitle',
-                                  ),
-                                  content: f('statusHint'),
-                                  okText: f('confirm'),
-                                  cancelText: f('cancel'),
-                                  onOk: () =>
-                                    toggleMutation.mutate({
-                                      id: item.id,
-                                      version: item.version,
-                                      status:
-                                        item.status === 'ENABLED'
-                                          ? 'DISABLED'
-                                          : 'ENABLED',
-                                    }),
-                                })
-                              }
-                            >
-                              {f(
-                                item.status === 'ENABLED'
-                                  ? 'disable'
-                                  : 'enable',
-                              )}
-                            </Button>
-                          )}
-                        </>
-                      ) : (
-                        <span className={styles.muted}>{f('readonly')}</span>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </GridTable>
-            <footer className={styles.templatePager}>
-              <span className={styles.muted}>
-                {f('recordCount', { count: query.data.total })}
-              </span>
-              <Paginator
-                page={page}
-                total={query.data.total}
-                onChange={setPage}
+        <ProTable<Finance.CostItem>
+          rowKey="id"
+          columns={columns}
+          dataSource={query.data?.records ?? []}
+          loading={query.isFetching}
+          options={false}
+          dateFormatter="string"
+          search={false}
+          pagination={createFinancePagination({
+            current: page,
+            total: query.data?.total ?? 0,
+            t: f,
+            onChange: setPage,
+          })}
+          locale={{
+            emptyText: (
+              <FinanceTableEmpty
+                error={query.error}
+                retry={() => query.refetch()}
+                empty={f('costItemsEmpty')}
               />
-            </footer>
-          </>
-        ) : query.data ? (
-          <p className={`${styles.muted} px-4 py-10 text-center`}>
-            {f('costItemsEmpty')}
-          </p>
-        ) : (
-          <QueryStatus
-            pending={query.isPending}
-            error={query.error}
-            retry={() => query.refetch()}
-          />
-        )}
+            ),
+          }}
+          scroll={{ x: 760 }}
+        />
       </section>
       {editing !== undefined && (
         <CostItemModal
+          key={editing ? `edit-${editing.id}` : 'create'}
           item={editing}
           onCancel={() => setEditing(undefined)}
           onSaved={() => {
-            setEditing(undefined);
+            setEditing((current) =>
+              current === editing ? undefined : current,
+            );
             client.invalidateQueries({ queryKey: ['cost-items'] });
             client.invalidateQueries({ queryKey: ['cost-item-options'] });
           }}
@@ -269,6 +265,11 @@ export default function CostItems() {
     </WorkspacePage>
   );
 }
+
+type CostItemFormValues = {
+  name: string;
+  description?: string;
+};
 
 function CostItemModal({
   item,
@@ -280,20 +281,17 @@ function CostItemModal({
   onSaved: () => void;
 }) {
   const f = useFinanceText();
-  const { styles } = useStyles();
   const { message } = App.useApp();
-  const [name, setName] = useState(item?.name ?? '');
-  const [description, setDescription] = useState(item?.description ?? '');
   const [error, setError] = useState<string>();
   const mutation = useMutation({
-    mutationFn: () => {
-      const values: Finance.CostItemInput = {
-        name: name.trim(),
-        description: description.trim() || null,
+    mutationFn: (values: CostItemFormValues) => {
+      const input: Finance.CostItemInput = {
+        name: values.name.trim(),
+        description: values.description?.trim() || null,
       };
       return item
-        ? updateCostItem({ ...values, id: item.id, version: item.version })
-        : createCostItem(values);
+        ? updateCostItem({ ...input, id: item.id, version: item.version })
+        : createCostItem(input);
     },
     onSuccess: () => {
       message.success(f('saved'));
@@ -302,60 +300,34 @@ function CostItemModal({
     onError: (cause) => setError(errorMessage(cause, f('actionFailed'))),
   });
   return (
-    <Modal
-      open
+    <FinanceRecordModalForm<CostItemFormValues>
       width={520}
       title={item ? f('editCostItem') : f('newCostItem')}
-      onCancel={onCancel}
-      footer={
-        <div className="flex justify-end gap-2">
-          <Button onClick={onCancel}>{f('cancel')}</Button>
-          <Button
-            type="primary"
-            loading={mutation.isPending}
-            onClick={() => {
-              if (!name.trim()) {
-                setError(f('nameRequired'));
-                return;
-              }
-              mutation.mutate();
-            }}
-          >
-            {f('save')}
-          </Button>
-        </div>
-      }
+      saving={mutation.isPending}
+      initialValues={{
+        name: item?.name ?? '',
+        description: item?.description ?? '',
+      }}
+      onClose={onCancel}
+      onSave={(values) => {
+        setError(undefined);
+        return mutation.mutateAsync(values);
+      }}
     >
-      <div className={styles.stack}>
-        <div className={styles.fields}>
-          <div className="col-span-2">
-            <Field label={f('costItemName')} required>
-              {(id) => (
-                <Input
-                  id={id}
-                  maxLength={128}
-                  value={name}
-                  onChange={(event) => setName(event.target.value)}
-                />
-              )}
-            </Field>
-          </div>
-          <div className="col-span-2">
-            <Field label={f('description')}>
-              {(id) => (
-                <Input.TextArea
-                  id={id}
-                  rows={3}
-                  maxLength={512}
-                  value={description ?? ''}
-                  onChange={(event) => setDescription(event.target.value)}
-                />
-              )}
-            </Field>
-          </div>
-        </div>
-        {error && <Alert showIcon type="error" title={error} />}
-      </div>
-    </Modal>
+      <ProFormText
+        name="name"
+        label={f('costItemName')}
+        rules={[
+          { required: true, whitespace: true, message: f('nameRequired') },
+        ]}
+        fieldProps={{ maxLength: 128 }}
+      />
+      <ProFormTextArea
+        name="description"
+        label={f('description')}
+        fieldProps={{ maxLength: 512, rows: 3 }}
+      />
+      {error && <Alert showIcon type="error" title={error} />}
+    </FinanceRecordModalForm>
   );
 }

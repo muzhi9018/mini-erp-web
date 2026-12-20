@@ -19,6 +19,7 @@ import {
 } from 'antd';
 import { useRef, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { createProduct } from '@/services/product/product';
 import { useStyles } from '../../index.style';
 import {
@@ -27,7 +28,6 @@ import {
   useProductCategories,
   useProductText,
   useProductUnits,
-  useUnsavedChanges,
 } from '../../shared';
 import {
   buildDraftSpecs,

@@ -1,14 +1,16 @@
 import { useAccess, useIntl, useModel } from '@umijs/max';
-import { Alert, Button, Spin } from 'antd';
+import { Alert, Button, Pagination, Spin } from 'antd';
 import { type ReactNode, useEffect, useRef } from 'react';
+import { paginationItemRender } from '@/components/Paginator';
 import WorkspacePage from '@/components/WorkspacePage';
 import zh from '@/locales/zh-CN/team';
 import agentText from '@/locales/zh-CN/teamAgent';
 import mineText from '@/locales/zh-CN/teamMySalespeople';
 import salesText from '@/locales/zh-CN/teamSalesperson';
-import { dateText, errorMessage } from '@/pages/sales-manager/shared/ui';
 import * as agents from '@/services/team/agent';
 import * as salespeople from '@/services/team/salesperson';
+import { dateText } from '@/utils/date';
+import { errorMessage } from '@/utils/error';
 import { useStyles } from './index.style';
 import { responseCode, validRate } from './model';
 
@@ -368,27 +370,24 @@ export function Pager({
   return (
     <div className={styles.pager}>
       <span>{t(`${unit}PageTotal`, { total, pageSize: query.pageSize })}</span>
-      <div className="flex items-center gap-2">
-        <Button
-          disabled={query.pageNum <= 1}
-          onClick={() => onChange(query.pageNum - 1, query.pageSize)}
-        >
-          {t('previousPage')}
-        </Button>
-        <span
-          role="status"
-          aria-live="polite"
-          aria-label={t('pagePosition', { page: query.pageNum, pages })}
-        >
-          {query.pageNum} / {pages}
-        </span>
-        <Button
-          disabled={query.pageNum >= pages}
-          onClick={() => onChange(query.pageNum + 1, query.pageSize)}
-        >
-          {t('nextPage')}
-        </Button>
-      </div>
+      <span
+        role="status"
+        aria-live="polite"
+        aria-label={t('pagePosition', { page: query.pageNum, pages })}
+      >
+        <Pagination
+          simple={{ readOnly: true }}
+          showSizeChanger={false}
+          current={query.pageNum}
+          pageSize={query.pageSize}
+          total={total}
+          onChange={(page) => onChange(page, query.pageSize)}
+          itemRender={paginationItemRender({
+            previous: t('previousPage'),
+            next: t('nextPage'),
+          })}
+        />
+      </span>
     </div>
   );
 }

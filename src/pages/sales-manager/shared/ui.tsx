@@ -1,18 +1,28 @@
 import { FileSearchOutlined, SearchOutlined } from '@ant-design/icons';
 import { history, useIntl } from '@umijs/max';
-import { Alert, Button, Empty, Input, Pagination, Spin, Tag } from 'antd';
-import dayjs from 'dayjs';
-import timezone from 'dayjs/plugin/timezone';
-import utc from 'dayjs/plugin/utc';
-import { type ReactNode, useEffect, useId, useState } from 'react';
+import { Input, Tag } from 'antd';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useFieldStyles } from '@/components/Field/index.style';
+import { GridTable } from '@/components/GridTable';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import zh from '@/locales/zh-CN/quotation';
-import { useUnsavedChanges } from '@/pages/product-manager/shared';
-import { normalizeDecimal } from '@/pages/product-manager/utils';
+import { currencySymbol, money } from '@/utils/money';
 import { type Amounts, discountAmounts, rateToFold } from './model';
 import { useStyles } from './style';
 
-dayjs.extend(utc);
-dayjs.extend(timezone);
+export { Field } from '@/components/Field';
+export { GridTable } from '@/components/GridTable';
+export {
+  Paginator,
+  pageSize,
+  paginationItemRender,
+} from '@/components/Paginator';
+export { Panel } from '@/components/Panel';
+export { QueryStatus } from '@/components/QueryStatus';
+export { dateText, taipei } from '@/utils/date';
+export { errorMessage } from '@/utils/error';
+export { currencySymbol, money } from '@/utils/money';
+export { splitRowActions } from '@/utils/splitRowActions';
 
 export const quotePath = '/sales-manager/quotation';
 export const templatePath = '/sales-manager/quotation-template';
@@ -26,34 +36,12 @@ export const templatePermission = (scope: Sales.Scope, action?: string) =>
   `sales-manager:quotation-template:${scope}${action ? `:${action}` : ''}`;
 export const scopes = ['personal', 'public'] as const;
 export const currencies = ['CNY', 'TWD'] as const;
-export const pageSize = 15;
 export const customerFields = {
   customerName: 256,
   contactName: 64,
   contactPhone: 32,
   shippingAddress: 512,
 } as const;
-export const taipei = 'Asia/Taipei';
-export const dateText = (date: string) =>
-  dayjs(date).tz(taipei).format('YYYY-MM-DD HH:mm');
-export function currencySymbol(currency?: Sales.Currency) {
-  if (currency === 'CNY') return '¥';
-  if (currency === 'TWD') return 'NT$';
-  return undefined;
-}
-
-export function money(
-  value?: string | number | null,
-  currency?: Sales.Currency,
-) {
-  if (value == null || value === '') return '—';
-  const [whole, fraction = ''] = normalizeDecimal(value).split('.');
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  const amount = `${grouped}.${fraction.padEnd(2, '0')}`;
-  const symbol = currencySymbol(currency);
-  return symbol ? `${symbol} ${amount}` : amount;
-}
-
 type TextKey = keyof typeof zh;
 export function useText() {
   const intl = useIntl();
@@ -62,116 +50,6 @@ export function useText() {
       { id: `quotation.${key}`, defaultMessage: zh[key] },
       values,
     );
-}
-
-export function Panel({
-  title,
-  hint,
-  action,
-  children,
-}: {
-  title: string;
-  hint?: ReactNode;
-  action?: ReactNode;
-  children: ReactNode;
-}) {
-  const { styles } = useStyles();
-  return (
-    <section className={`${styles.panel} ${styles.padded}`}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2>{title}</h2>
-          {hint && <span className={styles.muted}>{hint}</span>}
-        </div>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-export function Field({
-  label,
-  required,
-  error,
-  children,
-}: {
-  label: string;
-  required?: boolean;
-  error?: string;
-  children: (id: string) => ReactNode;
-}) {
-  const id = useId();
-  const { styles } = useStyles();
-  return (
-    <div className={styles.field}>
-      <label htmlFor={id}>
-        {label}
-        {required && (
-          <span className="ml-1" aria-hidden="true">
-            *
-          </span>
-        )}
-      </label>
-      {children(id)}
-      {error && (
-        <span className={styles.error} role="alert">
-          {error}
-        </span>
-      )}
-    </div>
-  );
-}
-
-export function GridTable({
-  headers,
-  widths,
-  alignRight = [],
-  minimum,
-  edit,
-  children,
-}: {
-  headers: string[];
-  widths?: (number | undefined)[];
-  alignRight?: number[];
-  minimum?: number;
-  edit?: boolean;
-  children: ReactNode;
-}) {
-  const { styles } = useStyles();
-  return (
-    <div className={styles.tableScroll}>
-      <table
-        className={`${styles.table} ${edit ? styles.editTable : ''}`}
-        style={{ minWidth: minimum, tableLayout: widths ? 'fixed' : undefined }}
-      >
-        {widths && (
-          <colgroup>
-            {widths.map((width, index) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: Column positions define the table schema.
-              <col key={index} style={{ width }} />
-            ))}
-          </colgroup>
-        )}
-        <thead>
-          <tr>
-            {headers.map((label, index) => (
-              <th
-                key={label}
-                scope="col"
-                className={
-                  alignRight.includes(index) ? 'quote-right' : undefined
-                }
-              >
-                {label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
-  );
 }
 
 export function QuotationLineTable({
@@ -276,104 +154,31 @@ export function Search({
 export function useSearch() {
   const [value, setValue] = useState('');
   const [keyword, setKeyword] = useState('');
+  const [page, setPage] = useState(1);
+  const keywordRef = useRef('');
   useEffect(() => {
-    const timer = window.setTimeout(() => setKeyword(value.trim()), 250);
+    const timer = window.setTimeout(() => {
+      const nextKeyword = value.trim();
+      if (nextKeyword === keywordRef.current) return;
+      keywordRef.current = nextKeyword;
+      setKeyword(nextKeyword);
+      setPage(1);
+    }, 250);
     return () => window.clearTimeout(timer);
   }, [value]);
   return {
     value,
     setValue,
     keyword,
+    page,
+    setPage,
     reset: () => {
+      keywordRef.current = '';
       setValue('');
       setKeyword('');
+      setPage(1);
     },
   };
-}
-
-export function Paginator({
-  page,
-  total,
-  onChange,
-}: {
-  page: number;
-  total: number;
-  onChange: (page: number) => void;
-}) {
-  const { styles } = useStyles();
-  if (!total) return null;
-  return (
-    <Pagination
-      current={page}
-      total={total}
-      pageSize={pageSize}
-      onChange={onChange}
-      showSizeChanger={false}
-      className={styles.pagination}
-    />
-  );
-}
-
-export function QueryStatus({
-  pending,
-  error,
-  retry,
-  empty,
-  emptyAction,
-}: {
-  pending?: boolean;
-  error?: unknown;
-  retry?: () => void;
-  empty?: string;
-  emptyAction?: ReactNode;
-}) {
-  const t = useText();
-  if (pending)
-    return (
-      <div className="p-8 text-center">
-        <Spin />
-      </div>
-    );
-  if (error)
-    return (
-      <Alert
-        type="error"
-        showIcon
-        title={errorMessage(error, t('loadFailed'))}
-        action={
-          retry && (
-            <Button type="link" onClick={retry}>
-              {t('retry')}
-            </Button>
-          )
-        }
-      />
-    );
-  if (!empty) return null;
-  if (!emptyAction)
-    return <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={empty} />;
-  return (
-    <div className="grid justify-items-center gap-3 py-2">
-      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={empty} />
-      {emptyAction}
-    </div>
-  );
-}
-
-export function errorMessage(error: unknown, fallback: string) {
-  const response = error as
-    | {
-        info?: { message?: string };
-        response?: { status?: number; data?: { message?: string } };
-        message?: string;
-      }
-    | undefined;
-  return (
-    response?.info?.message ||
-    response?.response?.data?.message ||
-    response?.message ||
-    fallback
-  );
 }
 
 export function ProductLabel({
@@ -472,9 +277,10 @@ const issueKeys = new Set<string>([
 
 export function TemplateLineStatus({ issues }: { issues?: string[] | null }) {
   const { styles } = useStyles();
+  const { styles: fieldStyles } = useFieldStyles();
   const t = useText();
   return issues?.length ? (
-    <div className={styles.error}>
+    <div className={fieldStyles.error}>
       {issues.map((issue) => (
         <div key={issue}>
           {t((issueKeys.has(issue) ? issue : 'OPTION_UNAVAILABLE') as TextKey)}

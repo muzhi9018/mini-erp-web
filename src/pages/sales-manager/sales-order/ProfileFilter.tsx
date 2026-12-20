@@ -12,7 +12,7 @@ export default function ProfileFilter({
 }: {
   kind: Team.Kind;
   value?: string;
-  onChange: (id?: string) => void;
+  onChange?: (id?: string) => void;
 }) {
   const t = useOrderText();
   const [keyword, setKeyword] = useState('');
@@ -32,6 +32,19 @@ export default function ProfileFilter({
         : undefined,
     retry: false,
   });
+  const options =
+    query.data?.pages
+      .flatMap((page) => page.records)
+      .map((profile) => ({
+        value: String(profile.id),
+        label: profile.name,
+      })) ?? [];
+  const matched = value
+    ? options.find((option) => option.value === value)
+    : undefined;
+  const label =
+    matched?.label ??
+    (value && selected?.value === value ? selected.label : value);
   return (
     <div className="grid w-full gap-1 sm:w-[180px]">
       <Select
@@ -41,16 +54,11 @@ export default function ProfileFilter({
         allowClear
         labelInValue
         loading={query.isPending}
-        value={value ? selected : undefined}
-        options={query.data?.pages
-          .flatMap((page) => page.records)
-          .map((profile) => ({
-            value: String(profile.id),
-            label: profile.name,
-          }))}
+        value={value ? { value, label } : undefined}
+        options={options}
         onChange={(option) => {
           setSelected(option);
-          onChange(option?.value);
+          onChange?.(option?.value);
         }}
       />
       {query.hasNextPage && (

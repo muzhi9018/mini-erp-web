@@ -1,17 +1,13 @@
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useAccess } from '@umijs/max';
 import { Alert, App, Button, Card, Input, Select, Statistic, Tag } from 'antd';
 import { useEffect, useRef, useState } from 'react';
+import { GridTable } from '@/components/GridTable';
+import { Paginator } from '@/components/Paginator';
+import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  dateText,
-  errorMessage,
-  GridTable,
-  Paginator,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
+import { useStyles } from '@/components/WorkspacePage/index.style';
 import {
   changeCompanyAccountStatus,
   getCompanyAccountBalanceSummary,
@@ -20,6 +16,8 @@ import {
 } from '@/services/finance/companyAccount';
 import { listAllCompanyAccountReconciliations } from '@/services/finance/companyAccountReconciliation';
 import { statFundTransactions } from '@/services/finance/fundTransaction';
+import { dateText } from '@/utils/date';
+import { errorMessage } from '@/utils/error';
 import { useFinanceRefresh } from '../refresh';
 import { useFinanceScopeKey, useFinanceWriter } from '../role';
 import {
@@ -77,6 +75,7 @@ function CompanyAccounts() {
   const writer = useFinanceWriter();
   const { message, modal } = App.useApp();
   const refresh = useFinanceRefresh();
+  const client = useQueryClient();
   const [draft, setDraft] = useState<Filters>(cached?.draft ?? emptyFilters);
   const [applied, setApplied] = useState<AppliedFilters>(cached?.applied ?? {});
   const [page, setPage] = useState(cached?.page ?? 1);
@@ -115,6 +114,12 @@ function CompanyAccounts() {
     hasPermission('sales-manager:sales-order:query') ||
     hasPermission('sales-manager:sales-order:query-all');
   const canRead = canQuery || canBalance;
+  useEffect(() => {
+    if (canRead) return;
+    const queryKey = ['company-accounts'];
+    void client.cancelQueries({ queryKey });
+    client.removeQueries({ queryKey });
+  }, [canRead, client]);
   const params: Finance.CompanyAccountQuery = {
     pageNum: page,
     pageSize: 15,
@@ -418,7 +423,7 @@ function CompanyAccounts() {
         {canQuery && canBalance && !canLedgerQuery && (
           <Alert showIcon type="warning" title={f('noLedgerQueryHint')} />
         )}
-        <section className={`${styles.panel} ${styles.quoteList}`}>
+        <section className={`${styles.panel} ${styles.listRows}`}>
           <div className={styles.filters}>
             <Input
               className={styles.search}
@@ -541,7 +546,7 @@ function CompanyAccounts() {
               {f('refresh')}
             </Button>
           </div>
-          {query.data?.records.length ? (
+          {canRead && query.data?.records.length ? (
             <>
               <GridTable
                 minimum={1120}
@@ -599,7 +604,7 @@ function CompanyAccounts() {
                       </div>
                     </td>
                     <td>
-                      <div className={styles.templateActions}>
+                      <div className={styles.rowActions}>
                         <Link
                           to={companyAccountDetailPath(account.id)}
                           state={{ focusAccountId: String(account.id) }}
@@ -647,7 +652,7 @@ function CompanyAccounts() {
                   </tr>
                 ))}
               </GridTable>
-              <footer className={styles.templatePager}>
+              <footer className={styles.listPager}>
                 <span className={styles.muted}>
                   {f('recordCount', { count: query.data.total })}
                 </span>

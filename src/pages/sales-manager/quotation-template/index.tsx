@@ -1,14 +1,18 @@
 import { PlusOutlined } from '@ant-design/icons';
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { history, Link, Navigate, useAccess, useParams } from '@umijs/max';
-import { Alert, Button, Pagination, Select, Tabs } from 'antd';
+import { Alert, Button, Tabs } from 'antd';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import { getTemplate, listTemplates } from '@/services/sales/quotationTemplate';
+import {
+  createQuotationPagination,
+  useDeletePageFallback,
+} from '../quotation/shared';
 import { useStyles } from '../shared/style';
 import {
   dateText,
-  GridTable,
   QueryStatus,
   quotePermission,
   Search,
@@ -58,7 +62,7 @@ function TemplateList({
   const canUpdate = hasPermission(templatePermission(scope, 'update'));
   const canApply = hasPermission(quotePermission('create'));
   const search = useSearch();
-  const [page, setPage] = useState(1);
+  const { page, setPage } = search;
   const [pageSize, setPageSize] = useState(10);
   const params = {
     pageNum: page,
@@ -88,9 +92,96 @@ function TemplateList({
       retry: false,
     })),
   });
-  const deleteAction = useTemplateDelete(scope, () => {
-    if (page > 1 && records.length === 1) setPage(page - 1);
-  });
+  const deletePageFallback = useDeletePageFallback(
+    page,
+    records.length,
+    setPage,
+  );
+  const deleteAction = useTemplateDelete(scope, deletePageFallback);
+  const columns: ProColumns<Sales.TemplateSummary>[] = [
+    {
+      title: t('templateName'),
+      key: 'name',
+      render: (_, row) => {
+        const detail = templateDetailPath(scope, String(row.id));
+        return (
+          <div className={styles.listTitle}>
+            <Link to={detail}>{row.name}</Link>
+          </div>
+        );
+      },
+    },
+    {
+      title: t('title'),
+      dataIndex: 'title',
+      key: 'title',
+    },
+    {
+      title: t('lines'),
+      key: 'lines',
+      render: (_, _row, index) => {
+        const count = lineCounts[index]?.data;
+        return (
+          <span className={styles.money}>
+            {count === undefined ? '—' : t('lineCount', { count })}
+          </span>
+        );
+      },
+    },
+    {
+      title: t('templateStatus'),
+      key: 'status',
+      render: (_, row) => <TemplateStatus {...row} />,
+    },
+    {
+      title: t('templateUpdated'),
+      dataIndex: 'gmtModified',
+      key: 'gmtModified',
+      render: (_, row) => (
+        <span className={styles.money}>{dateText(row.gmtModified)}</span>
+      ),
+    },
+    {
+      title: t('actions'),
+      key: 'actions',
+      valueType: 'option',
+      render: (_, row) => {
+        const id = String(row.id);
+        const detail = templateDetailPath(scope, id);
+        return (
+          <div className={styles.rowActions}>
+            <Button
+              type="link"
+              size="small"
+              onClick={() => history.push(detail)}
+            >
+              {t('view')}
+            </Button>
+            {canUpdate && (
+              <Button
+                type="link"
+                size="small"
+                onClick={() => history.push(editPath(scope, id))}
+              >
+                {t(row.usable ? 'edit' : 'templateRepairAction')}
+              </Button>
+            )}
+            {canApply && (
+              <Button
+                type="link"
+                size="small"
+                disabled={!row.usable}
+                onClick={() => history.push(applyPath(scope, id))}
+              >
+                {t('templateApplyAction')}
+              </Button>
+            )}
+            {deleteAction(row, true)}
+          </div>
+        );
+      },
+    },
+  ];
   return (
     <WorkspacePage
       title={t('templates')}
@@ -124,133 +215,47 @@ function TemplateList({
                     <Search
                       label={t('findTemplate')}
                       value={search.value}
-                      onChange={(value) => {
-                        search.setValue(value);
-                        setPage(1);
-                      }}
+                      onChange={search.setValue}
                     />
                   </div>
-                  {records.length ? (
-                    <GridTable
-                      minimum={830}
-                      headers={[
-                        t('templateName'),
-                        t('title'),
-                        t('lines'),
-                        t('templateStatus'),
-                        t('templateUpdated'),
-                        t('actions'),
-                      ]}
-                      alignRight={[5]}
-                    >
-                      {records.map((row, index) => {
-                        const id = String(row.id);
-                        const count = lineCounts[index]?.data;
-                        const detail = templateDetailPath(scope, id);
-                        return (
-                          <tr key={id}>
-                            <td className={styles.listTitle}>
-                              <Link to={detail}>{row.name}</Link>
-                            </td>
-                            <td>{row.title}</td>
-                            <td className={styles.money}>
-                              {count === undefined
-                                ? '—'
-                                : t('lineCount', { count })}
-                            </td>
-                            <td>
-                              <TemplateStatus {...row} />
-                            </td>
-                            <td className={styles.money}>
-                              {dateText(row.gmtModified)}
-                            </td>
-                            <td>
-                              <div className={styles.templateActions}>
-                                <Button
-                                  type="link"
-                                  size="small"
-                                  onClick={() => history.push(detail)}
-                                >
-                                  {t('view')}
-                                </Button>
-                                {canUpdate && (
-                                  <Button
-                                    type="link"
-                                    size="small"
-                                    onClick={() =>
-                                      history.push(editPath(scope, id))
-                                    }
-                                  >
-                                    {t(
-                                      row.usable
-                                        ? 'edit'
-                                        : 'templateRepairAction',
-                                    )}
-                                  </Button>
-                                )}
-                                {canApply && (
-                                  <Button
-                                    type="link"
-                                    size="small"
-                                    disabled={!row.usable}
-                                    onClick={() =>
-                                      history.push(applyPath(scope, id))
-                                    }
-                                  >
-                                    {t('templateApplyAction')}
-                                  </Button>
-                                )}
-                                {deleteAction(row, true)}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </GridTable>
-                  ) : query.data ? (
-                    <TemplateEmpty
-                      title={t('noTemplates')}
-                      hint={t('templateSearchHint')}
-                    />
-                  ) : (
-                    <QueryStatus
-                      pending={query.isPending}
-                      error={query.error}
-                      retry={() => query.refetch()}
-                    />
-                  )}
-                  {query.data && (
-                    <footer className={styles.templatePager}>
-                      <span className={styles.muted}>
-                        {t('templateRecordCount', { count: total })}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <Select
-                          aria-label={t('templatePageSize')}
-                          size="small"
-                          value={pageSize}
-                          options={[5, 10, 20].map((value) => ({
-                            value,
-                            label: t('templatePageSizeOption', {
-                              count: value,
-                            }),
-                          }))}
-                          onChange={(value) => {
-                            setPageSize(value);
-                            setPage(1);
-                          }}
+                  <ProTable<Sales.TemplateSummary>
+                    rowKey={(row) => String(row.id)}
+                    columns={columns}
+                    dataSource={records}
+                    loading={query.isFetching}
+                    options={false}
+                    dateFormatter="string"
+                    search={false}
+                    pagination={
+                      query.data
+                        ? createQuotationPagination({
+                            current: page,
+                            pageSize,
+                            total,
+                            t,
+                            onPageChange: setPage,
+                            onPageSizeChange: setPageSize,
+                          })
+                        : false
+                    }
+                    locale={{
+                      emptyText: query.error ? (
+                        <QueryStatus
+                          pending={false}
+                          error={query.error}
+                          retry={() => query.refetch()}
                         />
-                        <Pagination
-                          simple={{ readOnly: true }}
-                          current={page}
-                          total={Math.max(1, total)}
-                          pageSize={pageSize}
-                          onChange={setPage}
-                          showSizeChanger={false}
+                      ) : query.data ? (
+                        <TemplateEmpty
+                          title={t('noTemplates')}
+                          hint={t('templateSearchHint')}
                         />
-                      </div>
-                    </footer>
-                  )}
+                      ) : (
+                        <QueryStatus pending />
+                      ),
+                    }}
+                    scroll={{ x: 830 }}
+                  />
                 </>
               ) : (
                 <Alert type="info" showIcon title={t('noTemplateQuery')} />

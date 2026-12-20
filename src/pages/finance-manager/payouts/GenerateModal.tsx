@@ -1,6 +1,6 @@
 import { Alert, App, Button, Checkbox, Modal } from 'antd';
 import { useRef, useState } from 'react';
-import { useDirtyClose } from '@/pages/finance-manager/dirtyClose';
+import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
   cny,
@@ -10,11 +10,11 @@ import {
   toCents,
   useFinanceText,
 } from '@/pages/finance-manager/shared';
-import { errorMessage } from '@/pages/sales-manager/shared/ui';
 import {
   generateAgentPayout,
   generateSalesPayroll,
 } from '@/services/finance/payouts';
+import { errorMessage } from '@/utils/error';
 import type { PayoutKind } from './path';
 import { currentTaipeiMonth } from './shared';
 

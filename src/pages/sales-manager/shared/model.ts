@@ -37,7 +37,7 @@ export const noDiscount: DiscountInput = { mode: 'none', value: '' };
 export const trimDecimal = (value: string) =>
   value.includes('.') ? value.replace(/0+$/, '').replace(/\.$/, '') : value;
 
-function scaled(
+export function scaled(
   value: string,
   scale: number,
   wholeLimit = 14,
@@ -54,6 +54,26 @@ export function decimalText(value: bigint, scale = 2) {
   return scale === 0
     ? digits
     : `${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
+}
+
+export function isSkuSelected<T extends { skuId: Sales.Id }>(
+  selected: readonly T[],
+  skuId: Sales.Id,
+) {
+  return selected.some((row) => String(row.skuId) === String(skuId));
+}
+
+export function toggleSkuSelection<T extends { skuId: Sales.Id }>(
+  selected: T[],
+  product: T,
+  replace = false,
+) {
+  if (isSkuSelected(selected, product.skuId)) {
+    return selected.filter(
+      (row) => String(row.skuId) !== String(product.skuId),
+    );
+  }
+  return replace ? [product] : [...selected, product];
 }
 
 export function foldToRate(value: string) {

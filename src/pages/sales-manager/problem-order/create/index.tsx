@@ -1,8 +1,8 @@
-import { useFinanceScopeKey } from '@/pages/finance-manager/role';
+import { useUserScopeKey } from '@/hooks/useUserScopeKey';
 import ProblemForm from '../ProblemForm';
 
 export default function ProblemCreatePage() {
-  const scopeKey = useFinanceScopeKey();
+  const scopeKey = useUserScopeKey();
   const initialOrderId =
     new URLSearchParams(window.location.search).get('orderId') ?? undefined;
   return (

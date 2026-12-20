@@ -1,17 +1,24 @@
 import {
-  LeftOutlined,
   PictureOutlined,
   PlusOutlined,
   ReloadOutlined,
-  RightOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { history, useAccess, useLocation } from '@umijs/max';
-import { Button, Empty, Image, Input, Select, Table, TreeSelect } from 'antd';
+import {
+  Button,
+  Empty,
+  Image,
+  Input,
+  Pagination,
+  Table,
+  TreeSelect,
+} from 'antd';
 import dayjs from 'dayjs';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { type Key, useEffect, useState } from 'react';
+import { type Key, useEffect, useRef, useState } from 'react';
+import { paginationItemRender } from '@/components/Paginator';
 import WorkspacePage from '@/components/WorkspacePage';
 import { listProducts } from '@/services/product/product';
 import { useStyles } from '../index.style';
@@ -32,6 +39,7 @@ export default function ProductCatalog() {
   const { styles } = useStyles();
   const location = useLocation();
   const { hasPermission } = useAccess();
+  const canQuery = hasPermission('product-manager:product:query');
   const categories = useProductCategories();
   const [keyword, setKeyword] = useState('');
   const [search, setSearch] = useState('');
@@ -44,8 +52,16 @@ export default function ProductCatalog() {
     pageSize: 6,
   });
   const [expandedRows, setExpandedRows] = useState<readonly Key[]>([]);
+  const searchRef = useRef('');
+  const commitSearch = (value: string) => {
+    const nextSearch = value.trim();
+    if (nextSearch === searchRef.current) return;
+    searchRef.current = nextSearch;
+    setSearch(nextSearch);
+    setPage((previous) => ({ ...previous, pageNum: 1 }));
+  };
   useEffect(() => {
-    const timeout = window.setTimeout(() => setSearch(keyword.trim()), 300);
+    const timeout = window.setTimeout(() => commitSearch(keyword), 300);
     return () => window.clearTimeout(timeout);
   }, [keyword]);
   const counts = useQueries({
@@ -55,10 +71,12 @@ export default function ProductCatalog() {
         queryKey: ['products', params],
         queryFn: () => listProducts(params),
         staleTime: 60_000,
+        enabled: canQuery,
       };
     }),
   });
   const reset = () => {
+    searchRef.current = '';
     setKeyword('');
     setSearch('');
     setCategoryId(undefined);
@@ -74,6 +92,7 @@ export default function ProductCatalog() {
   const query = useQuery({
     queryKey: ['products', params],
     queryFn: () => listProducts(params),
+    enabled: canQuery,
   });
   const flat = flattenCategories(categories.data ?? []);
   const open = (id: Product.Id) =>
@@ -133,9 +152,8 @@ export default function ProductCatalog() {
               allowClear
               onChange={(event) => {
                 setKeyword(event.target.value);
-                setPage((previous) => ({ ...previous, pageNum: 1 }));
               }}
-              onPressEnter={() => setSearch(keyword.trim())}
+              onPressEnter={() => commitSearch(keyword)}
             />
             {hasPermission('product-manager:product-category:query') && (
               <TreeSelect
@@ -317,43 +335,34 @@ export default function ProductCatalog() {
             ]}
           />
         )}
-        <div
-          className={`flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs ${styles.muted}`}
-        >
-          <span role="status">
-            {t('total', { total: query.data?.total ?? 0 })}
-            {!!query.data?.records.length &&
-              ` · ${(page.pageNum - 1) * page.pageSize + 1}–${(page.pageNum - 1) * page.pageSize + query.data.records.length}`}
-          </span>
-          <div className="flex items-center gap-2">
-            <Select
-              value={page.pageSize}
-              aria-label={t('pageSize')}
-              options={[6, 10, 20].map((value) => ({
+        <div className="px-4 py-3 text-xs">
+          <Pagination
+            current={page.pageNum}
+            pageSize={page.pageSize}
+            total={query.data?.total ?? 0}
+            showSizeChanger={{
+              'aria-label': t('pageSize'),
+              options: [6, 10, 20].map((value) => ({
                 value,
                 label: t('pageSizeOption', { count: value }),
-              }))}
-              onChange={(pageSize) => setPage({ pageNum: 1, pageSize })}
-            />
-            <Button
-              icon={<LeftOutlined />}
-              aria-label={t('previousPage')}
-              disabled={page.pageNum === 1}
-              onClick={() => setPage({ ...page, pageNum: page.pageNum - 1 })}
-            />
-            <span className="tabular-nums">
-              {page.pageNum} /{' '}
-              {Math.max(1, Math.ceil((query.data?.total ?? 0) / page.pageSize))}
-            </span>
-            <Button
-              icon={<RightOutlined />}
-              aria-label={t('nextPage')}
-              disabled={
-                page.pageNum * page.pageSize >= (query.data?.total ?? 0)
-              }
-              onClick={() => setPage({ ...page, pageNum: page.pageNum + 1 })}
-            />
-          </div>
+              })),
+            }}
+            showTotal={(total, [from, to]) => (
+              <span role="status">
+                {t('total', { total })}
+                {total ? ` · ${from}–${to}` : ''}
+              </span>
+            )}
+            itemRender={paginationItemRender({
+              previous: t('previousPage'),
+              next: t('nextPage'),
+            })}
+            onChange={(nextPage, nextSize) => {
+              if (nextSize !== page.pageSize)
+                setPage({ pageNum: 1, pageSize: nextSize });
+              else setPage((previous) => ({ ...previous, pageNum: nextPage }));
+            }}
+          />
         </div>
       </div>
     </WorkspacePage>

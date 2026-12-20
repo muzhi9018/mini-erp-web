@@ -32,10 +32,6 @@ import {
 } from 'antd';
 import type { RcFile, UploadFile, UploadProps } from 'antd/es/upload/interface';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
-import {
-  uploadAttachment,
-  WEBSITE_PRODUCT_ATTACHMENT_MODEL,
-} from '@/services/system/attachment';
 import { getSystemLocales } from '@/services/system/locale';
 import {
   addProductI18n,
@@ -48,6 +44,10 @@ import { type ProductFormValues, toProductTranslation } from './formValues';
 import { useStyles } from './index.style';
 import ProductCarouselImages from './ProductCarouselImages';
 import ProductDetailImages from './ProductDetailImages';
+import {
+  beforeProductImageUpload,
+  uploadProductImage,
+} from './productImageUpload';
 
 const useText = () => {
   const intl = useIntl();
@@ -132,17 +132,8 @@ function ProductImageUpload({
   );
   const [previewImage, setPreviewImage] = useState('');
 
-  const beforeUpload = (file: RcFile) => {
-    if (!['image/jpeg', 'image/png'].includes(file.type)) {
-      showError(t('uploadTypeError', '仅支持 JPG、PNG 格式的图片'));
-      return Upload.LIST_IGNORE;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      showError(t('uploadSizeError', '图片大小不能超过 5 MB'));
-      return Upload.LIST_IGNORE;
-    }
-    return true;
-  };
+  const beforeUpload = (file: RcFile) =>
+    beforeProductImageUpload(file, t, showError);
 
   const customRequest: UploadProps['customRequest'] = async ({
     file,
@@ -152,17 +143,10 @@ function ProductImageUpload({
     onChange?.(undefined);
     onUploadingChange(true);
     try {
-      const attachment = await uploadAttachment(
-        file as File,
-        WEBSITE_PRODUCT_ATTACHMENT_MODEL,
-      );
-      if (attachment.id === undefined || attachment.id === null) {
-        throw new Error(t('uploadResponseError', '上传接口未返回附件 ID'));
-      }
+      const attachment = await uploadProductImage(file as File, t, showError);
       onChange?.(attachment.id);
       onSuccess?.(attachment);
     } catch (error) {
-      showError(t('uploadError', '图片上传失败，请重试'));
       onError?.(error instanceof Error ? error : new Error(String(error)));
     } finally {
       onUploadingChange(false);

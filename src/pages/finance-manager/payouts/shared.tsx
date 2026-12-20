@@ -1,19 +1,382 @@
-import { Empty, Tag, Timeline } from 'antd';
-import dayjs from 'dayjs';
+import { history, Link } from '@umijs/max';
+import {
+  Alert,
+  Button,
+  DatePicker,
+  Empty,
+  Input,
+  Select,
+  Spin,
+  Tag,
+  Timeline,
+} from 'antd';
 import type { ReactNode } from 'react';
+import { GridTable } from '@/components/GridTable';
+import { Paginator } from '@/components/Paginator';
+import { useStyles } from '@/components/WorkspacePage/index.style';
 import {
   absAmount,
   cny,
   type FinanceTextKey,
-  normalizeBusinessMonth,
+  monthToDayjs,
   useFinanceText,
 } from '@/pages/finance-manager/shared';
 import {
   usePurchaseText,
   VoucherPreviewTrigger,
 } from '@/pages/purchase-manager/shared/ui';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import { dateText, GridTable } from '@/pages/sales-manager/shared/ui';
+import { dateText } from '@/utils/date';
+import { errorMessage } from '@/utils/error';
+import type { PayoutListFilter } from './listState';
+import { type PayoutKind, payoutDetailPath } from './path';
+
+export function PayoutFilters({
+  draft,
+  onChange,
+  canFilterPerson,
+  onApply,
+  onReset,
+}: {
+  draft: PayoutListFilter;
+  onChange: (draft: PayoutListFilter) => void;
+  canFilterPerson: boolean;
+  onApply: () => void;
+  onReset: () => void;
+}) {
+  const f = useFinanceText();
+  const { styles } = useStyles();
+  return (
+    <div className={styles.filters}>
+      <DatePicker
+        picker="month"
+        format="YYYY-MM"
+        aria-label={f('payoutFilterMonth')}
+        placeholder={f('payoutFilterMonth')}
+        value={monthToDayjs(draft.payoutMonth)}
+        onChange={(value) =>
+          onChange({
+            ...draft,
+            payoutMonth: value ? value.format('YYYY-MM') : undefined,
+          })
+        }
+      />
+      {canFilterPerson && (
+        <Input
+          className="w-[160px]"
+          allowClear
+          aria-label={f('payoutFilterPerson')}
+          placeholder={f('payoutSearchPersonPlaceholder')}
+          maxLength={128}
+          value={draft.personName ?? ''}
+          onChange={(event) =>
+            onChange({ ...draft, personName: event.target.value })
+          }
+          onPressEnter={onApply}
+        />
+      )}
+      <Input
+        className="w-[180px]"
+        allowClear
+        aria-label={f('payoutFilterNumber')}
+        placeholder={f('payoutSearchNumberPlaceholder')}
+        maxLength={64}
+        value={draft.number ?? ''}
+        onChange={(event) => onChange({ ...draft, number: event.target.value })}
+        onPressEnter={onApply}
+      />
+      <Input
+        className="w-[180px]"
+        allowClear
+        aria-label={f('payoutFilterOrderNumber')}
+        placeholder={f('payoutSearchOrderPlaceholder')}
+        maxLength={64}
+        value={draft.orderNumber ?? ''}
+        onChange={(event) =>
+          onChange({ ...draft, orderNumber: event.target.value })
+        }
+        onPressEnter={onApply}
+      />
+      <Select
+        className="w-[150px]"
+        allowClear
+        aria-label={f('payoutFilterStatus')}
+        placeholder={f('payoutAllStatuses')}
+        value={draft.status}
+        options={[
+          { value: 'DRAFT', label: f('payoutStatusDraft') },
+          { value: 'PENDING', label: f('payoutStatusPending') },
+          { value: 'REJECTED', label: f('payoutStatusRejected') },
+          { value: 'APPROVED', label: f('payoutStatusApproved') },
+        ]}
+        onChange={(value) => onChange({ ...draft, status: value })}
+      />
+      <Select
+        className="w-[160px]"
+        allowClear
+        aria-label={f('payoutFilterPaymentState')}
+        placeholder={f('payoutAllPaymentStates')}
+        value={draft.paymentState}
+        options={[
+          { value: 'PENDING', label: f('payoutPaymentPending') },
+          { value: 'UNKNOWN', label: f('payoutPaymentUnknown') },
+          { value: 'PAID', label: f('payoutPaymentPaid') },
+          { value: 'NO_PAYMENT', label: f('payoutPaymentNoPayment') },
+        ]}
+        onChange={(value) => onChange({ ...draft, paymentState: value })}
+      />
+      <Button type="primary" onClick={onApply}>
+        {f('payoutQuery')}
+      </Button>
+      <Button onClick={onReset}>{f('payoutReset')}</Button>
+    </div>
+  );
+}
+
+export function PayoutSummary({
+  stat,
+}: {
+  stat?: Finance.PersonnelPayoutStat;
+}) {
+  const f = useFinanceText();
+  const { styles } = useStyles();
+  return (
+    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={`${styles.panel} p-4`}>
+        <div className={styles.muted}>{f('payoutColDoc')}</div>
+        <div className="mt-1 text-xl font-bold tabular-nums">
+          {stat ? stat.totalCount : '—'}
+        </div>
+      </div>
+      <div className={`${styles.panel} p-4`}>
+        <div className={styles.muted}>{f('payoutAmount')}</div>
+        <div className="mt-1 text-xl font-bold tabular-nums">
+          {stat ? cny(stat.totalAmount) : '—'}
+        </div>
+      </div>
+      <div className={`${styles.panel} p-4`}>
+        <div className={styles.muted}>{f('payoutPaidAmount')}</div>
+        <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-success)]">
+          {stat ? cny(stat.paidAmount) : '—'}
+        </div>
+      </div>
+      <div className={`${styles.panel} p-4`}>
+        <div className={styles.muted}>{f('payoutRemainingAmount')}</div>
+        <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-warning-text-active)]">
+          {stat ? cny(stat.remainingAmount) : '—'}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function payoutListHeaders(f: ReturnType<typeof useFinanceText>) {
+  return [
+    f('payoutColDoc'),
+    f('payoutColPerson'),
+    f('payoutColMonth'),
+    f('payoutColAmount'),
+    f('payoutColPaid'),
+    f('payoutColStatus'),
+    f('payoutColPaymentState'),
+    f('payoutColActions'),
+  ];
+}
+
+export function PayoutListFooter({
+  page,
+  total,
+  onChange,
+}: {
+  page: number;
+  total: number;
+  onChange: (page: number) => void;
+}) {
+  const f = useFinanceText();
+  const { styles } = useStyles();
+  return (
+    <footer className={styles.listPager}>
+      <span className={styles.muted}>{f('recordCount', { count: total })}</span>
+      <Paginator page={page} total={total} onChange={onChange} />
+    </footer>
+  );
+}
+
+export function PayoutPendingPostingAlert({
+  pending,
+  message,
+  canOpenOrder,
+}: {
+  pending?: boolean;
+  message?: string | null;
+  canOpenOrder: boolean;
+}) {
+  const f = useFinanceText();
+  if (!pending) return null;
+  return (
+    <Alert
+      showIcon
+      type="warning"
+      title={f('payoutPendingPostingTitle')}
+      description={
+        <div className="grid gap-2">
+          <div>{message || f('payoutPendingPostingBlocked')}</div>
+          {canOpenOrder && (
+            <div>
+              <Button
+                size="small"
+                onClick={() => history.push('/sales-manager/sales-order')}
+              >
+                {f('payoutPendingPostingLink')}
+              </Button>
+            </div>
+          )}
+        </div>
+      }
+    />
+  );
+}
+
+export function PayoutListFeedback({
+  pending,
+  error,
+  retry,
+  empty,
+  children,
+}: {
+  pending: boolean;
+  error: unknown;
+  retry: () => void;
+  empty?: string;
+  children: ReactNode;
+}) {
+  const f = useFinanceText();
+  if (pending) {
+    return (
+      <div className="flex justify-center py-8">
+        <Spin />
+      </div>
+    );
+  }
+  if (error) {
+    return (
+      <div className="p-4">
+        <Alert
+          showIcon
+          type="error"
+          title={errorMessage(error, f('payoutActionFailed'))}
+          action={
+            <Button size="small" onClick={retry}>
+              {f('payoutQuery')}
+            </Button>
+          }
+        />
+      </div>
+    );
+  }
+  if (empty !== undefined) {
+    return (
+      <div className="py-10">
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={empty} />
+      </div>
+    );
+  }
+  return <>{children}</>;
+}
+
+export function PayoutFailureList({
+  title,
+  failures,
+  payeeNames,
+}: {
+  title: string;
+  failures: Finance.PersonnelPayoutChange[];
+  payeeNames?: Map<string, string>;
+}) {
+  const f = useFinanceText();
+  if (!failures.length) return null;
+  return (
+    <div className="min-w-0">
+      <h3 className="mb-2 text-sm font-semibold">{title}</h3>
+      <div className="grid min-w-0 gap-1 text-xs">
+        {failures.map((row) => (
+          <div
+            key={String(row.id)}
+            className="rounded border border-[var(--ant-color-border-secondary)] px-2 py-1"
+          >
+            <span className="font-medium">
+              {row.payeeId != null
+                ? payeeNames?.get(String(row.payeeId)) || String(row.payeeId)
+                : '—'}
+            </span>
+            {' · '}
+            {row.failureReason || f('payoutFailureReason')}
+            {row.operatorName ? ` · ${row.operatorName}` : ''}
+            {row.gmtCreate ? ` · ${dateText(row.gmtCreate)}` : ''}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function PayoutRowActions({
+  kind,
+  id,
+  paymentOrderId,
+  canViewPayment,
+  canResolve,
+  canGoPay,
+  paymentLink,
+}: {
+  kind: PayoutKind;
+  id: Finance.Id;
+  paymentOrderId?: Finance.Id | null;
+  canViewPayment: boolean;
+  canResolve: boolean;
+  canGoPay: boolean;
+  paymentLink: string;
+}) {
+  const f = useFinanceText();
+  const { styles } = useStyles();
+  return (
+    <div className={styles.rowActions}>
+      <Link to={payoutDetailPath(kind, id)}>{f('payoutDetail')}</Link>
+      {canViewPayment && paymentOrderId != null && (
+        <Link
+          to={`/finance-manager/payment-order/${encodeURIComponent(String(paymentOrderId))}?from=${kind}`}
+        >
+          {f('payoutViewPayment')}
+        </Link>
+      )}
+      {canResolve && <Link to={paymentLink}>{f('payoutResolveUnknown')}</Link>}
+      {!canResolve && canGoPay && (
+        <Link to={paymentLink}>{f('payoutPayNow')}</Link>
+      )}
+    </div>
+  );
+}
+
+export function payoutPaymentActions(
+  canPaymentQuery: boolean,
+  row: {
+    paymentOrderId?: Finance.Id | null;
+    canPay?: boolean | null;
+    paymentState?: Finance.PersonnelPaymentState | null;
+    paymentNumber?: string | null;
+  },
+) {
+  return {
+    canViewPayment: canPaymentQuery && row.paymentOrderId != null,
+    canGoPay: Boolean(
+      canPaymentQuery && row.canPay && row.paymentState !== 'PAID',
+    ),
+    canResolve: Boolean(
+      canPaymentQuery &&
+        row.paymentState === 'UNKNOWN' &&
+        row.paymentNumber != null,
+    ),
+  };
+}
 
 export function payoutStatusKey(
   status?: Finance.PersonnelPayoutStatus | null,
@@ -195,14 +558,53 @@ export function PayoutChangeTimeline({
   );
 }
 
+export function EmployeePayoutTable({
+  transactions,
+}: {
+  transactions?: Finance.FundTransaction[] | null;
+}) {
+  const p = usePurchaseText();
+  return (
+    <GridTable
+      minimum={460}
+      alignRight={[1]}
+      headers={[
+        p('colEmployeePayoutTime'),
+        p('colEmployeePayoutAmount'),
+        p('colEmployeePayoutReceipt'),
+      ]}
+    >
+      {(transactions ?? []).map((txn) => (
+        <tr key={String(txn.id)}>
+          <td>{txn.occurredAt ? dateText(txn.occurredAt) : '—'}</td>
+          <td className="quote-right">{cny(absAmount(txn.amount))}</td>
+          <td>
+            <VoucherPreviewTrigger attachments={txn.attachments} />
+          </td>
+        </tr>
+      ))}
+    </GridTable>
+  );
+}
+
 export function PayoutTransactionsTable({
   transactions,
   canBalance,
   accountTitleById,
+  minimum = 780,
+  accountFallback = '—',
+  showStatus = true,
+  showPostedAt = true,
+  showReason = true,
 }: {
   transactions?: Finance.FundTransaction[] | null;
   canBalance: boolean;
   accountTitleById?: Map<string, string>;
+  minimum?: number;
+  accountFallback?: string;
+  showStatus?: boolean;
+  showPostedAt?: boolean;
+  showReason?: boolean;
 }) {
   const f = useFinanceText();
   const p = usePurchaseText();
@@ -217,7 +619,7 @@ export function PayoutTransactionsTable({
   }
   return (
     <GridTable
-      minimum={780}
+      minimum={minimum}
       alignRight={canBalance ? [2, 3] : [2]}
       headers={[
         p('colTxnNumber'),
@@ -232,14 +634,14 @@ export function PayoutTransactionsTable({
         <tr key={String(txn.id)}>
           <td className="font-mono text-xs">
             {txn.ledgerNumber || txn.id}
-            <div className={styles.muted}>{txn.status}</div>
+            {showStatus && <div className={styles.muted}>{txn.status}</div>}
           </td>
           <td>
             {txn.accountTitle ||
               (txn.accountId != null
                 ? accountTitleById?.get(String(txn.accountId)) ||
                   String(txn.accountId)
-                : '—')}
+                : accountFallback)}
           </td>
           <td className="quote-right">{cny(absAmount(txn.amount))}</td>
           {canBalance && (
@@ -247,14 +649,16 @@ export function PayoutTransactionsTable({
           )}
           <td>
             <div>{txn.occurredAt ? dateText(txn.occurredAt) : '—'}</div>
-            {txn.postedAt && (
+            {showPostedAt && txn.postedAt && (
               <div className={styles.muted}>{dateText(txn.postedAt)}</div>
             )}
           </td>
           <td>
             <VoucherPreviewTrigger attachments={txn.attachments} />
-            {(txn.remark || txn.reason) && (
-              <div className={styles.muted}>{txn.remark || txn.reason}</div>
+            {(showReason ? txn.remark || txn.reason : txn.remark) && (
+              <div className={styles.muted}>
+                {showReason ? txn.remark || txn.reason : txn.remark}
+              </div>
             )}
           </td>
         </tr>
@@ -291,7 +695,4 @@ export function currentTaipeiMonth() {
   return `${year}-${month}`;
 }
 
-export function monthToDayjs(month?: string) {
-  const normalized = normalizeBusinessMonth(month);
-  return normalized ? dayjs(`${normalized}-01`) : null;
-}
+export { monthToDayjs };

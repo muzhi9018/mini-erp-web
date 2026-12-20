@@ -1,17 +1,8 @@
 import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ProFormDigit, ProFormText } from '@ant-design/pro-components';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
-import {
-  App,
-  Button,
-  Empty,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Popconfirm,
-  Table,
-} from 'antd';
+import { App, Button, Empty, Input, Popconfirm, Table } from 'antd';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import {
@@ -21,36 +12,24 @@ import {
   updateUnit,
 } from '@/services/product/unit';
 import { useStyles } from '../index.style';
-import { LoadError, useProductText } from '../shared';
+import { LoadError, ProductRecordModal, useProductText } from '../shared';
 export default function ProductUnits() {
   const t = useProductText();
   const { hasPermission } = useAccess();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const client = useQueryClient();
+  const canQuery = hasPermission('product-manager:product-unit:query');
   const query = useQuery({
     queryKey: ['productUnits'],
     queryFn: listUnits,
+    enabled: canQuery,
   });
   const [keyword, setKeyword] = useState('');
   const [editor, setEditor] = useState<{
     unit?: Product.Unit;
   }>();
-  const [saving, setSaving] = useState(false);
-  const [form] = Form.useForm<Product.UnitValues>();
-  const openEditor = (unit?: Product.Unit) => {
-    form.resetFields();
-    form.setFieldsValue(
-      unit ?? {
-        code: '',
-        name: '',
-        sortOrder: 0,
-      },
-    );
-    setEditor({
-      unit,
-    });
-  };
+  const openEditor = (unit?: Product.Unit) => setEditor({ unit });
   const reload = async () => {
     await client.invalidateQueries({
       queryKey: ['productUnits'],
@@ -59,6 +38,26 @@ export default function ProductUnits() {
       queryKey: ['productDetail'],
     });
   };
+  const saveMutation = useMutation({
+    mutationFn: async (values: {
+      name: string;
+      code: string;
+      sortOrder?: number;
+    }) => {
+      if (!editor) return;
+      const data = {
+        name: values.name.trim(),
+        sortOrder: values.sortOrder ?? 0,
+      };
+      if (editor.unit) await updateUnit({ ...data, id: editor.unit.id });
+      else await createUnit({ ...data, code: values.code.trim() });
+    },
+    onSuccess: async () => {
+      message.success(t('saved'));
+      setEditor(undefined);
+      await reload();
+    },
+  });
   const matches = (query.data ?? []).filter((unit) =>
     `${unit.code} ${unit.name}`
       .toLowerCase()
@@ -178,86 +177,46 @@ export default function ProductUnits() {
         </div>
       )}
       {editor && (
-        <Modal
-          open
+        <ProductRecordModal<{ name: string; code: string; sortOrder?: number }>
           title={t(editor.unit ? 'unit.edit' : 'unit.create')}
-          okText={t('save')}
-          cancelText={t('cancel')}
-          confirmLoading={saving}
-          mask={{
-            closable: false,
+          saving={saveMutation.isPending}
+          initialValues={{
+            name: editor.unit?.name ?? '',
+            code: editor.unit?.code ?? '',
+            sortOrder: editor.unit?.sortOrder ?? 0,
           }}
-          onCancel={() => {
-            if (!saving) setEditor(undefined);
-          }}
-          onOk={() => form.submit()}
+          onClose={() => setEditor(undefined)}
+          onSave={(values) => saveMutation.mutateAsync(values)}
         >
-          <Form
-            className={styles.form}
-            form={form}
-            layout="vertical"
-            disabled={saving}
-            onFinish={async (values) => {
-              setSaving(true);
-              try {
-                const data = {
-                  name: values.name.trim(),
-                  sortOrder: values.sortOrder ?? 0,
-                };
-                if (editor.unit)
-                  await updateUnit({
-                    ...data,
-                    id: editor.unit.id,
-                  });
-                else
-                  await createUnit({
-                    ...data,
-                    code: values.code.trim(),
-                  });
-                message.success(t('saved'));
-                setEditor(undefined);
-                await reload();
-              } catch {
-                /* Preserve input when a referenced unit cannot change. */
-              } finally {
-                setSaving(false);
-              }
+          <ProFormText
+            name="name"
+            label={t('unit.name')}
+            rules={[{ required: true, whitespace: true }]}
+            fieldProps={{ maxLength: 32 }}
+            colProps={{ xs: 24, sm: 12 }}
+          />
+          <ProFormText
+            name="code"
+            label={t('unit.code')}
+            rules={[{ required: true, whitespace: true }]}
+            extra={editor.unit ? t('codeFixed') : undefined}
+            fieldProps={{
+              maxLength: 32,
+              disabled: Boolean(editor.unit) || saveMutation.isPending,
             }}
-          >
-            <div
-              className={`${styles.formGrid} grid grid-cols-1 sm:grid-cols-2`}
-            >
-              <Form.Item
-                name="name"
-                label={t('unit.name')}
-                rules={[
-                  {
-                    required: true,
-                    whitespace: true,
-                  },
-                ]}
-              >
-                <Input maxLength={32} />
-              </Form.Item>
-              <Form.Item
-                name="code"
-                label={t('unit.code')}
-                rules={[
-                  {
-                    required: true,
-                    whitespace: true,
-                  },
-                ]}
-                extra={editor.unit ? t('codeFixed') : undefined}
-              >
-                <Input maxLength={32} disabled={Boolean(editor.unit)} />
-              </Form.Item>
-              <Form.Item name="sortOrder" label={t('sortOrder')}>
-                <InputNumber min={-2147483648} max={2147483647} precision={0} />
-              </Form.Item>
-            </div>
-          </Form>
-        </Modal>
+            colProps={{ xs: 24, sm: 12 }}
+          />
+          <ProFormDigit
+            name="sortOrder"
+            label={t('sortOrder')}
+            fieldProps={{
+              min: -2147483648,
+              max: 2147483647,
+              precision: 0,
+            }}
+            colProps={{ xs: 24, sm: 12 }}
+          />
+        </ProductRecordModal>
       )}
     </WorkspacePage>
   );

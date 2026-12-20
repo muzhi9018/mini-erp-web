@@ -6,14 +6,15 @@ import {
   Button,
   DatePicker,
   Input,
-  Radio,
   Select,
-  Tag,
   type UploadFile,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Field } from '@/components/Field';
+import { Panel } from '@/components/Panel';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
   centsText,
@@ -28,16 +29,7 @@ import VoucherUpload, {
   toUploadFiles,
   uploadedIds,
 } from '@/pages/finance-manager/VoucherUpload';
-import { useUnsavedChanges } from '@/pages/product-manager/shared';
-import { OrderStatusTag } from '@/pages/sales-manager/sales-order/shared';
 import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  currencySymbol,
-  errorMessage,
-  Field,
-  money,
-  Panel,
-} from '@/pages/sales-manager/shared/ui';
 import { getOrder } from '@/services/sales/salesOrder';
 import {
   createProblem,
@@ -45,6 +37,16 @@ import {
   updateProblem,
 } from '@/services/sales/salesOrderProblem';
 import { ORDER_PROBLEM_ATTACHMENT_MODEL } from '@/services/system/attachment';
+import { errorMessage } from '@/utils/error';
+import { currencySymbol } from '@/utils/money';
+import { CompensationFields } from './components/CompensationFields';
+import {
+  DeductionFields,
+  type DeductionFieldsValue,
+} from './components/DeductionFields';
+import { LossAmountFields } from './components/LossAmountFields';
+import type { ProblemOrderContext } from './components/ProblemOrderSection';
+import { ProblemOrderSection } from './components/ProblemOrderSection';
 import LossItemsEditor, { nextLossItemKey } from './LossItemsEditor';
 import { computeCompensableLimit, useOrderLossSources } from './lossSources';
 import ProblemOrderPickerModal from './ProblemOrderPickerModal';
@@ -60,23 +62,7 @@ import {
   validateFinancialDraft,
 } from './shared';
 
-type OrderContext = {
-  id: Sales.Id;
-  orderNumber: string;
-  customerName?: string | null;
-  salespersonName?: string | null;
-  agentName?: string | null;
-  currency: Sales.Currency;
-  status?: Sales.OrderStatus | null;
-  receivableAmount?: number | null;
-  orderPosted?: boolean | null;
-  postingStatus?: Finance.PostingStatus | null;
-  finalProfitAmount?: number | null;
-  effectiveNewLossAmount?: number | null;
-  adjustedOperatingResult?: number | null;
-  salesCommissionAvailable?: number | null;
-  salesCommissionDeductible?: boolean | null;
-};
+type OrderContext = ProblemOrderContext;
 
 function orderContextFromProblem(problem: Sales.Problem): OrderContext {
   return {
@@ -189,20 +175,15 @@ export default function ProblemForm({
   const [compensationRemark, setCompensationRemark] = useState(
     initialRev?.compensationRemark ?? '',
   );
-  const [needDeduction, setNeedDeduction] = useState(
-    (initialRev?.deductionAmount ?? 0) > 0,
-  );
-  const [deductionAmountRaw, setDeductionAmountRaw] = useState(
-    (initialRev?.deductionAmount ?? 0) > 0
-      ? String(initialRev?.deductionAmount)
-      : '',
-  );
-  const [deductionReason, setDeductionReason] = useState(
-    initialRev?.deductionReason ?? '',
-  );
-  const [deductionBasis, setDeductionBasis] = useState(
-    initialRev?.deductionBasis ?? '',
-  );
+  const [deduction, setDeduction] = useState<DeductionFieldsValue>(() => ({
+    needDeduction: (initialRev?.deductionAmount ?? 0) > 0,
+    deductionAmountRaw:
+      (initialRev?.deductionAmount ?? 0) > 0
+        ? String(initialRev?.deductionAmount)
+        : '',
+    deductionReason: initialRev?.deductionReason ?? '',
+    deductionBasis: initialRev?.deductionBasis ?? '',
+  }));
 
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string>();
@@ -300,11 +281,11 @@ export default function ProblemForm({
     compLimit.unknownSources.length === 0;
   const parsedLoss = parseAmountResult(lossAmountRaw, { allowZero: true });
   const lossCents = parsedLoss.value != null ? toCents(parsedLoss.value) : null;
-  const parsedDed = needDeduction
-    ? parseAmountResult(deductionAmountRaw, { positive: true })
+  const parsedDed = deduction.needDeduction
+    ? parseAmountResult(deduction.deductionAmountRaw, { positive: true })
     : { value: 0 };
   const dedCents =
-    needDeduction && parsedDed.value != null
+    deduction.needDeduction && parsedDed.value != null
       ? (toCents(parsedDed.value) ?? 0n)
       : 0n;
   const plannedBearCents =
@@ -327,9 +308,12 @@ export default function ProblemForm({
             : row,
         ),
       );
-      if (needDeduction && !nextCtx.salesCommissionDeductible) {
-        setNeedDeduction(false);
-        setDeductionAmountRaw('');
+      if (deduction.needDeduction && !nextCtx.salesCommissionDeductible) {
+        setDeduction((prev) => ({
+          ...prev,
+          needDeduction: false,
+          deductionAmountRaw: '',
+        }));
       }
       setOrderChangedNotice(true);
     }
@@ -386,10 +370,7 @@ export default function ProblemForm({
           needCompensation,
           compensationAmountRaw,
           compensationRemark,
-          needDeduction,
-          deductionAmountRaw,
-          deductionReason,
-          deductionBasis,
+          ...deduction,
         },
         {
           requireLossAmount: false,
@@ -472,105 +453,12 @@ export default function ProblemForm({
         )}
 
         {/* 第一部分：关联原订单 */}
-        <Panel
-          title={t('sectionOrder')}
-          action={
-            !everConfirmed ? (
-              <Button
-                type={orderCtx ? 'default' : 'primary'}
-                onClick={() => setPickingOrder(true)}
-              >
-                {t(orderCtx ? 'pickerChangeOrderBtn' : 'pickerSelectOrderBtn')}
-              </Button>
-            ) : (
-              <Tag color="blue">{t('pickerLockedHint')}</Tag>
-            )
-          }
-        >
-          <div className="mt-3 grid gap-3">
-            {orderChangedNotice && (
-              <Alert
-                showIcon
-                type="warning"
-                title={t('pickerOrderChangedNotice')}
-              />
-            )}
-            {orderCtx ? (
-              <dl className="grid gap-3 rounded-lg border border-[var(--ant-color-border-secondary)] p-3 sm:grid-cols-2 lg:grid-cols-4">
-                <div>
-                  <dt className={styles.muted}>{t('fieldOrder')}</dt>
-                  <dd className="m-0 flex items-center gap-2 font-mono font-semibold">
-                    {orderCtx.orderNumber}
-                    {orderCtx.status && (
-                      <OrderStatusTag status={orderCtx.status} />
-                    )}
-                  </dd>
-                </div>
-                <div>
-                  <dt className={styles.muted}>{t('fieldCustomer')}</dt>
-                  <dd className="m-0 font-medium">
-                    {orderCtx.customerName || '—'}
-                  </dd>
-                </div>
-                <div>
-                  <dt className={styles.muted}>{t('fieldSalesperson')}</dt>
-                  <dd className="m-0 font-medium">
-                    {orderCtx.salespersonName || '—'}
-                    {orderCtx.agentName ? ` · ${orderCtx.agentName}` : ''}
-                  </dd>
-                </div>
-                <div>
-                  <dt className={styles.muted}>{t('fieldOrderAmount')}</dt>
-                  <dd className="m-0 font-semibold tabular-nums">
-                    {money(orderCtx.receivableAmount, orderCtx.currency)} (
-                    {orderCtx.currency})
-                  </dd>
-                </div>
-                <div>
-                  <dt className={styles.muted}>
-                    {t('fieldOrderOriginalProfit')}
-                  </dt>
-                  <dd className="m-0 font-semibold tabular-nums">
-                    {orderCtx.orderPosted && orderCtx.finalProfitAmount != null
-                      ? cny(orderCtx.finalProfitAmount)
-                      : t('pendingPostingCalc')}
-                  </dd>
-                </div>
-                <div>
-                  <dt className={styles.muted}>
-                    {t('fieldOrderCumulativeNewLoss')}
-                  </dt>
-                  <dd className="m-0 tabular-nums">
-                    {cny(orderCtx.effectiveNewLossAmount ?? 0)}
-                  </dd>
-                </div>
-                <div>
-                  <dt className={styles.muted}>
-                    {t('fieldOrderAdjustedResult')}
-                  </dt>
-                  <dd className="m-0 font-semibold tabular-nums">
-                    {orderCtx.orderPosted &&
-                    orderCtx.adjustedOperatingResult != null
-                      ? cny(orderCtx.adjustedOperatingResult)
-                      : t('pendingPostingCalc')}
-                  </dd>
-                </div>
-                <div>
-                  <dt className={styles.muted}>
-                    {t('fieldCommissionDeductible')}
-                  </dt>
-                  <dd className="m-0 tabular-nums">
-                    {orderCtx.salesCommissionDeductible
-                      ? cny(orderCtx.salesCommissionAvailable)
-                      : t('fieldDeductionUnavailable')}
-                  </dd>
-                </div>
-              </dl>
-            ) : (
-              <Alert showIcon type="warning" title={t('valOrderRequired')} />
-            )}
-          </div>
-        </Panel>
+        <ProblemOrderSection
+          orderCtx={orderCtx}
+          orderChangedNotice={orderChangedNotice}
+          locked={everConfirmed}
+          onPick={() => setPickingOrder(true)}
+        />
 
         {/* 第二部分：问题信息 */}
         <Panel title={t('sectionProblemInfo')}>
@@ -763,45 +651,28 @@ export default function ProblemForm({
               </dl>
             ) : (
               <>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label={t('fieldLossAmount')}>
-                    {(id) => (
-                      <Input
-                        id={id}
-                        prefix="¥"
-                        inputMode="decimal"
-                        placeholder={t('fieldLossAmountPlaceholder')}
-                        value={lossAmountRaw}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setLossAmountRaw(val);
-                          if (val.trim() === '0' || val.trim() === '0.00') {
-                            setLossItems([]);
-                            setNeedCompensation(false);
-                            setCompensationAmountRaw('');
-                            setNeedDeduction(false);
-                            setDeductionAmountRaw('');
-                          }
-                          setDirty(true);
-                        }}
-                      />
-                    )}
-                  </Field>
-                  <Field label={t('fieldLossRemark')}>
-                    {(id) => (
-                      <Input
-                        id={id}
-                        maxLength={1024}
-                        placeholder={t('fieldLossRemarkPlaceholder')}
-                        value={lossRemark}
-                        onChange={(e) => {
-                          setLossRemark(e.target.value);
-                          setDirty(true);
-                        }}
-                      />
-                    )}
-                  </Field>
-                </div>
+                <LossAmountFields
+                  lossAmountRaw={lossAmountRaw}
+                  onLossAmountChange={(value) => {
+                    setLossAmountRaw(value);
+                    setDirty(true);
+                  }}
+                  lossRemark={lossRemark}
+                  onLossRemarkChange={(value) => {
+                    setLossRemark(value);
+                    setDirty(true);
+                  }}
+                  onZeroLoss={() => {
+                    setLossItems([]);
+                    setNeedCompensation(false);
+                    setCompensationAmountRaw('');
+                    setDeduction((prev) => ({
+                      ...prev,
+                      needDeduction: false,
+                      deductionAmountRaw: '',
+                    }));
+                  }}
+                />
                 <LossItemsEditor
                   orderId={orderCtx?.id}
                   currentProblemId={problem?.id}
@@ -879,73 +750,28 @@ export default function ProblemForm({
                     </span>
                   </div>
                 )}
-                {lossCents != null &&
-                  lossCents > 0n &&
-                  compSourcesVerified &&
-                  compLimit.effectiveMaxCompensableCents === 0n && (
-                    <Alert
-                      showIcon
-                      type="warning"
-                      title={t('compZeroCompensableNotice')}
-                    />
-                  )}
-                <Field label={t('fieldNeedCompensation')}>
-                  {() => (
-                    <Radio.Group
-                      value={needCompensation}
-                      disabled={lossCents === 0n}
-                      onChange={(e) => {
-                        setNeedCompensation(Boolean(e.target.value));
-                        setDirty(true);
-                      }}
-                    >
-                      <Radio value={false}>{t('needCompensationNo')}</Radio>
-                      <Radio
-                        value={true}
-                        disabled={
-                          compSourcesVerified &&
-                          lossCents != null &&
-                          lossCents > 0n &&
-                          compLimit.effectiveMaxCompensableCents === 0n
-                        }
-                      >
-                        {t('needCompensationYes')}
-                      </Radio>
-                    </Radio.Group>
-                  )}
-                </Field>
-                {needCompensation && (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <Field label={t('fieldCompensationAmount')} required>
-                      {(id) => (
-                        <Input
-                          id={id}
-                          prefix="¥"
-                          inputMode="decimal"
-                          value={compensationAmountRaw}
-                          onChange={(e) => {
-                            setCompensationAmountRaw(e.target.value);
-                            setDirty(true);
-                          }}
-                        />
-                      )}
-                    </Field>
-                    <Field label={t('fieldCompensationRemark')}>
-                      {(id) => (
-                        <Input
-                          id={id}
-                          maxLength={1024}
-                          placeholder={t('fieldCompensationRemarkPlaceholder')}
-                          value={compensationRemark}
-                          onChange={(e) => {
-                            setCompensationRemark(e.target.value);
-                            setDirty(true);
-                          }}
-                        />
-                      )}
-                    </Field>
-                  </div>
-                )}
+                <CompensationFields
+                  lossCents={lossCents}
+                  compSourcesVerified={compSourcesVerified}
+                  effectiveMaxCompensableCents={
+                    compLimit.effectiveMaxCompensableCents
+                  }
+                  needCompensation={needCompensation}
+                  onNeedCompensationChange={(value) => {
+                    setNeedCompensation(value);
+                    setDirty(true);
+                  }}
+                  compensationAmountRaw={compensationAmountRaw}
+                  onCompensationAmountChange={(value) => {
+                    setCompensationAmountRaw(value);
+                    setDirty(true);
+                  }}
+                  compensationRemark={compensationRemark}
+                  onCompensationRemarkChange={(value) => {
+                    setCompensationRemark(value);
+                    setDirty(true);
+                  }}
+                />
               </>
             )}
             <Alert showIcon type="info" title={t('compensationNotice')} />
@@ -979,105 +805,38 @@ export default function ProblemForm({
                 </div>
               </dl>
             ) : (
-              <>
-                <Field label={t('fieldNeedDeduction')}>
-                  {() => (
-                    <Radio.Group
-                      value={needDeduction}
-                      disabled={lossCents === 0n}
-                      onChange={(e) => {
-                        setNeedDeduction(Boolean(e.target.value));
-                        setDirty(true);
-                      }}
-                    >
-                      <Radio value={false}>{t('needDeductionNo')}</Radio>
-                      <Radio value={true}>{t('needDeductionYes')}</Radio>
-                    </Radio.Group>
-                  )}
-                </Field>
-                {needDeduction && (
-                  <div className="grid gap-3">
-                    <div className="flex flex-wrap gap-4 rounded bg-[var(--ant-color-fill-quaternary)] px-3 py-2 text-xs">
-                      <span>
-                        {t('fieldDeductionSalesperson')}：
-                        <strong>{orderCtx?.salespersonName || '—'}</strong>
-                      </span>
-                      <span>
-                        {t('fieldDeductionAvailable')}：
-                        <strong className="tabular-nums">
-                          {orderCtx?.salesCommissionDeductible
-                            ? cny(orderCtx.salesCommissionAvailable)
-                            : t('fieldDeductionUnavailable')}
-                        </strong>
-                      </span>
-                      <span>
-                        {t('fieldPlannedCompanyBear')}：
-                        <strong className="tabular-nums">
-                          {plannedBearCents != null
-                            ? cny(centsText(plannedBearCents))
-                            : '—'}
-                        </strong>
-                      </span>
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <Field label={t('fieldDeductionAmount')} required>
-                        {(id) => (
-                          <Input
-                            id={id}
-                            prefix="¥"
-                            inputMode="decimal"
-                            value={deductionAmountRaw}
-                            onChange={(e) => {
-                              setDeductionAmountRaw(e.target.value);
-                              setDirty(true);
-                            }}
-                          />
-                        )}
-                      </Field>
-                      <Field label={t('fieldDeductionPendingStatus')}>
-                        {() => (
-                          <Tag color="orange">{t('deductionPending')}</Tag>
-                        )}
-                      </Field>
-                      <Field label={t('fieldDeductionReason')} required>
-                        {(id) => (
-                          <Input.TextArea
-                            id={id}
-                            rows={2}
-                            maxLength={1024}
-                            placeholder={t('fieldDeductionReasonPlaceholder')}
-                            value={deductionReason}
-                            onChange={(e) => {
-                              setDeductionReason(e.target.value);
-                              setDirty(true);
-                            }}
-                          />
-                        )}
-                      </Field>
-                      <Field label={t('fieldDeductionBasis')} required>
-                        {(id) => (
-                          <Input.TextArea
-                            id={id}
-                            rows={2}
-                            maxLength={1024}
-                            placeholder={t('fieldDeductionBasisPlaceholder')}
-                            value={deductionBasis}
-                            onChange={(e) => {
-                              setDeductionBasis(e.target.value);
-                              setDirty(true);
-                            }}
-                          />
-                        )}
-                      </Field>
-                    </div>
-                    <Alert
-                      showIcon
-                      type="warning"
-                      title={t('deductionNotice')}
-                    />
+              <DeductionFields
+                lossCents={lossCents}
+                value={deduction}
+                onChange={(value) => {
+                  setDeduction(value);
+                  setDirty(true);
+                }}
+                summary={
+                  <div className="flex flex-wrap gap-4 rounded bg-[var(--ant-color-fill-quaternary)] px-3 py-2 text-xs">
+                    <span>
+                      {t('fieldDeductionSalesperson')}：
+                      <strong>{orderCtx?.salespersonName || '—'}</strong>
+                    </span>
+                    <span>
+                      {t('fieldDeductionAvailable')}：
+                      <strong className="tabular-nums">
+                        {orderCtx?.salesCommissionDeductible
+                          ? cny(orderCtx.salesCommissionAvailable)
+                          : t('fieldDeductionUnavailable')}
+                      </strong>
+                    </span>
+                    <span>
+                      {t('fieldPlannedCompanyBear')}：
+                      <strong className="tabular-nums">
+                        {plannedBearCents != null
+                          ? cny(centsText(plannedBearCents))
+                          : '—'}
+                      </strong>
+                    </span>
                   </div>
-                )}
-              </>
+                }
+              />
             )}
           </div>
         </Panel>

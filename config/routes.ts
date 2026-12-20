@@ -88,7 +88,7 @@ export default [
         path: '/product-manager/product',
         name: 'product',
         component: './product-manager/product',
-        access: 'product-manager:product',
+        access: 'product-manager:product:query',
       },
       {
         // 新增商品
@@ -113,14 +113,14 @@ export default [
         path: '/product-manager/product-category',
         name: 'product-category',
         component: './product-manager/product-category',
-        access: 'product-manager:product-category',
+        access: 'product-manager:product-category:query',
       },
       {
         // 计量单位管理
         path: '/product-manager/product-unit',
         name: 'product-unit',
         component: './product-manager/product-unit',
-        access: 'product-manager:product-unit',
+        access: 'product-manager:product-unit:query',
       },
     ],
   },

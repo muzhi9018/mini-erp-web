@@ -1,7 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
 import { Alert, App, Button, Checkbox, Input, Modal } from 'antd';
 import { useRef, useState } from 'react';
-import { useDirtyClose } from '@/pages/finance-manager/dirtyClose';
+import { Field } from '@/components/Field';
+import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useDirtyClose } from '@/hooks/useDirtyClose';
 import {
   cny,
   type IdempotentSubmission,
@@ -13,12 +15,11 @@ import {
   usePurchaseText,
   VoucherPreviewTrigger,
 } from '@/pages/purchase-manager/shared/ui';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import { errorMessage, Field } from '@/pages/sales-manager/shared/ui';
 import {
   approveReimbursement,
   rejectReimbursement,
 } from '@/services/finance/reimbursementOrder';
+import { errorMessage } from '@/utils/error';
 
 export default function ReimbursementOrderReviewModal({
   reimbursement,

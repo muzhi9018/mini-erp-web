@@ -1,25 +1,33 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
-import { Button, Input, Modal, Radio, Select, Tag } from 'antd';
-import { useEffect, useState } from 'react';
-import { useFinanceScopeKey } from '@/pages/finance-manager/role';
-import { cleanInput, cny } from '@/pages/finance-manager/shared';
+import {
+  Button,
+  Input,
+  Modal,
+  Select,
+  Table,
+  type TableColumnsType,
+  Tag,
+} from 'antd';
+import type { KeyboardEvent } from 'react';
+import { pageSize } from '@/components/Paginator';
+import { QueryStatus } from '@/components/QueryStatus';
+import {
+  useDefaultOrderSelection,
+  useSalesOrderPicker,
+} from '@/hooks/useSalesOrderPicker';
+import { useUserScopeKey } from '@/hooks/useUserScopeKey';
+import { cny } from '@/pages/finance-manager/shared';
 import {
   OrderStatusTag,
   statusKey,
   useOrderText,
 } from '@/pages/sales-manager/sales-order/shared';
 import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  dateText,
-  GridTable,
-  money,
-  Paginator,
-  pageSize,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
 import { listProblemOrderOptions } from '@/services/sales/salesOrderProblem';
 import { listSalespeople } from '@/services/team/salesperson';
+import { dateText } from '@/utils/date';
+import { money } from '@/utils/money';
 import { useProblemText } from './shared';
 
 const ALL_ORDER_STATUSES: Sales.OrderStatus[] = [
@@ -42,27 +50,17 @@ export default function ProblemOrderPickerModal({
   const o = useOrderText();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
-  const scopeKey = useFinanceScopeKey();
+  const scopeKey = useUserScopeKey();
 
-  const [keyword, setKeyword] = useState('');
-  const [salespersonId, setSalespersonId] = useState<string>();
-  const [status, setStatus] = useState<Sales.OrderStatus>();
-  const [currency, setCurrency] = useState<Sales.Currency>();
-  const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<Sales.ProblemOrderOption>();
-
-  const queryParams: Sales.ProblemOrderOptionQuery = {
-    keyword: cleanInput(keyword),
-    salespersonId,
-    status,
-    currency,
-    pageNum: page,
-    pageSize,
-  };
+  const picker = useSalesOrderPicker<Sales.ProblemOrderOption>();
 
   const ordersQuery = useQuery({
-    queryKey: ['sales-order-problem-order-options', scopeKey, queryParams],
-    queryFn: () => listProblemOrderOptions(queryParams),
+    queryKey: [
+      'sales-order-problem-order-options',
+      scopeKey,
+      picker.queryParams,
+    ],
+    queryFn: () => listProblemOrderOptions(picker.queryParams),
     retry: false,
   });
 
@@ -74,28 +72,101 @@ export default function ProblemOrderPickerModal({
     retry: false,
   });
 
-  useEffect(() => {
-    if (!selected && currentOrderId && ordersQuery.data?.records.length) {
-      const matched = ordersQuery.data.records.find(
-        (item) => String(item.id) === String(currentOrderId),
-      );
-      if (matched) setSelected(matched);
-    }
-  }, [currentOrderId, ordersQuery.data, selected]);
-
-  const handleReset = () => {
-    setKeyword('');
-    setSalespersonId(undefined);
-    setStatus(undefined);
-    setCurrency(undefined);
-    setPage(1);
-  };
+  useDefaultOrderSelection(currentOrderId, ordersQuery.data?.records, picker);
 
   const confirmOrder = (order?: Sales.ProblemOrderOption) => {
-    const target = order ?? selected;
+    const target = order ?? picker.selected;
     if (!target) return;
     onSelect(target);
   };
+
+  const moveFocus = (row: HTMLElement, direction: 1 | -1) => {
+    let target = (
+      direction > 0 ? row.nextElementSibling : row.previousElementSibling
+    ) as HTMLElement | null;
+    while (target && target.getAttribute('tabindex') == null) {
+      target = (
+        direction > 0
+          ? target.nextElementSibling
+          : target.previousElementSibling
+      ) as HTMLElement | null;
+    }
+    target?.focus();
+  };
+
+  const columns: TableColumnsType<Sales.ProblemOrderOption> = [
+    {
+      title: t('pickerColOrder'),
+      key: 'order',
+      render: (_, item) => (
+        <>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <strong className="font-mono">{item.orderNumber}</strong>
+            {currentOrderId != null &&
+              String(currentOrderId) === String(item.id) && (
+                <Tag color="blue">{t('pickerCurrentTag')}</Tag>
+              )}
+          </div>
+          <div className={styles.muted}>
+            {item.gmtCreate ? dateText(item.gmtCreate) : '—'}
+          </div>
+        </>
+      ),
+    },
+    {
+      title: t('pickerColCustomer'),
+      key: 'customer',
+      render: (_, item) => (
+        <>
+          <div>{item.customerName || '—'}</div>
+          <div className={styles.muted}>{item.contactName || '—'}</div>
+        </>
+      ),
+    },
+    {
+      title: t('pickerColOwner'),
+      key: 'owner',
+      render: (_, item) => (
+        <>
+          <div>{item.salespersonName || '—'}</div>
+          {item.agentName && (
+            <div className={styles.muted}>{item.agentName}</div>
+          )}
+        </>
+      ),
+    },
+    {
+      title: t('pickerColStatus'),
+      key: 'status',
+      render: (_, item) => (
+        <>
+          <OrderStatusTag status={item.status} />
+          <div className={styles.muted}>
+            {item.problemCount > 0
+              ? t('pickerLinkedProblems', { count: item.problemCount })
+              : t('pickerNoProblems')}
+          </div>
+        </>
+      ),
+    },
+    {
+      title: t('pickerColAmount'),
+      key: 'amount',
+      align: 'right',
+      render: (_, item) => (
+        <>
+          <strong className="whitespace-nowrap tabular-nums">
+            {money(item.receivableAmount ?? item.totalAmount, item.currency)}
+          </strong>
+          <div className={styles.muted}>
+            {item.postingStatus === 'POSTED' && item.finalProfitAmount != null
+              ? `${t('fieldOrderOriginalProfit')} ${cny(item.finalProfitAmount)}`
+              : t('pendingPostingCalc')}
+          </div>
+        </>
+      ),
+    },
+  ];
 
   return (
     <Modal
@@ -107,13 +178,14 @@ export default function ProblemOrderPickerModal({
       footer={
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-left text-xs text-[var(--ant-color-text-secondary)]">
-            {selected
+            {picker.selected
               ? t('pickerSelectedSummary', {
-                  orderNumber: selected.orderNumber,
-                  customer: selected.customerName || '—',
+                  orderNumber: picker.selected.orderNumber,
+                  customer: picker.selected.customerName || '—',
                   total: money(
-                    selected.receivableAmount ?? selected.totalAmount,
-                    selected.currency,
+                    picker.selected.receivableAmount ??
+                      picker.selected.totalAmount,
+                    picker.selected.currency,
                   ),
                 })
               : t('pickerNoneSelected')}
@@ -122,7 +194,7 @@ export default function ProblemOrderPickerModal({
             <Button onClick={onCancel}>{t('cancel')}</Button>
             <Button
               type="primary"
-              disabled={!selected}
+              disabled={!picker.selected}
               onClick={() => confirmOrder()}
             >
               {t('pickerConfirm')}
@@ -140,11 +212,8 @@ export default function ProblemOrderPickerModal({
             className="w-[260px] max-w-full"
             allowClear
             placeholder={t('pickerKeyword')}
-            value={keyword}
-            onChange={(e) => {
-              setKeyword(e.target.value);
-              setPage(1);
-            }}
+            value={picker.filters.keyword}
+            onChange={(e) => picker.updateFilters({ keyword: e.target.value })}
           />
           {canListSalespeople && (
             <Select
@@ -152,46 +221,39 @@ export default function ProblemOrderPickerModal({
               allowClear
               showSearch={{ optionFilterProp: 'label' }}
               placeholder={t('pickerSalesperson')}
-              value={salespersonId}
+              value={picker.filters.salespersonId}
               options={(salesQuery.data?.records ?? []).map((s) => ({
                 value: String(s.id),
                 label: s.name || String(s.id),
               }))}
-              onChange={(v) => {
-                setSalespersonId(v);
-                setPage(1);
-              }}
+              onChange={(salespersonId) =>
+                picker.updateFilters({ salespersonId })
+              }
             />
           )}
           <Select
             className="w-[160px]"
             allowClear
             placeholder={t('pickerStatus')}
-            value={status}
+            value={picker.filters.status}
             options={ALL_ORDER_STATUSES.map((s) => ({
               value: s,
               label: o(statusKey(s)),
             }))}
-            onChange={(v) => {
-              setStatus(v);
-              setPage(1);
-            }}
+            onChange={(status) => picker.updateFilters({ status })}
           />
           <Select
             className="w-[110px]"
             allowClear
             placeholder={t('pickerCurrency')}
-            value={currency}
+            value={picker.filters.currency}
             options={[
               { value: 'CNY', label: 'CNY' },
               { value: 'TWD', label: 'TWD' },
             ]}
-            onChange={(v) => {
-              setCurrency(v);
-              setPage(1);
-            }}
+            onChange={(currency) => picker.updateFilters({ currency })}
           />
-          <Button onClick={handleReset}>{t('reset')}</Button>
+          <Button onClick={() => picker.updateFilters()}>{t('reset')}</Button>
           {ordersQuery.data && (
             <span className="ml-auto text-xs text-[var(--ant-color-text-tertiary)]">
               {t('pickerCount', { count: ordersQuery.data.total })}
@@ -200,118 +262,48 @@ export default function ProblemOrderPickerModal({
         </div>
 
         {ordersQuery.data?.records.length ? (
-          <>
-            <GridTable
-              minimum={860}
-              alignRight={[5]}
-              headers={[
-                '',
-                t('pickerColOrder'),
-                t('pickerColCustomer'),
-                t('pickerColOwner'),
-                t('pickerColStatus'),
-                t('pickerColAmount'),
-              ]}
-            >
-              {ordersQuery.data.records.map((item) => {
-                const isSelected = String(selected?.id) === String(item.id);
-                const isCurrent =
-                  currentOrderId != null &&
-                  String(currentOrderId) === String(item.id);
-                return (
-                  <tr
-                    key={String(item.id)}
-                    tabIndex={0}
-                    className={`cursor-pointer ${isSelected ? 'bg-[var(--ant-color-primary-bg)]' : ''}`}
-                    onClick={() => setSelected(item)}
-                    onDoubleClick={() => confirmOrder(item)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        confirmOrder(item);
-                      } else if (e.key === ' ') {
-                        e.preventDefault();
-                        setSelected(item);
-                      } else if (e.key === 'ArrowDown') {
-                        e.preventDefault();
-                        const next = e.currentTarget
-                          .nextElementSibling as HTMLElement | null;
-                        next?.focus();
-                      } else if (e.key === 'ArrowUp') {
-                        e.preventDefault();
-                        const prev = e.currentTarget
-                          .previousElementSibling as HTMLElement | null;
-                        prev?.focus();
-                      }
-                    }}
-                  >
-                    <td>
-                      <Radio checked={isSelected} />
-                    </td>
-                    <td>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <strong className="font-mono">
-                          {item.orderNumber}
-                        </strong>
-                        {isCurrent && (
-                          <Tag color="blue">{t('pickerCurrentTag')}</Tag>
-                        )}
-                      </div>
-                      <div className={styles.muted}>
-                        {item.gmtCreate ? dateText(item.gmtCreate) : '—'}
-                      </div>
-                    </td>
-                    <td>
-                      <div>{item.customerName || '—'}</div>
-                      <div className={styles.muted}>
-                        {item.contactName || '—'}
-                      </div>
-                    </td>
-                    <td>
-                      <div>{item.salespersonName || '—'}</div>
-                      {item.agentName && (
-                        <div className={styles.muted}>{item.agentName}</div>
-                      )}
-                    </td>
-                    <td>
-                      <OrderStatusTag status={item.status} />
-                      <div className={styles.muted}>
-                        {item.problemCount > 0
-                          ? t('pickerLinkedProblems', {
-                              count: item.problemCount,
-                            })
-                          : t('pickerNoProblems')}
-                      </div>
-                    </td>
-                    <td className="quote-right">
-                      <strong className="tabular-nums">
-                        {money(
-                          item.receivableAmount ?? item.totalAmount,
-                          item.currency,
-                        )}
-                      </strong>
-                      <div className={styles.muted}>
-                        {item.postingStatus === 'POSTED' &&
-                        item.finalProfitAmount != null
-                          ? `${t('fieldOrderOriginalProfit')} ${cny(item.finalProfitAmount)}`
-                          : t('pendingPostingCalc')}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </GridTable>
-            <div className={styles.templatePager}>
-              <span className={styles.muted}>
-                {t('pickerCount', { count: ordersQuery.data.total })}
-              </span>
-              <Paginator
-                page={page}
-                total={ordersQuery.data.total}
-                onChange={setPage}
-              />
-            </div>
-          </>
+          <Table<Sales.ProblemOrderOption>
+            rowKey={(item) => String(item.id)}
+            columns={columns}
+            dataSource={ordersQuery.data.records}
+            rowSelection={{
+              type: 'radio',
+              selectedRowKeys: picker.selected
+                ? [String(picker.selected.id)]
+                : [],
+              preserveSelectedRowKeys: true,
+              onSelect: (record) => picker.setSelected(record),
+            }}
+            rowClassName="cursor-pointer"
+            onRow={(item) => ({
+              tabIndex: 0,
+              onClick: () => picker.setSelected(item),
+              onDoubleClick: () => confirmOrder(item),
+              onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  confirmOrder(item);
+                } else if (event.key === ' ') {
+                  event.preventDefault();
+                  picker.setSelected(item);
+                } else if (event.key === 'ArrowDown') {
+                  event.preventDefault();
+                  moveFocus(event.currentTarget, 1);
+                } else if (event.key === 'ArrowUp') {
+                  event.preventDefault();
+                  moveFocus(event.currentTarget, -1);
+                }
+              },
+            })}
+            pagination={{
+              current: picker.page,
+              pageSize,
+              total: ordersQuery.data.total,
+              showSizeChanger: false,
+              onChange: picker.setPage,
+            }}
+            scroll={{ x: 860 }}
+          />
         ) : ordersQuery.data ? (
           <p className={`${styles.muted} py-8 text-center`}>{t('empty')}</p>
         ) : (

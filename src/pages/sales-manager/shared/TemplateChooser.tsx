@@ -1,12 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
-import { Alert, Button, Modal, Tabs } from 'antd';
+import { Alert, Button, Modal, Table, type TableColumnsType, Tabs } from 'antd';
 import { useState } from 'react';
 import { listTemplates } from '@/services/sales/quotationTemplate';
 import { useStyles } from './style';
 import {
-  GridTable,
-  Paginator,
   pageSize,
   QueryStatus,
   Search,
@@ -34,7 +32,7 @@ export default function TemplateChooser({
   );
   const [scope, setScope] = useState<Sales.Scope>(available[0] ?? 'public');
   const search = useSearch();
-  const [page, setPage] = useState(1);
+  const { page, setPage } = search;
   const params = {
     pageNum: page,
     pageSize,
@@ -46,6 +44,37 @@ export default function TemplateChooser({
     enabled: available.includes(scope),
     retry: false,
   });
+  const columns: TableColumnsType<Sales.TemplateSummary> = [
+    {
+      title: t('templateName'),
+      key: 'name',
+      render: (_, item) => (
+        <>
+          <strong>{item.name}</strong>
+          <div className={styles.muted}>{item.title}</div>
+        </>
+      ),
+    },
+    {
+      title: t('templateStatus'),
+      key: 'status',
+      render: (_, item) => <TemplateStatus {...item} />,
+    },
+    {
+      title: t('actions'),
+      key: 'actions',
+      align: 'right',
+      render: (_, item) => (
+        <Button
+          type="link"
+          disabled={!item.usable || busy}
+          onClick={() => onApply(scope, String(item.id))}
+        >
+          {t('apply')}
+        </Button>
+      ),
+    },
+  ];
   return (
     <Modal
       open
@@ -64,7 +93,6 @@ export default function TemplateChooser({
         items={available.map((key) => ({ key, label: t(key) }))}
         onChange={(key) => {
           setScope(key as Sales.Scope);
-          setPage(1);
           search.reset();
         }}
       />
@@ -72,41 +100,22 @@ export default function TemplateChooser({
         <Search
           label={t('findTemplate')}
           value={search.value}
-          onChange={(value) => {
-            search.setValue(value);
-            setPage(1);
-          }}
+          onChange={search.setValue}
         />
       </div>
       {query.data?.records.length ? (
-        <>
-          <GridTable
-            headers={[t('templateName'), t('templateStatus'), t('actions')]}
-            alignRight={[2]}
-          >
-            {query.data.records.map((item) => (
-              <tr key={String(item.id)}>
-                <td>
-                  <strong>{item.name}</strong>
-                  <div className={styles.muted}>{item.title}</div>
-                </td>
-                <td>
-                  <TemplateStatus {...item} />
-                </td>
-                <td className="quote-right">
-                  <Button
-                    type="link"
-                    disabled={!item.usable || busy}
-                    onClick={() => onApply(scope, String(item.id))}
-                  >
-                    {t('apply')}
-                  </Button>
-                </td>
-              </tr>
-            ))}
-          </GridTable>
-          <Paginator page={page} total={query.data.total} onChange={setPage} />
-        </>
+        <Table<Sales.TemplateSummary>
+          rowKey="id"
+          columns={columns}
+          dataSource={query.data.records}
+          pagination={{
+            current: page,
+            pageSize,
+            total: query.data.total,
+            showSizeChanger: false,
+            onChange: setPage,
+          }}
+        />
       ) : available.length ? (
         <QueryStatus
           pending={query.isPending}

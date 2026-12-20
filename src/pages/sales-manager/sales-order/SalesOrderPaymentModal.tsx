@@ -13,8 +13,9 @@ import {
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useEffect, useRef, useState } from 'react';
+import { useFieldStyles } from '@/components/Field/index.style';
+import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { centsText, toCents } from '@/pages/finance-manager/shared';
-import { useUnsavedChanges } from '@/pages/product-manager/shared';
 import {
   createPayment,
   getPayment,
@@ -59,7 +60,8 @@ export default function SalesOrderPaymentModal({
 }) {
   const t = useOrderText();
   const { styles } = useStyles();
-  const { message, modal } = App.useApp();
+  const { styles: fieldStyles } = useFieldStyles();
+  const { message } = App.useApp();
   const [base, setBase] = useState(correct);
   const editing = base?.status === 'PENDING';
   const [orderSummary, setOrderSummary] = useState(order);
@@ -209,27 +211,17 @@ export default function SalesOrderPaymentModal({
       }
     },
   });
-  const allowNavigation = useUnsavedChanges(
-    dirty || mutation.isPending || uncertain,
-    undefined,
+  const { allowNavigation, close } = useDirtyClose(
+    dirty || uncertain,
     mutation.isPending,
+    onCancel,
+    {
+      discardTitle: t('discardDraft'),
+      discardDescription: t('discardDraftHint'),
+      confirm: t('confirm'),
+      cancel: t('cancel'),
+    },
   );
-  const close = () => {
-    if (mutation.isPending) return;
-    const leave = () => {
-      allowNavigation();
-      onCancel();
-    };
-    if (dirty || uncertain)
-      modal.confirm({
-        title: t('discardDraft'),
-        content: t('discardDraftHint'),
-        onOk: leave,
-        okText: t('confirm'),
-        cancelText: t('cancel'),
-      });
-    else leave();
-  };
   const reload = () => {
     if (latest?.status !== 'PENDING') return;
     setBase(latest);
@@ -319,22 +311,15 @@ export default function SalesOrderPaymentModal({
             : t('recordPayment')
       }
       onCancel={close}
-      footer={
-        <div className="flex justify-end gap-2">
-          <Button onClick={close}>{t('cancel')}</Button>
-          <Button
-            type="primary"
-            disabled={
-              !uncertain &&
-              (!vouchersReady || Boolean(latest) || Boolean(limitError))
-            }
-            loading={mutation.isPending}
-            onClick={submit}
-          >
-            {t(uncertain ? 'retrySubmission' : 'savePayment')}
-          </Button>
-        </div>
-      }
+      onOk={submit}
+      okText={t(uncertain ? 'retrySubmission' : 'savePayment')}
+      cancelText={t('cancel')}
+      confirmLoading={mutation.isPending}
+      okButtonProps={{
+        disabled:
+          !uncertain &&
+          (!vouchersReady || Boolean(latest) || Boolean(limitError)),
+      }}
     >
       {uncertain && (
         <Alert showIcon type="warning" title={t('submissionUncertain')} />
@@ -515,7 +500,7 @@ export default function SalesOrderPaymentModal({
               )}
             </Field>
           </div>
-          <div className={`${styles.field} col-span-2`}>
+          <div className={`${fieldStyles.field} col-span-2`}>
             <span>{t('voucher')}</span>
             <Upload
               multiple

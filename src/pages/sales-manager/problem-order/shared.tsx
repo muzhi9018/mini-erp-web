@@ -1,5 +1,6 @@
 import { Link, useIntl } from '@umijs/max';
 import { Empty, Tag, Timeline } from 'antd';
+import { GridTable } from '@/components/GridTable';
 import zh from '@/locales/zh-CN/problem';
 import {
   centsText,
@@ -9,7 +10,7 @@ import {
   toCents,
 } from '@/pages/finance-manager/shared';
 import { paymentDetailPath } from '@/pages/purchase-manager/shared/ui';
-import { dateText } from '@/pages/sales-manager/shared/ui';
+import { dateText } from '@/utils/date';
 import {
   computeCompensableLimit,
   type LossSourceAnalysis,
@@ -628,6 +629,43 @@ export type RevisionDiffRow = {
 };
 
 /** 计算当前生效财务版本与待确认变更版本之间的逐项差额。 */
+export function ProblemDiffTable({
+  rows,
+  minimum = 520,
+}: {
+  rows: RevisionDiffRow[];
+  minimum?: number;
+}) {
+  const t = useProblemText();
+  return (
+    <GridTable
+      minimum={minimum}
+      alignRight={[1, 2, 3]}
+      headers={[
+        t('detailDiffField'),
+        t('detailDiffBefore'),
+        t('detailDiffAfter'),
+        t('detailDiffDelta'),
+      ]}
+    >
+      {rows.map((row) => (
+        <tr key={row.key}>
+          <td>{t(row.labelKey)}</td>
+          <td className="quote-right tabular-nums">{cny(row.before)}</td>
+          <td className="quote-right font-semibold tabular-nums">
+            {cny(row.after)}
+          </td>
+          <td
+            className={`quote-right tabular-nums ${row.changed ? 'font-semibold text-[var(--ant-color-warning-text-active)]' : ''}`}
+          >
+            {signedDeltaText(row.delta)}
+          </td>
+        </tr>
+      ))}
+    </GridTable>
+  );
+}
+
 export function computeRevisionDiff(
   confirmed?: Sales.ProblemRevision | null,
   draft?: Sales.ProblemRevision | null,

@@ -4,34 +4,28 @@ import {
   EditOutlined,
   PlusOutlined,
 } from '@ant-design/icons';
+import { ProFormText, QueryFilter } from '@ant-design/pro-components';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { history, Link, useAccess, useModel } from '@umijs/max';
 import { App, Button, Input, Modal, Tag } from 'antd';
 import { useEffect, useRef, useState } from 'react';
+import { GridTable } from '@/components/GridTable';
+import { Paginator } from '@/components/Paginator';
+import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useUserScopeKey } from '@/hooks/useUserScopeKey';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
-import {
-  useFinanceScopeKey,
-  useFinanceWriter,
-} from '@/pages/finance-manager/role';
-import {
-  cleanInput,
-  cny,
-  isVersionConflict,
-} from '@/pages/finance-manager/shared';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  errorMessage,
-  GridTable,
-  Paginator,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
+import { useFinanceWriter } from '@/pages/finance-manager/role';
+import { cny, isVersionConflict } from '@/pages/finance-manager/shared';
 import { statReimbursementOrders } from '@/services/finance/reimbursementOrder';
 import {
   getPurchaseOrder,
   listPurchaseOrders,
   updateExternalNumber,
 } from '@/services/purchase/purchaseOrder';
+import { errorMessage } from '@/utils/error';
+import { cleanInput } from '@/utils/string';
 import {
   canMaintainPurchase,
   computeCancelBlockers,
@@ -62,8 +56,15 @@ type RowModalAction =
   | 'cancel'
   | 'unlink';
 
+type PurchaseFilterForm = {
+  purchaseNumber?: string;
+  externalNumber?: string;
+  orderNumber?: string;
+  supplierName?: string;
+};
+
 export default function PurchaseListPage() {
-  const scopeKey = useFinanceScopeKey();
+  const scopeKey = useUserScopeKey();
   return <PurchaseListContent key={scopeKey} />;
 }
 
@@ -78,10 +79,6 @@ function PurchaseListContent() {
   const client = useQueryClient();
   const refreshFinance = useFinanceRefresh();
 
-  const [purchaseNoInput, setPurchaseNoInput] = useState('');
-  const [externalNoInput, setExternalNoInput] = useState('');
-  const [orderNoInput, setOrderNoInput] = useState('');
-  const [supplierInput, setSupplierInput] = useState('');
   const [applied, setApplied] = useState<{
     purchaseNumber?: string;
     externalNumber?: string;
@@ -199,13 +196,13 @@ function PurchaseListContent() {
     },
   });
 
-  const handleSearch = () => {
+  const handleSearch = (values: PurchaseFilterForm) => {
     setPage(1);
     setApplied({
-      purchaseNumber: cleanInput(purchaseNoInput),
-      externalNumber: cleanInput(externalNoInput),
-      orderNumber: cleanInput(orderNoInput),
-      supplierName: cleanInput(supplierInput),
+      purchaseNumber: cleanInput(values.purchaseNumber),
+      externalNumber: cleanInput(values.externalNumber),
+      orderNumber: cleanInput(values.orderNumber),
+      supplierName: cleanInput(values.supplierName),
     });
   };
 
@@ -218,10 +215,6 @@ function PurchaseListContent() {
   }, [editingExtId, listQuery.data]);
 
   const handleReset = () => {
-    setPurchaseNoInput('');
-    setExternalNoInput('');
-    setOrderNoInput('');
-    setSupplierInput('');
     setPage(1);
     setApplied({});
   };
@@ -416,48 +409,51 @@ function PurchaseListContent() {
           </div>
         </div>
 
-        <section className={`${styles.panel} ${styles.quoteList}`}>
+        <section className={`${styles.panel} ${styles.listRows}`}>
           <div className={styles.filters}>
-            <Input
-              className="w-[180px] max-w-full"
-              allowClear
-              aria-label={p('filterPurchaseNumber')}
-              placeholder={p('filterPurchaseNumber')}
-              value={purchaseNoInput}
-              onChange={(e) => setPurchaseNoInput(e.target.value)}
-              onPressEnter={handleSearch}
-            />
-            <Input
-              className="w-[180px] max-w-full"
-              allowClear
-              aria-label={p('filterExternalNumber')}
-              placeholder={p('filterExternalNumber')}
-              value={externalNoInput}
-              onChange={(e) => setExternalNoInput(e.target.value)}
-              onPressEnter={handleSearch}
-            />
-            <Input
-              className="w-[170px] max-w-full"
-              allowClear
-              aria-label={p('filterOrderNumber')}
-              placeholder={p('filterOrderNumber')}
-              value={orderNoInput}
-              onChange={(e) => setOrderNoInput(e.target.value)}
-              onPressEnter={handleSearch}
-            />
-            <Input
-              className="w-[180px] max-w-full"
-              allowClear
-              aria-label={p('filterSupplier')}
-              placeholder={p('filterSupplier')}
-              value={supplierInput}
-              onChange={(e) => setSupplierInput(e.target.value)}
-              onPressEnter={handleSearch}
-            />
-            <Button type="primary" onClick={handleSearch}>
-              {p('query')}
-            </Button>
-            <Button onClick={handleReset}>{p('reset')}</Button>
+            <div className="w-full min-w-0">
+              <QueryFilter<PurchaseFilterForm>
+                defaultCollapsed={false}
+                labelWidth="auto"
+                searchText={p('query')}
+                resetText={p('reset')}
+                onFinish={handleSearch}
+                onReset={handleReset}
+              >
+                <ProFormText
+                  name="purchaseNumber"
+                  fieldProps={{
+                    allowClear: true,
+                    'aria-label': p('filterPurchaseNumber'),
+                    placeholder: p('filterPurchaseNumber'),
+                  }}
+                />
+                <ProFormText
+                  name="externalNumber"
+                  fieldProps={{
+                    allowClear: true,
+                    'aria-label': p('filterExternalNumber'),
+                    placeholder: p('filterExternalNumber'),
+                  }}
+                />
+                <ProFormText
+                  name="orderNumber"
+                  fieldProps={{
+                    allowClear: true,
+                    'aria-label': p('filterOrderNumber'),
+                    placeholder: p('filterOrderNumber'),
+                  }}
+                />
+                <ProFormText
+                  name="supplierName"
+                  fieldProps={{
+                    allowClear: true,
+                    'aria-label': p('filterSupplier'),
+                    placeholder: p('filterSupplier'),
+                  }}
+                />
+              </QueryFilter>
+            </div>
           </div>
 
           {listQuery.data?.records.length ? (
@@ -605,7 +601,7 @@ function PurchaseListContent() {
                   );
                 })}
               </GridTable>
-              <footer className={styles.templatePager}>
+              <footer className={styles.listPager}>
                 <span className={styles.muted}>
                   {p('recordCount', { count: listQuery.data.total })}
                 </span>

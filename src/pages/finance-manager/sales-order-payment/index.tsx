@@ -2,8 +2,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useAccess, useModel, useSearchParams } from '@umijs/max';
 import { Alert, App, Button, Input, Modal, Select, Tag } from 'antd';
 import { useEffect, useState } from 'react';
+import { Field } from '@/components/Field';
+import { GridTable } from '@/components/GridTable';
+import { Paginator } from '@/components/Paginator';
+import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
-import { useUnsavedChanges } from '@/pages/product-manager/shared';
+import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useDirtyClose } from '@/hooks/useDirtyClose';
 import {
   isPaymentOverpayError,
   orderDetailPath,
@@ -11,22 +16,15 @@ import {
   paymentCategoryKey,
   useOrderText,
 } from '@/pages/sales-manager/sales-order/shared';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  dateText,
-  errorMessage,
-  Field,
-  GridTable,
-  money,
-  Paginator,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
 import {
   approvePayment,
   getPayment,
   listReviewPayments,
   rejectPayment,
 } from '@/services/finance/salesOrderPayment';
+import { dateText } from '@/utils/date';
+import { errorMessage } from '@/utils/error';
+import { money } from '@/utils/money';
 import { toCents, useFinanceText } from '../shared';
 import ProviderRefundModal from './ProviderRefundModal';
 import Voucher from './Voucher';
@@ -81,7 +79,7 @@ export default function PaymentReview() {
   };
   return (
     <WorkspacePage title={f('reviewTitle')} subtitle={f('reviewSubtitle')}>
-      <section className={`${styles.panel} ${styles.quoteList}`}>
+      <section className={`${styles.panel} ${styles.listRows}`}>
         <div className={styles.filters}>
           <Input
             className={styles.search}
@@ -211,7 +209,7 @@ export default function PaymentReview() {
                       )}
                   </td>
                   <td>
-                    <div className={styles.templateActions}>
+                    <div className={styles.rowActions}>
                       <Button
                         type="link"
                         size="small"
@@ -229,7 +227,7 @@ export default function PaymentReview() {
                 </tr>
               ))}
             </GridTable>
-            <footer className={styles.templatePager}>
+            <footer className={styles.listPager}>
               <span className={styles.muted}>
                 {f('recordCount', { count: query.data.total })}
               </span>
@@ -277,7 +275,7 @@ export function ReviewModal({
   const t = useOrderText();
   const f = useFinanceText();
   const { styles } = useStyles();
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const client = useQueryClient();
   const [reason, setReason] = useState('');
   const [needsReview, setNeedsReview] = useState(false);
@@ -365,27 +363,17 @@ export function ReviewModal({
     needsReview ||
     versionChanged;
   const submitting = approve.isPending || reject.isPending;
-  const allowNavigation = useUnsavedChanges(
-    Boolean(reason) || submitting,
-    undefined,
+  const { allowNavigation, close } = useDirtyClose(
+    Boolean(reason),
     submitting,
+    onClose,
+    {
+      discardTitle: t('discardDraft'),
+      discardDescription: t('discardDraftHint'),
+      confirm: t('confirm'),
+      cancel: t('cancel'),
+    },
   );
-  const close = () => {
-    if (submitting) return;
-    const leave = () => {
-      allowNavigation();
-      onClose();
-    };
-    if (reason)
-      modal.confirm({
-        title: t('discardDraft'),
-        content: t('discardDraftHint'),
-        okText: t('confirm'),
-        cancelText: t('cancel'),
-        onOk: leave,
-      });
-    else leave();
-  };
   const actionable =
     canReview &&
     payment?.status === 'PENDING' &&

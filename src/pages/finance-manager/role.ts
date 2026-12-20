@@ -7,8 +7,5 @@ export function useFinanceWriter() {
   return financeRoleAllowed(initialState?.currentUser?.roleCode);
 }
 
-/** 缓存与弹窗按当前激活身份隔离，角色切换后旧结果不会恢复。 */
-export function useFinanceScopeKey() {
-  const { initialState } = useModel('@@initialState');
-  return `${initialState?.currentUser?.id ?? ''}:${initialState?.currentUser?.roleCode ?? ''}`;
-}
+/** 兼容财务模块既有引用；身份隔离标识已归位到公共 Hook。 */
+export { useUserScopeKey as useFinanceScopeKey } from '@/hooks/useUserScopeKey';

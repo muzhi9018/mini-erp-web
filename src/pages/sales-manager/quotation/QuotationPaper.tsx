@@ -2,7 +2,7 @@ import { Button, Typography } from 'antd';
 import { ArrowLeft, Bookmark, Camera, Save, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { normalizeDecimal } from '@/pages/product-manager/utils';
+import { normalizeDecimal } from '@/utils/decimal';
 import { discountAmounts } from '../shared/model';
 import {
   currencySymbol,

@@ -1,27 +1,25 @@
 import { PlusOutlined } from '@ant-design/icons';
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
-import { Alert, App, Button, Input } from 'antd';
+import { Alert, App, Button } from 'antd';
 import { useState } from 'react';
+import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
-import { useFinanceScopeKey } from '@/pages/finance-manager/role';
-import { cleanInput, isVersionConflict } from '@/pages/finance-manager/shared';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  errorMessage,
-  GridTable,
-  Paginator,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
+import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useUserScopeKey } from '@/hooks/useUserScopeKey';
+import { isVersionConflict } from '@/pages/finance-manager/shared';
 import {
   changeSupplierStatus,
   listSuppliers,
 } from '@/services/purchase/supplier';
+import { errorMessage } from '@/utils/error';
+import { cleanInput } from '@/utils/string';
 import { SupplierStatusTag, usePurchaseText } from '../shared/ui';
 import SupplierFormModal from './SupplierFormModal';
 
 export default function SuppliersPage() {
-  const scopeKey = useFinanceScopeKey();
+  const scopeKey = useUserScopeKey();
   return <SuppliersContent key={scopeKey} />;
 }
 
@@ -32,8 +30,6 @@ function SuppliersContent() {
   const { message, modal } = App.useApp();
   const client = useQueryClient();
 
-  const [nameInput, setNameInput] = useState('');
-  const [contactInput, setContactInput] = useState('');
   const [applied, setApplied] = useState<{
     name?: string;
     contactName?: string;
@@ -78,20 +74,114 @@ function SuppliersContent() {
     },
   });
 
-  const handleSearch = () => {
-    setPage(1);
-    setApplied({
-      name: cleanInput(nameInput),
-      contactName: cleanInput(contactInput),
-    });
-  };
-
-  const handleReset = () => {
-    setNameInput('');
-    setContactInput('');
-    setPage(1);
-    setApplied({});
-  };
+  const columns: ProColumns<Purchase.Supplier>[] = [
+    {
+      title: p('colSupplier'),
+      dataIndex: 'name',
+      key: 'name',
+      search: false,
+      render: (_, item) => <strong>{item.name}</strong>,
+    },
+    {
+      title: p('contactAndPhone'),
+      key: 'contact',
+      search: false,
+      render: (_, item) => (
+        <>
+          <div>{item.contactName || '—'}</div>
+          <div className={styles.muted}>{item.contactPhone || '—'}</div>
+        </>
+      ),
+    },
+    {
+      title: p('bankInfo'),
+      key: 'bank',
+      search: false,
+      render: (_, item) => (
+        <>
+          <div>{item.accountName || '—'}</div>
+          <div className={styles.muted}>
+            {item.bankName || '—'} ·{' '}
+            <span className="font-mono">{item.accountNo || '—'}</span>
+          </div>
+        </>
+      ),
+    },
+    {
+      title: p('status'),
+      dataIndex: 'status',
+      key: 'status',
+      search: false,
+      render: (_, item) => <SupplierStatusTag status={item.status} />,
+    },
+    {
+      title: p('actions'),
+      key: 'actions',
+      valueType: 'option',
+      search: false,
+      render: (_, item) => (
+        <div className={styles.rowActions}>
+          {canUpdate && (
+            <Button type="link" size="small" onClick={() => setEditing(item)}>
+              {p('edit')}
+            </Button>
+          )}
+          {canStatus && (
+            <Button
+              type="link"
+              size="small"
+              danger={item.status === 'ENABLED'}
+              onClick={() =>
+                modal.confirm({
+                  title: p(
+                    item.status === 'ENABLED'
+                      ? 'supplierStatusConfirmDisable'
+                      : 'supplierStatusConfirmEnable',
+                    { name: item.name },
+                  ),
+                  content: p('supplierStatusConfirmHint'),
+                  okText: p('confirm'),
+                  cancelText: p('cancel'),
+                  onOk: () =>
+                    statusMutation.mutateAsync({
+                      id: item.id,
+                      version: item.version,
+                      status:
+                        item.status === 'ENABLED' ? 'DISABLED' : 'ENABLED',
+                    }),
+                })
+              }
+            >
+              {p(item.status === 'ENABLED' ? 'disable' : 'enable')}
+            </Button>
+          )}
+          {!canUpdate && !canStatus && (
+            <span className={styles.muted}>{p('readonly')}</span>
+          )}
+        </div>
+      ),
+    },
+    {
+      title: p('supplierName'),
+      dataIndex: 'name',
+      key: 'searchName',
+      hideInTable: true,
+      fieldProps: {
+        placeholder: p('supplierNamePlaceholder'),
+        allowClear: true,
+      },
+    },
+    {
+      title: p('contactName'),
+      dataIndex: 'contactName',
+      key: 'searchContact',
+      hideInTable: true,
+      fieldProps: {
+        placeholder: p('contactPlaceholder'),
+        allowClear: true,
+      },
+    },
+  ];
 
   return (
     <WorkspacePage
@@ -111,142 +201,48 @@ function SuppliersContent() {
     >
       <div className={styles.stack}>
         <Alert showIcon type="info" title={p('supplierDisableBanner')} />
-        <section className={`${styles.panel} ${styles.quoteList}`}>
-          <div className={styles.filters}>
-            <Input
-              className="w-[220px] max-w-full"
-              aria-label={p('supplierName')}
-              placeholder={p('supplierNamePlaceholder')}
-              allowClear
-              value={nameInput}
-              onChange={(e) => setNameInput(e.target.value)}
-              onPressEnter={handleSearch}
-            />
-            <Input
-              className="w-[200px] max-w-full"
-              aria-label={p('contactName')}
-              placeholder={p('contactPlaceholder')}
-              allowClear
-              value={contactInput}
-              onChange={(e) => setContactInput(e.target.value)}
-              onPressEnter={handleSearch}
-            />
-            <Button type="primary" onClick={handleSearch}>
-              {p('query')}
-            </Button>
-            <Button onClick={handleReset}>{p('reset')}</Button>
-          </div>
-
-          {query.data?.records.length ? (
-            <>
-              <GridTable
-                minimum={820}
-                headers={[
-                  p('colSupplier'),
-                  p('contactAndPhone'),
-                  p('bankInfo'),
-                  p('status'),
-                  p('actions'),
-                ]}
-              >
-                {query.data.records.map((item) => (
-                  <tr key={String(item.id)}>
-                    <td>
-                      <strong>{item.name}</strong>
-                    </td>
-                    <td>
-                      <div>{item.contactName || '—'}</div>
-                      <div className={styles.muted}>
-                        {item.contactPhone || '—'}
-                      </div>
-                    </td>
-                    <td>
-                      <div>{item.accountName || '—'}</div>
-                      <div className={styles.muted}>
-                        {item.bankName || '—'} ·{' '}
-                        <span className="font-mono">
-                          {item.accountNo || '—'}
-                        </span>
-                      </div>
-                    </td>
-                    <td>
-                      <SupplierStatusTag status={item.status} />
-                    </td>
-                    <td>
-                      <div className={styles.templateActions}>
-                        {canUpdate && (
-                          <Button
-                            type="link"
-                            size="small"
-                            onClick={() => setEditing(item)}
-                          >
-                            {p('edit')}
-                          </Button>
-                        )}
-                        {canStatus && (
-                          <Button
-                            type="link"
-                            size="small"
-                            danger={item.status === 'ENABLED'}
-                            onClick={() =>
-                              modal.confirm({
-                                title: p(
-                                  item.status === 'ENABLED'
-                                    ? 'supplierStatusConfirmDisable'
-                                    : 'supplierStatusConfirmEnable',
-                                  { name: item.name },
-                                ),
-                                content: p('supplierStatusConfirmHint'),
-                                okText: p('confirm'),
-                                cancelText: p('cancel'),
-                                onOk: () =>
-                                  statusMutation.mutateAsync({
-                                    id: item.id,
-                                    version: item.version,
-                                    status:
-                                      item.status === 'ENABLED'
-                                        ? 'DISABLED'
-                                        : 'ENABLED',
-                                  }),
-                              })
-                            }
-                          >
-                            {p(
-                              item.status === 'ENABLED' ? 'disable' : 'enable',
-                            )}
-                          </Button>
-                        )}
-                        {!canUpdate && !canStatus && (
-                          <span className={styles.muted}>{p('readonly')}</span>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </GridTable>
-              <footer className={styles.templatePager}>
-                <span className={styles.muted}>
-                  {p('recordCount', { count: query.data.total })}
-                </span>
-                <Paginator
-                  page={page}
-                  total={query.data.total}
-                  onChange={setPage}
-                />
-              </footer>
-            </>
-          ) : query.data ? (
-            <p className={`${styles.muted} px-4 py-10 text-center`}>
-              {p('supplierEmpty')}
-            </p>
-          ) : (
-            <QueryStatus
-              pending={query.isPending}
-              error={query.error}
-              retry={() => query.refetch()}
-            />
-          )}
-        </section>
+        <ProTable<Purchase.Supplier>
+          rowKey="id"
+          columns={columns}
+          dataSource={query.data?.records ?? []}
+          loading={query.isFetching}
+          options={false}
+          dateFormatter="string"
+          search={{ labelWidth: 'auto' }}
+          pagination={{
+            current: page,
+            pageSize: 15,
+            total: query.data?.total ?? 0,
+            showSizeChanger: false,
+            showTotal: (total) => p('recordCount', { count: total }),
+            onChange: (nextPage) => setPage(nextPage),
+          }}
+          onSubmit={(values) => {
+            setPage(1);
+            setApplied({
+              name: cleanInput(values.searchName as string | undefined),
+              contactName: cleanInput(
+                values.searchContact as string | undefined,
+              ),
+            });
+          }}
+          onReset={() => {
+            setPage(1);
+            setApplied({});
+          }}
+          locale={{
+            emptyText: query.error ? (
+              <QueryStatus
+                pending={false}
+                error={query.error}
+                retry={() => query.refetch()}
+              />
+            ) : (
+              <span className={styles.muted}>{p('supplierEmpty')}</span>
+            ),
+          }}
+          scroll={{ x: 820 }}
+        />
       </div>
 
       {editing !== undefined && (

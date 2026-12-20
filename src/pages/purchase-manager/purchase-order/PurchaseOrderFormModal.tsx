@@ -1,9 +1,3 @@
-import {
-  DeleteOutlined,
-  PlusOutlined,
-  ReloadOutlined,
-  SearchOutlined,
-} from '@ant-design/icons';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useModel } from '@umijs/max';
 import {
@@ -15,15 +9,15 @@ import {
   Input,
   Modal,
   Select,
-  Tag,
   type UploadFile,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useDirtyClose } from '@/pages/finance-manager/dirtyClose';
+import { Field } from '@/components/Field';
+import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useDirtyClose } from '@/hooks/useDirtyClose';
 import {
   centsText,
-  cleanInput,
   cny,
   type IdempotentSubmission,
   isUncertainError,
@@ -36,12 +30,6 @@ import VoucherUpload, {
   uploadedIds,
   uploadsReady,
 } from '@/pages/finance-manager/VoucherUpload';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  errorMessage,
-  Field,
-  GridTable,
-} from '@/pages/sales-manager/shared/ui';
 import {
   listPurchaseOrderSourceItems,
   savePurchaseDraft,
@@ -51,6 +39,8 @@ import {
 import { listSupplierOptions } from '@/services/purchase/supplier';
 import { PURCHASE_VOUCHER_MODEL } from '@/services/system/attachment';
 import { findUsersByPage } from '@/services/user/user';
+import { errorMessage } from '@/utils/error';
+import { cleanInput } from '@/utils/string';
 import {
   type AdvanceMode,
   calcLineAmountCents,
@@ -60,21 +50,13 @@ import {
   validateChangePaidProtection,
   validateQuantity,
 } from '../shared/model';
-import { stageLabelKey, usePurchaseText } from '../shared/ui';
+import { formatPaidProtectionViolation, usePurchaseText } from '../shared/ui';
 import OrderPickerModal from './OrderPickerModal';
-
-type DraftLine = {
-  key: string;
-  orderItemId?: Purchase.Id | null;
-  snapshotId?: Purchase.Id | null;
-  productName: string;
-  specification: string;
-  unitName: string;
-  quantityScale?: number | null;
-  quantity: string;
-  unitPrice: string;
-  remark: string;
-};
+import { PurchaseOrderBasicFields } from './PurchaseOrderBasicFields';
+import {
+  type DraftLine,
+  PurchaseOrderItemsEditor,
+} from './PurchaseOrderItemsEditor';
 
 let lineSeq = 1;
 const nextLineKey = () => `po-line-${lineSeq++}`;
@@ -349,33 +331,6 @@ export default function PurchaseOrderFormModal({
     supplierId,
   ]);
 
-  const formatViolation = (
-    v: ReturnType<typeof validateChangePaidProtection>[number],
-  ) => {
-    if (v.code === 'ADVANCE_LOWER') {
-      return p('paidProtectionAdvanceLower', {
-        next: cny(v.next),
-        paid: cny(v.paid),
-      });
-    }
-    if (v.code === 'DIRECT_LOWER') {
-      return p('paidProtectionDirectLower', {
-        next: cny(v.next),
-        paid: cny(v.paid),
-      });
-    }
-    if (v.code === 'EMPLOYEE_CHANGED')
-      return p('paidProtectionEmployeeChanged');
-    if (v.code === 'SUPPLIER_CHANGED')
-      return p('paidProtectionSupplierChanged');
-    if (v.code === 'TERM_CHANGED') return p('paidProtectionTermChanged');
-    return p('paidProtectionStageLower', {
-      stage: p(stageLabelKey(v.stage)),
-      next: cny(v.next),
-      paid: cny(v.paid),
-    });
-  };
-
   const runImportFromOrder = async (orderId: Purchase.Id, label?: string) => {
     setImportingItems(true);
     try {
@@ -581,7 +536,7 @@ export default function PurchaseOrderFormModal({
     }
 
     if (action === 'change' && paidViolations.length > 0) {
-      setError(formatViolation(paidViolations[0]));
+      setError(formatPaidProtectionViolation(paidViolations[0], p));
       return null;
     }
 
@@ -805,7 +760,7 @@ export default function PurchaseOrderFormModal({
                               : v.code
                           }
                         >
-                          {formatViolation(v)}
+                          {formatPaidProtectionViolation(v, p)}
                         </li>
                       ))}
                     </ul>
@@ -831,309 +786,56 @@ export default function PurchaseOrderFormModal({
           )}
 
           {/* 卡片 1：基本信息 */}
-          <section className={`${styles.panel} ${styles.padded}`}>
-            <h3 className="m-0 mb-3 text-base font-semibold">
-              {p('basicInfoCard')}
-            </h3>
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-              <Field label={p('linkedOrder')}>
-                {() => (
-                  <div className="flex gap-1.5">
-                    <Button
-                      ref={orderTriggerRef}
-                      className="flex-1 justify-start overflow-hidden text-ellipsis"
-                      icon={<SearchOutlined aria-hidden="true" />}
-                      disabled={mode !== 'create'}
-                      onClick={() => setPickingOrder(true)}
-                    >
-                      {linkedOrderLabel || p('selectOrderPlaceholder')}
-                    </Button>
-                    {mode === 'create' && linkedOrderId && (
-                      <Button
-                        onClick={() => {
-                          setLinkedOrderId(null);
-                          setLinkedOrderLabel('');
-                          setDirty(true);
-                        }}
-                      >
-                        {p('clearLinkedOrder')}
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </Field>
-
-              <Field label={p('colSupplier')} required>
-                {(id) => (
-                  <Select
-                    id={id}
-                    showSearch={{ optionFilterProp: 'label' }}
-                    placeholder={p('colSupplier')}
-                    value={supplierId || undefined}
-                    options={supplierOptions}
-                    onChange={(val) => {
-                      setSupplierId(val);
-                      setDirty(true);
-                    }}
-                  />
-                )}
-              </Field>
-
-              <Field label={p('purchaser')}>
-                {(id) => <Input id={id} disabled value={purchaserLabel} />}
-              </Field>
-
-              <Field label={p('businessDate')} required>
-                {(id) => (
-                  <DatePicker
-                    id={id}
-                    className="w-full"
-                    format="YYYY-MM-DD"
-                    value={businessDate}
-                    onChange={(val) => {
-                      if (val) {
-                        setBusinessDate(val);
-                        setDirty(true);
-                      }
-                    }}
-                  />
-                )}
-              </Field>
-
-              <Field label={p('externalNumber')}>
-                {(id) => (
-                  <Input
-                    id={id}
-                    maxLength={128}
-                    value={externalNumber}
-                    onChange={(e) => {
-                      setExternalNumber(e.target.value);
-                      setDirty(true);
-                    }}
-                  />
-                )}
-              </Field>
-
-              <Field label={p('purchaseRemark')}>
-                {(id) => (
-                  <Input
-                    id={id}
-                    maxLength={1024}
-                    value={remark}
-                    onChange={(e) => {
-                      setRemark(e.target.value);
-                      setDirty(true);
-                    }}
-                  />
-                )}
-              </Field>
-            </div>
-          </section>
+          <PurchaseOrderBasicFields
+            mode={mode}
+            linkedOrderId={linkedOrderId}
+            linkedOrderLabel={linkedOrderLabel}
+            orderTriggerRef={orderTriggerRef}
+            onPickOrder={() => setPickingOrder(true)}
+            onClearOrder={() => {
+              setLinkedOrderId(null);
+              setLinkedOrderLabel('');
+              setDirty(true);
+            }}
+            supplierId={supplierId}
+            supplierOptions={supplierOptions}
+            onSupplierChange={(val) => {
+              setSupplierId(val);
+              setDirty(true);
+            }}
+            purchaserLabel={purchaserLabel}
+            businessDate={businessDate}
+            onBusinessDateChange={(val) => {
+              setBusinessDate(val);
+              setDirty(true);
+            }}
+            externalNumber={externalNumber}
+            onExternalNumberChange={(value) => {
+              setExternalNumber(value);
+              setDirty(true);
+            }}
+            remark={remark}
+            onRemarkChange={(value) => {
+              setRemark(value);
+              setDirty(true);
+            }}
+          />
 
           {/* 卡片 2：采购明细 */}
-          <section className={`${styles.panel} ${styles.padded}`}>
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <h3 className="m-0 text-base font-semibold">
-                  {p('itemsCard')}
-                </h3>
-                <Tag>{p('itemsCount', { count: lines.length })}</Tag>
-              </div>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  icon={<ReloadOutlined aria-hidden="true" />}
-                  disabled={!linkedOrderId || importingItems}
-                  loading={importingItems}
-                  onClick={() =>
-                    linkedOrderId && confirmAndImportOrder(linkedOrderId)
-                  }
-                >
-                  {p('reimportOrderItems')}
-                </Button>
-                <Button
-                  type="dashed"
-                  icon={<PlusOutlined aria-hidden="true" />}
-                  onClick={addLine}
-                >
-                  {p('addPurchaseItem')}
-                </Button>
-              </div>
-            </div>
-
-            {lines.length ? (
-              <>
-                <GridTable
-                  minimum={980}
-                  alignRight={[5]}
-                  headers={[
-                    '#',
-                    `${p('itemName')} *`,
-                    p('itemSpec'),
-                    `${p('itemQtyUnit')} *`,
-                    `${p('itemUnitPrice')} *`,
-                    p('itemSubtotal'),
-                    p('itemRemark'),
-                    '',
-                  ]}
-                >
-                  {lines.map((line, idx) => {
-                    const lineCents = calcLineAmountCents(
-                      line.quantity,
-                      line.unitPrice,
-                    );
-                    const scaleHint =
-                      line.orderItemId && line.quantityScale != null
-                        ? line.quantityScale
-                        : 2;
-                    return (
-                      <tr key={line.key}>
-                        <td className="whitespace-nowrap">
-                          <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--ant-color-text-secondary)]">
-                            {idx + 1}
-                            {line.orderItemId && (
-                              <span
-                                className="inline-block h-2 w-2 rounded-full bg-blue-500"
-                                title={p('itemSourceOrder')}
-                              />
-                            )}
-                          </span>
-                        </td>
-                        <td>
-                          <Input
-                            maxLength={256}
-                            value={line.productName}
-                            placeholder={p('itemName')}
-                            onChange={(e) =>
-                              updateLine(line.key, {
-                                productName: e.target.value,
-                              })
-                            }
-                          />
-                        </td>
-                        <td>
-                          <Input
-                            maxLength={256}
-                            value={line.specification}
-                            placeholder={p('itemSpec')}
-                            onChange={(e) =>
-                              updateLine(line.key, {
-                                specification: e.target.value,
-                              })
-                            }
-                          />
-                        </td>
-                        <td>
-                          <div className="flex gap-1">
-                            <Input
-                              className="w-[96px]"
-                              inputMode="decimal"
-                              value={line.quantity}
-                              placeholder={`≤${scaleHint}位`}
-                              onChange={(e) =>
-                                updateLine(line.key, {
-                                  quantity: e.target.value,
-                                })
-                              }
-                            />
-                            <Input
-                              className="w-[82px]"
-                              maxLength={64}
-                              value={line.unitName}
-                              placeholder={p('itemUnitPlaceholder')}
-                              onChange={(e) =>
-                                updateLine(line.key, {
-                                  unitName: e.target.value,
-                                })
-                              }
-                            />
-                          </div>
-                        </td>
-                        <td>
-                          <Input
-                            inputMode="decimal"
-                            prefix="¥"
-                            allowClear
-                            value={line.unitPrice}
-                            placeholder={p('waitingUnitPrice')}
-                            onChange={(e) =>
-                              updateLine(line.key, {
-                                unitPrice: e.target.value,
-                              })
-                            }
-                          />
-                        </td>
-                        <td className="quote-right whitespace-nowrap align-middle">
-                          {line.unitPrice.trim() && lineCents != null ? (
-                            <strong>{cny(centsText(lineCents))}</strong>
-                          ) : (
-                            <span className={styles.muted}>
-                              {p('waitingUnitPrice')}
-                            </span>
-                          )}
-                        </td>
-                        <td>
-                          <Input
-                            maxLength={1024}
-                            value={line.remark}
-                            onChange={(e) =>
-                              updateLine(line.key, { remark: e.target.value })
-                            }
-                          />
-                        </td>
-                        <td className="text-right">
-                          <Button
-                            type="text"
-                            danger
-                            aria-label={p('cancel')}
-                            icon={<DeleteOutlined aria-hidden="true" />}
-                            onClick={() => removeLine(line.key)}
-                          />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </GridTable>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Button
-                      size="small"
-                      type="link"
-                      icon={<PlusOutlined aria-hidden="true" />}
-                      onClick={addLine}
-                    >
-                      {p('addAnotherItem')}
-                    </Button>
-                    <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
-                      <span className="inline-block h-2 w-2 rounded-full bg-blue-500" />
-                      {p('orderImportedLegend')}
-                    </span>
-                  </div>
-                  <div className="text-sm font-semibold">
-                    {p('itemsTotalLabel')}：
-                    <span className="text-base text-[var(--ant-color-primary)]">
-                      {cny(centsText(totalCents))}
-                    </span>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="grid justify-items-center gap-3 rounded border border-dashed border-[var(--ant-color-border-secondary)] px-4 py-8 text-center">
-                <p className="m-0 max-w-lg text-sm text-[var(--ant-color-text-secondary)]">
-                  {p('emptyItemsHint')}
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {mode === 'create' && (
-                    <Button onClick={() => setPickingOrder(true)}>
-                      {p('selectOrderAction')}
-                    </Button>
-                  )}
-                  <Button type="primary" onClick={addLine}>
-                    {p('addFirstItem')}
-                  </Button>
-                </div>
-              </div>
-            )}
-          </section>
+          <PurchaseOrderItemsEditor
+            mode={mode}
+            lines={lines}
+            linkedOrderId={linkedOrderId}
+            importingItems={importingItems}
+            totalCents={totalCents}
+            onPickOrder={() => setPickingOrder(true)}
+            onReimportOrder={() => {
+              if (linkedOrderId) confirmAndImportOrder(linkedOrderId);
+            }}
+            onAddLine={addLine}
+            onUpdateLine={updateLine}
+            onRemoveLine={removeLine}
+          />
 
           {/* 卡片 3：付款安排 */}
           <section className={`${styles.panel} ${styles.padded}`}>

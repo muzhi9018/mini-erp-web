@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { history, useIntl, useParams } from '@umijs/max';
-import { Alert, Button } from 'antd';
+import { Alert, Button, Descriptions } from 'antd';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import { ReviewModal } from '@/pages/finance-manager/sales-order-payment';
@@ -33,7 +33,6 @@ import SalesOrderPaymentModal from '../SalesOrderPaymentModal';
 import SalesOrderProblemPanel from '../SalesOrderProblemPanel';
 import SalesOrderPurchasePanel from '../SalesOrderPurchasePanel';
 import {
-  invoiceKey,
   OrderStatusTag,
   orderPath,
   PaymentStatusTag,
@@ -43,6 +42,7 @@ import {
   Thumbnail,
   useOrderText,
 } from '../shared';
+import { SalesOrderBasicInfo } from './SalesOrderBasicInfo';
 
 export default function OrderDetail() {
   const t = useOrderText();
@@ -105,28 +105,33 @@ export default function OrderDetail() {
     queryFn: listCostItemOptions,
     enabled: canCostCreate,
   });
-  const refresh = () => {
-    client.invalidateQueries({ queryKey: ['order', id] });
-    client.invalidateQueries({ queryKey: ['order-payments', id] });
-    client.invalidateQueries({ queryKey: ['order-costs', id] });
-    client.invalidateQueries({ queryKey: ['order-completion', id] });
-    client.invalidateQueries({
-      queryKey: ['order-completion-eligibility', id],
-    });
-    client.invalidateQueries({
-      queryKey: ['order-completion-revisions', id],
-    });
-    client.invalidateQueries({ queryKey: ['posting-failures', id] });
-    client.invalidateQueries({ queryKey: ['order-posting-result', id] });
-    client.invalidateQueries({ queryKey: ['sales-commissions'] });
-    client.invalidateQueries({ queryKey: ['sales-commission-stat'] });
-    client.invalidateQueries({ queryKey: ['agent-commissions'] });
-    client.invalidateQueries({ queryKey: ['agent-commission-stat'] });
-    client.invalidateQueries({ queryKey: ['order-changes', id] });
+  // 操作组件已刷新自身负责的查询，详情只需补刷关联的采购与问题单。
+  const refresh = (linkedOnly = false) => {
+    if (!linkedOnly) {
+      client.invalidateQueries({ queryKey: ['order', id] });
+      client.invalidateQueries({ queryKey: ['order-payments', id] });
+      client.invalidateQueries({ queryKey: ['order-costs', id] });
+      client.invalidateQueries({ queryKey: ['order-completion', id] });
+      client.invalidateQueries({
+        queryKey: ['order-completion-eligibility', id],
+      });
+      client.invalidateQueries({
+        queryKey: ['order-completion-revisions', id],
+      });
+      client.invalidateQueries({ queryKey: ['posting-failures', id] });
+      client.invalidateQueries({ queryKey: ['order-posting-result', id] });
+      client.invalidateQueries({ queryKey: ['sales-commissions'] });
+      client.invalidateQueries({ queryKey: ['sales-commission-stat'] });
+      client.invalidateQueries({ queryKey: ['agent-commissions'] });
+      client.invalidateQueries({ queryKey: ['agent-commission-stat'] });
+      client.invalidateQueries({ queryKey: ['order-changes', id] });
+    }
     client.invalidateQueries({ queryKey: ['order-purchase-summary', id] });
     client.invalidateQueries({ queryKey: ['order-purchase-changes', id] });
-    client.invalidateQueries({ queryKey: ['orders'] });
-    client.invalidateQueries({ queryKey: ['review-payments'] });
+    if (!linkedOnly) {
+      client.invalidateQueries({ queryKey: ['orders'] });
+      client.invalidateQueries({ queryKey: ['review-payments'] });
+    }
     client.invalidateQueries({ queryKey: ['sales-order-problems'] });
     client.invalidateQueries({ queryKey: ['sales-order-problem'] });
     client.invalidateQueries({ queryKey: ['sales-order-problem-stat'] });
@@ -171,7 +176,11 @@ export default function OrderDetail() {
       actions={
         <>
           <Button onClick={() => history.push(orderPath)}>{t('back')}</Button>
-          <SalesOrderActions order={order} detail onSaved={refresh} />
+          <SalesOrderActions
+            order={order}
+            detail
+            onSaved={() => refresh(true)}
+          />
         </>
       }
     >
@@ -241,48 +250,7 @@ export default function OrderDetail() {
             note={t(statusKey(order.status))}
           />
         </div>
-        <section className={`${styles.panel} ${styles.padded}`}>
-          <h2>{t('orderInfo')}</h2>
-          <dl className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Fact label={t('salesperson')} value={order.salespersonName} />
-            <Fact label={t('agent')} value={order.agentName || t('noAgent')} />
-            {order.salespersonCommissionRate != null && (
-              <Fact
-                label={t('commissionRate')}
-                value={`${order.salespersonCommissionRate}%`}
-              />
-            )}
-            {order.agentId &&
-              order.agentCommissionShareRate != null &&
-              order.agentProfitShareRate != null && (
-                <Fact
-                  label={t('agentRates')}
-                  value={`${order.agentCommissionShareRate}% / ${order.agentProfitShareRate}%`}
-                />
-              )}
-            <Fact label={t('creator')} value={order.creatorName || '—'} />
-            <Fact label={t('createdAt')} value={dateText(order.gmtCreate)} />
-            <Fact
-              label={t('sourceQuote')}
-              value={order.quotationNumber || t('sourceDirect')}
-            />
-            <Fact
-              label={t('paymentMethodLabel')}
-              value={t(paymentMethodKey(order.paymentMethod))}
-            />
-            <Fact
-              label={t('invoiceType')}
-              value={t(invoiceKey(order.invoiceType))}
-            />
-            <Fact
-              label={t('tax')}
-              value={money(order.taxAmount, order.currency)}
-            />
-          </dl>
-          {order.remark && (
-            <p className={`${styles.prose} mt-4`}>{order.remark}</p>
-          )}
-        </section>
+        <SalesOrderBasicInfo order={order} />
         <nav className="flex flex-wrap gap-1" aria-label={t('sections')}>
           {[
             ['goods', t('goodsDetail')],
@@ -314,29 +282,39 @@ export default function OrderDetail() {
               <GoodsTable order={order} />
             </Panel>
             <Panel title={t('customerShipping')}>
-              <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <Fact label={t('customerName')} value={order.customerName} />
-                <Fact
-                  label={t('contactName')}
-                  value={order.contactName || '—'}
-                />
-                <Fact
-                  label={t('contactPhone')}
-                  value={order.contactPhone || '—'}
-                />
-                <Fact
-                  label={t('recipient')}
-                  value={order.shippingRecipient || '—'}
-                />
-                <Fact
-                  label={t('recipientPhone')}
-                  value={order.shippingPhone || '—'}
-                />
-                <Fact
-                  label={t('address')}
-                  value={order.shippingAddress || '—'}
-                />
-              </dl>
+              <Descriptions
+                layout="vertical"
+                colon={false}
+                size="small"
+                column={{ xs: 1, sm: 2, xl: 4 }}
+                styles={{ content: { overflowWrap: 'anywhere' } }}
+                items={[
+                  {
+                    label: t('customerName'),
+                    children: order.customerName,
+                  },
+                  {
+                    label: t('contactName'),
+                    children: order.contactName || '—',
+                  },
+                  {
+                    label: t('contactPhone'),
+                    children: order.contactPhone || '—',
+                  },
+                  {
+                    label: t('recipient'),
+                    children: order.shippingRecipient || '—',
+                  },
+                  {
+                    label: t('recipientPhone'),
+                    children: order.shippingPhone || '—',
+                  },
+                  {
+                    label: t('address'),
+                    children: order.shippingAddress || '—',
+                  },
+                ]}
+              />
             </Panel>
           </>
         )}
@@ -428,7 +406,7 @@ export default function OrderDetail() {
                         {dateText(payment.paidAt)}
                       </td>
                       <td>
-                        <div className={styles.templateActions}>
+                        <div className={styles.rowActions}>
                           <Button
                             type="link"
                             size="small"
@@ -469,7 +447,7 @@ export default function OrderDetail() {
                     </tr>
                   ))}
                 </GridTable>
-                <footer className={styles.templatePager}>
+                <footer className={styles.listPager}>
                   <span className={styles.muted}>
                     {t('recordCount', { count: payments.data.total })}
                   </span>
@@ -728,15 +706,6 @@ function Stat({
       {note && (
         <small className="mt-1 block text-[12px] opacity-65">{note}</small>
       )}
-    </div>
-  );
-}
-
-function Fact({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <dt className="text-[12px] opacity-65">{label}</dt>
-      <dd className="mt-1 break-words">{value}</dd>
     </div>
   );
 }

@@ -1,3 +1,7 @@
+import { decimalText, scaled } from '../shared/model';
+
+export { decimalText };
+
 export type OrderRow = {
   key: string;
   source: 'SKU' | 'MANUAL';
@@ -20,21 +24,6 @@ export type OrderRow = {
 };
 
 const decimal = /^\d+(\.\d+)?$/;
-
-function scaled(value: string, scale: number, wholeLimit = 14) {
-  if (!decimal.test(value)) return;
-  const [whole, fraction = ''] = value.split('.');
-  if (whole.replace(/^0+/, '').length > wholeLimit) return;
-  if (fraction.length > scale) return;
-  return BigInt(whole + fraction.padEnd(scale, '0'));
-}
-
-export function decimalText(value: bigint, scale = 2) {
-  const digits = value.toString().padStart(scale + 1, '0');
-  return scale === 0
-    ? digits
-    : `${digits.slice(0, -scale)}.${digits.slice(-scale)}`;
-}
 
 function roundDiv(numerator: bigint, denominator: bigint) {
   return (numerator * 2n + denominator) / (2n * denominator);

@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Modal } from 'antd';
 import { useRef, useState } from 'react';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import { cny, isUncertainError } from '@/pages/finance-manager/shared';
-import { useUnsavedChanges } from '@/pages/product-manager/shared';
 import {
   getPostingResult,
   postCompletion,

@@ -2,7 +2,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   App,
-  Button,
   DatePicker,
   Input,
   Modal,
@@ -11,7 +10,9 @@ import {
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useRef, useState } from 'react';
-import { useDirtyClose } from '@/pages/finance-manager/dirtyClose';
+import { Field } from '@/components/Field';
+import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useDirtyClose } from '@/hooks/useDirtyClose';
 import {
   centsText,
   type IdempotentSubmission,
@@ -28,16 +29,11 @@ import {
   paymentCategoryKey,
   useOrderText,
 } from '@/pages/sales-manager/sales-order/shared';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  currencySymbol,
-  dateText,
-  errorMessage,
-  Field,
-  money,
-} from '@/pages/sales-manager/shared/ui';
 import { recordProviderRefund } from '@/services/finance/salesOrderPayment';
 import { ORDER_PAYMENT_VOUCHER_MODEL } from '@/services/system/attachment';
+import { dateText } from '@/utils/date';
+import { errorMessage } from '@/utils/error';
+import { currencySymbol, money } from '@/utils/money';
 
 export default function ProviderRefundModal({
   payment,
@@ -157,21 +153,14 @@ export default function ProviderRefundModal({
       width={720}
       title={f('providerRefundModalTitle')}
       onCancel={close}
-      footer={
-        <div className="flex justify-end gap-2">
-          <Button onClick={close} disabled={mutation.isPending}>
-            {f('cancel')}
-          </Button>
-          <Button
-            type="primary"
-            disabled={mutation.isPending || remainingCents <= 0n}
-            loading={mutation.isPending}
-            onClick={handleSubmit}
-          >
-            {f('providerRefundSubmitBtn')}
-          </Button>
-        </div>
-      }
+      onOk={handleSubmit}
+      okText={f('providerRefundSubmitBtn')}
+      cancelText={f('cancel')}
+      confirmLoading={mutation.isPending}
+      okButtonProps={{
+        disabled: mutation.isPending || remainingCents <= 0n,
+      }}
+      cancelButtonProps={{ disabled: mutation.isPending }}
     >
       <div className={styles.stack} inert={mutation.isPending}>
         <Alert

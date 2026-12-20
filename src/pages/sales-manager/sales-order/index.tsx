@@ -1,17 +1,23 @@
 import { PlusOutlined } from '@ant-design/icons';
+import {
+  ProFormDateRangePicker,
+  ProFormSelect,
+  ProFormText,
+  QueryFilter,
+} from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess, useModel } from '@umijs/max';
 import {
   Alert,
   Button,
-  DatePicker,
-  Input,
+  Form,
   Modal,
   Progress,
-  Select,
+  Table,
+  type TableColumnsType,
   Tag,
 } from 'antd';
-import dayjs from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import { cny } from '@/pages/finance-manager/shared';
@@ -38,7 +44,16 @@ import {
   useOrderText,
 } from './shared';
 
-const { RangePicker } = DatePicker;
+type OrderFilterForm = {
+  orderNumber?: string;
+  customerName?: string;
+  status?: Sales.OrderStatus;
+  currency?: Sales.Currency;
+  paymentMethod?: Sales.PaymentMethod;
+  salespersonId?: string;
+  agentId?: string;
+  createdRange?: [Dayjs | null, Dayjs | null];
+};
 
 export default function OrderList() {
   const t = useOrderText();
@@ -54,14 +69,24 @@ export default function OrderList() {
   ]);
   const { queryFor, setQuery } = useModel('orderFilters');
   const remembered = queryFor(identity);
+  const [form] = Form.useForm<OrderFilterForm>();
+  const [initialValues] = useState<OrderFilterForm>(() => ({
+    orderNumber: remembered.orderNumber ?? '',
+    customerName: remembered.customerName ?? '',
+    status: remembered.status,
+    currency: remembered.currency,
+    paymentMethod: remembered.paymentMethod,
+    salespersonId: remembered.salespersonId,
+    agentId: remembered.agentId,
+    createdRange: [
+      remembered.createdFrom ? dayjs(remembered.createdFrom) : null,
+      remembered.createdTo ? dayjs(remembered.createdTo) : null,
+    ],
+  }));
   const canCreate =
     user?.roleCode?.toUpperCase() === 'SALES' &&
     hasPermission('sales-manager:sales-order:create');
   const canQuote = hasPermission('sales-manager:quotation:query');
-  const [orderNumber, setOrderNumber] = useState(remembered.orderNumber ?? '');
-  const [customerName, setCustomerName] = useState(
-    remembered.customerName ?? '',
-  );
   const canAll =
     ['FINANCE', 'ADMIN', 'SUPER_ADMIN'].includes(
       user?.roleCode?.toUpperCase() ?? '',
@@ -69,43 +94,40 @@ export default function OrderList() {
   const canSalespeople =
     canAll && hasPermission('team-manager:salesperson:query');
   const canAgents = canAll && hasPermission('team-manager:agent:query');
-  const [salespersonId, setSalespersonId] = useState<string | undefined>(
-    remembered.salespersonId,
-  );
-  const [agentId, setAgentId] = useState<string | undefined>(
-    remembered.agentId,
-  );
   const [applied, setApplied] =
     useState<Omit<Sales.OrderQuery, 'pageNum' | 'pageSize'>>(remembered);
-  const [status, setStatus] = useState<Sales.OrderStatus | undefined>(
-    remembered.status,
-  );
-  const [currency, setCurrency] = useState<Sales.Currency | undefined>(
-    remembered.currency,
-  );
-  const [paymentMethod, setPaymentMethod] = useState<
-    Sales.PaymentMethod | undefined
-  >(remembered.paymentMethod);
-  const [range, setRange] = useState<[string?, string?]>([
-    remembered.createdFrom,
-    remembered.createdTo,
-  ]);
   const [page, setPage] = useState(remembered.pageNum);
   const [quoting, setQuoting] = useState(false);
-  const validDates = !range[0] || !range[1] || range[0] <= range[1];
+  const range = Form.useWatch('createdRange', form);
+  const rangeFrom = range?.[0]?.format('YYYY-MM-DD');
+  const rangeTo = range?.[1]?.format('YYYY-MM-DD');
+  const validDates = !rangeFrom || !rangeTo || rangeFrom <= rangeTo;
   const params: Sales.OrderQuery = { ...applied, pageNum: page, pageSize: 15 };
-  const applyFilters = () => {
-    if (!validDates) return;
+  const hasFilters = Boolean(
+    applied.orderNumber ||
+      applied.customerName ||
+      applied.status ||
+      applied.currency ||
+      applied.paymentMethod ||
+      applied.createdFrom ||
+      applied.createdTo ||
+      applied.salespersonId ||
+      applied.agentId,
+  );
+  const applyFilters = (values: OrderFilterForm) => {
+    const createdFrom = values.createdRange?.[0]?.format('YYYY-MM-DD');
+    const createdTo = values.createdRange?.[1]?.format('YYYY-MM-DD');
+    if (createdFrom && createdTo && createdFrom > createdTo) return;
     const next = {
-      orderNumber: orderNumber.trim() || undefined,
-      customerName: customerName.trim() || undefined,
-      status,
-      currency,
-      paymentMethod,
-      salespersonId: canSalespeople ? salespersonId : undefined,
-      agentId: canAgents ? agentId : undefined,
-      createdFrom: range[0],
-      createdTo: range[1],
+      orderNumber: values.orderNumber?.trim() || undefined,
+      customerName: values.customerName?.trim() || undefined,
+      status: values.status,
+      currency: values.currency,
+      paymentMethod: values.paymentMethod,
+      salespersonId: canSalespeople ? values.salespersonId : undefined,
+      agentId: canAgents ? values.agentId : undefined,
+      createdFrom,
+      createdTo,
     };
     setApplied(next);
     setQuery(identity, { ...next, pageNum: 1, pageSize: 15 });
@@ -117,16 +139,18 @@ export default function OrderList() {
     retry: false,
   });
   const resetFilters = () => {
+    form.setFieldsValue({
+      orderNumber: undefined,
+      customerName: undefined,
+      status: undefined,
+      currency: undefined,
+      paymentMethod: undefined,
+      salespersonId: undefined,
+      agentId: undefined,
+      createdRange: undefined,
+    });
     setApplied({});
     setQuery(identity, { pageNum: 1, pageSize: 15 });
-    setSalespersonId(undefined);
-    setAgentId(undefined);
-    setOrderNumber('');
-    setCustomerName('');
-    setStatus(undefined);
-    setCurrency(undefined);
-    setPaymentMethod(undefined);
-    setRange([undefined, undefined]);
     setPage(1);
   };
   return (
@@ -152,111 +176,114 @@ export default function OrderList() {
         </>
       }
     >
-      <section className={`${styles.panel} ${styles.quoteList}`}>
+      <section className={`${styles.panel} ${styles.listRows}`}>
         <div className={styles.filters}>
-          <Input
-            className={styles.search}
-            aria-label={t('findOrderNumber')}
-            placeholder={t('findOrderNumber')}
-            allowClear
-            maxLength={64}
-            value={orderNumber}
-            onChange={(event) => setOrderNumber(event.target.value)}
-          />
-          <Input
-            className={styles.search}
-            aria-label={t('findCustomer')}
-            placeholder={t('findCustomer')}
-            allowClear
-            maxLength={256}
-            value={customerName}
-            onChange={(event) => setCustomerName(event.target.value)}
-          />
-          <Select
-            aria-label={t('state')}
-            className="w-[120px]"
-            allowClear
-            placeholder={t('allStates')}
-            value={status}
-            options={(
-              [
-                'RECEIVING',
-                'PENDING_COMPLETION',
-                'COMPLETED',
-                'CANCELLED',
-              ] as const
-            ).map((value) => ({
-              value,
-              label: t(
-                value === 'CANCELLED'
-                  ? 'cancelled'
-                  : value === 'COMPLETED'
-                    ? 'completed'
-                    : value === 'PENDING_COMPLETION'
-                      ? 'pendingCompletion'
-                      : 'receiving',
-              ),
-            }))}
-            onChange={(value) => setStatus(value)}
-          />
-          <Select
-            aria-label={t('currency')}
-            className="w-[118px]"
-            allowClear
-            placeholder={t('allCurrencies')}
-            value={currency}
-            options={(['CNY', 'TWD'] as const).map((value) => ({
-              value,
-              label: value,
-            }))}
-            onChange={(value) => setCurrency(value)}
-          />
-          <Select
-            aria-label={t('paymentMethodLabel')}
-            className="w-[148px]"
-            allowClear
-            placeholder={t('allPaymentMethods')}
-            value={paymentMethod}
-            options={(
-              ['DEPOSIT_BALANCE', 'FULL', 'CASH_ON_DELIVERY'] as const
-            ).map((value) => ({
-              value,
-              label: t(paymentMethodKey(value)),
-            }))}
-            onChange={(value) => setPaymentMethod(value)}
-          />
-          {canSalespeople && (
-            <ProfileFilter
-              kind="salesperson"
-              value={salespersonId}
-              onChange={setSalespersonId}
-            />
-          )}
-          {canAgents && (
-            <ProfileFilter kind="agent" value={agentId} onChange={setAgentId} />
-          )}
-          <span className={styles.muted}>{t('created')}</span>
-          <RangePicker
-            aria-label={t('created')}
-            value={[
-              range[0] ? dayjs(range[0]) : null,
-              range[1] ? dayjs(range[1]) : null,
-            ]}
-            format="YYYY-MM-DD"
-            allowEmpty={[true, true]}
-            onChange={(values) =>
-              setRange([
-                values?.[0]?.format('YYYY-MM-DD'),
-                values?.[1]?.format('YYYY-MM-DD'),
-              ])
-            }
-          />
-          <Button type="primary" onClick={applyFilters} disabled={!validDates}>
-            {t('search')}
-          </Button>
-          <Button type="link" onClick={resetFilters}>
-            {t('reset')}
-          </Button>
+          <div className="w-full min-w-0">
+            <QueryFilter<OrderFilterForm>
+              form={form}
+              initialValues={initialValues}
+              defaultCollapsed={false}
+              isKeyPressSubmit={false}
+              labelWidth="auto"
+              dateFormatter={false}
+              searchText={t('search')}
+              resetText={t('reset')}
+              submitter={{ submitButtonProps: { disabled: !validDates } }}
+              onFinish={applyFilters}
+              onReset={resetFilters}
+            >
+              <ProFormText
+                name="orderNumber"
+                fieldProps={{
+                  'aria-label': t('findOrderNumber'),
+                  placeholder: t('findOrderNumber'),
+                  allowClear: true,
+                  maxLength: 64,
+                }}
+              />
+              <ProFormText
+                name="customerName"
+                fieldProps={{
+                  'aria-label': t('findCustomer'),
+                  placeholder: t('findCustomer'),
+                  allowClear: true,
+                  maxLength: 256,
+                }}
+              />
+              <ProFormSelect
+                name="status"
+                fieldProps={{
+                  'aria-label': t('state'),
+                  allowClear: true,
+                  placeholder: t('allStates'),
+                  options: (
+                    [
+                      'RECEIVING',
+                      'PENDING_COMPLETION',
+                      'COMPLETED',
+                      'CANCELLED',
+                    ] as const
+                  ).map((value) => ({
+                    value,
+                    label: t(
+                      value === 'CANCELLED'
+                        ? 'cancelled'
+                        : value === 'COMPLETED'
+                          ? 'completed'
+                          : value === 'PENDING_COMPLETION'
+                            ? 'pendingCompletion'
+                            : 'receiving',
+                    ),
+                  })),
+                }}
+              />
+              <ProFormSelect
+                name="currency"
+                fieldProps={{
+                  'aria-label': t('currency'),
+                  allowClear: true,
+                  placeholder: t('allCurrencies'),
+                  options: (['CNY', 'TWD'] as const).map((value) => ({
+                    value,
+                    label: value,
+                  })),
+                }}
+              />
+              <ProFormSelect
+                name="paymentMethod"
+                fieldProps={{
+                  'aria-label': t('paymentMethodLabel'),
+                  allowClear: true,
+                  placeholder: t('allPaymentMethods'),
+                  options: (
+                    ['DEPOSIT_BALANCE', 'FULL', 'CASH_ON_DELIVERY'] as const
+                  ).map((value) => ({
+                    value,
+                    label: t(paymentMethodKey(value)),
+                  })),
+                }}
+              />
+              {canSalespeople && (
+                <Form.Item name="salespersonId">
+                  <ProfileFilter kind="salesperson" />
+                </Form.Item>
+              )}
+              {canAgents && (
+                <Form.Item name="agentId">
+                  <ProfileFilter kind="agent" />
+                </Form.Item>
+              )}
+              <ProFormDateRangePicker
+                name="createdRange"
+                label={t('created')}
+                fieldProps={{
+                  'aria-label': t('created'),
+                  format: 'YYYY-MM-DD',
+                  allowEmpty: [true, true],
+                }}
+              />
+            </QueryFilter>
+          </div>
         </div>
         {!validDates && (
           <div className="p-4">
@@ -424,7 +451,7 @@ export default function OrderList() {
                       {dateText(row.gmtCreate)}
                     </td>
                     <td>
-                      <div className={styles.templateActions}>
+                      <div className={styles.rowActions}>
                         <SalesOrderActions order={row} />
                       </div>
                     </td>
@@ -432,7 +459,7 @@ export default function OrderList() {
                 );
               })}
             </GridTable>
-            <footer className={styles.templatePager}>
+            <footer className={styles.listPager}>
               <span className={styles.muted}>
                 {t('recordCount', { count: query.data.total })}
               </span>
@@ -453,30 +480,10 @@ export default function OrderList() {
         ) : query.data ? (
           <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
             <h2 className="font-semibold text-[17px]">
-              {applied.orderNumber ||
-              applied.customerName ||
-              applied.status ||
-              applied.currency ||
-              applied.paymentMethod ||
-              applied.createdFrom ||
-              applied.createdTo ||
-              applied.salespersonId ||
-              applied.agentId
-                ? t('noMatch')
-                : t('noOrders')}
+              {hasFilters ? t('noMatch') : t('noOrders')}
             </h2>
             <p className={styles.muted}>
-              {applied.orderNumber ||
-              applied.customerName ||
-              applied.status ||
-              applied.currency ||
-              applied.paymentMethod ||
-              applied.createdFrom ||
-              applied.createdTo ||
-              applied.salespersonId ||
-              applied.agentId
-                ? t('noMatchHint')
-                : t('noOrdersHint')}
+              {hasFilters ? t('noMatchHint') : t('noOrdersHint')}
             </p>
             {canCreate && (
               <Button
@@ -531,6 +538,38 @@ function QuotePicker({
     queryFn: () => listQuotations(params),
     retry: false,
   });
+  const columns: TableColumnsType<Sales.QuotationSummary> = [
+    {
+      title: t('orderNumber'),
+      key: 'quoteNumber',
+      render: (_, quote) => (
+        <>
+          <span className="font-mono">{quote.quoteNumber}</span>
+          <span className={styles.muted}>{quote.title}</span>
+        </>
+      ),
+    },
+    {
+      title: t('customer'),
+      key: 'customer',
+      render: (_, quote) => quote.customerName || '—',
+    },
+    {
+      title: t('amount'),
+      key: 'amount',
+      align: 'right',
+      render: (_, quote) => money(quote.totalAmount, quote.currency),
+    },
+    {
+      title: t('actions'),
+      key: 'actions',
+      render: (_, quote) => (
+        <Button type="link" onClick={() => onPick(String(quote.id))}>
+          {t('transferToOrder')}
+        </Button>
+      ),
+    },
+  ];
   return (
     <Modal
       open
@@ -542,44 +581,19 @@ function QuotePicker({
       <div className="grid gap-3">
         <Alert showIcon type="info" title={t('quoteTransferHint')} />
         {query.data?.records.length ? (
-          <>
-            <GridTable
-              minimum={520}
-              alignRight={[2]}
-              headers={[
-                t('orderNumber'),
-                t('customer'),
-                t('amount'),
-                t('actions'),
-              ]}
-            >
-              {query.data.records.map((quote) => (
-                <tr key={String(quote.id)}>
-                  <td className={styles.listTitle}>
-                    <span className="font-mono">{quote.quoteNumber}</span>
-                    <span className={styles.muted}>{quote.title}</span>
-                  </td>
-                  <td>{quote.customerName || '—'}</td>
-                  <td className="quote-right">
-                    {money(quote.totalAmount, quote.currency)}
-                  </td>
-                  <td>
-                    <Button
-                      type="link"
-                      onClick={() => onPick(String(quote.id))}
-                    >
-                      {t('transferToOrder')}
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </GridTable>
-            <Paginator
-              page={page}
-              total={query.data.total}
-              onChange={setPage}
-            />
-          </>
+          <Table<Sales.QuotationSummary>
+            rowKey="id"
+            columns={columns}
+            dataSource={query.data.records}
+            pagination={{
+              current: page,
+              pageSize: 15,
+              total: query.data.total,
+              showSizeChanger: false,
+              onChange: setPage,
+            }}
+            scroll={{ x: 520 }}
+          />
         ) : query.data ? (
           <Alert showIcon type="warning" title={t('noAvailableQuote')} />
         ) : (

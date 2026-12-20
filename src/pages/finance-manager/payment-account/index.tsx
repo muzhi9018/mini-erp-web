@@ -1,24 +1,30 @@
 import { PlusOutlined } from '@ant-design/icons';
+import {
+  type ProColumns,
+  ProFormText,
+  ProTable,
+} from '@ant-design/pro-components';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
-import { Alert, App, Button, Input, Modal, Select } from 'antd';
+import { Alert, App, Button, Input } from 'antd';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  errorMessage,
-  Field,
-  GridTable,
-  Paginator,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
+import { useStyles } from '@/components/WorkspacePage/index.style';
 import {
   changePaymentAccountStatus,
   createPaymentAccount,
   listPaymentAccounts,
   updatePaymentAccount,
 } from '@/services/finance/paymentAccount';
-import { accountStatusKey, useFinanceText } from '../shared';
+import { errorMessage } from '@/utils/error';
+import {
+  createFinancePagination,
+  FinanceRecordModalForm,
+  FinanceStatusSelect,
+  FinanceStatusText,
+  FinanceTableEmpty,
+  useFinanceText,
+} from '../shared';
 
 export default function PaymentAccounts() {
   const f = useFinanceText();
@@ -67,6 +73,90 @@ export default function PaymentAccounts() {
     setStatus(undefined);
     setPage(1);
   };
+  const columns: ProColumns<Finance.PaymentAccount>[] = [
+    {
+      title: f('accountTitle'),
+      dataIndex: 'title',
+      key: 'title',
+      render: (_, account) => <strong>{account.title}</strong>,
+    },
+    {
+      title: f('accountNoName'),
+      key: 'accountNo',
+      render: (_, account) => (
+        <>
+          <span className="font-mono">{account.accountNo}</span>
+          <div className={styles.muted}>{account.accountName}</div>
+        </>
+      ),
+    },
+    {
+      title: f('bank'),
+      key: 'bank',
+      render: (_, account) => (
+        <>
+          {account.bankName || '—'}
+          <div className={styles.muted}>
+            {[account.branchName, account.bankCode]
+              .filter(Boolean)
+              .join(' · ') || '—'}
+          </div>
+        </>
+      ),
+    },
+    {
+      title: f('status'),
+      dataIndex: 'status',
+      key: 'status',
+      render: (_, account) => <FinanceStatusText status={account.status} />,
+    },
+    {
+      title: f('actions'),
+      key: 'actions',
+      valueType: 'option',
+      render: (_, account) => (
+        <div className={styles.rowActions}>
+          {canUpdate && (
+            <Button
+              type="link"
+              size="small"
+              onClick={() => setEditing(account)}
+            >
+              {f('edit')}
+            </Button>
+          )}
+          {canStatus && (
+            <Button
+              type="link"
+              size="small"
+              danger={account.status === 'ENABLED'}
+              onClick={() =>
+                modal.confirm({
+                  title: f(
+                    account.status === 'ENABLED'
+                      ? 'disableTitle'
+                      : 'enableTitle',
+                  ),
+                  content: f('statusHint'),
+                  okText: f('confirm'),
+                  cancelText: f('cancel'),
+                  onOk: () =>
+                    toggleMutation.mutate({
+                      id: account.id,
+                      version: account.version,
+                      status:
+                        account.status === 'ENABLED' ? 'DISABLED' : 'ENABLED',
+                    }),
+                })
+              }
+            >
+              {f(account.status === 'ENABLED' ? 'disable' : 'enable')}
+            </Button>
+          )}
+        </div>
+      ),
+    },
+  ];
   return (
     <WorkspacePage
       title={f('accountsTitle')}
@@ -83,7 +173,7 @@ export default function PaymentAccounts() {
         )
       }
     >
-      <section className={`${styles.panel} ${styles.quoteList}`}>
+      <section className={`${styles.panel} ${styles.listRows}`}>
         <div className={styles.filters}>
           <Input
             className={styles.search}
@@ -118,16 +208,8 @@ export default function PaymentAccounts() {
               setPage(1);
             }}
           />
-          <Select
-            aria-label={f('status')}
-            className="w-[130px]"
-            allowClear
-            placeholder={f('allStatuses')}
+          <FinanceStatusSelect
             value={status}
-            options={(['ENABLED', 'DISABLED'] as const).map((value) => ({
-              value,
-              label: f(accountStatusKey(value)),
-            }))}
             onChange={(value) => {
               setStatus(value);
               setPage(1);
@@ -143,123 +225,41 @@ export default function PaymentAccounts() {
           type="info"
           title={f('accountsHint')}
         />
-        {query.data?.records.length ? (
-          <>
-            <GridTable
-              minimum={900}
-              headers={[
-                f('accountTitle'),
-                f('accountNoName'),
-                f('bank'),
-                f('status'),
-                f('actions'),
-              ]}
-            >
-              {query.data.records.map((account) => (
-                <tr key={String(account.id)}>
-                  <td>
-                    <strong>{account.title}</strong>
-                  </td>
-                  <td>
-                    <span className="font-mono">{account.accountNo}</span>
-                    <div className={styles.muted}>{account.accountName}</div>
-                  </td>
-                  <td>
-                    {account.bankName || '—'}
-                    <div className={styles.muted}>
-                      {[account.branchName, account.bankCode]
-                        .filter(Boolean)
-                        .join(' · ') || '—'}
-                    </div>
-                  </td>
-                  <td>
-                    <span
-                      className={
-                        account.status === 'ENABLED'
-                          ? 'text-green-600'
-                          : styles.muted
-                      }
-                    >
-                      {f(accountStatusKey(account.status))}
-                    </span>
-                  </td>
-                  <td>
-                    <div className={styles.templateActions}>
-                      {canUpdate && (
-                        <Button
-                          type="link"
-                          size="small"
-                          onClick={() => setEditing(account)}
-                        >
-                          {f('edit')}
-                        </Button>
-                      )}
-                      {canStatus && (
-                        <Button
-                          type="link"
-                          size="small"
-                          danger={account.status === 'ENABLED'}
-                          onClick={() =>
-                            modal.confirm({
-                              title: f(
-                                account.status === 'ENABLED'
-                                  ? 'disableTitle'
-                                  : 'enableTitle',
-                              ),
-                              content: f('statusHint'),
-                              okText: f('confirm'),
-                              cancelText: f('cancel'),
-                              onOk: () =>
-                                toggleMutation.mutate({
-                                  id: account.id,
-                                  version: account.version,
-                                  status:
-                                    account.status === 'ENABLED'
-                                      ? 'DISABLED'
-                                      : 'ENABLED',
-                                }),
-                            })
-                          }
-                        >
-                          {f(
-                            account.status === 'ENABLED' ? 'disable' : 'enable',
-                          )}
-                        </Button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </GridTable>
-            <footer className={styles.templatePager}>
-              <span className={styles.muted}>
-                {f('recordCount', { count: query.data.total })}
-              </span>
-              <Paginator
-                page={page}
-                total={query.data.total}
-                onChange={setPage}
+        <ProTable<Finance.PaymentAccount>
+          rowKey="id"
+          columns={columns}
+          dataSource={query.data?.records ?? []}
+          loading={query.isFetching}
+          options={false}
+          dateFormatter="string"
+          search={false}
+          pagination={createFinancePagination({
+            current: page,
+            total: query.data?.total ?? 0,
+            t: f,
+            onChange: setPage,
+          })}
+          locale={{
+            emptyText: (
+              <FinanceTableEmpty
+                error={query.error}
+                retry={() => query.refetch()}
+                empty={f('accountsEmpty')}
               />
-            </footer>
-          </>
-        ) : query.data ? (
-          <p className={`${styles.muted} px-4 py-10 text-center`}>
-            {f('accountsEmpty')}
-          </p>
-        ) : (
-          <QueryStatus
-            pending={query.isPending}
-            error={query.error}
-            retry={() => query.refetch()}
-          />
-        )}
+            ),
+          }}
+          scroll={{ x: 900 }}
+        />
       </section>
       {editing !== undefined && (
         <AccountModal
+          key={editing ? `edit-${editing.id}` : 'create'}
           account={editing}
           onCancel={() => setEditing(undefined)}
           onSaved={() => {
-            setEditing(undefined);
+            setEditing((current) =>
+              current === editing ? undefined : current,
+            );
             client.invalidateQueries({ queryKey: ['payment-accounts'] });
             client.invalidateQueries({ queryKey: ['payment-account-options'] });
           }}
@@ -268,6 +268,15 @@ export default function PaymentAccounts() {
     </WorkspacePage>
   );
 }
+
+type AccountFormValues = {
+  title: string;
+  accountNo: string;
+  accountName: string;
+  bankName: string;
+  bankCode?: string;
+  branchName?: string;
+};
 
 function AccountModal({
   account,
@@ -279,32 +288,25 @@ function AccountModal({
   onSaved: () => void;
 }) {
   const f = useFinanceText();
-  const { styles } = useStyles();
   const { message } = App.useApp();
-  const [title, setTitle] = useState(account?.title ?? '');
-  const [accountNo, setAccountNo] = useState(account?.accountNo ?? '');
-  const [accountName, setAccountName] = useState(account?.accountName ?? '');
-  const [bankCode, setBankCode] = useState(account?.bankCode ?? '');
-  const [bankName, setBankName] = useState(account?.bankName ?? '');
-  const [branchName, setBranchName] = useState(account?.branchName ?? '');
   const [error, setError] = useState<string>();
   const mutation = useMutation({
-    mutationFn: () => {
-      const values: Finance.PaymentAccountInput = {
-        title: title.trim(),
-        accountNo: accountNo.trim(),
-        accountName: accountName.trim(),
-        bankCode: bankCode.trim() || null,
-        bankName: bankName.trim() || null,
-        branchName: branchName.trim() || null,
+    mutationFn: (values: AccountFormValues) => {
+      const input: Finance.PaymentAccountInput = {
+        title: values.title.trim(),
+        accountNo: values.accountNo.trim(),
+        accountName: values.accountName.trim(),
+        bankCode: values.bankCode?.trim() || null,
+        bankName: values.bankName.trim(),
+        branchName: values.branchName?.trim() || null,
       };
       return account
         ? updatePaymentAccount({
-            ...values,
+            ...input,
             id: account.id,
             version: account.version,
           })
-        : createPaymentAccount(values);
+        : createPaymentAccount(input);
     },
     onSuccess: () => {
       message.success(f('saved'));
@@ -312,99 +314,75 @@ function AccountModal({
     },
     onError: (cause) => setError(errorMessage(cause, f('actionFailed'))),
   });
-  const submit = () => {
-    if (
-      !title.trim() ||
-      !accountNo.trim() ||
-      !accountName.trim() ||
-      !bankName.trim()
-    ) {
-      setError(f('accountRequired'));
-      return;
-    }
-    mutation.mutate();
+  const requiredRule = {
+    required: true,
+    whitespace: true,
+    message: f('accountRequired'),
   };
   return (
-    <Modal
-      open
+    <FinanceRecordModalForm<AccountFormValues>
       width={560}
+      grid
       title={account ? f('editAccount') : f('newAccount')}
-      onCancel={onCancel}
-      footer={
-        <div className="flex justify-end gap-2">
-          <Button onClick={onCancel}>{f('cancel')}</Button>
-          <Button type="primary" loading={mutation.isPending} onClick={submit}>
-            {f('save')}
-          </Button>
-        </div>
-      }
+      saving={mutation.isPending}
+      initialValues={{
+        title: account?.title ?? '',
+        accountNo: account?.accountNo ?? '',
+        accountName: account?.accountName ?? '',
+        bankName: account?.bankName ?? '',
+        bankCode: account?.bankCode ?? '',
+        branchName: account?.branchName ?? '',
+      }}
+      onClose={onCancel}
+      onSave={(values) => {
+        setError(undefined);
+        return mutation.mutateAsync(values);
+      }}
     >
-      <div className={styles.stack}>
-        <div className={styles.fields}>
-          <Field label={f('accountTitle')} required>
-            {(id) => (
-              <Input
-                id={id}
-                maxLength={128}
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-              />
-            )}
-          </Field>
-          <Field label={f('accountNo')} required>
-            {(id) => (
-              <Input
-                id={id}
-                maxLength={64}
-                value={accountNo}
-                onChange={(event) => setAccountNo(event.target.value)}
-              />
-            )}
-          </Field>
-          <Field label={f('accountName')} required>
-            {(id) => (
-              <Input
-                id={id}
-                maxLength={128}
-                value={accountName}
-                onChange={(event) => setAccountName(event.target.value)}
-              />
-            )}
-          </Field>
-          <Field label={f('bankName')} required>
-            {(id) => (
-              <Input
-                id={id}
-                maxLength={128}
-                value={bankName}
-                onChange={(event) => setBankName(event.target.value)}
-              />
-            )}
-          </Field>
-          <Field label={f('bankCode')}>
-            {(id) => (
-              <Input
-                id={id}
-                maxLength={32}
-                value={bankCode ?? ''}
-                onChange={(event) => setBankCode(event.target.value)}
-              />
-            )}
-          </Field>
-          <Field label={f('branchName')}>
-            {(id) => (
-              <Input
-                id={id}
-                maxLength={128}
-                value={branchName ?? ''}
-                onChange={(event) => setBranchName(event.target.value)}
-              />
-            )}
-          </Field>
-        </div>
+      <ProFormText
+        name="title"
+        label={f('accountTitle')}
+        rules={[requiredRule]}
+        fieldProps={{ maxLength: 128 }}
+        colProps={{ xs: 24, md: 12 }}
+      />
+      <ProFormText
+        name="accountNo"
+        label={f('accountNo')}
+        rules={[requiredRule]}
+        fieldProps={{ maxLength: 64 }}
+        colProps={{ xs: 24, md: 12 }}
+      />
+      <ProFormText
+        name="accountName"
+        label={f('accountName')}
+        rules={[requiredRule]}
+        fieldProps={{ maxLength: 128 }}
+        colProps={{ xs: 24, md: 12 }}
+      />
+      <ProFormText
+        name="bankName"
+        label={f('bankName')}
+        rules={[requiredRule]}
+        fieldProps={{ maxLength: 128 }}
+        colProps={{ xs: 24, md: 12 }}
+      />
+      <ProFormText
+        name="bankCode"
+        label={f('bankCode')}
+        fieldProps={{ maxLength: 32 }}
+        colProps={{ xs: 24, md: 12 }}
+      />
+      <ProFormText
+        name="branchName"
+        label={f('branchName')}
+        fieldProps={{ maxLength: 128 }}
+        colProps={{ xs: 24, md: 12 }}
+      />
+      <div className="col-span-full grid gap-2">
         <Alert showIcon type="info" title={f('accountFormHint')} />
         {error && <Alert showIcon type="error" title={error} />}
       </div>
-    </Modal>
+    </FinanceRecordModalForm>
   );
 }

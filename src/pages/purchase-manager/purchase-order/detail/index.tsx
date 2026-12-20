@@ -1,16 +1,18 @@
-import { EditOutlined } from '@ant-design/icons';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess, useModel, useParams } from '@umijs/max';
-import { Alert, App, Button, Input, Modal, Progress, Tag, Tooltip } from 'antd';
+import { Alert, App, Button, Input, Modal, Tag, Tooltip } from 'antd';
 import { useState } from 'react';
+import { Field } from '@/components/Field';
+import { GridTable } from '@/components/GridTable';
+import { Panel } from '@/components/Panel';
+import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useUserScopeKey } from '@/hooks/useUserScopeKey';
 import ExecutePaymentModal from '@/pages/finance-manager/payment-order/ExecutePaymentModal';
 import UnknownResolveModal from '@/pages/finance-manager/payment-order/UnknownResolveModal';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
-import {
-  useFinanceScopeKey,
-  useFinanceWriter,
-} from '@/pages/finance-manager/role';
+import { useFinanceWriter } from '@/pages/finance-manager/role';
 import {
   centsText,
   cny,
@@ -18,20 +20,13 @@ import {
   toCents,
 } from '@/pages/finance-manager/shared';
 import { orderDetailPath } from '@/pages/sales-manager/sales-order/shared';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  dateText,
-  errorMessage,
-  Field,
-  GridTable,
-  Panel,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
 import {
   getPurchaseOrder,
   listPurchaseChanges,
   updateExternalNumber,
 } from '@/services/purchase/purchaseOrder';
+import { dateText } from '@/utils/date';
+import { errorMessage } from '@/utils/error';
 import {
   canMaintainPurchase,
   computeCancelBlockers,
@@ -52,9 +47,7 @@ import {
   reimbursementDetailPath,
   reimbursementPath,
   stageLabelKey,
-  termLabelKey,
   usePurchaseText,
-  VoucherPreviewTrigger,
   WriteoffStatusTag,
 } from '../../shared/ui';
 import CancelPurchaseOrderModal, {
@@ -69,9 +62,12 @@ import {
 import PurchaseOrderReceiptModal from '../PurchaseOrderReceiptModal';
 import PurchaseOrderReviewModal from '../PurchaseOrderReviewModal';
 import UnlinkOrderModal from '../UnlinkOrderModal';
+import { PurchaseFulfillmentPanels } from './PurchaseFulfillmentPanels';
+import { PurchaseOrderBasicCard } from './PurchaseOrderBasicCard';
+import { PurchaseOrderKpiCards } from './PurchaseOrderKpiCards';
 
 export default function PurchaseDetailPage() {
-  const scopeKey = useFinanceScopeKey();
+  const scopeKey = useUserScopeKey();
   const { id = '' } = useParams<{ id: string }>();
   return <PurchaseDetailContent key={`${scopeKey}-${id}`} id={id} />;
 }
@@ -408,45 +404,13 @@ function PurchaseDetailContent({ id }: { id: string }) {
     >
       <div className={styles.stack}>
         {/* 2. 顶部 4 张金额指标卡 */}
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{p('kpiTotalAmount')}</div>
-            <div className="mt-1 text-xl font-bold tabular-nums">
-              {cny(rev?.totalAmount)}
-            </div>
-            <div className="mt-2">
-              <Progress
-                percent={paidPercent}
-                size="small"
-                format={() => p('kpiPaidPercent', { percent: paidPercent })}
-              />
-            </div>
-          </div>
-          <div className={`${styles.panel} p-4`}>
-            <div className="flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
-              <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
-              {p('kpiPaidEmployee')}
-            </div>
-            <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-success)]">
-              {cny(centsText(paidEmployeeCents))}
-            </div>
-          </div>
-          <div className={`${styles.panel} p-4`}>
-            <div className="flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
-              <span className="inline-block h-2 w-2 rounded-full bg-blue-500" />
-              {p('kpiPaidSupplier')}
-            </div>
-            <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-primary-text)]">
-              {cny(centsText(paidSupplierCents))}
-            </div>
-          </div>
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{p('kpiRemainingUnpaid')}</div>
-            <div className="mt-1 text-xl font-bold tabular-nums">
-              {cny(centsText(remainingCents))}
-            </div>
-          </div>
-        </div>
+        <PurchaseOrderKpiCards
+          rev={rev}
+          paidPercent={paidPercent}
+          paidEmployeeCents={paidEmployeeCents}
+          paidSupplierCents={paidSupplierCents}
+          remainingCents={remainingCents}
+        />
 
         {/* 3. 语义异常与状态横幅 */}
         {order.cancelled && (
@@ -553,153 +517,21 @@ function PurchaseDetailContent({ id }: { id: string }) {
         )}
 
         {/* 5. 采购与锁定拆分卡 */}
-        <Panel
-          title={p('lockedSplitTitle')}
-          action={
-            !order.cancelled && canUpdate ? (
-              <Button
-                size="small"
-                icon={<EditOutlined aria-hidden="true" />}
-                onClick={() => {
-                  setExtValue(order.externalNumber ?? '');
-                  setModalMode('ext-number');
-                }}
-              >
-                {p('editExternalNumber')}
-              </Button>
-            ) : undefined
-          }
-        >
-          <dl className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('filterOrderNumber')}
-              </dt>
-              <dd className="m-0">
-                {order.orderId && order.orderNumber ? (
-                  <Link to={orderDetailPath(order.orderId)}>
-                    {order.orderNumber}
-                  </Link>
-                ) : (
-                  p('independentShort')
-                )}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('colSupplier')}
-              </dt>
-              <dd className="m-0 font-medium">{rev?.supplierName || '—'}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('purchaser')}
-              </dt>
-              <dd className="m-0">{order.purchaserName || '—'}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('externalNumber')}
-              </dt>
-              <dd className="m-0 font-mono">
-                {order.externalNumber || p('notFilled')}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('businessDate')}
-              </dt>
-              <dd className="m-0">{rev?.businessDate || '—'}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('status')}
-              </dt>
-              <dd className="m-0">
-                <PurchaseBusinessTag order={order} />
-              </dd>
-            </div>
-            {rev?.remark && (
-              <div className="sm:col-span-2 lg:col-span-3">
-                <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('purchaseRemark')}
-                </dt>
-                <dd className="m-0 whitespace-pre-wrap">{rev.remark}</dd>
-              </div>
-            )}
-          </dl>
-
-          <div className="mt-4 border-t border-[var(--ant-color-border-secondary)] pt-4">
-            <div className="mb-3 flex h-2.5 overflow-hidden rounded-full bg-black/5">
-              {advPercent > 0 && (
-                <div
-                  className="bg-emerald-500"
-                  style={{ width: `${advPercent}%` }}
-                />
-              )}
-              {dirPercent > 0 && (
-                <div
-                  className="bg-blue-500"
-                  style={{ width: `${dirPercent}%` }}
-                />
-              )}
-            </div>
-            <div className="grid gap-3 md:grid-cols-3">
-              <div className="rounded border border-[var(--ant-color-success-border)] bg-[var(--ant-color-success-bg)] p-3">
-                <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('colEmployeeAdvance')}（
-                  {p(
-                    advMode === 'FULL'
-                      ? 'advanceFull'
-                      : advMode === 'PARTIAL'
-                        ? 'advancePartial'
-                        : 'advanceNone',
-                  )}
-                  ）
-                </div>
-                <div className="mt-1 text-base font-bold text-[var(--ant-color-success)]">
-                  {cny(rev?.advanceAmount)}
-                </div>
-                {advanceCents > 0n && (
-                  <div className="mt-1 text-xs text-[var(--ant-color-text-secondary)]">
-                    {rev?.employeeName || '—'} ·{' '}
-                    {rev?.advancedAt ? dateText(rev.advancedAt) : '—'} ·{' '}
-                    <VoucherPreviewTrigger
-                      attachments={rev?.advanceAttachments}
-                    />
-                  </div>
-                )}
-              </div>
-              <div className="rounded border border-[var(--ant-color-primary-border)] bg-[var(--ant-color-primary-bg)] p-3">
-                <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('colCompanyDirect')}
-                </div>
-                <div className="mt-1 text-base font-bold text-[var(--ant-color-primary-text)]">
-                  {cny(rev?.directAmount)}
-                </div>
-                {directCents > 0n && (
-                  <div className="mt-1 text-xs text-[var(--ant-color-text-secondary)]">
-                    {p(termLabelKey(rev?.paymentTerm))}
-                    {rev?.invoiceRequired
-                      ? ` · ${p('invoiceRequiredLabel')}`
-                      : ''}
-                  </div>
-                )}
-              </div>
-              <div className="rounded border border-[var(--ant-color-border-secondary)] p-3">
-                <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('supplierCumulativeReceived')}
-                </div>
-                <div className="mt-1 text-base font-bold">
-                  {cny(centsText(supplierReceivedCents))}
-                </div>
-                <div className="mt-1 text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('supplierCumulativeHint')}
-                </div>
-              </div>
-            </div>
-          </div>
-        </Panel>
+        <PurchaseOrderBasicCard
+          order={order}
+          rev={rev}
+          canUpdate={canUpdate}
+          advPercent={advPercent}
+          dirPercent={dirPercent}
+          advMode={advMode}
+          advanceCents={advanceCents}
+          directCents={directCents}
+          supplierReceivedCents={supplierReceivedCents}
+          onEdit={() => {
+            setExtValue(order.externalNumber ?? '');
+            setModalMode('ext-number');
+          }}
+        />
 
         {/* 6. 采购明细卡 */}
         <Panel
@@ -801,202 +633,17 @@ function PurchaseDetailContent({ id }: { id: string }) {
 
         {/* 8. 双栏区 1：收货验收 + 发票核对 */}
         {!order.cancelled && (
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Panel
-              title={p('receiptCardTitle')}
-              action={
-                canOperateFulfillment && canReceipt ? (
-                  <Button
-                    size="small"
-                    type="primary"
-                    onClick={() => setModalMode('receipt')}
-                  >
-                    {order.receipt ? p('updateReceipt') : p('recordReceipt')}
-                  </Button>
-                ) : undefined
-              }
-            >
-              <div className="mt-3 grid gap-3">
-                {order.receipt ? (
-                  <>
-                    <dl className="grid gap-2 sm:grid-cols-2">
-                      <div>
-                        <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                          {p('progressReceipt')}
-                        </dt>
-                        <dd className="m-0">
-                          <ReceiptStatusTag status={order.receipt.status} />
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                          {p('receivedDate')}
-                        </dt>
-                        <dd className="m-0">{order.receipt.receivedDate}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                          {p('receiptVoucher')}
-                        </dt>
-                        <dd className="m-0">
-                          <VoucherPreviewTrigger
-                            attachments={order.receipt.attachments}
-                          />
-                        </dd>
-                      </div>
-                      {order.receipt.remark && (
-                        <div className="sm:col-span-2">
-                          <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                            {p('receiptRemark')}
-                          </dt>
-                          <dd className="m-0 whitespace-pre-wrap">
-                            {order.receipt.remark}
-                          </dd>
-                        </div>
-                      )}
-                    </dl>
-                    <GridTable
-                      minimum={420}
-                      headers={[
-                        p('itemName'),
-                        p('orderedQty'),
-                        p('receivedQty'),
-                        p('receiptLineStatus'),
-                      ]}
-                    >
-                      {order.receipt.items.map((line) => {
-                        const matched =
-                          line.qualityPassed &&
-                          Math.abs(
-                            line.quantity - (line.orderedQuantity ?? 0),
-                          ) < 1e-6;
-                        return (
-                          <tr key={String(line.purchaseItemId)}>
-                            <td>{line.productName}</td>
-                            <td>
-                              {line.orderedQuantity} {line.unitName || ''}
-                            </td>
-                            <td>
-                              {line.quantity} {line.unitName || ''}
-                            </td>
-                            <td>
-                              <Tag color={matched ? 'green' : 'red'}>
-                                {p(
-                                  matched
-                                    ? 'receiptLineMatch'
-                                    : 'receiptLineDiff',
-                                )}
-                              </Tag>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </GridTable>
-                  </>
-                ) : (
-                  <p className={styles.muted}>{p('receiptNotRecorded')}</p>
-                )}
-              </div>
-            </Panel>
-
-            <Panel
-              title={p('invoiceCardTitle')}
-              action={
-                <div className="flex flex-wrap gap-1.5">
-                  {canOperateFulfillment && canInvoice && (
-                    <Button
-                      size="small"
-                      type="primary"
-                      onClick={() => setModalMode('invoice')}
-                    >
-                      {order.invoice
-                        ? p('updateInvoice')
-                        : p('registerInvoice')}
-                    </Button>
-                  )}
-                  {canOperateFulfillment &&
-                    canInvoiceCheck &&
-                    order.invoice &&
-                    order.invoice.status !== 'MATCHED' && (
-                      <Button
-                        size="small"
-                        onClick={() => setModalMode('invoice-check')}
-                      >
-                        {p('checkInvoice')}
-                      </Button>
-                    )}
-                </div>
-              }
-            >
-              <div className="mt-3 grid gap-3">
-                {order.invoice ? (
-                  <dl className="grid gap-2 sm:grid-cols-2">
-                    <div>
-                      <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                        {p('progressInvoice')}
-                      </dt>
-                      <dd className="m-0">
-                        <InvoiceStatusTag status={order.invoice.status} />
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                        {p('invoiceNumber')}
-                      </dt>
-                      <dd className="m-0 font-mono">
-                        {order.invoice.invoiceNumber}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                        {p('invoiceCompanyName')}
-                      </dt>
-                      <dd className="m-0">{order.invoice.companyName}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                        {p('invoiceTotalAmount')}
-                      </dt>
-                      <dd className="m-0 font-semibold">
-                        {cny(order.invoice.totalAmount)}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                        {p('invoiceVoucher')}
-                      </dt>
-                      <dd className="m-0">
-                        <VoucherPreviewTrigger
-                          attachments={order.invoice.attachments}
-                        />
-                      </dd>
-                    </div>
-                    {order.invoice.differenceReason && (
-                      <div className="sm:col-span-2">
-                        <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                          {p('invoiceDiffReason')}
-                        </dt>
-                        <dd className="m-0 text-[var(--ant-color-error)]">
-                          {order.invoice.differenceReason}
-                        </dd>
-                      </div>
-                    )}
-                  </dl>
-                ) : (
-                  <p className={styles.muted}>{p('invoiceNotRecorded')}</p>
-                )}
-                <Alert
-                  showIcon
-                  type="info"
-                  title={
-                    rev?.invoiceRequired
-                      ? p('invoiceRequiredYesHint')
-                      : p('invoiceRequiredNoHint')
-                  }
-                />
-              </div>
-            </Panel>
-          </div>
+          <PurchaseFulfillmentPanels
+            order={order}
+            invoiceRequired={Boolean(rev?.invoiceRequired)}
+            canOperateFulfillment={canOperateFulfillment}
+            canReceipt={canReceipt}
+            canInvoice={canInvoice}
+            canInvoiceCheck={canInvoiceCheck}
+            onOpenReceipt={() => setModalMode('receipt')}
+            onOpenInvoice={() => setModalMode('invoice')}
+            onOpenInvoiceCheck={() => setModalMode('invoice-check')}
+          />
         )}
 
         {/* 9. 双栏区 2：下游单据与付款 + 审批及变更记录 */}
@@ -1223,23 +870,11 @@ function PurchaseDetailContent({ id }: { id: string }) {
           width={480}
           title={p('editExternalNumber')}
           onCancel={() => !extMutation.isPending && setModalMode(undefined)}
-          footer={
-            <div className="flex justify-end gap-2">
-              <Button
-                onClick={() => setModalMode(undefined)}
-                disabled={extMutation.isPending}
-              >
-                {p('cancel')}
-              </Button>
-              <Button
-                type="primary"
-                loading={extMutation.isPending}
-                onClick={() => extMutation.mutate()}
-              >
-                {p('save')}
-              </Button>
-            </div>
-          }
+          onOk={() => extMutation.mutate()}
+          okText={p('save')}
+          cancelText={p('cancel')}
+          confirmLoading={extMutation.isPending}
+          cancelButtonProps={{ disabled: extMutation.isPending }}
         >
           <Field label={p('externalNumber')}>
             {(fieldId) => (

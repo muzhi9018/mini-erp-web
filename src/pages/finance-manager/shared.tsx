@@ -1,6 +1,14 @@
+import { ModalForm } from '@ant-design/pro-components';
 import { useIntl } from '@umijs/max';
+import { Select, type TablePaginationConfig } from 'antd';
+import dayjs from 'dayjs';
+import type { ReactNode } from 'react';
+import { QueryStatus } from '@/components/QueryStatus';
+import { useStyles } from '@/components/WorkspacePage/index.style';
 import zh from '@/locales/zh-CN/finance';
 import { createUuidV4, SecureRandomUnavailableError } from '@/utils/uuid';
+
+export { cleanInput } from '@/utils/string';
 
 export const financePath = '/finance-manager';
 export type FinanceTextKey = keyof typeof zh;
@@ -18,14 +26,144 @@ export function accountStatusKey(status: Finance.Status): FinanceTextKey {
   return status === 'ENABLED' ? 'enabled' : 'disabled';
 }
 
-export function cleanInput(value?: string | null) {
-  return value?.trim() || undefined;
+export function FinanceStatusSelect({
+  value,
+  onChange,
+}: {
+  value?: Finance.Status;
+  onChange: (value?: Finance.Status) => void;
+}) {
+  const f = useFinanceText();
+  return (
+    <Select
+      aria-label={f('status')}
+      className="w-[130px]"
+      allowClear
+      placeholder={f('allStatuses')}
+      value={value}
+      options={(['ENABLED', 'DISABLED'] as const).map((item) => ({
+        value: item,
+        label: f(accountStatusKey(item)),
+      }))}
+      onChange={onChange}
+    />
+  );
+}
+
+export function FinanceStatusText({ status }: { status?: Finance.Status }) {
+  const f = useFinanceText();
+  const { styles } = useStyles();
+  return (
+    <span className={status === 'ENABLED' ? 'text-green-600' : styles.muted}>
+      {f(accountStatusKey(status ?? 'DISABLED'))}
+    </span>
+  );
+}
+
+export function FinanceTableEmpty({
+  error,
+  retry,
+  empty,
+}: {
+  error: unknown;
+  retry: () => void;
+  empty: string;
+}) {
+  const { styles } = useStyles();
+  return error ? (
+    <QueryStatus pending={false} error={error} retry={retry} />
+  ) : (
+    <p className={`${styles.muted} px-4 py-10 text-center`}>{empty}</p>
+  );
+}
+
+export function createFinancePagination({
+  current,
+  total,
+  t,
+  onChange,
+}: {
+  current: number;
+  total: number;
+  t: ReturnType<typeof useFinanceText>;
+  onChange: (page: number) => void;
+}): TablePaginationConfig {
+  return {
+    current,
+    pageSize: 15,
+    total,
+    showSizeChanger: false,
+    showTotal: (count) => t('recordCount', { count }),
+    onChange: (nextPage) => onChange(nextPage),
+  };
+}
+
+export function FinanceRecordModalForm<T extends Record<string, unknown>>({
+  title,
+  width,
+  grid = false,
+  initialValues,
+  saving,
+  onClose,
+  onSave,
+  children,
+}: {
+  title: string;
+  width: number;
+  grid?: boolean;
+  initialValues: T;
+  saving: boolean;
+  onClose: () => void;
+  onSave: (values: T) => Promise<unknown>;
+  children: ReactNode;
+}) {
+  const f = useFinanceText();
+  return (
+    <ModalForm<T>
+      open
+      disabled={saving}
+      width={width}
+      grid={grid}
+      rowProps={grid ? { gutter: 13, style: { marginInline: 0 } } : undefined}
+      title={title}
+      initialValues={initialValues}
+      modalProps={{
+        destroyOnHidden: true,
+        mask: { closable: !saving },
+        closable: !saving,
+        keyboard: !saving,
+      }}
+      onOpenChange={(open) => {
+        if (!open && !saving) onClose();
+      }}
+      onFinish={async (values) => {
+        try {
+          await onSave(values);
+          return true;
+        } catch {
+          return false;
+        }
+      }}
+      submitter={{
+        searchConfig: { submitText: f('save'), resetText: f('cancel') },
+        submitButtonProps: { disabled: saving },
+        resetButtonProps: { disabled: saving },
+      }}
+    >
+      {children}
+    </ModalForm>
+  );
 }
 
 /** 后端月份契约为 YYYY-MM；兼容历史缓存里的月首日/时间后缀时不走时区转换。 */
 export function normalizeBusinessMonth(value?: string | null) {
   const match = value?.trim().match(/^(\d{4})-(0[1-9]|1[0-2])(?:$|[-T\s])/);
   return match ? `${match[1]}-${match[2]}` : undefined;
+}
+
+export function monthToDayjs(month?: string) {
+  const normalized = normalizeBusinessMonth(month);
+  return normalized ? dayjs(`${normalized}-01`) : null;
 }
 
 export function businessMonthText(value?: string | null) {

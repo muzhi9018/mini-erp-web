@@ -1,7 +1,7 @@
-export const sameId = (
-  a: Product.Id | null | undefined,
-  b: Product.Id | null | undefined,
-) => a != null && b != null && String(a) === String(b);
+import { normalizeDecimal } from '@/utils/decimal';
+import { sameId } from '@/utils/id';
+
+export { normalizeDecimal, sameId };
 
 export function categoryOptions(categories: Product.Category[]): {
   title: string;
@@ -34,13 +34,11 @@ export function flattenCategories(
   });
 }
 
-export function normalizeDecimal(value: Product.Decimal): string {
-  const text = String(value).trim();
-  const [integer, fraction = ''] = text.replace(/^[+-]/, '').split('.');
-  const digits = integer.replace(/^0+(?=\d)/, '') || '0';
-  const tail = fraction.replace(/0+$/, '');
-  const result = digits + (tail ? `.${tail}` : '');
-  return text.startsWith('-') && result !== '0' ? `-${result}` : result;
+export function flattenCategoryOptions(categories: Product.Category[]) {
+  return flattenCategories(categories).map(({ category, path }) => ({
+    value: String(category.id),
+    label: path,
+  }));
 }
 
 export function validDecimal(

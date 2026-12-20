@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { Button, Form, Input, Select } from 'antd';
+import { Button, Form, Input, Pagination, Select } from 'antd';
 import { useEffect, useState } from 'react';
+import { paginationItemRender } from '@/components/Paginator';
 import { getAgent, listAgents } from '@/services/team/agent';
 import { useStyles } from './index.style';
 import {
@@ -93,30 +94,19 @@ function AgentFilter({
             {menu}
             {(agents.data?.total ?? 0) > query.pageSize && (
               <div className="flex items-center justify-between gap-2 border-t border-current/10 p-2">
-                <Button
+                <Pagination
                   size="small"
-                  disabled={query.pageNum === 1}
-                  onClick={() =>
-                    setQuery({ ...query, pageNum: query.pageNum - 1 })
-                  }
-                >
-                  {t('previousPage')}
-                </Button>
-                <span>
-                  {query.pageNum} /{' '}
-                  {Math.ceil((agents.data?.total ?? 0) / query.pageSize)}
-                </span>
-                <Button
-                  size="small"
-                  disabled={
-                    query.pageNum * query.pageSize >= (agents.data?.total ?? 0)
-                  }
-                  onClick={() =>
-                    setQuery({ ...query, pageNum: query.pageNum + 1 })
-                  }
-                >
-                  {t('nextPage')}
-                </Button>
+                  simple={{ readOnly: true }}
+                  showSizeChanger={false}
+                  current={query.pageNum}
+                  pageSize={query.pageSize}
+                  total={agents.data?.total ?? 0}
+                  onChange={(page) => setQuery({ ...query, pageNum: page })}
+                  itemRender={paginationItemRender({
+                    previous: t('previousPage'),
+                    next: t('nextPage'),
+                  })}
+                />
               </div>
             )}
           </>

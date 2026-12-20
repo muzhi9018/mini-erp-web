@@ -2,20 +2,18 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useAccess } from '@umijs/max';
 import { Alert, Button, Descriptions, Modal, Spin } from 'antd';
 import { useEffect, useState } from 'react';
+import { GridTable } from '@/components/GridTable';
+import { QueryStatus } from '@/components/QueryStatus';
+import { useStyles } from '@/components/WorkspacePage/index.style';
 import { paymentDetailPath } from '@/pages/purchase-manager/shared/ui';
 import { problemDetailPath } from '@/pages/sales-manager/problem-order/shared';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  dateText,
-  GridTable,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
 import {
   getFundTransaction,
   getFundTransactionRefundState,
   getFundTransactionSource,
   listFundTransactions,
 } from '@/services/finance/fundTransaction';
+import { dateText } from '@/utils/date';
 import Voucher from '../sales-order-payment/Voucher';
 import { absAmount, cny, useFinanceText } from '../shared';
 import {

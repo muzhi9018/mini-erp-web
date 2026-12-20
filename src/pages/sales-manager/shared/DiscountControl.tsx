@@ -1,4 +1,5 @@
 import { Input, Select } from 'antd';
+import { useFieldStyles } from '@/components/Field/index.style';
 import type { DiscountInput } from './model';
 import { useStyles } from './style';
 import { currencySymbol, useText } from './ui';
@@ -46,6 +47,7 @@ export function DiscountControl({
   onChange: (value: DiscountInput) => void;
 }) {
   const { styles } = useStyles();
+  const { styles: fieldStyles } = useFieldStyles();
   const t = useText();
   const label = line ? t('lineDiscountValue', { line }) : t('orderDiscount');
   return (
@@ -85,7 +87,7 @@ export function DiscountControl({
         )}
       </div>
       {error && (
-        <div role="alert" className={styles.error}>
+        <div role="alert" className={fieldStyles.error}>
           {error}
         </div>
       )}

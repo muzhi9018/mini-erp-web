@@ -1,54 +1,28 @@
 import { useQuery } from '@tanstack/react-query';
-import {
-  Alert,
-  App,
-  Button,
-  DatePicker,
-  Input,
-  Modal,
-  Select,
-  type UploadFile,
-} from 'antd';
+import { Alert, App, Button, Modal, type UploadFile } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useRef, useState } from 'react';
-import {
-  cny,
-  isUncertainError,
-  parseAmountResult,
-} from '@/pages/finance-manager/shared';
-import VoucherUpload, {
-  uploadedIds,
-} from '@/pages/finance-manager/VoucherUpload';
-import { useUnsavedChanges } from '@/pages/product-manager/shared';
-import { listCompanyAccountOptions } from '@/services/finance/companyAccount';
+import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { isUncertainError } from '@/pages/finance-manager/shared';
+import { useCompanyAccountOptions } from '@/pages/finance-manager/useCompanyAccountOptions';
 import {
   completeOrder,
   getCompletion,
   getCompletionEligibility,
   previewCompletion,
 } from '@/services/finance/salesOrderFinance';
-import { ORDER_SETTLEMENT_VOUCHER_MODEL } from '@/services/system/attachment';
 import { useStyles } from '../shared/style';
-import { errorMessage, Field, money } from '../shared/ui';
+import { errorMessage, money } from '../shared/ui';
 import {
+  buildSettlementBase,
   CompletionBlockers,
-  CompletionBreakdown,
-  CompletionCostsTable,
   errorCode,
+  SettlementAccountStatus,
+  SettlementFields,
+  type SettlementFieldValues,
 } from './completionShared';
+import { SalesOrderCompletionPreview } from './SalesOrderCompletionPreview';
 import { useOrderText } from './shared';
-
-function validRate(value: string) {
-  const text = value.trim();
-  if (!text) return true;
-  const number = Number(text);
-  return (
-    /^\d+(?:\.\d{1,6})?$/.test(text) &&
-    Number.isFinite(number) &&
-    number > 0 &&
-    number < 100000000000000
-  );
-}
 
 export default function SalesOrderCompletionModal({
   order,
@@ -61,7 +35,7 @@ export default function SalesOrderCompletionModal({
 }) {
   const t = useOrderText();
   const { styles } = useStyles();
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const [settlementAmount, setSettlementAmount] = useState('');
   const [accountId, setAccountId] = useState('');
   const [settledAt, setSettledAt] = useState<Dayjs>(() => dayjs());
@@ -80,11 +54,7 @@ export default function SalesOrderCompletionModal({
   const submittingRef = useRef(false);
   const sequence = useRef(0);
 
-  const accountsQuery = useQuery({
-    queryKey: ['company-account-options', 'RECEIPT'],
-    queryFn: () => listCompanyAccountOptions('RECEIPT'),
-    retry: false,
-  });
+  const accountsQuery = useCompanyAccountOptions('RECEIPT');
   const eligibilityQuery = useQuery({
     queryKey: ['order-completion-eligibility', order.id],
     queryFn: () => getCompletionEligibility(order.id),
@@ -106,7 +76,12 @@ export default function SalesOrderCompletionModal({
         files.length,
     ) || !settledAt.isSame(initialSettledAt.current);
   const busy = previewing || submitting;
-  const allowNavigation = useUnsavedChanges(dirty || busy, undefined, busy);
+  const { allowNavigation, close } = useDirtyClose(dirty, busy, onCancel, {
+    discardTitle: t('discardDraft'),
+    discardDescription: t('discardDraftHint'),
+    confirm: t('confirm'),
+    cancel: t('cancel'),
+  });
 
   const invalidatePreview = (markStale = true) => {
     sequence.current += 1;
@@ -117,56 +92,35 @@ export default function SalesOrderCompletionModal({
     setStalePreview((current) => markStale && (current || Boolean(preview)));
   };
 
+  const changeSettlementFields = (patch: Partial<SettlementFieldValues>) => {
+    if (patch.settlementAmount !== undefined)
+      setSettlementAmount(patch.settlementAmount);
+    if (patch.accountId !== undefined) setAccountId(patch.accountId);
+    if (patch.settledAt) setSettledAt(patch.settledAt);
+    if (patch.referenceRate !== undefined)
+      setReferenceRate(patch.referenceRate);
+    if (patch.settlementRemark !== undefined)
+      setSettlementRemark(patch.settlementRemark);
+    if (patch.files) setFiles(patch.files);
+    invalidatePreview(true);
+    setError(undefined);
+  };
+
   const buildForm = ():
     | { form: Finance.SalesOrderCompletionForm; error?: undefined }
     | { form?: undefined; error: string } => {
-    const parsed = parseAmountResult(settlementAmount, { allowZero: true });
-    if (parsed.value == null) {
-      if (!settlementAmount.trim()) return { error: t('settlementRequired') };
-      return {
-        error: t(
-          parsed.reason === 'precision'
-            ? 'amountPrecisionUnsafe'
-            : parsed.reason === 'range'
-              ? 'amountRangeInvalid'
-              : 'settlementInvalid',
-        ),
-      };
-    }
-    if (!accountId || !selectedAccount) {
-      return { error: t('postingAccountRequired') };
-    }
-    if (!settledAt.isValid()) {
-      return { error: t('settledAtRequired') };
-    }
-    if (settledAt.isAfter(dayjs())) {
-      return { error: t('settledAtFuture') };
-    }
-    if (
-      selectedAccount.cutoffAt &&
-      !settledAt.isAfter(dayjs(selectedAccount.cutoffAt))
-    ) {
-      return { error: t('settledAtBeforeOpening') };
-    }
-    if (!validRate(referenceRate)) {
-      return { error: t('rateInvalid') };
-    }
-    if (files.some((file) => file.status !== 'done' || !file.response?.id)) {
-      return { error: t('uploadInProgressOrFailed') };
-    }
-    const rateText = referenceRate.trim();
-    return {
-      form: {
-        orderId: order.id,
-        settlementAmount: parsed.value,
-        accountId: selectedAccount.id,
-        accountVersion: Number(selectedAccount.version),
-        settledAt: settledAt.toISOString(),
-        referenceRate: rateText ? Number(rateText) : null,
-        settlementRemark: settlementRemark.trim() || null,
-        attachmentIds: uploadedIds(files),
-      },
-    };
+    const result = buildSettlementBase({
+      orderId: order.id,
+      settlementAmount,
+      accountId,
+      accounts,
+      settledAt,
+      referenceRate,
+      settlementRemark,
+      files,
+    });
+    if (!result.form) return { error: t(result.error) };
+    return { form: result.form };
   };
 
   const runPreview = async (
@@ -285,22 +239,6 @@ export default function SalesOrderCompletionModal({
     }
   };
 
-  const close = () => {
-    if (busy) return;
-    const leave = () => {
-      allowNavigation();
-      onCancel();
-    };
-    if (dirty)
-      modal.confirm({
-        title: t('discardDraft'),
-        content: t('discardDraftHint'),
-        okText: t('confirm'),
-        cancelText: t('cancel'),
-        onOk: leave,
-      });
-    else leave();
-  };
   const rateSource =
     preview?.referenceRateSource === 'MANUAL'
       ? t('rateManual')
@@ -363,137 +301,27 @@ export default function SalesOrderCompletionModal({
           error={eligibilityQuery.error}
           retry={() => void eligibilityQuery.refetch()}
         />
-        {!accountsQuery.isPending &&
-          !accountsQuery.error &&
-          !accounts.length && (
-            <Alert
-              showIcon
-              type="warning"
-              title={t('postingNoAccountOptions')}
-            />
-          )}
-        {accountsQuery.error && (
-          <Alert
-            showIcon
-            type="error"
-            title={t('postingNoAccountPermission')}
-            description={errorMessage(accountsQuery.error, t('actionFailed'))}
-            action={
-              <Button size="small" onClick={() => void accountsQuery.refetch()}>
-                {t('reloadLatest')}
-              </Button>
-            }
-          />
-        )}
-        <div className={styles.fields}>
-          <Field label={t('settlementAmount')} required>
-            {(id) => (
-              <Input
-                id={id}
-                inputMode="decimal"
-                prefix="¥"
-                disabled={submitting}
-                value={settlementAmount}
-                onChange={(event) => {
-                  setSettlementAmount(event.target.value);
-                  invalidatePreview(true);
-                  setError(undefined);
-                }}
-              />
-            )}
-          </Field>
-          <Field label={t('completionCompanyAccount')} required>
-            {(id) => (
-              <Select
-                id={id}
-                value={accountId || undefined}
-                loading={accountsQuery.isPending}
-                disabled={submitting}
-                placeholder={t('postingAccount')}
-                options={accounts.map((account) => ({
-                  value: account.id,
-                  label: `${account.title} · ${account.accountNo}`,
-                }))}
-                onChange={(value) => {
-                  setAccountId(value);
-                  invalidatePreview(true);
-                  setError(undefined);
-                }}
-              />
-            )}
-          </Field>
-          <Field label={t('settledAt')} required>
-            {(id) => (
-              <DatePicker
-                id={id}
-                showTime
-                allowClear={false}
-                className="w-full"
-                disabled={submitting}
-                value={settledAt}
-                onChange={(value) => {
-                  if (!value) return;
-                  setSettledAt(value);
-                  invalidatePreview(true);
-                  setError(undefined);
-                }}
-              />
-            )}
-          </Field>
-          <Field label={t('referenceRate', { currency: order.currency })}>
-            {(id) => (
-              <Input
-                id={id}
-                inputMode="decimal"
-                disabled={submitting}
-                value={referenceRate}
-                placeholder={t('ratePlaceholder')}
-                onChange={(event) => {
-                  setReferenceRate(event.target.value);
-                  invalidatePreview(true);
-                  setError(undefined);
-                }}
-              />
-            )}
-          </Field>
-          <div className="col-span-2">
-            <Field label={t('settlementRemark')}>
-              {(id) => (
-                <Input.TextArea
-                  id={id}
-                  rows={3}
-                  maxLength={1024}
-                  disabled={submitting}
-                  value={settlementRemark}
-                  onChange={(event) => {
-                    setSettlementRemark(event.target.value);
-                    invalidatePreview(true);
-                    setError(undefined);
-                  }}
-                />
-              )}
-            </Field>
-          </div>
-          <div className="col-span-2">
-            <Field label={t('settlementVoucher')}>
-              {() => (
-                <VoucherUpload
-                  files={files}
-                  model={ORDER_SETTLEMENT_VOUCHER_MODEL}
-                  disabled={submitting}
-                  onChange={(next) => {
-                    setFiles(next);
-                    invalidatePreview(true);
-                    setError(undefined);
-                  }}
-                />
-              )}
-            </Field>
-            <p className={`${styles.muted} !mt-1`}>
-              {t('settlementVoucherHint')}
-            </p>
-          </div>
-        </div>
+        <SettlementAccountStatus
+          pending={accountsQuery.isPending}
+          error={accountsQuery.error}
+          hasAccounts={accounts.length > 0}
+          retry={() => void accountsQuery.refetch()}
+        />
+        <SettlementFields
+          orderCurrency={order.currency}
+          values={{
+            settlementAmount,
+            accountId,
+            settledAt,
+            referenceRate,
+            settlementRemark,
+            files,
+          }}
+          onChange={changeSettlementFields}
+          accounts={accounts}
+          accountsPending={accountsQuery.isPending}
+          disabled={submitting}
+        />
         {selectedAccount && (
           <Alert
             showIcon
@@ -514,34 +342,10 @@ export default function SalesOrderCompletionModal({
         )}
         {previewError && <Alert showIcon type="error" title={previewError} />}
         {preview && (
-          <section className="grid gap-3">
-            <h3 className="font-semibold">{t('settlementPreviewTitle')}</h3>
-            <CompletionBreakdown data={preview} preview />
-            <dl className="grid gap-2 text-[13px] sm:grid-cols-2">
-              <div>
-                <dt className={styles.muted}>{t('referenceRateLabel')}</dt>
-                <dd>
-                  {preview.referenceRate == null
-                    ? t('rateNotApplicable')
-                    : `${preview.referenceRate} · ${rateSource}`}
-                </dd>
-              </div>
-              {preview.referenceDifferenceAmount != null && (
-                <div>
-                  <dt className={styles.muted}>{t('referenceDifference')}</dt>
-                  <dd>{cny(preview.referenceDifferenceAmount)}</dd>
-                </div>
-              )}
-            </dl>
-            {preview.costs?.length ? (
-              <div className="grid gap-2">
-                <h4 className="font-semibold">{t('settlementCosts')}</h4>
-                <CompletionCostsTable costs={preview.costs} />
-              </div>
-            ) : (
-              <p className={styles.muted}>{t('settlementCostsEmpty')}</p>
-            )}
-          </section>
+          <SalesOrderCompletionPreview
+            preview={preview}
+            rateSource={rateSource}
+          />
         )}
         {error && <Alert showIcon type="error" title={error} />}
       </div>

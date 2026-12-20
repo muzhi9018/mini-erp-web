@@ -1,7 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
-import { Alert, App, Button, Modal, type UploadFile } from 'antd';
+import { Alert, App, Descriptions, Form, Modal, type UploadFile } from 'antd';
 import { useRef, useState } from 'react';
-import { useDirtyClose } from '@/pages/finance-manager/dirtyClose';
+import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useDirtyClose } from '@/hooks/useDirtyClose';
 import {
   cny,
   type IdempotentSubmission,
@@ -14,10 +15,9 @@ import VoucherUpload, {
   uploadsReady,
 } from '@/pages/finance-manager/VoucherUpload';
 import { usePurchaseText } from '@/pages/purchase-manager/shared/ui';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import { errorMessage, Field } from '@/pages/sales-manager/shared/ui';
 import { supplementReimbursement } from '@/services/finance/reimbursementOrder';
 import { PURCHASE_VOUCHER_MODEL } from '@/services/system/attachment';
+import { errorMessage } from '@/utils/error';
 
 export default function ReimbursementOrderSupplementModal({
   reimbursement,
@@ -86,46 +86,43 @@ export default function ReimbursementOrderSupplementModal({
       width={600}
       title={p('reimbSupplementTitle')}
       onCancel={close}
-      footer={
-        <div className="flex justify-end gap-2">
-          <Button onClick={close} disabled={mutation.isPending}>
-            {p('cancel')}
-          </Button>
-          <Button
-            type="primary"
-            loading={mutation.isPending}
-            onClick={() => {
-              setError(undefined);
-              mutation.mutate();
-            }}
-          >
-            {p('save')}
-          </Button>
-        </div>
-      }
+      onOk={() => {
+        setError(undefined);
+        mutation.mutate();
+      }}
+      okText={p('save')}
+      cancelText={p('cancel')}
+      confirmLoading={mutation.isPending}
+      cancelButtonProps={{ disabled: mutation.isPending }}
     >
       <div className={styles.stack} inert={mutation.isPending}>
         <Alert showIcon type="info" title={p('reimbSupplementHint')} />
-        <dl className="grid gap-2 rounded border border-[var(--ant-color-border-secondary)] p-3 sm:grid-cols-2">
-          <div>
-            <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-              {p('reimbColDoc')}
-            </dt>
-            <dd className="m-0 font-semibold">
-              {reimbursement.reimbursementNumber}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-              {p('reimbColAmount')}
-            </dt>
-            <dd className="m-0 font-semibold">
-              {cny(reimbursement.amount)}（{reimbursement.employeeName}）
-            </dd>
-          </div>
-        </dl>
-        <Field label={p('advanceVoucher')} required>
-          {() => (
+        <Descriptions
+          bordered
+          size="small"
+          colon={false}
+          column={{ xs: 1, sm: 2 }}
+          items={[
+            {
+              label: p('reimbColDoc'),
+              children: (
+                <span className="font-semibold">
+                  {reimbursement.reimbursementNumber}
+                </span>
+              ),
+            },
+            {
+              label: p('reimbColAmount'),
+              children: (
+                <span className="font-semibold">
+                  {cny(reimbursement.amount)}（{reimbursement.employeeName}）
+                </span>
+              ),
+            },
+          ]}
+        />
+        <Form component={false} layout="vertical">
+          <Form.Item label={p('advanceVoucher')} required>
             <VoucherUpload
               model={PURCHASE_VOUCHER_MODEL}
               files={files}
@@ -134,8 +131,8 @@ export default function ReimbursementOrderSupplementModal({
                 setDirty(true);
               }}
             />
-          )}
-        </Field>
+          </Form.Item>
+        </Form>
         {error && <Alert showIcon type="error" title={error} />}
       </div>
     </Modal>

@@ -2,16 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { history, useAccess, useLocation, useParams } from '@umijs/max';
 import { Alert, App, Button, Descriptions, Tag } from 'antd';
 import { useState } from 'react';
+import { GridTable } from '@/components/GridTable';
+import { Paginator } from '@/components/Paginator';
+import { Panel } from '@/components/Panel';
+import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  dateText,
-  errorMessage,
-  GridTable,
-  Paginator,
-  Panel,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
+import { useStyles } from '@/components/WorkspacePage/index.style';
 import {
   changeCompanyAccountStatus,
   getCompanyAccountDetail,
@@ -20,6 +16,8 @@ import {
 import { getCompanyAccountOpening } from '@/services/finance/companyAccountOpening';
 import { listCompanyAccountReconciliations } from '@/services/finance/companyAccountReconciliation';
 import { listFundTransactions } from '@/services/finance/fundTransaction';
+import { dateText } from '@/utils/date';
+import { errorMessage } from '@/utils/error';
 import FundDetailModal from '../fund-transaction/FundDetailModal';
 import { LedgerTable, roleTextKey } from '../fund-transaction/shared';
 import { useFinanceRefresh } from '../refresh';
@@ -32,6 +30,7 @@ import {
   useFinanceText,
 } from '../shared';
 import AccountFormModal from './AccountFormModal';
+import { AccountReconciliationPanel } from './AccountReconciliationPanel';
 import {
   AdjustOpeningModal,
   ConfirmOpeningModal,
@@ -423,75 +422,14 @@ function CompanyAccountDetail() {
               )}
             </Panel>
             {canReconciliationRead && (
-              <Panel
-                title={f('reconciliationRecordsTitle')}
-                hint={f('reconciliationRecordsHint')}
-                action={
-                  <Button
-                    onClick={() => setReconciling(true)}
-                    disabled={!account.opened}
-                  >
-                    {f('reconciliationTitle')}
-                  </Button>
-                }
-              >
-                {reconciliationQuery.data?.records.length ? (
-                  <>
-                    <GridTable
-                      minimum={920}
-                      alignRight={[1, 2, 3]}
-                      headers={[
-                        f('checkedAt'),
-                        f('bankBalance'),
-                        f('periodBookBalance'),
-                        f('differenceAmount'),
-                        f('reconciliationRemark'),
-                        f('operatorRole'),
-                      ]}
-                    >
-                      {reconciliationQuery.data.records.map((item) => (
-                        <tr key={String(item.id)}>
-                          <td>{dateText(item.checkedAt)}</td>
-                          <td className="quote-right">
-                            {cny(item.bankBalance)}
-                          </td>
-                          <td className="quote-right">
-                            {cny(item.bookBalance)}
-                          </td>
-                          <td className="quote-right">
-                            {cny(item.differenceAmount)}
-                          </td>
-                          <td>{item.remark ?? '—'}</td>
-                          <td>{roleName(item.operatorRoleCode)}</td>
-                        </tr>
-                      ))}
-                    </GridTable>
-                    <footer className={styles.templatePager}>
-                      <span className={styles.muted}>
-                        {f('recordCount', {
-                          count: reconciliationQuery.data.total,
-                        })}
-                      </span>
-                      <Paginator
-                        page={reconciliationPage}
-                        total={reconciliationQuery.data.total}
-                        onChange={setReconciliationPage}
-                      />
-                    </footer>
-                  </>
-                ) : (
-                  <QueryStatus
-                    pending={reconciliationQuery.isPending}
-                    error={reconciliationQuery.error}
-                    retry={() => reconciliationQuery.refetch()}
-                    empty={
-                      reconciliationQuery.isSuccess
-                        ? f('reconciliationEmpty')
-                        : undefined
-                    }
-                  />
-                )}
-              </Panel>
+              <AccountReconciliationPanel
+                query={reconciliationQuery}
+                page={reconciliationPage}
+                onPageChange={setReconciliationPage}
+                canOpen={Boolean(account.opened)}
+                onOpen={() => setReconciling(true)}
+                formatRole={roleName}
+              />
             )}
             {canLedgerQuery && (
               <Panel
@@ -505,7 +443,7 @@ function CompanyAccountDetail() {
                       canBalance={canBalance}
                       onView={setViewingTransaction}
                     />
-                    <footer className={styles.templatePager}>
+                    <footer className={styles.listPager}>
                       <span className={styles.muted}>
                         {f('recordCount', { count: ledgerQuery.data.total })}
                       </span>
@@ -562,7 +500,7 @@ function CompanyAccountDetail() {
                         </tr>
                       ))}
                     </GridTable>
-                    <footer className={styles.templatePager}>
+                    <footer className={styles.listPager}>
                       <span className={styles.muted}>
                         {f('recordCount', { count: changesQuery.data.total })}
                       </span>

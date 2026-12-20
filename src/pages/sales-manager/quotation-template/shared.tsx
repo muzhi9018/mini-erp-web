@@ -34,7 +34,10 @@ export function useTemplateDetail(
   });
 }
 
-export function useTemplateDelete(scope: Sales.Scope, afterDelete: () => void) {
+export function useTemplateDelete(
+  scope: Sales.Scope,
+  afterDelete: () => unknown,
+) {
   const t = useText();
   const { hasPermission } = useAccess();
   const { message, modal } = App.useApp();
@@ -55,15 +58,26 @@ export function useTemplateDelete(scope: Sales.Scope, afterDelete: () => void) {
             okButtonProps: { danger: true },
             width: 520,
             onOk: async () => {
-              await deleteTemplate(scope, {
-                id: String(row.id),
-                version: row.version,
-              });
-              void client.invalidateQueries({
-                queryKey: ['quotation-templates', scope],
-              });
-              message.success(t('templateDeleted'));
-              afterDelete();
+              try {
+                await deleteTemplate(scope, {
+                  id: String(row.id),
+                  version: row.version,
+                });
+                // 删除末页唯一记录后跳过旧页的立即重取，由新页码查询刷新列表。
+                if (afterDelete() === true) {
+                  await client.invalidateQueries({
+                    queryKey: ['quotation-templates', scope],
+                    refetchType: 'none',
+                  });
+                } else {
+                  await client.invalidateQueries({
+                    queryKey: ['quotation-templates', scope],
+                  });
+                }
+                message.success(t('templateDeleted'));
+              } catch {
+                /* Global request handler reports errors; keep the list unchanged for retry. */
+              }
             },
           })
         }

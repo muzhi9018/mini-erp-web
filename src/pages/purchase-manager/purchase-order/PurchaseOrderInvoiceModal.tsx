@@ -11,7 +11,10 @@ import {
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useRef, useState } from 'react';
-import { useDirtyClose } from '@/pages/finance-manager/dirtyClose';
+import { Field } from '@/components/Field';
+import { GridTable } from '@/components/GridTable';
+import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useDirtyClose } from '@/hooks/useDirtyClose';
 import {
   centsText,
   cny,
@@ -25,17 +28,12 @@ import VoucherUpload, {
   uploadedIds,
   uploadsReady,
 } from '@/pages/finance-manager/VoucherUpload';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  errorMessage,
-  Field,
-  GridTable,
-} from '@/pages/sales-manager/shared/ui';
 import {
   checkPurchaseInvoice,
   savePurchaseInvoice,
 } from '@/services/purchase/purchaseOrderInvoice';
 import { PURCHASE_VOUCHER_MODEL } from '@/services/system/attachment';
+import { errorMessage } from '@/utils/error';
 import {
   calcLineAmountCents,
   checkInvoiceTotalSum,
@@ -478,23 +476,14 @@ export function PurchaseOrderInvoiceCheckModal({
       width={620}
       title={p('checkInvoice')}
       onCancel={close}
-      footer={
-        <div className="flex justify-end gap-2">
-          <Button onClick={close} disabled={mutation.isPending}>
-            {p('cancel')}
-          </Button>
-          <Button
-            type="primary"
-            loading={mutation.isPending}
-            onClick={() => {
-              setError(undefined);
-              mutation.mutate();
-            }}
-          >
-            {p('confirm')}
-          </Button>
-        </div>
-      }
+      onOk={() => {
+        setError(undefined);
+        mutation.mutate();
+      }}
+      okText={p('confirm')}
+      cancelText={p('cancel')}
+      confirmLoading={mutation.isPending}
+      cancelButtonProps={{ disabled: mutation.isPending }}
     >
       <div className={styles.stack} inert={mutation.isPending}>
         <dl className="grid gap-2 rounded border border-[var(--ant-color-border-secondary)] p-3 sm:grid-cols-2">

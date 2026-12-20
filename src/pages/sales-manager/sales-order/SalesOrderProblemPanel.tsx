@@ -1,5 +1,7 @@
 import { history, Link, useAccess, useModel } from '@umijs/max';
 import { Alert, Button } from 'antd';
+import { GridTable } from '@/components/GridTable';
+import { Panel } from '@/components/Panel';
 import { cny } from '@/pages/finance-manager/shared';
 import {
   CompensationProgressTag,
@@ -13,7 +15,7 @@ import {
   useProblemText,
 } from '@/pages/sales-manager/problem-order/shared';
 import { useStyles } from '@/pages/sales-manager/shared/style';
-import { GridTable, money, Panel } from '@/pages/sales-manager/shared/ui';
+import { money } from '@/utils/money';
 
 export default function SalesOrderProblemPanel({
   order,

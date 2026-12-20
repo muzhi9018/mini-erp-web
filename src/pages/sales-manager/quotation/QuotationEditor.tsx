@@ -22,6 +22,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useFieldStyles } from '@/components/Field/index.style';
 import WorkspacePage from '@/components/WorkspacePage';
 import {
   createQuotation,
@@ -91,6 +92,7 @@ export default function QuotationEditor({
 }) {
   const t = useText();
   const { styles } = useStyles();
+  const { styles: fieldStyles } = useFieldStyles();
   const { modal, message } = App.useApp();
   const { hasPermission } = useAccess();
   const client = useQueryClient();
@@ -521,7 +523,7 @@ export default function QuotationEditor({
                           />
                           {conflicts.includes(line.key) && (
                             <div>
-                              <span className={styles.error}>
+                              <span className={fieldStyles.error}>
                                 {t('skuChanged')}
                               </span>
                               <Button
@@ -560,7 +562,9 @@ export default function QuotationEditor({
                               : t('integer')}
                           </div>
                           {quantityError && (
-                            <div className={styles.error}>{quantityError}</div>
+                            <div className={fieldStyles.error}>
+                              {quantityError}
+                            </div>
                           )}
                         </td>
                         <td>

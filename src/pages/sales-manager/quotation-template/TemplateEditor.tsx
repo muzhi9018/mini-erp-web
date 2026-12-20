@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { history } from '@umijs/max';
 import { Alert, App, Button, Input } from 'antd';
 import { useRef, useState } from 'react';
+import { useFieldStyles } from '@/components/Field/index.style';
 import WorkspacePage from '@/components/WorkspacePage';
 import { saveTemplate } from '@/services/sales/quotationTemplate';
 import { FoldInput } from '../shared/DiscountControl';
@@ -38,6 +39,7 @@ export default function TemplateEditor({
 }) {
   const t = useText();
   const { styles } = useStyles();
+  const { styles: fieldStyles } = useFieldStyles();
   const heading = t(initial ? 'editTemplate' : 'newTemplate');
   const { message } = App.useApp();
   const client = useQueryClient();
@@ -326,7 +328,9 @@ export default function TemplateEditor({
                       />
                     </div>
                     {foldError(row.fold) && (
-                      <div className={styles.error}>{foldError(row.fold)}</div>
+                      <div className={fieldStyles.error}>
+                        {foldError(row.fold)}
+                      </div>
                     )}
                   </td>
                   <td>
@@ -351,7 +355,7 @@ export default function TemplateEditor({
                     />
                   </td>
                   <td>
-                    <div className={styles.templateActions}>
+                    <div className={styles.rowActions}>
                       <Button
                         type="link"
                         size="small"

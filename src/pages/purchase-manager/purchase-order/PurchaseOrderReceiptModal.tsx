@@ -2,7 +2,6 @@ import { useMutation } from '@tanstack/react-query';
 import {
   Alert,
   App,
-  Button,
   DatePicker,
   Input,
   Modal,
@@ -11,7 +10,10 @@ import {
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useRef, useState } from 'react';
-import { useDirtyClose } from '@/pages/finance-manager/dirtyClose';
+import { Field } from '@/components/Field';
+import { GridTable } from '@/components/GridTable';
+import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useDirtyClose } from '@/hooks/useDirtyClose';
 import {
   type IdempotentSubmission,
   isVersionConflict,
@@ -22,14 +24,9 @@ import VoucherUpload, {
   uploadedIds,
   uploadsReady,
 } from '@/pages/finance-manager/VoucherUpload';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  errorMessage,
-  Field,
-  GridTable,
-} from '@/pages/sales-manager/shared/ui';
 import { savePurchaseReceipt } from '@/services/purchase/purchaseOrderReceipt';
 import { PURCHASE_VOUCHER_MODEL } from '@/services/system/attachment';
+import { errorMessage } from '@/utils/error';
 import {
   receiptNeedsRemark,
   validateNonNegativeDecimal,
@@ -174,23 +171,14 @@ export default function PurchaseOrderReceiptModal({
       width={820}
       title={existing ? p('updateReceipt') : p('recordReceipt')}
       onCancel={close}
-      footer={
-        <div className="flex justify-end gap-2">
-          <Button onClick={close} disabled={mutation.isPending}>
-            {p('cancel')}
-          </Button>
-          <Button
-            type="primary"
-            loading={mutation.isPending}
-            onClick={() => {
-              setError(undefined);
-              mutation.mutate();
-            }}
-          >
-            {p('save')}
-          </Button>
-        </div>
-      }
+      onOk={() => {
+        setError(undefined);
+        mutation.mutate();
+      }}
+      okText={p('save')}
+      cancelText={p('cancel')}
+      confirmLoading={mutation.isPending}
+      cancelButtonProps={{ disabled: mutation.isPending }}
     >
       <div className={styles.stack} inert={mutation.isPending}>
         <div className="grid gap-3 sm:grid-cols-2">

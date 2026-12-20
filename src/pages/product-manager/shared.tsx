@@ -1,7 +1,7 @@
+import { ModalForm } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { history, useAccess, useIntl } from '@umijs/max';
+import { useAccess, useIntl } from '@umijs/max';
 import {
-  App,
   Button,
   Form,
   type FormInstance,
@@ -13,13 +13,11 @@ import {
   TreeSelect,
 } from 'antd';
 import type { NamePath } from 'antd/es/form/interface';
-import { type ReactNode, useEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
 import productCatalog from '@/locales/zh-CN/productCatalog';
 import productCategory from '@/locales/zh-CN/productCategory';
 import productUnit from '@/locales/zh-CN/productUnit';
-import { listCategories } from '@/services/product/category';
 import { listUnits } from '@/services/product/unit';
-import { registerDraftGuard } from '@/utils/draftGuard';
 import { useStyles } from './index.style';
 import { categoryOptions, validDecimal } from './utils';
 
@@ -44,6 +42,61 @@ export function useProductText() {
     );
 }
 
+export function ProductRecordModal<T extends Record<string, unknown>>({
+  title,
+  saving,
+  initialValues,
+  onClose,
+  onSave,
+  children,
+}: {
+  title: string;
+  saving: boolean;
+  initialValues: T;
+  onClose: () => void;
+  onSave: (values: T) => Promise<unknown>;
+  children: ReactNode;
+}) {
+  const t = useProductText();
+  return (
+    <ModalForm<T>
+      open
+      disabled={saving}
+      width={520}
+      title={title}
+      initialValues={initialValues}
+      grid
+      rowProps={{ gutter: 13, style: { marginInline: 0 } }}
+      modalProps={{
+        destroyOnHidden: true,
+        mask: { closable: false },
+        closable: !saving,
+        keyboard: !saving,
+      }}
+      onOpenChange={(open) => {
+        if (!open && !saving) onClose();
+      }}
+      onFinish={async (values) => {
+        try {
+          await onSave(values);
+          return true;
+        } catch {
+          return false;
+        }
+      }}
+      submitter={{
+        searchConfig: { submitText: t('save'), resetText: t('cancel') },
+        submitButtonProps: {
+          disabled: saving,
+        },
+        resetButtonProps: { disabled: saving },
+      }}
+    >
+      {children}
+    </ModalForm>
+  );
+}
+
 export function useDraftPagination(): PaginationProps {
   const t = useProductText();
   const { styles } = useStyles();
@@ -63,14 +116,7 @@ export function useDraftPagination(): PaginationProps {
   };
 }
 
-export function useProductCategories() {
-  const { hasPermission } = useAccess();
-  return useQuery({
-    queryKey: ['productCategories'],
-    queryFn: listCategories,
-    enabled: hasPermission('product-manager:product-category:query'),
-  });
-}
+export { useProductCategories } from './useProductCategories';
 
 export function useProductUnits() {
   const { hasPermission } = useAccess();
@@ -91,52 +137,7 @@ export function useRefreshProduct(id: Product.Id) {
     ]);
   };
 }
-export function useUnsavedChanges(
-  dirty: boolean,
-  confirmLeave?: (proceed: () => void) => void,
-  busy = false,
-) {
-  const t = useProductText();
-  const { modal } = App.useApp();
-  const allowNavigation = useRef<(() => void) | undefined>(undefined);
-  useEffect(() => {
-    if (!dirty) return;
-    const unblock = history.block(({ retry }) => {
-      if (busy) return;
-      const proceed = () => {
-        allowNavigation.current?.();
-        retry();
-      };
-      if (confirmLeave) {
-        confirmLeave(proceed);
-        return;
-      }
-      modal.confirm({
-        title: t('leaveTitle'),
-        content: t('leaveDescription'),
-        okText: t('confirm'),
-        cancelText: t('cancel'),
-        onOk: proceed,
-      });
-    });
-    const onBeforeUnload = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = '';
-    };
-    window.addEventListener('beforeunload', onBeforeUnload);
-    let unregister = () => {};
-    const cleanup = () => {
-      unregister();
-      unblock();
-      window.removeEventListener('beforeunload', onBeforeUnload);
-      allowNavigation.current = undefined;
-    };
-    unregister = registerDraftGuard(cleanup, busy);
-    allowNavigation.current = cleanup;
-    return cleanup;
-  }, [dirty, confirmLeave, busy]);
-  return () => allowNavigation.current?.();
-}
+export { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 export function ProductCount({ children }: { children: ReactNode }) {
   const { styles } = useStyles();
   return <span className={styles.badge}>{children}</span>;

@@ -2,7 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess, useParams } from '@umijs/max';
 import { Alert, Button, Progress, Tooltip } from 'antd';
 import { useState } from 'react';
+import { GridTable } from '@/components/GridTable';
+import { Panel } from '@/components/Panel';
+import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
   useFinanceScopeKey,
@@ -20,8 +24,6 @@ import {
   usePurchaseText,
   WriteoffStatusTag,
 } from '@/pages/purchase-manager/shared/ui';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import { GridTable, Panel, QueryStatus } from '@/pages/sales-manager/shared/ui';
 import { getPurchasePayable } from '@/services/finance/paymentOrder';
 import ExecutePaymentModal from '../ExecutePaymentModal';
 import SelectSupplierPaymentModal from '../SelectSupplierPaymentModal';
@@ -317,7 +319,7 @@ function PayableDetailContent({ id }: { id: string }) {
                       <PaymentExecutionStatusTag status={pay.executionStatus} />
                     </td>
                     <td>
-                      <div className={styles.templateActions}>
+                      <div className={styles.rowActions}>
                         <Button
                           type="link"
                           size="small"

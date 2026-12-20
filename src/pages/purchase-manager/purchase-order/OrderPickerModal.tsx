@@ -1,23 +1,30 @@
 import { useQuery } from '@tanstack/react-query';
-import { Button, Input, Modal, Radio, Select, Tag } from 'antd';
-import { useEffect, useState } from 'react';
-import { cleanInput } from '@/pages/finance-manager/shared';
+import {
+  Button,
+  Input,
+  Modal,
+  Select,
+  Table,
+  type TableColumnsType,
+  Tag,
+} from 'antd';
+import type { KeyboardEvent } from 'react';
+import { pageSize } from '@/components/Paginator';
+import { QueryStatus } from '@/components/QueryStatus';
+import { useStyles } from '@/components/WorkspacePage/index.style';
+import {
+  useDefaultOrderSelection,
+  useSalesOrderPicker,
+} from '@/hooks/useSalesOrderPicker';
 import {
   OrderStatusTag,
   statusKey,
   useOrderText,
 } from '@/pages/sales-manager/sales-order/shared';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  dateText,
-  GridTable,
-  money,
-  Paginator,
-  pageSize,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
 import { listPurchaseOrderOptions } from '@/services/purchase/purchaseOrder';
 import { listSalespeople } from '@/services/team/salesperson';
+import { dateText } from '@/utils/date';
+import { money } from '@/utils/money';
 import { usePurchaseText } from '../shared/ui';
 
 export default function OrderPickerModal({
@@ -32,25 +39,11 @@ export default function OrderPickerModal({
   const p = usePurchaseText();
   const t = useOrderText();
   const { styles } = useStyles();
-  const [keyword, setKeyword] = useState('');
-  const [salespersonId, setSalespersonId] = useState<string>();
-  const [status, setStatus] = useState<Sales.OrderStatus>();
-  const [currency, setCurrency] = useState<Sales.Currency>();
-  const [page, setPage] = useState(1);
-  const [selected, setSelected] = useState<Purchase.OrderOption>();
-
-  const queryParams: Purchase.OrderOptionQuery = {
-    keyword: cleanInput(keyword),
-    salespersonId,
-    status,
-    currency,
-    pageNum: page,
-    pageSize,
-  };
+  const picker = useSalesOrderPicker<Purchase.OrderOption>();
 
   const ordersQuery = useQuery({
-    queryKey: ['purchase-order-picker', queryParams],
-    queryFn: () => listPurchaseOrderOptions(queryParams),
+    queryKey: ['purchase-order-picker', picker.queryParams],
+    queryFn: () => listPurchaseOrderOptions(picker.queryParams),
     retry: false,
   });
 
@@ -60,28 +53,78 @@ export default function OrderPickerModal({
     retry: false,
   });
 
-  useEffect(() => {
-    if (!selected && currentOrderId && ordersQuery.data?.records.length) {
-      const matched = ordersQuery.data.records.find(
-        (item) => String(item.id) === String(currentOrderId),
-      );
-      if (matched) setSelected(matched);
-    }
-  }, [currentOrderId, ordersQuery.data, selected]);
-
-  const handleReset = () => {
-    setKeyword('');
-    setSalespersonId(undefined);
-    setStatus(undefined);
-    setCurrency(undefined);
-    setPage(1);
-  };
+  useDefaultOrderSelection(currentOrderId, ordersQuery.data?.records, picker);
 
   const confirmOrder = (order?: Purchase.OrderOption) => {
-    const target = order ?? selected;
+    const target = order ?? picker.selected;
     if (!target) return;
     onSelect(target);
   };
+
+  const columns: TableColumnsType<Purchase.OrderOption> = [
+    {
+      title: p('filterOrderNumber'),
+      key: 'order',
+      render: (_, item) => (
+        <>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <strong>{item.orderNumber}</strong>
+            {currentOrderId != null &&
+              String(currentOrderId) === String(item.id) && (
+                <Tag color="blue">{p('orderPickerCurrentTag')}</Tag>
+              )}
+          </div>
+          <div className={styles.muted}>
+            {item.gmtCreate ? dateText(item.gmtCreate) : '—'}
+          </div>
+        </>
+      ),
+    },
+    {
+      title: p('contactAndPhone'),
+      key: 'customer',
+      render: (_, item) => (
+        <>
+          <div>{item.customerName || '—'}</div>
+          <div className={styles.muted}>{item.contactName || '—'}</div>
+        </>
+      ),
+    },
+    {
+      title: p('orderPickerSalesperson'),
+      key: 'salesperson',
+      render: (_, item) => item.salespersonName || '—',
+    },
+    {
+      title: p('status'),
+      key: 'status',
+      render: (_, item) => (
+        <>
+          <OrderStatusTag status={item.status} />
+          {item.activePurchaseCount > 0 && (
+            <div className={styles.muted}>
+              {p('orderPickerLinkedCount', {
+                count: item.activePurchaseCount,
+              })}
+            </div>
+          )}
+        </>
+      ),
+    },
+    {
+      title: p('colTotalAmount'),
+      key: 'amount',
+      align: 'right',
+      render: (_, item) => (
+        <>
+          <strong className="whitespace-nowrap">
+            {money(item.totalAmount, item.currency)}
+          </strong>
+          <div className={styles.muted}>{item.currency}</div>
+        </>
+      ),
+    },
+  ];
 
   return (
     <Modal
@@ -93,11 +136,14 @@ export default function OrderPickerModal({
       footer={
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-left text-xs text-[var(--ant-color-text-secondary)]">
-            {selected
+            {picker.selected
               ? p('orderPickerSelectedSummary', {
-                  orderNumber: selected.orderNumber,
-                  customer: selected.customerName || '—',
-                  total: money(selected.totalAmount, selected.currency),
+                  orderNumber: picker.selected.orderNumber,
+                  customer: picker.selected.customerName || '—',
+                  total: money(
+                    picker.selected.totalAmount,
+                    picker.selected.currency,
+                  ),
                 })
               : p('orderPickerNoneSelected')}
           </div>
@@ -105,7 +151,7 @@ export default function OrderPickerModal({
             <Button onClick={onCancel}>{p('cancel')}</Button>
             <Button
               type="primary"
-              disabled={!selected}
+              disabled={!picker.selected}
               onClick={() => confirmOrder()}
             >
               {p('orderPickerConfirm')}
@@ -123,32 +169,28 @@ export default function OrderPickerModal({
             className="w-[260px] max-w-full"
             allowClear
             placeholder={p('orderPickerKeyword')}
-            value={keyword}
-            onChange={(e) => {
-              setKeyword(e.target.value);
-              setPage(1);
-            }}
+            value={picker.filters.keyword}
+            onChange={(e) => picker.updateFilters({ keyword: e.target.value })}
           />
           <Select
             className="w-[150px]"
             allowClear
             showSearch={{ optionFilterProp: 'label' }}
             placeholder={p('orderPickerSalesperson')}
-            value={salespersonId}
+            value={picker.filters.salespersonId}
             options={(salesQuery.data?.records ?? []).map((s) => ({
               value: String(s.id),
               label: s.name || String(s.id),
             }))}
-            onChange={(v) => {
-              setSalespersonId(v);
-              setPage(1);
-            }}
+            onChange={(salespersonId) =>
+              picker.updateFilters({ salespersonId })
+            }
           />
           <Select
             className="w-[150px]"
             allowClear
             placeholder={p('orderPickerStatus')}
-            value={status}
+            value={picker.filters.status}
             options={[
               { value: 'RECEIVING', label: t(statusKey('RECEIVING')) },
               {
@@ -156,26 +198,20 @@ export default function OrderPickerModal({
                 label: t(statusKey('PENDING_COMPLETION')),
               },
             ]}
-            onChange={(v) => {
-              setStatus(v);
-              setPage(1);
-            }}
+            onChange={(status) => picker.updateFilters({ status })}
           />
           <Select
             className="w-[110px]"
             allowClear
             placeholder={p('orderPickerCurrency')}
-            value={currency}
+            value={picker.filters.currency}
             options={[
               { value: 'CNY', label: 'CNY' },
               { value: 'TWD', label: 'TWD' },
             ]}
-            onChange={(v) => {
-              setCurrency(v);
-              setPage(1);
-            }}
+            onChange={(currency) => picker.updateFilters({ currency })}
           />
-          <Button onClick={handleReset}>{p('reset')}</Button>
+          <Button onClick={() => picker.updateFilters()}>{p('reset')}</Button>
           {ordersQuery.data && (
             <span className="ml-auto text-xs text-[var(--ant-color-text-tertiary)]">
               {p('orderPickerCount', { count: ordersQuery.data.total })}
@@ -184,88 +220,39 @@ export default function OrderPickerModal({
         </div>
 
         {ordersQuery.data?.records.length ? (
-          <>
-            <GridTable
-              minimum={780}
-              alignRight={[5]}
-              headers={[
-                '',
-                p('filterOrderNumber'),
-                p('contactAndPhone'),
-                p('orderPickerSalesperson'),
-                p('status'),
-                p('colTotalAmount'),
-              ]}
-            >
-              {ordersQuery.data.records.map((item) => {
-                const isSelected = String(selected?.id) === String(item.id);
-                const isCurrent =
-                  currentOrderId != null &&
-                  String(currentOrderId) === String(item.id);
-                return (
-                  <tr
-                    key={String(item.id)}
-                    tabIndex={0}
-                    className={`cursor-pointer ${isSelected ? 'bg-[var(--ant-color-primary-bg)]' : ''}`}
-                    onClick={() => setSelected(item)}
-                    onDoubleClick={() => confirmOrder(item)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        confirmOrder(item);
-                      }
-                    }}
-                  >
-                    <td>
-                      <Radio checked={isSelected} />
-                    </td>
-                    <td>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <strong>{item.orderNumber}</strong>
-                        {isCurrent && (
-                          <Tag color="blue">{p('orderPickerCurrentTag')}</Tag>
-                        )}
-                      </div>
-                      <div className={styles.muted}>
-                        {item.gmtCreate ? dateText(item.gmtCreate) : '—'}
-                      </div>
-                    </td>
-                    <td>
-                      <div>{item.customerName || '—'}</div>
-                      <div className={styles.muted}>
-                        {item.contactName || '—'}
-                      </div>
-                    </td>
-                    <td>{item.salespersonName || '—'}</td>
-                    <td>
-                      <OrderStatusTag status={item.status} />
-                      {item.activePurchaseCount > 0 && (
-                        <div className={styles.muted}>
-                          {p('orderPickerLinkedCount', {
-                            count: item.activePurchaseCount,
-                          })}
-                        </div>
-                      )}
-                    </td>
-                    <td className="quote-right">
-                      <strong>{money(item.totalAmount, item.currency)}</strong>
-                      <div className={styles.muted}>{item.currency}</div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </GridTable>
-            <div className={styles.templatePager}>
-              <span className={styles.muted}>
-                {p('orderPickerCount', { count: ordersQuery.data.total })}
-              </span>
-              <Paginator
-                page={page}
-                total={ordersQuery.data.total}
-                onChange={setPage}
-              />
-            </div>
-          </>
+          <Table<Purchase.OrderOption>
+            rowKey={(item) => String(item.id)}
+            columns={columns}
+            dataSource={ordersQuery.data.records}
+            rowSelection={{
+              type: 'radio',
+              selectedRowKeys: picker.selected
+                ? [String(picker.selected.id)]
+                : [],
+              preserveSelectedRowKeys: true,
+              onSelect: (record) => picker.setSelected(record),
+            }}
+            rowClassName="cursor-pointer"
+            onRow={(item) => ({
+              tabIndex: 0,
+              onClick: () => picker.setSelected(item),
+              onDoubleClick: () => confirmOrder(item),
+              onKeyDown: (event: KeyboardEvent<HTMLTableRowElement>) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  confirmOrder(item);
+                }
+              },
+            })}
+            pagination={{
+              current: picker.page,
+              pageSize,
+              total: ordersQuery.data.total,
+              showSizeChanger: false,
+              onChange: picker.setPage,
+            }}
+            scroll={{ x: 780 }}
+          />
         ) : ordersQuery.data ? (
           <p className={`${styles.muted} py-8 text-center`}>{p('empty')}</p>
         ) : (

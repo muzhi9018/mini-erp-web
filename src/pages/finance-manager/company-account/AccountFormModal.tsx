@@ -1,19 +1,8 @@
-import {
-  Alert,
-  App,
-  Button,
-  DatePicker,
-  Form,
-  Input,
-  Modal,
-  Radio,
-  Select,
-} from 'antd';
+import { Alert, App, Button, Form, Modal, Radio } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useRef, useState } from 'react';
-import { useUnsavedChanges } from '@/pages/product-manager/shared';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import { errorMessage } from '@/pages/sales-manager/shared/ui';
+import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useDirtyClose } from '@/hooks/useDirtyClose';
 import {
   createCompanyAccount,
   getCompanyAccountDetail,
@@ -21,15 +10,16 @@ import {
   updateCompanyAccount,
 } from '@/services/finance/companyAccount';
 import { confirmCompanyAccountOpening } from '@/services/finance/companyAccountOpening';
+import { errorMessage } from '@/utils/error';
 import {
   amountErrorKey,
-  cny,
   type FinanceTextKey,
   isUncertainError,
   isVersionConflict,
   parseAmountResult,
   useFinanceText,
 } from '../shared';
+import { AccountFormFields } from './AccountFormFields';
 
 type AccountValues = {
   title: string;
@@ -142,7 +132,7 @@ export default function AccountFormModal({
 }) {
   const f = useFinanceText();
   const { styles } = useStyles();
-  const { message, modal } = App.useApp();
+  const { message } = App.useApp();
   const [form] = Form.useForm<AccountValues>();
   const editing = Boolean(account);
   const [version, setVersion] = useState<Finance.Version | undefined>(
@@ -162,11 +152,6 @@ export default function AccountFormModal({
   const inFlight = useRef(false);
   const originalProfile = useRef(
     account ? profileFromAccount(account) : undefined,
-  );
-  const allowNavigation = useUnsavedChanges(
-    dirty || submitting || uncertain,
-    undefined,
-    submitting,
   );
   const showOpening = !editing && canOpening;
   const initialValues: Partial<AccountValues> = account
@@ -402,22 +387,11 @@ export default function AccountFormModal({
     }
   };
 
-  const close = () => {
-    if (submitting) return;
-    const leave = () => {
-      allowNavigation();
-      onClose();
-    };
-    if (dirty || uncertain)
-      modal.confirm({
-        title: f('discardDraft'),
-        content: f('discardDraftHint'),
-        okText: f('confirm'),
-        cancelText: f('cancel'),
-        onOk: leave,
-      });
-    else leave();
-  };
+  const { allowNavigation, close } = useDirtyClose(
+    dirty || uncertain,
+    submitting,
+    onClose,
+  );
 
   return (
     <Modal
@@ -431,33 +405,27 @@ export default function AccountFormModal({
             : f('companyAccountNew')
       }
       onCancel={close}
-      footer={
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button disabled={submitting} onClick={close}>
-            {f('cancel')}
-          </Button>
-          <Button
-            type="primary"
-            loading={submitting}
-            disabled={
-              uncertain ||
-              conflict ||
-              conflicts.some((item) => !choices[item.field]) ||
-              (!account && !canCreate) ||
-              (Boolean(account) && !canUpdate)
-            }
-            onClick={() => void submit()}
-          >
-            {created
-              ? f('confirmOpening')
-              : account
-                ? f('save')
-                : canOpening
-                  ? f('createAndOpen')
-                  : f('create')}
-          </Button>
-        </div>
+      onOk={() => void submit()}
+      okText={
+        created
+          ? f('confirmOpening')
+          : account
+            ? f('save')
+            : canOpening
+              ? f('createAndOpen')
+              : f('create')
       }
+      cancelText={f('cancel')}
+      confirmLoading={submitting}
+      okButtonProps={{
+        disabled:
+          uncertain ||
+          conflict ||
+          conflicts.some((item) => !choices[item.field]) ||
+          (!account && !canCreate) ||
+          (Boolean(account) && !canUpdate),
+      }}
+      cancelButtonProps={{ disabled: submitting }}
     >
       <div className={styles.stack}>
         <Alert showIcon type="info" title={f('companyAccountFormHint')} />
@@ -574,161 +542,12 @@ export default function AccountFormModal({
           }}
           className={styles.fields}
         >
-          <Form.Item
-            label={f('companyAccountName')}
-            name="title"
-            rules={[
-              { required: true, message: f('required') },
-              { max: 128, message: f('tooLong') },
-            ]}
-          >
-            <Input maxLength={128} disabled={Boolean(created)} />
-          </Form.Item>
-          <Form.Item
-            label={f('accountNo')}
-            name="accountNo"
-            rules={[
-              { required: true, message: f('required') },
-              { max: 64, message: f('tooLong') },
-            ]}
-          >
-            <Input
-              maxLength={64}
-              className="font-mono"
-              disabled={Boolean(created)}
-            />
-          </Form.Item>
-          <Form.Item
-            label={f('accountName')}
-            name="accountName"
-            rules={[
-              { required: true, message: f('required') },
-              { max: 128, message: f('tooLong') },
-            ]}
-          >
-            <Input maxLength={128} disabled={Boolean(created)} />
-          </Form.Item>
-          <Form.Item label={f('currency')}>
-            <Input value="CNY" disabled />
-          </Form.Item>
-          <Form.Item
-            label={f('bankName')}
-            name="bankName"
-            rules={[
-              { required: true, message: f('required') },
-              { max: 128, message: f('tooLong') },
-            ]}
-          >
-            <Input maxLength={128} disabled={Boolean(created)} />
-          </Form.Item>
-          <Form.Item
-            label={f('bankCode')}
-            name="bankCode"
-            rules={[{ max: 32, message: f('tooLong') }]}
-          >
-            <Input
-              maxLength={32}
-              className="font-mono"
-              disabled={Boolean(created)}
-            />
-          </Form.Item>
-          <Form.Item
-            label={f('branchName')}
-            name="branchName"
-            rules={[{ max: 128, message: f('tooLong') }]}
-          >
-            <Input maxLength={128} disabled={Boolean(created)} />
-          </Form.Item>
-          <Form.Item
-            label={f('purpose')}
-            name="purpose"
-            rules={[{ required: true, message: f('required') }]}
-          >
-            <Select
-              disabled={Boolean(created)}
-              options={[
-                { value: 'RECEIPT', label: f('purposeReceipt') },
-                { value: 'PAYMENT', label: f('purposePayment') },
-                { value: 'BOTH', label: f('purposeBoth') },
-              ]}
-            />
-          </Form.Item>
-          <Form.Item
-            className="col-span-2"
-            label={f('remark')}
-            name="remark"
-            rules={[{ max: 1024, message: f('tooLong') }]}
-          >
-            <Input.TextArea
-              rows={2}
-              maxLength={1024}
-              disabled={Boolean(created)}
-            />
-          </Form.Item>
-          {showOpening && (
-            <>
-              <Form.Item
-                label={f('openingBalance')}
-                name="openingBalance"
-                rules={[
-                  { required: true, message: f('required') },
-                  {
-                    validator: (_, value?: string) => {
-                      const parsed = parseAmountResult(value ?? '', {
-                        allowZero: true,
-                      });
-                      return parsed.value === undefined
-                        ? Promise.reject(
-                            new Error(
-                              f(
-                                amountErrorKey(
-                                  parsed.reason,
-                                  'amountNonNegative',
-                                ),
-                              ),
-                            ),
-                          )
-                        : Promise.resolve();
-                    },
-                  },
-                ]}
-              >
-                <Input inputMode="decimal" prefix="¥" />
-              </Form.Item>
-              <Form.Item
-                label={f('cutoffAt')}
-                name="cutoffAt"
-                rules={[
-                  { required: true, message: f('required') },
-                  {
-                    validator: (_, value?: Dayjs) =>
-                      value?.isAfter(dayjs())
-                        ? Promise.reject(new Error(f('cutoffFuture')))
-                        : Promise.resolve(),
-                  },
-                ]}
-              >
-                <DatePicker showTime className="w-full" />
-              </Form.Item>
-              <Form.Item
-                className="col-span-2"
-                label={f('openingRemark')}
-                name="openingRemark"
-                rules={[{ max: 1024, message: f('tooLong') }]}
-              >
-                <Input.TextArea rows={2} maxLength={1024} />
-              </Form.Item>
-            </>
-          )}
-          {account?.opened && canBalance && (
-            <Form.Item label={f('confirmedOpeningBalance')}>
-              <Input
-                value={cny(account.openingBalance)}
-                readOnly
-                aria-label={f('confirmedOpeningBalance')}
-              />
-            </Form.Item>
-          )}
+          <AccountFormFields
+            created={Boolean(created)}
+            showOpening={showOpening}
+            account={account}
+            canBalance={canBalance}
+          />
         </Form>
       </div>
     </Modal>

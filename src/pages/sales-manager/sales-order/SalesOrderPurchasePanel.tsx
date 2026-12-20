@@ -3,6 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useAccess } from '@umijs/max';
 import { Alert, Button, Tag } from 'antd';
 import { useState } from 'react';
+import { GridTable } from '@/components/GridTable';
+import { Panel } from '@/components/Panel';
+import { QueryStatus } from '@/components/QueryStatus';
 import { cny } from '@/pages/finance-manager/shared';
 import PurchaseOrderFormModal from '@/pages/purchase-manager/purchase-order/PurchaseOrderFormModal';
 import {
@@ -13,15 +16,10 @@ import {
   WriteoffStatusTag,
 } from '@/pages/purchase-manager/shared/ui';
 import {
-  dateText,
-  GridTable,
-  Panel,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
-import {
   getOrderPurchaseSummary,
   listOrderPurchaseChanges,
 } from '@/services/purchase/purchaseOrder';
+import { dateText } from '@/utils/date';
 import { useStyles } from '../shared/style';
 
 export default function SalesOrderPurchasePanel({

@@ -2,8 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
 import { Alert, Button, Checkbox, Input, Modal, Select } from 'antd';
 import { useState } from 'react';
-import { flattenCategories } from '@/pages/product-manager/utils';
-import { listCategories } from '@/services/product/category';
+import { useFieldStyles } from '@/components/Field/index.style';
+import { useProductCategories } from '@/pages/product-manager/useProductCategories';
+import { flattenCategoryOptions } from '@/pages/product-manager/utils';
+import {
+  isSkuSelected,
+  toggleSkuSelection,
+} from '@/pages/sales-manager/shared/model';
 import { listOrderSkus } from '@/services/sales/salesOrder';
 import { useStyles } from '../shared/style';
 import { GridTable, money, Paginator, QueryStatus } from '../shared/ui';
@@ -21,16 +26,13 @@ export default function SkuPicker({
 }) {
   const t = useOrderText();
   const { styles } = useStyles();
+  const { styles: fieldStyles } = useFieldStyles();
   const { styles: pickerStyles } = useOrderStyles();
   const { hasPermission } = useAccess();
   const [page, setPage] = useState(1);
   const [category, setCategory] = useState<string>();
   const [selected, setSelected] = useState<Sales.OrderSkuOption[]>([]);
-  const categories = useQuery({
-    queryKey: ['productCategories'],
-    queryFn: listCategories,
-    enabled: hasPermission('product-manager:product-category:query'),
-  });
+  const categories = useProductCategories();
   const params: Sales.OrderSkuQuery = {
     pageNum: page,
     pageSize: 15,
@@ -41,17 +43,7 @@ export default function SkuPicker({
     queryFn: () => listOrderSkus(params),
     retry: false,
   });
-  const categoryOptions = flattenCategories(categories.data ?? []).map(
-    ({ category: item, path }) => ({ value: String(item.id), label: path }),
-  );
-  const toggle = (product: Sales.OrderSkuOption) => {
-    const skuId = String(product.skuId);
-    setSelected((current) =>
-      current.some((row) => String(row.skuId) === skuId)
-        ? current.filter((row) => String(row.skuId) !== skuId)
-        : [...current, product],
-    );
-  };
+  const categoryOptions = flattenCategoryOptions(categories.data ?? []);
   const missing = selected.filter(
     (product) =>
       product.referenceSalePrice == null ||
@@ -151,9 +143,7 @@ export default function SkuPicker({
                 ]}
               >
                 {query.data.records.map((product) => {
-                  const checked = selected.some(
-                    (row) => String(row.skuId) === String(product.skuId),
-                  );
+                  const checked = isSkuSelected(selected, product.skuId);
                   const incompatible =
                     product.referenceSalePrice == null ||
                     product.referenceSaleCurrency !== currency;
@@ -165,7 +155,11 @@ export default function SkuPicker({
                             name: `${product.code} ${product.productName}`,
                           })}
                           checked={checked}
-                          onChange={() => toggle(product)}
+                          onChange={() =>
+                            setSelected((current) =>
+                              toggleSkuSelection(current, product),
+                            )
+                          }
                         />
                       </td>
                       <td>
@@ -205,7 +199,7 @@ export default function SkuPicker({
                           )}
                         </strong>
                         {incompatible && (
-                          <span className={`${styles.error} ml-2 text-xs`}>
+                          <span className={`${fieldStyles.error} ml-2 text-xs`}>
                             {t('needsPrice')}
                           </span>
                         )}

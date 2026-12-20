@@ -12,12 +12,13 @@ import { Button, Card, Form, Input, Upload } from 'antd';
 import type { FormInstance } from 'antd/es/form';
 import type { RcFile, UploadProps } from 'antd/es/upload/interface';
 import { useRef, useState } from 'react';
-import {
-  uploadAttachment,
-  WEBSITE_PRODUCT_ATTACHMENT_MODEL,
-} from '@/services/system/attachment';
 import type { ProductFormValues } from './formValues';
 import { useStyles } from './index.style';
+import {
+  beforeProductImageUpload,
+  createProductImageUploadRequest,
+} from './productImageUpload';
+import useImageReorder from './useImageReorder';
 
 export default function ProductDetailImages({
   form,
@@ -44,22 +45,12 @@ export default function ProductDetailImages({
     [];
   const viewer = useRef<HTMLElement>(null);
   const previewNodes = useRef(new Map<number, HTMLDivElement>());
-  const draggedKey = useRef<number | null>(null);
   const [selectedKey, setSelectedKey] = useState<number | null>(null);
-  const [dropKey, setDropKey] = useState<number | null>(null);
   const [uploading, setUploading] = useState(false);
+  const { dropKey, dragProps } = useImageReorder(disabled);
 
-  const beforeUpload = (file: RcFile) => {
-    if (!['image/jpeg', 'image/png'].includes(file.type)) {
-      showError(t('uploadTypeError', '仅支持 JPG、PNG 格式的图片'));
-      return Upload.LIST_IGNORE;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      showError(t('uploadSizeError', '图片大小不能超过 5 MB'));
-      return Upload.LIST_IGNORE;
-    }
-    return true;
-  };
+  const beforeUpload = (file: RcFile) =>
+    beforeProductImageUpload(file, t, showError);
 
   const locateImage = (key: number) => {
     setSelectedKey(key);
@@ -122,38 +113,18 @@ export default function ProductDetailImages({
           const activeKey = previews.some(({ key }) => key === selectedKey)
             ? selectedKey
             : previews[0]?.key;
-          const customRequest: UploadProps['customRequest'] = async ({
-            file,
-            onSuccess,
-            onError,
-          }) => {
-            setUploading(true);
-            onUploadingChange(true);
-            try {
-              const attachment = await uploadAttachment(
-                file as File,
-                WEBSITE_PRODUCT_ATTACHMENT_MODEL,
-              );
-              if (attachment.id == null) {
-                throw new Error(
-                  t('uploadResponseError', '上传接口未返回附件 ID'),
-                );
-              }
+          const customRequest = createProductImageUploadRequest({
+            t,
+            showError,
+            setUploading,
+            onUploadingChange,
+            onUploaded: (attachment) => {
               add({
                 imageAttachmentId: attachment.id,
                 imageUrl: attachment.previewUrl,
               });
-              onSuccess?.(attachment);
-            } catch (error) {
-              showError(t('uploadError', '图片上传失败，请重试'));
-              onError?.(
-                error instanceof Error ? error : new Error(String(error)),
-              );
-            } finally {
-              setUploading(false);
-              onUploadingChange(false);
-            }
-          };
+            },
+          });
           const uploadProps: UploadProps = {
             accept: 'image/jpeg,image/png',
             showUploadList: false,
@@ -161,6 +132,7 @@ export default function ProductDetailImages({
             customRequest,
             disabled: disabled || uploading,
           };
+          const keys = fields.map(({ key }) => key);
 
           return (
             <>
@@ -255,38 +227,10 @@ export default function ProductDetailImages({
                     {fields.map((field, index) => (
                       <li
                         key={field.key}
+                        {...dragProps(keys, move, field.key, index)}
                         className={`${styles.carouselThumbnail} ${styles.detailThumbnail}`}
                         data-active={activeKey === field.key}
                         data-drop-target={dropKey === field.key}
-                        draggable={!disabled}
-                        onDragStart={(event) => {
-                          draggedKey.current = field.key;
-                          event.dataTransfer.effectAllowed = 'move';
-                          event.dataTransfer.setData(
-                            'text/plain',
-                            String(field.key),
-                          );
-                        }}
-                        onDragOver={(event) => {
-                          if (disabled || draggedKey.current === null) return;
-                          event.preventDefault();
-                          event.dataTransfer.dropEffect = 'move';
-                          setDropKey(field.key);
-                        }}
-                        onDrop={(event) => {
-                          event.preventDefault();
-                          const from = fields.findIndex(
-                            ({ key }) => key === draggedKey.current,
-                          );
-                          if (!disabled && from >= 0 && from !== index)
-                            move(from, index);
-                          draggedKey.current = null;
-                          setDropKey(null);
-                        }}
-                        onDragEnd={() => {
-                          draggedKey.current = null;
-                          setDropKey(null);
-                        }}
                       >
                         <Form.Item name={[field.name, 'imageUrl']} hidden>
                           <Input />

@@ -2,16 +2,18 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess, useParams } from '@umijs/max';
 import { Alert, App, Button, Progress, Tag } from 'antd';
 import { useRef, useState } from 'react';
+import { GridTable } from '@/components/GridTable';
+import { Paginator } from '@/components/Paginator';
+import { Panel } from '@/components/Panel';
+import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useUserScopeKey } from '@/hooks/useUserScopeKey';
 import FundDetailModal from '@/pages/finance-manager/fund-transaction/FundDetailModal';
 import { transactionTypeKey } from '@/pages/finance-manager/fund-transaction/shared';
 import ExecutePaymentModal from '@/pages/finance-manager/payment-order/ExecutePaymentModal';
 import UnknownResolveModal from '@/pages/finance-manager/payment-order/UnknownResolveModal';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
-import {
-  useFinanceScopeKey,
-  useFinanceWriter,
-} from '@/pages/finance-manager/role';
+import { useFinanceWriter } from '@/pages/finance-manager/role';
 import {
   absAmount,
   centsText,
@@ -21,32 +23,22 @@ import {
   toCents,
   useFinanceText,
 } from '@/pages/finance-manager/shared';
+import { useCompanyAccountOptions } from '@/pages/finance-manager/useCompanyAccountOptions';
 import {
   PaymentExecutionStatusTag,
   paymentDetailPath,
   VoucherPreviewTrigger,
 } from '@/pages/purchase-manager/shared/ui';
-import {
-  OrderStatusTag,
-  orderDetailPath,
-} from '@/pages/sales-manager/sales-order/shared';
+import { orderDetailPath } from '@/pages/sales-manager/sales-order/shared';
 import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  dateText,
-  errorMessage,
-  GridTable,
-  money,
-  Paginator,
-  Panel,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
-import { listCompanyAccountOptions } from '@/services/finance/companyAccount';
 import {
   getProblemDetail,
   listProblemChanges,
   listProblemRevisions,
   startProblemProcessing,
 } from '@/services/sales/salesOrderProblem';
+import { dateText } from '@/utils/date';
+import { errorMessage } from '@/utils/error';
 import { useOrderLossSources } from '../lossSources';
 import {
   ArrangeCompensationModal,
@@ -63,18 +55,19 @@ import {
   FinanceConfirmStatusTag,
   lossSourceTypeKey,
   ProblemChangeTimeline,
+  ProblemDiffTable,
   ProblemStatusTag,
-  problemDetailPath,
   problemEditPath,
   problemPath,
-  problemTypeKey,
   revisionStatusKey,
-  signedDeltaText,
   useProblemText,
 } from '../shared';
+import { ProblemBasicInfoSection } from './ProblemBasicInfoSection';
+import { ProblemDeductionSection } from './ProblemDeductionSection';
+import { ProblemLossSection } from './ProblemLossSection';
 
 export default function ProblemDetailPage() {
-  const scopeKey = useFinanceScopeKey();
+  const scopeKey = useUserScopeKey();
   const { id = '' } = useParams<{ id: string }>();
   return (
     <ProblemDetailContent
@@ -138,11 +131,9 @@ function ProblemDetailContent({
     (hasPermission('finance-manager:company-account:query') ||
       hasPermission('finance-manager:company-account:balance-query') ||
       hasPermission('finance-manager:fund-transaction:query'));
-  const accountsQuery = useQuery({
-    queryKey: ['company-account-options', 'PAYMENT', scopeKey],
-    queryFn: () => listCompanyAccountOptions('PAYMENT'),
+  const accountsQuery = useCompanyAccountOptions('PAYMENT', {
+    scopeKey,
     enabled: canReadAccounts,
-    retry: false,
   });
   const accountTitleById = new Map(
     (accountsQuery.data ?? []).map((acc) => [String(acc.id), acc.title]),
@@ -211,7 +202,6 @@ function ProblemDetailContent({
   const canFundRefund =
     financeWriter && hasPermission('finance-manager:fund-transaction:refund');
 
-  const currency = problem.orderCurrency ?? 'CNY';
   const payments = problem.payments ?? [];
   const transactions = problem.transactions ?? [];
   const executablePayment = payments.find(
@@ -266,7 +256,6 @@ function ProblemDetailContent({
       ? Math.min(100, Number((compPaidCents * 100n) / compTotalCents))
       : 0;
 
-  const activeRevision = problem.confirmedRevision ?? problem.draftRevision;
   const pendingDiffs =
     problem.financeConfirmStatus === 'CHANGE_PENDING'
       ? computeRevisionDiff(problem.confirmedRevision, problem.draftRevision)
@@ -527,341 +516,25 @@ function ProblemDetailContent({
                   <strong>{problem.draftRevision.changeReason}</strong>
                 </div>
               )}
-              <GridTable
-                minimum={540}
-                alignRight={[1, 2, 3]}
-                headers={[
-                  t('detailDiffField'),
-                  t('detailDiffBefore'),
-                  t('detailDiffAfter'),
-                  t('detailDiffDelta'),
-                ]}
-              >
-                {pendingDiffs.map((row) => (
-                  <tr key={row.key}>
-                    <td>{t(row.labelKey)}</td>
-                    <td className="quote-right tabular-nums">
-                      {cny(row.before)}
-                    </td>
-                    <td className="quote-right font-semibold tabular-nums">
-                      {cny(row.after)}
-                    </td>
-                    <td
-                      className={`quote-right tabular-nums ${row.changed ? 'font-semibold text-[var(--ant-color-warning-text-active)]' : ''}`}
-                    >
-                      {signedDeltaText(row.delta)}
-                    </td>
-                  </tr>
-                ))}
-              </GridTable>
+              <ProblemDiffTable rows={pendingDiffs} minimum={540} />
             </div>
           </Panel>
         )}
 
         {/* 一、问题说明与原订单溯源 */}
-        <Panel title={t('detailSectionInfo')}>
-          <div className="mt-3 grid gap-4">
-            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <dt className={styles.muted}>{t('fieldOrder')}</dt>
-                <dd className="m-0 flex flex-wrap items-center gap-1.5 font-mono font-semibold">
-                  {canViewOrder ? (
-                    <Link to={orderDetailPath(problem.orderId)}>
-                      {problem.orderNumber || problem.orderId}
-                    </Link>
-                  ) : (
-                    problem.orderNumber || problem.orderId
-                  )}
-                  {problem.orderStatus && (
-                    <OrderStatusTag status={problem.orderStatus} />
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt className={styles.muted}>{t('fieldCustomer')}</dt>
-                <dd className="m-0 font-medium">
-                  {problem.customerName || '—'}
-                </dd>
-              </div>
-              <div>
-                <dt className={styles.muted}>{t('fieldSalesperson')}</dt>
-                <dd className="m-0">
-                  {problem.salespersonName || '—'}
-                  {problem.agentName ? ` · ${problem.agentName}` : ''}
-                </dd>
-              </div>
-              <div>
-                <dt className={styles.muted}>{t('fieldDiscoveredDate')}</dt>
-                <dd className="m-0 tabular-nums">{problem.discoveredDate}</dd>
-              </div>
-              <div>
-                <dt className={styles.muted}>{t('fieldProblemType')}</dt>
-                <dd className="m-0">
-                  {problem.problemType
-                    ? t(problemTypeKey(problem.problemType))
-                    : '—'}
-                </dd>
-              </div>
-              <div>
-                <dt className={styles.muted}>
-                  {t('fieldOrderOriginalProfit')}
-                </dt>
-                <dd className="m-0 font-semibold tabular-nums">
-                  {problem.orderPosted &&
-                  problem.orderOriginalFinalProfit != null
-                    ? cny(problem.orderOriginalFinalProfit)
-                    : t('pendingPostingCalc')}
-                </dd>
-              </div>
-              <div>
-                <dt className={styles.muted}>
-                  {t('fieldOrderCumulativeNewLoss')}
-                </dt>
-                <dd className="m-0 tabular-nums">
-                  {cny(problem.orderTotalEffectiveNewLoss ?? 0)}
-                </dd>
-              </div>
-              <div>
-                <dt className={styles.muted}>
-                  {t('fieldOrderAdjustedResult')}
-                </dt>
-                <dd className="m-0 font-semibold tabular-nums">
-                  {problem.orderPosted &&
-                  problem.orderAdjustedOperatingResult != null
-                    ? cny(problem.orderAdjustedOperatingResult)
-                    : t('pendingPostingCalc')}
-                </dd>
-              </div>
-            </dl>
-
-            <div className="grid gap-3 border-t border-[var(--ant-color-border-secondary)] pt-3">
-              <div>
-                <div className={styles.muted}>{t('fieldDescription')}</div>
-                <div className="mt-1 whitespace-pre-wrap text-sm">
-                  {problem.description}
-                </div>
-              </div>
-              <div>
-                <div className={styles.muted}>{t('fieldCause')}</div>
-                <div className="mt-1 whitespace-pre-wrap text-sm">
-                  {problem.cause}
-                </div>
-              </div>
-              <div>
-                <div className={styles.muted}>{t('fieldResolution')}</div>
-                <div className="mt-1 whitespace-pre-wrap text-sm">
-                  {problem.resolution || '—'}
-                </div>
-              </div>
-              <div>
-                <div className={styles.muted}>{t('fieldAttachments')}</div>
-                <div className="mt-1">
-                  <VoucherPreviewTrigger attachments={problem.attachments} />
-                </div>
-              </div>
-            </div>
-          </div>
-        </Panel>
+        <ProblemBasicInfoSection
+          problem={problem}
+          canViewOrder={canViewOrder}
+        />
 
         {/* 二、双币种损失与计损组成 */}
-        <Panel title={t('detailSectionLoss')}>
-          <div className="mt-3 grid gap-4">
-            <div className="grid gap-3 lg:grid-cols-2">
-              <div className="rounded-lg border border-[var(--ant-color-border-secondary)] p-3">
-                <div className="flex items-center justify-between">
-                  <strong className="text-sm">
-                    {t('detailOriginalCardTitle')}
-                  </strong>
-                  <Tag>{currency}</Tag>
-                </div>
-                <div className="mt-2 text-lg font-bold tabular-nums">
-                  {problem.originalLossAmount != null
-                    ? money(problem.originalLossAmount, currency)
-                    : t('notRecorded')}
-                </div>
-                <div className={`mt-1 ${styles.muted}`}>
-                  {t('fieldOriginalLossHint')}
-                </div>
-              </div>
-
-              <div className="rounded-lg border border-[var(--ant-color-border-secondary)] p-3">
-                <div className="flex items-center justify-between">
-                  <strong className="text-sm">{t('detailCnyCardTitle')}</strong>
-                  <Tag color="blue">CNY</Tag>
-                </div>
-                <dl className="mt-2 grid gap-2 sm:grid-cols-3">
-                  <div>
-                    <dt className={styles.muted}>{t('fieldLossAmount')}</dt>
-                    <dd className="m-0 font-bold tabular-nums">
-                      {problem.confirmedLossAmount != null
-                        ? cny(problem.confirmedLossAmount)
-                        : activeRevision?.lossAmount != null
-                          ? `${cny(activeRevision.lossAmount)} (${t('revDraft')})`
-                          : '—'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className={styles.muted}>{t('statNewLoss')}</dt>
-                    <dd className="m-0 font-bold tabular-nums text-[var(--ant-color-primary-text)]">
-                      {problem.confirmedNewLossAmount != null
-                        ? cny(problem.confirmedNewLossAmount)
-                        : activeRevision?.newLossAmount != null
-                          ? cny(activeRevision.newLossAmount)
-                          : '—'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className={styles.muted}>
-                      {t('fieldPlannedCompanyBear')}
-                    </dt>
-                    <dd className="m-0 font-bold tabular-nums">
-                      {problem.plannedCompanyBearAmount != null
-                        ? cny(problem.plannedCompanyBearAmount)
-                        : '—'}
-                    </dd>
-                  </div>
-                </dl>
-                {activeRevision?.lossRemark && (
-                  <div className={`mt-2 ${styles.muted}`}>
-                    {activeRevision.lossRemark}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {activeRevision?.lossItems &&
-              activeRevision.lossItems.length > 0 && (
-                <GridTable
-                  minimum={680}
-                  alignRight={[2]}
-                  headers={[
-                    t('lossItemDesc'),
-                    t('lossItemSourceType'),
-                    t('lossItemAmount'),
-                    t('lossItemSourceId'),
-                    t('lossItemRefUsageCol'),
-                  ]}
-                >
-                  {activeRevision.lossItems.map((li, idx) => {
-                    const prot =
-                      !li.sourceType && li.id != null
-                        ? lossSources.analysis.protectedOwnItems.get(
-                            String(li.id),
-                          )
-                        : undefined;
-                    return (
-                      <tr key={String(li.id ?? idx)}>
-                        <td>{li.description}</td>
-                        <td>
-                          <Tag color={li.sourceType ? 'default' : 'blue'}>
-                            {t(lossSourceTypeKey(li.sourceType))}
-                          </Tag>
-                        </td>
-                        <td className="quote-right font-medium tabular-nums">
-                          {cny(li.amount)}
-                        </td>
-                        <td className="font-mono text-xs">
-                          {li.sourceLabel || li.sourceId || '—'}
-                        </td>
-                        <td className="text-xs">
-                          {prot ? (
-                            <div className="flex flex-wrap items-center gap-1">
-                              <Tag color="orange">
-                                {t('lossItemReferencedAmountTag', {
-                                  amount: cny(
-                                    centsText(prot.referencedAmountCents),
-                                  ),
-                                })}
-                              </Tag>
-                              {prot.referencingProblems.map((ref, refIdx) => (
-                                <span key={String(ref.id)}>
-                                  {refIdx > 0 ? '、' : ''}
-                                  <Link to={problemDetailPath(ref.id)}>
-                                    {ref.problemNumber}
-                                  </Link>
-                                </span>
-                              ))}
-                            </div>
-                          ) : (
-                            <span className={styles.muted}>—</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </GridTable>
-              )}
-          </div>
-        </Panel>
+        <ProblemLossSection
+          problem={problem}
+          protectedOwnItems={lossSources.analysis.protectedOwnItems}
+        />
 
         {/* 三、公司承担与例外扣成 */}
-        <Panel title={t('detailSectionDeduction')}>
-          <div className="mt-3 grid gap-3">
-            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <dt className={styles.muted}>
-                  {t('fieldDeductionPendingStatus')}
-                </dt>
-                <dd className="m-0">
-                  <DeductionStatusTag status={problem.deductionStatus} />
-                </dd>
-              </div>
-              <div>
-                <dt className={styles.muted}>{t('fieldPlannedCompanyBear')}</dt>
-                <dd className="m-0 font-semibold tabular-nums">
-                  {problem.plannedCompanyBearAmount != null
-                    ? cny(problem.plannedCompanyBearAmount)
-                    : '—'}
-                </dd>
-              </div>
-              <div>
-                <dt className={styles.muted}>{t('fieldDeductionAmount')}</dt>
-                <dd className="m-0 font-semibold tabular-nums">
-                  {cny(problem.confirmedDeductionAmount ?? 0)}
-                </dd>
-              </div>
-              <div>
-                <dt className={styles.muted}>{t('fieldDeductionAvailable')}</dt>
-                <dd className="m-0 tabular-nums">
-                  {problem.salesCommissionDeductible
-                    ? cny(problem.salesCommissionAvailable)
-                    : t('fieldDeductionUnavailable')}
-                </dd>
-              </div>
-            </dl>
-            {problem.deductionStatus === 'PENDING' && (
-              <>
-                <dl className="grid gap-3 sm:grid-cols-3">
-                  <div>
-                    <dt className={styles.muted}>
-                      {t('fieldDeductionSalesperson')}
-                    </dt>
-                    <dd className="m-0">
-                      {problem.confirmedRevision?.deductionSalespersonName ||
-                        problem.salespersonName ||
-                        '—'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className={styles.muted}>
-                      {t('fieldDeductionReason')}
-                    </dt>
-                    <dd className="m-0">
-                      {problem.confirmedRevision?.deductionReason || '—'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className={styles.muted}>{t('fieldDeductionBasis')}</dt>
-                    <dd className="m-0">
-                      {problem.confirmedRevision?.deductionBasis || '—'}
-                    </dd>
-                  </div>
-                </dl>
-                <Alert showIcon type="warning" title={t('deductionNotice')} />
-              </>
-            )}
-          </div>
-        </Panel>
+        <ProblemDeductionSection problem={problem} />
 
         {/* 四、赔付进度、关联付款单与实际流水 */}
         <Panel
@@ -971,7 +644,7 @@ function ProblemDetailContent({
                         />
                       </td>
                       <td>
-                        <div className={styles.templateActions}>
+                        <div className={styles.rowActions}>
                           {canViewPayment ? (
                             <Button
                               type="link"

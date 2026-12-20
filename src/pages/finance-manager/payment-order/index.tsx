@@ -1,55 +1,15 @@
-import { useQueries, useQuery } from '@tanstack/react-query';
-import { history, Link, useAccess } from '@umijs/max';
-import {
-  Alert,
-  Badge,
-  Button,
-  Empty,
-  Input,
-  Progress,
-  Select,
-  Tabs,
-  Tag,
-  Tooltip,
-} from 'antd';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { history, useAccess } from '@umijs/max';
+import { Badge, Tabs } from 'antd';
 import { useEffect, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
   useFinanceScopeKey,
   useFinanceWriter,
 } from '@/pages/finance-manager/role';
-import {
-  businessDateText,
-  businessMonthText,
-  cleanInput,
-  cny,
-  toCents,
-  useFinanceText,
-} from '@/pages/finance-manager/shared';
-import {
-  PaymentExecutionStatusTag,
-  payableDetailPath,
-  paymentDetailPath,
-  paymentTypeLabelKey,
-  purchaseDetailPath,
-  reimbursementDetailPath,
-  reimbursementPath,
-  stageLabelKey,
-  usePurchaseText,
-  WriteoffStatusTag,
-} from '@/pages/purchase-manager/shared/ui';
-import {
-  problemDetailPath,
-  problemPath,
-} from '@/pages/sales-manager/problem-order/shared';
-import { orderDetailPath } from '@/pages/sales-manager/sales-order/shared';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  GridTable,
-  Paginator,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
+import { usePurchaseText } from '@/pages/purchase-manager/shared/ui';
 import {
   listPaymentOrders,
   listPurchasePayables,
@@ -57,234 +17,63 @@ import {
   statPurchasePayables,
 } from '@/services/finance/paymentOrder';
 import { getAgentPayout, getSalesPayroll } from '@/services/finance/payouts';
-import { payoutDetailPath, payoutListPath } from '../payouts/path';
+import { cleanInput } from '@/utils/string';
+import { CompensationTab } from './components/CompensationTab';
+import { PaymentOrderSummary } from './components/PaymentOrderSummary';
+import { PaymentOrderTable } from './components/PaymentOrderTable';
+import {
+  PersonnelPaymentsTab,
+  type PersonnelSourceQuery,
+} from './components/PersonnelPaymentsTab';
+import { SupplierPayablesTab } from './components/SupplierPayablesTab';
 import ExecutePaymentModal from './ExecutePaymentModal';
+import {
+  loadPageState,
+  savePaymentPageState,
+  type TabKey,
+} from './paymentListState';
+import {
+  type PayableTabFilter,
+  type PaymentTabFilter,
+  uniquePaymentOrders,
+  validSourceId,
+} from './paymentOrderFilters';
 import SelectSupplierPaymentModal from './SelectSupplierPaymentModal';
 import UnknownResolveModal from './UnknownResolveModal';
-
-type TabKey =
-  | 'ALL'
-  | 'EMPLOYEE'
-  | 'SUPPLIER'
-  | 'COMPENSATION'
-  | 'PAYROLL'
-  | 'COMMISSION';
-
-type PaymentTabFilter = {
-  keyword: string;
-  payeeName: string;
-  sourceType?: Finance.PaymentSourceType;
-  executionStatus?: Finance.PaymentExecutionStatus;
-  page: number;
-};
-
-type PayableTabFilter = {
-  keyword: string;
-  supplierName: string;
-  writeoffStatus?: Purchase.WriteoffStatus;
-  page: number;
-};
-
-type SavedPageState = {
-  activeTab: TabKey;
-  allDraft: PaymentTabFilter;
-  allApplied: PaymentTabFilter;
-  empDraft: PaymentTabFilter;
-  empApplied: PaymentTabFilter;
-  supDraft: PayableTabFilter;
-  supApplied: PayableTabFilter;
-  compDraft: PaymentTabFilter;
-  compApplied: PaymentTabFilter;
-  payrollDraft: PaymentTabFilter;
-  payrollApplied: PaymentTabFilter;
-  commissionDraft: PaymentTabFilter;
-  commissionApplied: PaymentTabFilter;
-};
-
-const emptyPaymentFilter = (): PaymentTabFilter => ({
-  keyword: '',
-  payeeName: '',
-  sourceType: undefined,
-  executionStatus: undefined,
-  page: 1,
-});
-
-const emptyPayableFilter = (): PayableTabFilter => ({
-  keyword: '',
-  supplierName: '',
-  writeoffStatus: undefined,
-  page: 1,
-});
-
-/** 付款汇总按付款单 ID 去重，避免聚合结果重复展示同一张付款单。 */
-function uniquePaymentOrders(records: Finance.PaymentOrder[]) {
-  const seen = new Set<string>();
-  return records.filter((row) => {
-    const key = String(row.id);
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-}
-
-const paymentSourceTypes: Finance.PaymentSourceType[] = [
-  'REIMBURSEMENT',
-  'PURCHASE',
-  'COMPENSATION',
-  'PAYROLL',
-  'COMMISSION',
-];
-
-function readInitialTab(): TabKey | undefined {
-  const param = new URLSearchParams(window.location.search).get('tab');
-  if (
-    param === 'ALL' ||
-    param === 'EMPLOYEE' ||
-    param === 'SUPPLIER' ||
-    param === 'COMPENSATION' ||
-    param === 'PAYROLL' ||
-    param === 'COMMISSION'
-  ) {
-    return param;
-  }
-  return undefined;
-}
-
-/** 会话内保留各页签筛选，从付款详情返回时恢复原页签与条件。 */
-function loadPageState(scopeKey: string): SavedPageState {
-  const defaults: SavedPageState = {
-    activeTab: 'ALL',
-    allDraft: emptyPaymentFilter(),
-    allApplied: emptyPaymentFilter(),
-    empDraft: emptyPaymentFilter(),
-    empApplied: emptyPaymentFilter(),
-    supDraft: emptyPayableFilter(),
-    supApplied: emptyPayableFilter(),
-    compDraft: emptyPaymentFilter(),
-    compApplied: emptyPaymentFilter(),
-    payrollDraft: emptyPaymentFilter(),
-    payrollApplied: emptyPaymentFilter(),
-    commissionDraft: emptyPaymentFilter(),
-    commissionApplied: emptyPaymentFilter(),
-  };
-  const params = new URLSearchParams(window.location.search);
-  const tabParam = readInitialTab();
-  const keywordParam = params.get('keyword')?.trim() || undefined;
-  const withJump = (
-    draft: PaymentTabFilter,
-    applied: PaymentTabFilter,
-    jump: boolean,
-  ): [PaymentTabFilter, PaymentTabFilter] =>
-    jump && keywordParam
-      ? [
-          { ...emptyPaymentFilter(), keyword: keywordParam },
-          { ...emptyPaymentFilter(), keyword: keywordParam },
-        ]
-      : [draft, applied];
-  const compJump = tabParam === 'COMPENSATION' && Boolean(keywordParam);
-  const payrollJump = tabParam === 'PAYROLL' && Boolean(keywordParam);
-  const commissionJump = tabParam === 'COMMISSION' && Boolean(keywordParam);
-  try {
-    const raw = window.sessionStorage.getItem(`payment-page:${scopeKey}`);
-    if (!raw) {
-      const [compDraft, compApplied] = withJump(
-        defaults.compDraft,
-        defaults.compApplied,
-        compJump,
-      );
-      const [payrollDraft, payrollApplied] = withJump(
-        defaults.payrollDraft,
-        defaults.payrollApplied,
-        payrollJump,
-      );
-      const [commissionDraft, commissionApplied] = withJump(
-        defaults.commissionDraft,
-        defaults.commissionApplied,
-        commissionJump,
-      );
-      return {
-        ...defaults,
-        activeTab: tabParam ?? defaults.activeTab,
-        compDraft,
-        compApplied,
-        payrollDraft,
-        payrollApplied,
-        commissionDraft,
-        commissionApplied,
-      };
-    }
-    const saved = JSON.parse(raw) as Partial<SavedPageState>;
-    const [compDraft, compApplied] = withJump(
-      { ...defaults.compDraft, ...saved.compDraft },
-      { ...defaults.compApplied, ...saved.compApplied },
-      compJump,
-    );
-    const [payrollDraft, payrollApplied] = withJump(
-      { ...defaults.payrollDraft, ...saved.payrollDraft },
-      { ...defaults.payrollApplied, ...saved.payrollApplied },
-      payrollJump,
-    );
-    const [commissionDraft, commissionApplied] = withJump(
-      { ...defaults.commissionDraft, ...saved.commissionDraft },
-      { ...defaults.commissionApplied, ...saved.commissionApplied },
-      commissionJump,
-    );
-    return {
-      activeTab: tabParam ?? saved.activeTab ?? defaults.activeTab,
-      allDraft: { ...defaults.allDraft, ...saved.allDraft },
-      allApplied: { ...defaults.allApplied, ...saved.allApplied },
-      empDraft: { ...defaults.empDraft, ...saved.empDraft },
-      empApplied: { ...defaults.empApplied, ...saved.empApplied },
-      supDraft: { ...defaults.supDraft, ...saved.supDraft },
-      supApplied: { ...defaults.supApplied, ...saved.supApplied },
-      compDraft,
-      compApplied,
-      payrollDraft,
-      payrollApplied,
-      commissionDraft,
-      commissionApplied,
-    };
-  } catch {
-    const [compDraft, compApplied] = withJump(
-      defaults.compDraft,
-      defaults.compApplied,
-      compJump,
-    );
-    const [payrollDraft, payrollApplied] = withJump(
-      defaults.payrollDraft,
-      defaults.payrollApplied,
-      payrollJump,
-    );
-    const [commissionDraft, commissionApplied] = withJump(
-      defaults.commissionDraft,
-      defaults.commissionApplied,
-      commissionJump,
-    );
-    return {
-      ...defaults,
-      activeTab: tabParam ?? defaults.activeTab,
-      compDraft,
-      compApplied,
-      payrollDraft,
-      payrollApplied,
-      commissionDraft,
-      commissionApplied,
-    };
-  }
-}
 
 export default function PaymentsPage() {
   const scopeKey = useFinanceScopeKey();
   return <PaymentsContent key={scopeKey} scopeKey={scopeKey} />;
 }
 
+function uniqueSources(rows: Finance.PaymentOrder[]) {
+  const sources = new Set<string>();
+  for (const row of rows) {
+    const sourceId = validSourceId(row.sourceId);
+    if (sourceId) sources.add(sourceId);
+  }
+  return [...sources];
+}
+
+function indexSourceQueries(
+  sourceIds: string[],
+  queries: PersonnelSourceQuery[],
+) {
+  const bySource = new Map<string, PersonnelSourceQuery>();
+  sourceIds.forEach((sourceId, index) => {
+    const query = queries[index];
+    if (query) bySource.set(sourceId, query);
+  });
+  return bySource;
+}
+
 function PaymentsContent({ scopeKey }: { scopeKey: string }) {
   const p = usePurchaseText();
-  const f = useFinanceText();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const financeWriter = useFinanceWriter();
   const refreshFinance = useFinanceRefresh();
+  const client = useQueryClient();
 
   const [initialState] = useState(() => loadPageState(scopeKey));
   const [activeTab, setActiveTab] = useState<TabKey>(initialState.activeTab);
@@ -328,28 +117,21 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
   );
 
   useEffect(() => {
-    try {
-      window.sessionStorage.setItem(
-        `payment-page:${scopeKey}`,
-        JSON.stringify({
-          activeTab,
-          allDraft,
-          allApplied,
-          empDraft,
-          empApplied,
-          supDraft,
-          supApplied,
-          compDraft,
-          compApplied,
-          payrollDraft,
-          payrollApplied,
-          commissionDraft,
-          commissionApplied,
-        } satisfies SavedPageState),
-      );
-    } catch {
-      // 会话存储不可用时仅保留当前页面内状态
-    }
+    savePaymentPageState(scopeKey, {
+      activeTab,
+      allDraft,
+      allApplied,
+      empDraft,
+      empApplied,
+      supDraft,
+      supApplied,
+      compDraft,
+      compApplied,
+      payrollDraft,
+      payrollApplied,
+      commissionDraft,
+      commissionApplied,
+    });
   }, [
     scopeKey,
     activeTab,
@@ -406,6 +188,42 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
   const canOrderQuery =
     hasPermission('sales-manager:sales-order:query') ||
     hasPermission('sales-manager:sales-order:query-all');
+  const canGoPayroll = hasPermission('finance-manager:sales-payroll:query');
+  const canGoAgentPayout = hasPermission('finance-manager:agent-payout:query');
+  const paymentTablePermissions = {
+    canPaymentList,
+    canPaymentQuery,
+    canExecutePay,
+    canReimbQuery,
+    canPurchaseQuery,
+    canPayableQuery,
+    canReadPayrollSource,
+    canReadCommissionSource,
+    canProblemQuery,
+    canOrderQuery,
+  };
+  const personnelPermissions = {
+    canPersonnelPayment,
+    canReadPayrollSource,
+    canReadCommissionSource,
+    canGoPayroll,
+    canGoAgentPayout,
+    canExecutePay,
+  };
+
+  useEffect(() => {
+    if (canReadPayrollSource) return;
+    const queryKey = ['payment-order-source-payroll', scopeKey];
+    void client.cancelQueries({ queryKey });
+    client.removeQueries({ queryKey });
+  }, [canReadPayrollSource, client, scopeKey]);
+
+  useEffect(() => {
+    if (canReadCommissionSource) return;
+    const queryKey = ['payment-order-source-commission', scopeKey];
+    void client.cancelQueries({ queryKey });
+    client.removeQueries({ queryKey });
+  }, [canReadCommissionSource, client, scopeKey]);
 
   // 付款汇总查询（统一付款单）
   const allQuery = useQuery({
@@ -542,44 +360,34 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
   const commissionRows = uniquePaymentOrders(
     commissionQuery.data?.records ?? [],
   );
+  const payrollSources = uniqueSources(payrollRows);
   const payrollSourceQueries = useQueries({
-    queries: payrollRows.map((row) => ({
-      queryKey: ['payment-order-source-payroll', scopeKey, row.sourceId],
-      queryFn: () => getSalesPayroll(String(row.sourceId)),
-      enabled: canReadPayrollSource && row.sourceId != null,
+    queries: payrollSources.map((sourceId) => ({
+      queryKey: ['payment-order-source-payroll', scopeKey, sourceId],
+      queryFn: () => getSalesPayroll(String(sourceId)),
+      enabled: activeTab === 'PAYROLL' && canReadPayrollSource,
       retry: false,
-      staleTime: 0,
+      staleTime: 30_000,
     })),
   });
+  const commissionSources = uniqueSources(commissionRows);
   const commissionSourceQueries = useQueries({
-    queries: commissionRows.map((row) => ({
-      queryKey: ['payment-order-source-commission', scopeKey, row.sourceId],
-      queryFn: () => getAgentPayout(String(row.sourceId)),
-      enabled: canReadCommissionSource && row.sourceId != null,
+    queries: commissionSources.map((sourceId) => ({
+      queryKey: ['payment-order-source-commission', scopeKey, sourceId],
+      queryFn: () => getAgentPayout(String(sourceId)),
+      enabled: activeTab === 'COMMISSION' && canReadCommissionSource,
       retry: false,
-      staleTime: 0,
+      staleTime: 30_000,
     })),
   });
-  const payrollDetailBySource = new Map<string, Finance.SalesPayroll>();
-  const payrollFailedSources = new Set<string>();
-  payrollRows.forEach((row, index) => {
-    const result = payrollSourceQueries[index];
-    const detail = result?.data;
-    if (row.sourceId != null && detail)
-      payrollDetailBySource.set(String(row.sourceId), detail);
-    if (row.sourceId != null && result?.isError)
-      payrollFailedSources.add(String(row.sourceId));
-  });
-  const commissionDetailBySource = new Map<string, Finance.AgentPayout>();
-  const commissionFailedSources = new Set<string>();
-  commissionRows.forEach((row, index) => {
-    const result = commissionSourceQueries[index];
-    const detail = result?.data;
-    if (row.sourceId != null && detail)
-      commissionDetailBySource.set(String(row.sourceId), detail);
-    if (row.sourceId != null && result?.isError)
-      commissionFailedSources.add(String(row.sourceId));
-  });
+  const payrollSourceById: Map<string, PersonnelSourceQuery> =
+    canReadPayrollSource
+      ? indexSourceQueries(payrollSources, payrollSourceQueries)
+      : new Map();
+  const commissionSourceById: Map<string, PersonnelSourceQuery> =
+    canReadCommissionSource
+      ? indexSourceQueries(commissionSources, commissionSourceQueries)
+      : new Map();
 
   const onActionDone = () => {
     setExecPaymentId(undefined);
@@ -587,39 +395,6 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
     setPickingSupplierPayments(undefined);
     refreshFinance(['account', 'ledger', 'purchase', 'problem']);
   };
-
-  const handlePayableExecuteClick = (payable: Finance.PurchasePayable) => {
-    const executable = (payable.executableSupplierPayments ?? []).filter(
-      (item) => item.sourceType === 'PURCHASE' && item.executable,
-    );
-    if (executable.length === 1) {
-      setExecPaymentId(executable[0].id);
-    } else if (executable.length >= 2) {
-      setPickingSupplierPayments(executable);
-    }
-  };
-
-  const findPayableUnknownPayment = (payable: Finance.PurchasePayable) =>
-    (payable.payments ?? []).find(
-      (item) => item.sourceType === 'PURCHASE' && item.hasUnknownTransaction,
-    );
-
-  const payableBlockedReason = (payable: Finance.PurchasePayable) => {
-    if (payable.status === 'VOIDED' || payable.writeoffStatus === 'VOIDED') {
-      return p('writeoffVoided');
-    }
-    if (payable.writeoffStatus === 'SETTLED') {
-      return p('writeoffPayableSettled');
-    }
-    if (payable.hasPendingChange) return p('payPaused');
-    if (payable.hasUnknownPayment) return p('unknownBlockPayHint');
-    return p('noExecutableSupplierPayment');
-  };
-
-  const sourceTypeOptions = paymentSourceTypes.map((value) => ({
-    value,
-    label: p(paymentTypeLabelKey(value)),
-  }));
 
   const renderPaymentTable = (
     query: typeof allQuery,
@@ -629,1117 +404,18 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
     applied: PaymentTabFilter,
     setApplied: (next: PaymentTabFilter) => void,
   ) => (
-    <div className={styles.quoteList}>
-      <div className={styles.filters}>
-        <Input
-          className="w-[210px] max-w-full"
-          allowClear
-          placeholder={p('payFilterKeyword')}
-          value={draft.keyword}
-          onChange={(e) => setDraft({ ...draft, keyword: e.target.value })}
-          onPressEnter={() => setApplied({ ...draft, page: 1 })}
-        />
-        <Input
-          className="w-[170px] max-w-full"
-          allowClear
-          placeholder={p('payFilterPayee')}
-          value={draft.payeeName}
-          onChange={(e) => setDraft({ ...draft, payeeName: e.target.value })}
-          onPressEnter={() => setApplied({ ...draft, page: 1 })}
-        />
-        {tabKey === 'ALL' && (
-          <Select
-            className="w-[160px]"
-            allowClear
-            placeholder={p('payFilterType')}
-            value={draft.sourceType}
-            options={sourceTypeOptions}
-            onChange={(val) => setDraft({ ...draft, sourceType: val })}
-          />
-        )}
-        <Select
-          className="w-[150px]"
-          allowClear
-          placeholder={p('payFilterStatus')}
-          value={draft.executionStatus}
-          options={[
-            { value: 'PENDING', label: p('payPending') },
-            { value: 'PARTIAL', label: p('payPartial') },
-            { value: 'PAID', label: p('payPaid') },
-            { value: 'UNKNOWN', label: p('payUnknown') },
-            { value: 'PAUSED', label: p('payPaused') },
-            { value: 'VOIDED', label: p('payVoided') },
-          ]}
-          onChange={(val) => setDraft({ ...draft, executionStatus: val })}
-        />
-        <Button
-          type="primary"
-          onClick={() => setApplied({ ...draft, page: 1 })}
-        >
-          {p('query')}
-        </Button>
-        <Button
-          onClick={() => {
-            const clean = emptyPaymentFilter();
-            setDraft(clean);
-            setApplied(clean);
-          }}
-        >
-          {p('reset')}
-        </Button>
-      </div>
-
-      {!(tabKey === 'EMPLOYEE' ? canPaymentList : canPaymentQuery) ? (
-        <div className="p-4">
-          <Alert showIcon type="warning" title={p('noAccess')} />
-        </div>
-      ) : query.data?.records.length ? (
-        <>
-          <GridTable
-            minimum={1020}
-            alignRight={tabKey === 'EMPLOYEE' ? [4, 5, 6] : [3, 4, 5]}
-            headers={
-              tabKey === 'EMPLOYEE'
-                ? [
-                    p('payColDoc'),
-                    p('reimbColDoc'),
-                    p('filterPurchaseNumber'),
-                    p('payColPayee'),
-                    p('payColLocked'),
-                    p('payColPaid'),
-                    p('payColRemaining'),
-                    p('status'),
-                    p('actions'),
-                  ]
-                : [
-                    p('payColDoc'),
-                    p('payColPayee'),
-                    p('payColSource'),
-                    p('payColLocked'),
-                    p('payColPaid'),
-                    p('payColRemaining'),
-                    p('status'),
-                    p('actions'),
-                  ]
-            }
-          >
-            {uniquePaymentOrders(query.data.records).map((row) => {
-              const reimbursementId =
-                row.sourceType === 'REIMBURSEMENT' ? row.sourceId : null;
-              const reimbursementNumber =
-                row.sourceType === 'REIMBURSEMENT'
-                  ? (row.reimbursementNumber ?? row.sourceNumber ?? null)
-                  : null;
-              const purchaseOrderId = row.purchaseOrderId;
-              const payableNumber =
-                row.payableNumber ??
-                (row.sourceType === 'PURCHASE'
-                  ? (row.purchaseNumber ?? row.sourceNumber)
-                  : null);
-              const purchaseNumber = row.purchaseNumber;
-              const stage = row.paymentStage;
-              return (
-                <tr key={String(row.id)}>
-                  <td className={styles.listTitle}>
-                    <Link to={`${paymentDetailPath(row.id)}?from=${tabKey}`}>
-                      {row.paymentNumber}
-                    </Link>
-                    <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
-                      <span
-                        className={`inline-block h-2 w-2 rounded-full ${
-                          row.sourceType === 'REIMBURSEMENT'
-                            ? 'bg-emerald-500'
-                            : row.sourceType === 'COMPENSATION'
-                              ? 'bg-amber-500'
-                              : 'bg-blue-500'
-                        }`}
-                      />
-                      {p(paymentTypeLabelKey(row.sourceType))}
-                      {stage ? ` · ${p(stageLabelKey(stage))}` : ''}
-                    </span>
-                  </td>
-
-                  {tabKey === 'EMPLOYEE' ? (
-                    <>
-                      <td>
-                        {reimbursementId && canReimbQuery ? (
-                          <Link to={reimbursementDetailPath(reimbursementId)}>
-                            {reimbursementNumber || reimbursementId}
-                          </Link>
-                        ) : (
-                          reimbursementNumber || '—'
-                        )}
-                      </td>
-                      <td>
-                        {purchaseOrderId && canPurchaseQuery ? (
-                          <Link to={purchaseDetailPath(purchaseOrderId)}>
-                            {purchaseNumber || purchaseOrderId}
-                          </Link>
-                        ) : (
-                          purchaseNumber || '—'
-                        )}
-                      </td>
-                      <td>{row.payeeName}</td>
-                    </>
-                  ) : (
-                    <>
-                      <td>{row.payeeName}</td>
-                      <td>
-                        <div className="grid gap-0.5">
-                          {row.sourceType === 'REIMBURSEMENT' ? (
-                            <div>
-                              {reimbursementId && canReimbQuery ? (
-                                <Link
-                                  to={reimbursementDetailPath(reimbursementId)}
-                                >
-                                  {reimbursementNumber || reimbursementId}
-                                </Link>
-                              ) : (
-                                reimbursementNumber || '—'
-                              )}
-                            </div>
-                          ) : row.sourceType === 'PURCHASE' ? (
-                            <div>
-                              {purchaseOrderId && canPayableQuery ? (
-                                <Link to={payableDetailPath(purchaseOrderId)}>
-                                  {payableNumber ||
-                                    purchaseNumber ||
-                                    purchaseOrderId}
-                                </Link>
-                              ) : (
-                                payableNumber || '—'
-                              )}
-                            </div>
-                          ) : row.sourceType === 'PAYROLL' ||
-                            row.sourceType === 'COMMISSION' ? (
-                            <div>
-                              {row.sourceId != null &&
-                              ((row.sourceType === 'PAYROLL' &&
-                                canReadPayrollSource) ||
-                                (row.sourceType === 'COMMISSION' &&
-                                  canReadCommissionSource)) ? (
-                                <Link
-                                  to={payoutDetailPath(
-                                    row.sourceType,
-                                    row.sourceId,
-                                  )}
-                                >
-                                  {row.sourceNumber || String(row.sourceId)}
-                                </Link>
-                              ) : (
-                                row.sourceNumber || '—'
-                              )}
-                            </div>
-                          ) : row.sourceType === 'COMPENSATION' ? (
-                            <>
-                              <div>
-                                {row.sourceId != null && canProblemQuery ? (
-                                  <Link to={problemDetailPath(row.sourceId)}>
-                                    {row.problemNumber ||
-                                      row.sourceNumber ||
-                                      String(row.sourceId)}
-                                  </Link>
-                                ) : (
-                                  row.problemNumber || row.sourceNumber || '—'
-                                )}
-                              </div>
-                              {row.orderNumber && (
-                                <div className={styles.muted}>
-                                  {row.orderId && canOrderQuery ? (
-                                    <Link to={orderDetailPath(row.orderId)}>
-                                      {row.orderNumber}
-                                    </Link>
-                                  ) : (
-                                    row.orderNumber
-                                  )}
-                                </div>
-                              )}
-                            </>
-                          ) : (
-                            <div>{row.sourceNumber || '—'}</div>
-                          )}
-                          {purchaseNumber && (
-                            <div className={styles.muted}>
-                              {purchaseOrderId && canPurchaseQuery ? (
-                                <Link to={purchaseDetailPath(purchaseOrderId)}>
-                                  {purchaseNumber}
-                                </Link>
-                              ) : (
-                                purchaseNumber
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </td>
-                    </>
-                  )}
-
-                  <td className="quote-right">
-                    <strong>{cny(row.amount)}</strong>
-                  </td>
-                  <td className="quote-right">{cny(row.netPaidAmount)}</td>
-                  <td className="quote-right">{cny(row.remainingAmount)}</td>
-                  <td>
-                    <PaymentExecutionStatusTag status={row.executionStatus} />
-                  </td>
-                  <td>
-                    <div className={styles.templateActions}>
-                      <Button
-                        type="link"
-                        size="small"
-                        onClick={() =>
-                          history.push(
-                            `${paymentDetailPath(row.id)}?from=${tabKey}`,
-                          )
-                        }
-                      >
-                        {p('detail')}
-                      </Button>
-                      {canExecutePay && row.hasUnknownTransaction && (
-                        <Button
-                          type="link"
-                          size="small"
-                          onClick={() => setResolvePaymentId(row.id)}
-                        >
-                          {p('reimbActionResolveUnknown')}
-                        </Button>
-                      )}
-                      {canExecutePay &&
-                        !row.hasUnknownTransaction &&
-                        row.executionStatus !== 'VOIDED' &&
-                        row.executionStatus !== 'PAID' &&
-                        (toCents(row.remainingAmount) ?? 0n) > 0n && (
-                          <Tooltip
-                            title={
-                              !row.executable
-                                ? row.blockReason || p('payPaused')
-                                : undefined
-                            }
-                          >
-                            <span>
-                              <Button
-                                type="link"
-                                size="small"
-                                disabled={!row.executable}
-                                onClick={() => setExecPaymentId(row.id)}
-                              >
-                                {p('reimbActionPay')}
-                              </Button>
-                            </span>
-                          </Tooltip>
-                        )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </GridTable>
-          <footer className={styles.templatePager}>
-            <span className={styles.muted}>
-              {p('recordCount', { count: query.data.total })}
-            </span>
-            <Paginator
-              page={applied.page}
-              total={query.data.total}
-              onChange={(nextPage) =>
-                setApplied({ ...applied, page: nextPage })
-              }
-            />
-          </footer>
-        </>
-      ) : query.data ? (
-        <div className="grid justify-items-center gap-3 py-10">
-          <Empty
-            image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={tabKey === 'EMPLOYEE' ? p('payEmpEmpty') : p('empty')}
-          />
-          {tabKey === 'EMPLOYEE' && canReimbQuery && (
-            <Button onClick={() => history.push(reimbursementPath)}>
-              {p('goReimbursements')}
-            </Button>
-          )}
-        </div>
-      ) : (
-        <QueryStatus
-          pending={query.isPending}
-          error={query.error}
-          retry={() => query.refetch()}
-        />
-      )}
-    </div>
+    <PaymentOrderTable
+      query={query}
+      tabKey={tabKey}
+      draft={draft}
+      applied={applied}
+      onDraftChange={setDraft}
+      onAppliedChange={setApplied}
+      permissions={paymentTablePermissions}
+      onExecute={setExecPaymentId}
+      onResolve={setResolvePaymentId}
+    />
   );
-
-  const renderSupplierPayablesTab = () => (
-    <div className={styles.quoteList}>
-      <div className={styles.filters}>
-        <Input
-          className="w-[210px] max-w-full"
-          allowClear
-          placeholder={p('payableFilterKeyword')}
-          value={supDraft.keyword}
-          onChange={(e) =>
-            setSupDraft({ ...supDraft, keyword: e.target.value })
-          }
-          onPressEnter={() => setSupApplied({ ...supDraft, page: 1 })}
-        />
-        <Input
-          className="w-[180px] max-w-full"
-          allowClear
-          placeholder={p('payableFilterSupplier')}
-          value={supDraft.supplierName}
-          onChange={(e) =>
-            setSupDraft({ ...supDraft, supplierName: e.target.value })
-          }
-          onPressEnter={() => setSupApplied({ ...supDraft, page: 1 })}
-        />
-        <Select
-          className="w-[150px]"
-          allowClear
-          placeholder={p('payableFilterStatus')}
-          value={supDraft.writeoffStatus}
-          options={[
-            { value: 'UNPAID', label: p('writeoffPayableUnpaid') },
-            { value: 'PARTIAL', label: p('writeoffPayablePartial') },
-            { value: 'SETTLED', label: p('writeoffPayableSettled') },
-            { value: 'VOIDED', label: p('writeoffVoided') },
-          ]}
-          onChange={(val) => setSupDraft({ ...supDraft, writeoffStatus: val })}
-        />
-        <Button
-          type="primary"
-          onClick={() => setSupApplied({ ...supDraft, page: 1 })}
-        >
-          {p('query')}
-        </Button>
-        <Button
-          onClick={() => {
-            const clean = emptyPayableFilter();
-            setSupDraft(clean);
-            setSupApplied(clean);
-          }}
-        >
-          {p('reset')}
-        </Button>
-      </div>
-
-      {!canPayableQuery ? (
-        <div className="p-4">
-          <Alert showIcon type="warning" title={p('noAccess')} />
-        </div>
-      ) : payableQuery.data?.records.length ? (
-        <>
-          <GridTable
-            minimum={1020}
-            alignRight={[2, 3, 4, 5]}
-            headers={[
-              p('payableColDoc'),
-              p('payableColSupplier'),
-              p('payableColTotal'),
-              p('payableColPaid'),
-              p('payableColUnpaid'),
-              p('payableColPlanned'),
-              p('status'),
-              p('actions'),
-            ]}
-          >
-            {payableQuery.data.records.map((row) => {
-              const executable = (row.executableSupplierPayments ?? []).filter(
-                (item) => item.sourceType === 'PURCHASE' && item.executable,
-              );
-              const unknownPay = findPayableUnknownPayment(row);
-              const stages = (row.payments ?? [])
-                .filter(
-                  (item) =>
-                    item.sourceType === 'PURCHASE' &&
-                    item.paymentStage &&
-                    item.status !== 'VOIDED',
-                )
-                .map((item) => item.paymentStage as Finance.PaymentStage);
-              return (
-                <tr key={String(row.purchaseOrderId)}>
-                  <td className={styles.listTitle}>
-                    <Link to={payableDetailPath(row.purchaseOrderId)}>
-                      {row.payableNumber}
-                    </Link>
-                    <span className={styles.muted}>
-                      {canPurchaseQuery ? (
-                        <Link to={purchaseDetailPath(row.purchaseOrderId)}>
-                          {row.purchaseNumber || row.purchaseOrderId}
-                        </Link>
-                      ) : (
-                        row.purchaseNumber || '—'
-                      )}
-                    </span>
-                  </td>
-                  <td>
-                    <div>{row.supplierName || '—'}</div>
-                    <div className={styles.muted}>
-                      {p('splitSummaryEmployee')} {cny(row.advanceAmount)} ·{' '}
-                      {p('splitSummaryDirect')} {cny(row.directAmount)}
-                    </div>
-                    {stages.length > 0 && (
-                      <div className={styles.muted}>
-                        {p('scheduleStage')}：
-                        {[...new Set(stages)]
-                          .map((stage) => p(stageLabelKey(stage)))
-                          .join(' / ')}
-                      </div>
-                    )}
-                  </td>
-                  <td className="quote-right">
-                    <strong>{cny(row.totalAmount)}</strong>
-                  </td>
-                  <td className="quote-right">{cny(row.paidAmount)}</td>
-                  <td className="quote-right">{cny(row.unpaidAmount)}</td>
-                  <td className="quote-right">
-                    {cny(row.plannedWriteoffAmount)}
-                  </td>
-                  <td>
-                    <div className="flex flex-wrap gap-1">
-                      <WriteoffStatusTag
-                        status={row.writeoffStatus}
-                        mode="payable"
-                      />
-                      {row.hasPendingChange && (
-                        <Tag color="orange">{p('revPendingChange')}</Tag>
-                      )}
-                      {row.hasUnknownPayment && (
-                        <Tag color="orange">{p('payUnknown')}</Tag>
-                      )}
-                    </div>
-                  </td>
-                  <td>
-                    <div className={styles.templateActions}>
-                      <Button
-                        type="link"
-                        size="small"
-                        onClick={() =>
-                          history.push(payableDetailPath(row.purchaseOrderId))
-                        }
-                      >
-                        {p('viewWriteoffDetail')}
-                      </Button>
-                      {canExecutePay && unknownPay && (
-                        <Button
-                          type="link"
-                          size="small"
-                          onClick={() => setResolvePaymentId(unknownPay.id)}
-                        >
-                          {p('reimbActionResolveUnknown')}
-                        </Button>
-                      )}
-                      {canExecutePay && !unknownPay && (
-                        <Tooltip
-                          title={
-                            executable.length === 0
-                              ? payableBlockedReason(row)
-                              : undefined
-                          }
-                        >
-                          <span>
-                            <Button
-                              type="link"
-                              size="small"
-                              disabled={executable.length === 0}
-                              onClick={() => handlePayableExecuteClick(row)}
-                            >
-                              {p('reimbActionPay')}
-                            </Button>
-                          </span>
-                        </Tooltip>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </GridTable>
-          <footer className={styles.templatePager}>
-            <span className={styles.muted}>
-              {p('recordCount', { count: payableQuery.data.total })}
-            </span>
-            <Paginator
-              page={supApplied.page}
-              total={payableQuery.data.total}
-              onChange={(nextPage) =>
-                setSupApplied({ ...supApplied, page: nextPage })
-              }
-            />
-          </footer>
-        </>
-      ) : payableQuery.data ? (
-        <p className={`${styles.muted} py-10 text-center`}>{p('empty')}</p>
-      ) : (
-        <QueryStatus
-          pending={payableQuery.isPending}
-          error={payableQuery.error}
-          retry={() => payableQuery.refetch()}
-        />
-      )}
-    </div>
-  );
-
-  const renderPersonnelTable = (
-    tabKey: 'PAYROLL' | 'COMMISSION',
-    query: typeof payrollQuery,
-    draft: PaymentTabFilter,
-    setDraft: (next: PaymentTabFilter) => void,
-    applied: PaymentTabFilter,
-    setApplied: (next: PaymentTabFilter) => void,
-    canReadSource: boolean,
-    detailBySource: Map<string, Finance.SalesPayroll | Finance.AgentPayout>,
-    failedSources: Set<string>,
-  ) => {
-    const isPayroll = tabKey === 'PAYROLL';
-    const rows = uniquePaymentOrders(query.data?.records ?? []);
-    return (
-      <div className={styles.quoteList}>
-        <div className={styles.filters}>
-          <Input
-            className="w-[220px] max-w-full"
-            allowClear
-            aria-label={p('payFilterSourceKeyword')}
-            placeholder={p('payFilterSourceKeyword')}
-            value={draft.keyword}
-            onChange={(event) =>
-              setDraft({ ...draft, keyword: event.target.value })
-            }
-            onPressEnter={() => setApplied({ ...draft, page: 1 })}
-          />
-          <Input
-            className="w-[150px] max-w-full"
-            allowClear
-            aria-label={p('payFilterPayee')}
-            placeholder={p('payFilterPayee')}
-            value={draft.payeeName}
-            onChange={(event) =>
-              setDraft({ ...draft, payeeName: event.target.value })
-            }
-            onPressEnter={() => setApplied({ ...draft, page: 1 })}
-          />
-          <Input
-            className="w-[180px]"
-            disabled
-            aria-label={f('payoutMonth')}
-            placeholder={p('payFilterMonthDisabled')}
-            title={p('payFilterMonthDisabled')}
-          />
-          <Input
-            className="w-[180px]"
-            disabled
-            aria-label={f('payoutFilterOrderNumber')}
-            placeholder={p('payFilterOrderDisabled')}
-            title={p('payFilterOrderDisabled')}
-          />
-          <Select
-            className="w-[150px]"
-            allowClear
-            aria-label={p('payFilterStatus')}
-            placeholder={p('payFilterStatus')}
-            value={draft.executionStatus}
-            options={[
-              { value: 'PENDING', label: p('payPending') },
-              { value: 'PARTIAL', label: p('payPartial') },
-              { value: 'PAID', label: p('payPaid') },
-              { value: 'UNKNOWN', label: p('payUnknown') },
-              { value: 'PAUSED', label: p('payPaused') },
-              { value: 'VOIDED', label: p('payVoided') },
-            ]}
-            onChange={(val) => setDraft({ ...draft, executionStatus: val })}
-          />
-          <Button
-            type="primary"
-            onClick={() => setApplied({ ...draft, page: 1 })}
-          >
-            {p('query')}
-          </Button>
-          <Button
-            onClick={() => {
-              const clean = emptyPaymentFilter();
-              setDraft(clean);
-              setApplied(clean);
-            }}
-          >
-            {p('reset')}
-          </Button>
-        </div>
-
-        {!canPersonnelPayment ? (
-          <div className="p-4">
-            <Alert showIcon type="warning" title={p('noAccess')} />
-          </div>
-        ) : query.isPending ? (
-          <QueryStatus pending />
-        ) : query.error ? (
-          <QueryStatus error={query.error} retry={() => void query.refetch()} />
-        ) : !rows.length ? (
-          <div className="grid justify-items-center gap-3 py-10">
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={p(
-                isPayroll ? 'payPayrollEmpty' : 'payCommissionEmpty',
-              )}
-            />
-            {(isPayroll
-              ? hasPermission('finance-manager:sales-payroll:query')
-              : hasPermission('finance-manager:agent-payout:query')) && (
-              <Button onClick={() => history.push(payoutListPath(tabKey))}>
-                {p(isPayroll ? 'payGoPayroll' : 'payGoAgentPayout')}
-              </Button>
-            )}
-          </div>
-        ) : (
-          <>
-            <GridTable
-              minimum={1500}
-              alignRight={[6, 7, 8]}
-              headers={[
-                p('payColDoc'),
-                p('paySourcePayout'),
-                p('payColPeriod'),
-                p('payColPayee'),
-                p('payColReceiptAccount'),
-                p(isPayroll ? 'payColPayrollSplit' : 'payColAgentCount'),
-                p('payColLocked'),
-                p('payColPaid'),
-                p('payColRemaining'),
-                p('payColProgress'),
-                p('actions'),
-              ]}
-            >
-              {rows.map((row) => {
-                const detail =
-                  row.sourceId != null
-                    ? detailBySource.get(String(row.sourceId))
-                    : undefined;
-                const locked = toCents(row.amount) ?? 0n;
-                const paid = toCents(row.netPaidAmount) ?? 0n;
-                const percent =
-                  locked > 0n
-                    ? Math.min(100, Number((paid * 100n) / locked))
-                    : 0;
-                const sourceDetailLoading =
-                  row.sourceId != null &&
-                  canReadSource &&
-                  detail == null &&
-                  !failedSources.has(String(row.sourceId));
-                return (
-                  <tr key={String(row.id)}>
-                    <td className={styles.listTitle}>
-                      <Link to={`${paymentDetailPath(row.id)}?from=${tabKey}`}>
-                        {row.paymentNumber}
-                      </Link>
-                      <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
-                        <span
-                          className={`inline-block h-2 w-2 rounded-full ${
-                            isPayroll ? 'bg-emerald-500' : 'bg-purple-500'
-                          }`}
-                        />
-                        {p(paymentTypeLabelKey(row.sourceType))}
-                      </span>
-                    </td>
-                    <td>
-                      {row.sourceId != null && canReadSource ? (
-                        <Link to={payoutDetailPath(tabKey, row.sourceId)}>
-                          {row.sourceNumber || String(row.sourceId)}
-                        </Link>
-                      ) : (
-                        row.sourceNumber || '—'
-                      )}
-                    </td>
-                    <td className="whitespace-nowrap">
-                      {detail ? (
-                        <>
-                          <div>{businessMonthText(detail.payoutMonth)}</div>
-                          <div className={styles.muted}>
-                            {businessDateText(detail.plannedPaymentDate)}
-                          </div>
-                        </>
-                      ) : (
-                        <span className={styles.muted}>
-                          {sourceDetailLoading ? '…' : '—'}
-                        </span>
-                      )}
-                    </td>
-                    <td>{row.payeeName}</td>
-                    <td>
-                      <div className="text-xs">{row.accountName || '—'}</div>
-                      <div className={`${styles.muted} text-xs`}>
-                        {row.bankName || '—'} ·{' '}
-                        <span className="font-mono">
-                          {row.accountNo || '—'}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="whitespace-nowrap">
-                      {isPayroll ? (
-                        detail && 'baseSalary' in detail ? (
-                          <div className="text-xs">
-                            <div>
-                              {f('payoutBaseSalaryShort')}{' '}
-                              {cny(detail.baseSalary)}
-                            </div>
-                            <div className={styles.muted}>
-                              {f('payoutCommissionShort')}{' '}
-                              {cny(detail.commissionAmount)}
-                            </div>
-                          </div>
-                        ) : (
-                          <span
-                            className={styles.muted}
-                            title={
-                              canReadPayrollSource
-                                ? undefined
-                                : p('payPayoutNoSourceDetail')
-                            }
-                          >
-                            {sourceDetailLoading ? '…' : '—'}
-                          </span>
-                        )
-                      ) : detail && 'items' in detail ? (
-                        <span className="tabular-nums">
-                          {detail.items?.length ?? 0}
-                        </span>
-                      ) : (
-                        <span
-                          className={styles.muted}
-                          title={
-                            canReadCommissionSource
-                              ? undefined
-                              : p('payPayoutNoSourceDetail')
-                          }
-                        >
-                          {sourceDetailLoading ? '…' : '—'}
-                        </span>
-                      )}
-                    </td>
-                    <td className="quote-right">
-                      <strong>{cny(row.amount)}</strong>
-                    </td>
-                    <td className="quote-right">{cny(row.netPaidAmount)}</td>
-                    <td className="quote-right">{cny(row.remainingAmount)}</td>
-                    <td>
-                      <div className="grid gap-1">
-                        <PaymentExecutionStatusTag
-                          status={row.executionStatus}
-                        />
-                        <Progress
-                          percent={percent}
-                          size="small"
-                          showInfo={false}
-                        />
-                      </div>
-                    </td>
-                    <td>
-                      <div className={styles.templateActions}>
-                        <Button
-                          type="link"
-                          size="small"
-                          onClick={() =>
-                            history.push(
-                              `${paymentDetailPath(row.id)}?from=${tabKey}`,
-                            )
-                          }
-                        >
-                          {p('detail')}
-                        </Button>
-                        {canExecutePay && row.hasUnknownTransaction && (
-                          <Button
-                            type="link"
-                            size="small"
-                            onClick={() => setResolvePaymentId(row.id)}
-                          >
-                            {p('reimbActionResolveUnknown')}
-                          </Button>
-                        )}
-                        {canExecutePay &&
-                          !row.hasUnknownTransaction &&
-                          row.executionStatus !== 'VOIDED' &&
-                          row.executionStatus !== 'PAID' && (
-                            <Tooltip
-                              title={
-                                !row.executable
-                                  ? row.blockReason || p('payPaused')
-                                  : undefined
-                              }
-                            >
-                              <span>
-                                <Button
-                                  type="link"
-                                  size="small"
-                                  disabled={!row.executable}
-                                  onClick={() => setExecPaymentId(row.id)}
-                                >
-                                  {p('reimbActionPay')}
-                                </Button>
-                              </span>
-                            </Tooltip>
-                          )}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </GridTable>
-            <footer className={styles.templatePager}>
-              <span className={styles.muted}>
-                {p('recordCount', { count: query.data?.total ?? rows.length })}
-              </span>
-              <Paginator
-                page={applied.page}
-                total={query.data?.total ?? rows.length}
-                onChange={(nextPage) =>
-                  setApplied({ ...applied, page: nextPage })
-                }
-              />
-            </footer>
-          </>
-        )}
-      </div>
-    );
-  };
-
-  const renderCompensationTab = () => {
-    const rows = uniquePaymentOrders(compQuery.data?.records ?? []);
-    const hasFilter = Boolean(
-      compApplied.keyword ||
-        compApplied.payeeName ||
-        compApplied.executionStatus,
-    );
-    return (
-      <div className="grid gap-3 p-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Input
-            className="w-[220px] max-w-full"
-            allowClear
-            placeholder={p('compFilterPlaceholder')}
-            value={compDraft.keyword}
-            onChange={(e) =>
-              setCompDraft({ ...compDraft, keyword: e.target.value })
-            }
-            onPressEnter={() => setCompApplied({ ...compDraft, page: 1 })}
-          />
-          <Input
-            className="w-[170px] max-w-full"
-            allowClear
-            placeholder={p('payFilterPayee')}
-            value={compDraft.payeeName}
-            onChange={(e) =>
-              setCompDraft({ ...compDraft, payeeName: e.target.value })
-            }
-            onPressEnter={() => setCompApplied({ ...compDraft, page: 1 })}
-          />
-          <Select
-            className="w-[150px]"
-            allowClear
-            placeholder={p('payFilterStatus')}
-            value={compDraft.executionStatus}
-            options={[
-              { value: 'PENDING', label: p('payPending') },
-              { value: 'PARTIAL', label: p('payPartial') },
-              { value: 'PAID', label: p('payPaid') },
-              { value: 'UNKNOWN', label: p('payUnknown') },
-              { value: 'PAUSED', label: p('payPaused') },
-              { value: 'VOIDED', label: p('payVoided') },
-            ]}
-            onChange={(val) =>
-              setCompDraft({ ...compDraft, executionStatus: val })
-            }
-          />
-          <Button
-            type="primary"
-            onClick={() => setCompApplied({ ...compDraft, page: 1 })}
-          >
-            {p('query')}
-          </Button>
-          <Button
-            onClick={() => {
-              const empty = emptyPaymentFilter();
-              setCompDraft(empty);
-              setCompApplied(empty);
-            }}
-          >
-            {p('reset')}
-          </Button>
-        </div>
-
-        {!canCompensationPayment ? (
-          <Alert showIcon type="warning" title={p('payPayoutNoPermission')} />
-        ) : compQuery.isPending || compQuery.isError ? (
-          <QueryStatus
-            pending={compQuery.isPending}
-            error={compQuery.error}
-            retry={() => compQuery.refetch()}
-          />
-        ) : rows.length === 0 ? (
-          <div className="p-8">
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={p(hasFilter ? 'empty' : 'compTabEmpty')}
-            >
-              {hasFilter ? (
-                <Button
-                  onClick={() => {
-                    const empty = emptyPaymentFilter();
-                    setCompDraft(empty);
-                    setCompApplied(empty);
-                  }}
-                >
-                  {p('reset')}
-                </Button>
-              ) : canProblemQuery ? (
-                <Button
-                  type="primary"
-                  onClick={() => history.push(problemPath)}
-                >
-                  {p('compGoProblemList')}
-                </Button>
-              ) : null}
-            </Empty>
-          </div>
-        ) : (
-          <>
-            <GridTable
-              minimum={1120}
-              alignRight={[4, 5, 6]}
-              headers={[
-                p('payColDoc'),
-                p('compColProblem'),
-                p('compColOrder'),
-                p('payColPayee'),
-                p('payColLocked'),
-                p('payColPaid'),
-                p('payColRemaining'),
-                p('payFilterStatus'),
-                p('payPayoutChangeAction'),
-              ]}
-            >
-              {rows.map((row) => (
-                <tr key={String(row.id)}>
-                  <td className={styles.listTitle}>
-                    <Link
-                      className="font-mono"
-                      to={`${paymentDetailPath(row.id)}?from=COMPENSATION`}
-                    >
-                      {row.paymentNumber}
-                    </Link>
-                    <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
-                      <span className="inline-block h-2 w-2 rounded-full bg-amber-500" />
-                      {p('payTabCompensation')}
-                    </span>
-                  </td>
-                  <td className="font-mono text-xs">
-                    {row.sourceId != null && canProblemQuery ? (
-                      <Link to={problemDetailPath(row.sourceId)}>
-                        {row.problemNumber ||
-                          row.sourceNumber ||
-                          String(row.sourceId)}
-                      </Link>
-                    ) : (
-                      row.problemNumber || row.sourceNumber || '—'
-                    )}
-                  </td>
-                  <td className="font-mono text-xs">
-                    {row.orderId && canOrderQuery ? (
-                      <Link to={orderDetailPath(row.orderId)}>
-                        {row.orderNumber || String(row.orderId)}
-                      </Link>
-                    ) : (
-                      row.orderNumber || '—'
-                    )}
-                  </td>
-                  <td>
-                    <div>{row.payeeName}</div>
-                    {(row.accountName || row.bankName || row.accountNo) && (
-                      <div className={`${styles.muted} font-mono text-xs`}>
-                        {row.accountName || '—'} · {row.bankName || '—'} ·{' '}
-                        {row.accountNo || '—'}
-                      </div>
-                    )}
-                  </td>
-                  <td className="quote-right tabular-nums">
-                    <strong>{cny(row.amount)}</strong>
-                  </td>
-                  <td className="quote-right tabular-nums text-[var(--ant-color-success)]">
-                    {cny(row.netPaidAmount)}
-                  </td>
-                  <td className="quote-right tabular-nums">
-                    {cny(row.remainingAmount)}
-                  </td>
-                  <td>
-                    <PaymentExecutionStatusTag status={row.executionStatus} />
-                  </td>
-                  <td>
-                    <div className={styles.templateActions}>
-                      <Button
-                        type="link"
-                        size="small"
-                        onClick={() =>
-                          history.push(
-                            `${paymentDetailPath(row.id)}?from=COMPENSATION`,
-                          )
-                        }
-                      >
-                        {p('detail')}
-                      </Button>
-                      {canExecutePay && row.hasUnknownTransaction && (
-                        <Button
-                          type="link"
-                          size="small"
-                          danger
-                          onClick={() => setResolvePaymentId(row.id)}
-                        >
-                          {p('reimbActionResolveUnknown')}
-                        </Button>
-                      )}
-                      {canExecutePay &&
-                        !row.hasUnknownTransaction &&
-                        row.executionStatus !== 'VOIDED' &&
-                        row.executionStatus !== 'PAID' &&
-                        (toCents(row.remainingAmount) ?? 0n) > 0n && (
-                          <Tooltip
-                            title={
-                              !row.executable
-                                ? row.blockReason || p('compPausedHint')
-                                : undefined
-                            }
-                          >
-                            <span>
-                              <Button
-                                type="link"
-                                size="small"
-                                disabled={!row.executable}
-                                onClick={() => setExecPaymentId(row.id)}
-                              >
-                                {p('reimbActionPay')}
-                              </Button>
-                            </span>
-                          </Tooltip>
-                        )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </GridTable>
-            <footer className={styles.templatePager}>
-              <span className={styles.muted}>
-                {p('recordCount', {
-                  count: compQuery.data?.total ?? rows.length,
-                })}
-              </span>
-              <Paginator
-                page={compApplied.page}
-                total={compQuery.data?.total ?? rows.length}
-                onChange={(nextPage) =>
-                  setCompApplied({ ...compApplied, page: nextPage })
-                }
-              />
-            </footer>
-          </>
-        )}
-      </div>
-    );
-  };
 
   const tabLabel = (text: string, count?: number) => (
     <span className="inline-flex items-center gap-1.5">
@@ -1761,32 +437,12 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
     <WorkspacePage title={p('paymentsTitle')} subtitle={p('paymentsSubtitle')}>
       <div className={styles.stack}>
         {/* 顶部 4 张汇总指标卡（均读取后端统计结果） */}
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{p('payStatPayableTotal')}</div>
-            <div className="mt-1 text-xl font-bold tabular-nums">
-              {canPayableQuery ? cny(payableStat?.totalAmount) : '—'}
-            </div>
-          </div>
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{p('payStatWriteoff')}</div>
-            <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-success)]">
-              {canPayableQuery ? cny(payableStat?.paidAmount) : '—'}
-            </div>
-          </div>
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{p('payStatPaymentCount')}</div>
-            <div className="mt-1 text-xl font-bold tabular-nums">
-              {canPaymentList ? (allStat?.totalCount ?? '—') : '—'}
-            </div>
-          </div>
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{p('payStatExecutableCount')}</div>
-            <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-warning-text-active)]">
-              {canPaymentList ? (allStat?.executableCount ?? '—') : '—'}
-            </div>
-          </div>
-        </div>
+        <PaymentOrderSummary
+          payableStat={payableStat}
+          allStat={allStat}
+          canPayableQuery={canPayableQuery}
+          canPaymentList={canPaymentList}
+        />
 
         {/* 固定 6 个同级页签（顺序严格固定，无数据仍保留显示） */}
         <section className={styles.panel}>
@@ -1825,7 +481,21 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
               {
                 key: 'SUPPLIER',
                 label: tabLabel(p('payTabSupplier'), payableStat?.openCount),
-                children: renderSupplierPayablesTab(),
+                children: (
+                  <SupplierPayablesTab
+                    query={payableQuery}
+                    draft={supDraft}
+                    applied={supApplied}
+                    onDraftChange={setSupDraft}
+                    onAppliedChange={setSupApplied}
+                    canPayableQuery={canPayableQuery}
+                    canPurchaseQuery={canPurchaseQuery}
+                    canExecutePay={canExecutePay}
+                    onExecute={setExecPaymentId}
+                    onPickPayments={setPickingSupplierPayments}
+                    onResolve={setResolvePaymentId}
+                  />
+                ),
               },
               {
                 key: 'COMPENSATION',
@@ -1833,7 +503,21 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
                   p('payTabCompensation'),
                   compStat?.compensationExecutableCount,
                 ),
-                children: renderCompensationTab(),
+                children: (
+                  <CompensationTab
+                    query={compQuery}
+                    draft={compDraft}
+                    applied={compApplied}
+                    onDraftChange={setCompDraft}
+                    onAppliedChange={setCompApplied}
+                    canCompensationPayment={canCompensationPayment}
+                    canProblemQuery={canProblemQuery}
+                    canOrderQuery={canOrderQuery}
+                    canExecutePay={canExecutePay}
+                    onExecute={setExecPaymentId}
+                    onResolve={setResolvePaymentId}
+                  />
+                ),
               },
               {
                 key: 'PAYROLL',
@@ -1842,16 +526,20 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
                   payrollStat?.payrollExecutableCount ??
                     payrollStat?.executableCount,
                 ),
-                children: renderPersonnelTable(
-                  'PAYROLL',
-                  payrollQuery,
-                  payrollDraft,
-                  setPayrollDraft,
-                  payrollApplied,
-                  setPayrollApplied,
-                  canReadPayrollSource,
-                  payrollDetailBySource,
-                  payrollFailedSources,
+                children: (
+                  <PersonnelPaymentsTab
+                    tabKey="PAYROLL"
+                    query={payrollQuery}
+                    rows={payrollRows}
+                    draft={payrollDraft}
+                    applied={payrollApplied}
+                    onDraftChange={setPayrollDraft}
+                    onAppliedChange={setPayrollApplied}
+                    sourceQueries={payrollSourceById}
+                    permissions={personnelPermissions}
+                    onExecute={setExecPaymentId}
+                    onResolve={setResolvePaymentId}
+                  />
                 ),
               },
               {
@@ -1861,16 +549,20 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
                   commissionStat?.commissionExecutableCount ??
                     commissionStat?.executableCount,
                 ),
-                children: renderPersonnelTable(
-                  'COMMISSION',
-                  commissionQuery,
-                  commissionDraft,
-                  setCommissionDraft,
-                  commissionApplied,
-                  setCommissionApplied,
-                  canReadCommissionSource,
-                  commissionDetailBySource,
-                  commissionFailedSources,
+                children: (
+                  <PersonnelPaymentsTab
+                    tabKey="COMMISSION"
+                    query={commissionQuery}
+                    rows={commissionRows}
+                    draft={commissionDraft}
+                    applied={commissionApplied}
+                    onDraftChange={setCommissionDraft}
+                    onAppliedChange={setCommissionApplied}
+                    sourceQueries={commissionSourceById}
+                    permissions={personnelPermissions}
+                    onExecute={setExecPaymentId}
+                    onResolve={setResolvePaymentId}
+                  />
                 ),
               },
             ]}

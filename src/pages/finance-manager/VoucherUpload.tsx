@@ -1,10 +1,10 @@
 import { UploadOutlined } from '@ant-design/icons';
 import { App, Button, Upload, type UploadFile } from 'antd';
-import { errorMessage } from '@/pages/sales-manager/shared/ui';
 import {
   FUND_TRANSACTION_VOUCHER_MODEL,
   uploadAttachment,
 } from '@/services/system/attachment';
+import { errorMessage } from '@/utils/error';
 import { useFinanceText } from './shared';
 
 export function toUploadFiles(

@@ -2,15 +2,23 @@ import { useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess, useModel, useParams } from '@umijs/max';
 import { Alert, Button } from 'antd';
 import { useState } from 'react';
+import { Panel } from '@/components/Panel';
+import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useStyles } from '@/components/WorkspacePage/index.style';
 import ExecutePaymentModal from '@/pages/finance-manager/payment-order/ExecutePaymentModal';
 import UnknownResolveModal from '@/pages/finance-manager/payment-order/UnknownResolveModal';
+import {
+  EmployeePayoutTable,
+  PayoutTransactionsTable,
+} from '@/pages/finance-manager/payouts/shared';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
   useFinanceScopeKey,
   useFinanceWriter,
 } from '@/pages/finance-manager/role';
-import { absAmount, cny } from '@/pages/finance-manager/shared';
+import { cny } from '@/pages/finance-manager/shared';
+import { useCompanyAccountOptions } from '@/pages/finance-manager/useCompanyAccountOptions';
 import { PurchaseOrderInvoiceModal } from '@/pages/purchase-manager/purchase-order/PurchaseOrderInvoiceModal';
 import {
   InvoiceStatusTag,
@@ -22,16 +30,9 @@ import {
   usePurchaseText,
   VoucherPreviewTrigger,
 } from '@/pages/purchase-manager/shared/ui';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  dateText,
-  GridTable,
-  Panel,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
-import { listCompanyAccountOptions } from '@/services/finance/companyAccount';
 import { getReimbursementOrder } from '@/services/finance/reimbursementOrder';
 import { getPurchaseOrder } from '@/services/purchase/purchaseOrder';
+import { dateText } from '@/utils/date';
 import ReimbursementOrderReviewModal from '../ReimbursementOrderReviewModal';
 import ReimbursementOrderSupplementModal from '../ReimbursementOrderSupplementModal';
 
@@ -85,11 +86,8 @@ function ReimbursementDetailContent({ id }: { id: string }) {
     retry: false,
   });
 
-  const accountsQuery = useQuery({
-    queryKey: ['company-account-options', 'PAYMENT'],
-    queryFn: () => listCompanyAccountOptions('PAYMENT'),
+  const accountsQuery = useCompanyAccountOptions('PAYMENT', {
     enabled: canAccountOptions,
-    retry: false,
   });
 
   const accountTitleById = new Map(
@@ -366,66 +364,18 @@ function ReimbursementDetailContent({ id }: { id: string }) {
           <div className="mt-3">
             {transactions.length ? (
               financeWriter ? (
-                <GridTable
+                <PayoutTransactionsTable
+                  transactions={transactions}
+                  canBalance={canBalance}
+                  accountTitleById={accountTitleById}
                   minimum={720}
-                  alignRight={canBalance ? [2, 3] : [2]}
-                  headers={[
-                    p('colTxnNumber'),
-                    p('colAccount'),
-                    p('colTxnAmount'),
-                    ...(canBalance ? [p('colBalanceAfter')] : []),
-                    p('colOccurredAt'),
-                    p('colVoucherRemark'),
-                  ]}
-                >
-                  {transactions.map((txn) => (
-                    <tr key={String(txn.id)}>
-                      <td className="font-mono text-xs">
-                        {txn.ledgerNumber || txn.id}
-                      </td>
-                      <td>
-                        {txn.accountTitle ||
-                          accountTitleById.get(String(txn.accountId)) ||
-                          txn.accountId}
-                      </td>
-                      <td className="quote-right">
-                        {cny(absAmount(txn.amount))}
-                      </td>
-                      {canBalance && (
-                        <td className="quote-right">{cny(txn.balanceAfter)}</td>
-                      )}
-                      <td>{txn.occurredAt ? dateText(txn.occurredAt) : '—'}</td>
-                      <td>
-                        <VoucherPreviewTrigger attachments={txn.attachments} />
-                        {txn.remark && (
-                          <div className={styles.muted}>{txn.remark}</div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </GridTable>
+                  accountFallback=""
+                  showStatus={false}
+                  showPostedAt={false}
+                  showReason={false}
+                />
               ) : (
-                <GridTable
-                  minimum={460}
-                  alignRight={[1]}
-                  headers={[
-                    p('colEmployeePayoutTime'),
-                    p('colEmployeePayoutAmount'),
-                    p('colEmployeePayoutReceipt'),
-                  ]}
-                >
-                  {transactions.map((txn) => (
-                    <tr key={String(txn.id)}>
-                      <td>{txn.occurredAt ? dateText(txn.occurredAt) : '—'}</td>
-                      <td className="quote-right">
-                        {cny(absAmount(txn.amount))}
-                      </td>
-                      <td>
-                        <VoucherPreviewTrigger attachments={txn.attachments} />
-                      </td>
-                    </tr>
-                  ))}
-                </GridTable>
+                <EmployeePayoutTable transactions={transactions} />
               )
             ) : (
               <p className={styles.muted}>{p('empty')}</p>

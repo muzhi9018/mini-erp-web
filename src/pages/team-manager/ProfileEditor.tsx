@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Form, Input, Modal } from 'antd';
 import { useEffect, useRef, useState } from 'react';
-import { useUnsavedChanges } from '@/pages/product-manager/shared';
+import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { updateCommission } from '@/services/team/salesperson';
 import { ProfileDiff } from './ChangeHistory';
 import { teamModalStyles, useStyles } from './index.style';

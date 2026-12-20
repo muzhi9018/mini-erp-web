@@ -1,7 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
-import { Alert, App, Button, Input, Modal } from 'antd';
+import { Alert, App, Input, Modal } from 'antd';
 import { useRef, useState } from 'react';
-import { useDirtyClose } from '@/pages/finance-manager/dirtyClose';
+import { Field } from '@/components/Field';
+import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
   type IdempotentSubmission,
@@ -10,7 +11,6 @@ import {
   nextSubmissionSafely,
   useFinanceText,
 } from '@/pages/finance-manager/shared';
-import { errorMessage, Field } from '@/pages/sales-manager/shared/ui';
 import {
   approveAgentPayout,
   approveSalesPayroll,
@@ -21,6 +21,7 @@ import {
   updateAgentPayoutAccount,
   updateSalesPayrollAccount,
 } from '@/services/finance/payouts';
+import { errorMessage } from '@/utils/error';
 import type { PayoutKind } from './path';
 
 export type PayoutActionType = 'receiver' | 'submit' | 'approve' | 'reject';
@@ -225,22 +226,12 @@ export default function PayoutActionModal({
       width={560}
       title={f(titleKey)}
       onCancel={close}
-      footer={
-        <div className="flex justify-end gap-2">
-          <Button onClick={close} disabled={busy}>
-            {f('cancel')}
-          </Button>
-          <Button
-            type="primary"
-            danger={action === 'reject'}
-            loading={busy}
-            disabled={busy}
-            onClick={handleConfirm}
-          >
-            {f(confirmKey)}
-          </Button>
-        </div>
-      }
+      onOk={handleConfirm}
+      okText={f(confirmKey)}
+      cancelText={f('cancel')}
+      confirmLoading={busy}
+      okButtonProps={{ danger: action === 'reject', disabled: busy }}
+      cancelButtonProps={{ disabled: busy }}
     >
       <div className="grid min-w-0 gap-3" inert={busy}>
         <Alert showIcon type="info" title={f(hintKey, hintValues)} />

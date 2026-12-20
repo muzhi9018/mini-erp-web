@@ -1,19 +1,17 @@
 import { DownOutlined, FolderOutlined, PlusOutlined } from '@ant-design/icons';
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import { history, useAccess } from '@umijs/max';
 import {
-  Alert,
-  App,
-  Button,
-  Empty,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Popconfirm,
-  Spin,
-  Tree,
-} from 'antd';
+  ProFormDigit,
+  ProFormText,
+  ProFormTextArea,
+} from '@ant-design/pro-components';
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { history, useAccess } from '@umijs/max';
+import { Alert, App, Button, Empty, Popconfirm, Spin, Tree } from 'antd';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import {
@@ -24,11 +22,15 @@ import {
 } from '@/services/product/category';
 import { listProducts } from '@/services/product/product';
 import { useStyles } from '../index.style';
-import { LoadError, useProductText } from '../shared';
+import { LoadError, ProductRecordModal, useProductText } from '../shared';
 import { categoryOptions, flattenCategories, sameId } from '../utils';
 
-type CategoryForm = Product.CategoryValues & {
+type CategoryFormValues = {
+  parent?: string;
   code: string;
+  name: string;
+  sortOrder?: number;
+  remark?: string;
 };
 export default function ProductCategories() {
   const t = useProductText();
@@ -36,17 +38,17 @@ export default function ProductCategories() {
   const { styles } = useStyles();
   const { message, modal } = App.useApp();
   const client = useQueryClient();
+  const canQuery = hasPermission('product-manager:product-category:query');
   const query = useQuery({
     queryKey: ['productCategories'],
     queryFn: listCategories,
+    enabled: canQuery,
   });
   const [selected, setSelected] = useState<string>();
   const [editor, setEditor] = useState<{
     category?: Product.Category;
     parent?: Product.Category;
   }>();
-  const [saving, setSaving] = useState(false);
-  const [form] = Form.useForm<CategoryForm>();
   const flat = flattenCategories(query.data ?? []);
   const current =
     flat.find((item) => sameId(item.category.id, selected)) ?? flat[0];
@@ -78,24 +80,31 @@ export default function ProductCategories() {
       queryKey: ['productDetail'],
     });
   };
-  const openEditor = (
-    category?: Product.Category,
-    parent?: Product.Category,
-  ) => {
-    form.resetFields();
-    form.setFieldsValue(
-      category ?? {
-        name: '',
-        code: '',
-        sortOrder: 0,
-        remark: '',
-      },
-    );
-    setEditor({
-      category,
-      parent,
-    });
-  };
+  const saveMutation = useMutation({
+    mutationFn: async (values: CategoryFormValues) => {
+      if (!editor) return;
+      const data = {
+        name: values.name.trim(),
+        sortOrder: values.sortOrder ?? 0,
+        remark: values.remark?.trim() || null,
+      };
+      if (editor.category)
+        await updateCategory({ id: editor.category.id, ...data });
+      else
+        await createCategory({
+          ...data,
+          code: values.code.trim(),
+          parentId: editor.parent?.id ?? 0,
+        });
+    },
+    onSuccess: async () => {
+      message.success(t('saved'));
+      setEditor(undefined);
+      await reload();
+    },
+  });
+  const openEditor = (category?: Product.Category, parent?: Product.Category) =>
+    setEditor({ category, parent });
   return (
     <WorkspacePage
       title={t('category.title')}
@@ -305,8 +314,7 @@ export default function ProductCategories() {
         </Spin>
       )}
       {editor && (
-        <Modal
-          open
+        <ProductRecordModal<CategoryFormValues>
           title={t(
             editor.category
               ? 'category.edit'
@@ -314,106 +322,65 @@ export default function ProductCategories() {
                 ? 'category.addChild'
                 : 'category.create',
           )}
-          confirmLoading={saving}
-          onCancel={() => {
-            if (!saving) setEditor(undefined);
+          saving={saveMutation.isPending}
+          initialValues={{
+            parent:
+              editor.parent?.name ??
+              (editor.category
+                ? flat.find((item) =>
+                    sameId(item.category.id, editor.category?.parentId),
+                  )?.path
+                : undefined) ??
+              t('category.root'),
+            code: editor.category?.code ?? '',
+            name: editor.category?.name ?? '',
+            sortOrder: editor.category?.sortOrder ?? 0,
+            remark: editor.category?.remark ?? '',
           }}
-          onOk={() => form.submit()}
-          okText={t('save')}
-          cancelText={t('cancel')}
-          mask={{
-            closable: false,
-          }}
+          onClose={() => setEditor(undefined)}
+          onSave={(values) => saveMutation.mutateAsync(values)}
         >
-          <Form
-            className={styles.form}
-            form={form}
-            layout="vertical"
-            disabled={saving}
-            onFinish={async (values) => {
-              setSaving(true);
-              try {
-                const data = {
-                  name: values.name.trim(),
-                  sortOrder: values.sortOrder ?? 0,
-                  remark: values.remark?.trim() || null,
-                };
-                if (editor.category)
-                  await updateCategory({
-                    id: editor.category.id,
-                    ...data,
-                  });
-                else
-                  await createCategory({
-                    ...data,
-                    code: values.code.trim(),
-                    parentId: editor.parent?.id ?? 0,
-                  });
-                message.success(t('saved'));
-                setEditor(undefined);
-                await reload();
-              } catch {
-                /* Preserve input on failure. */
-              } finally {
-                setSaving(false);
-              }
+          <ProFormText
+            name="parent"
+            label={t('category.parent')}
+            fieldProps={{ disabled: true }}
+            colProps={{ xs: 24, sm: 12 }}
+          />
+          <ProFormText
+            name="code"
+            label={t('category.code')}
+            extra={editor.category ? t('category.codeFixed') : undefined}
+            rules={[{ required: true, whitespace: true }]}
+            fieldProps={{
+              disabled: Boolean(editor.category) || saveMutation.isPending,
+              maxLength: 64,
             }}
-          >
-            <div
-              className={`${styles.formGrid} grid grid-cols-1 sm:grid-cols-2`}
-            >
-              <Form.Item label={t('category.parent')}>
-                <Input
-                  disabled
-                  value={
-                    editor.parent?.name ??
-                    (editor.category
-                      ? flat.find((item) =>
-                          sameId(item.category.id, editor.category?.parentId),
-                        )?.path
-                      : undefined) ??
-                    t('category.root')
-                  }
-                />
-              </Form.Item>
-              <Form.Item
-                name="code"
-                label={t('category.code')}
-                extra={editor.category ? t('category.codeFixed') : undefined}
-                rules={[
-                  {
-                    required: true,
-                    whitespace: true,
-                  },
-                ]}
-              >
-                <Input disabled={Boolean(editor.category)} maxLength={64} />
-              </Form.Item>
-              <Form.Item
-                name="name"
-                label={t('category.name')}
-                rules={[
-                  {
-                    required: true,
-                    whitespace: true,
-                  },
-                ]}
-              >
-                <Input maxLength={128} />
-              </Form.Item>
-              <Form.Item name="sortOrder" label={t('sortOrder')}>
-                <InputNumber min={-2147483648} max={2147483647} precision={0} />
-              </Form.Item>
-              <Form.Item
-                name="remark"
-                label={t('category.remark')}
-                className="col-span-full"
-              >
-                <Input.TextArea rows={3} maxLength={1000} showCount />
-              </Form.Item>
-            </div>
-          </Form>
-        </Modal>
+            colProps={{ xs: 24, sm: 12 }}
+          />
+          <ProFormText
+            name="name"
+            label={t('category.name')}
+            rules={[{ required: true, whitespace: true }]}
+            fieldProps={{ maxLength: 128 }}
+            colProps={{ xs: 24, sm: 12 }}
+          />
+          <ProFormDigit
+            name="sortOrder"
+            label={t('sortOrder')}
+            fieldProps={{
+              min: -2147483648,
+              max: 2147483647,
+              precision: 0,
+            }}
+            colProps={{ xs: 24, sm: 12 }}
+          />
+          <ProFormTextArea
+            name="remark"
+            label={t('category.remark')}
+            fieldProps={{ rows: 3, maxLength: 1000, showCount: true }}
+            colProps={{ span: 24 }}
+          />
+        </ProductRecordModal>
       )}
     </WorkspacePage>
   );

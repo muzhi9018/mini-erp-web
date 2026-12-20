@@ -1,16 +1,25 @@
 import { useQuery } from '@tanstack/react-query';
-import { useAccess } from '@umijs/max';
-import { Alert, Button, Checkbox, Modal, Select } from 'antd';
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Modal,
+  Select,
+  Table,
+  type TableColumnsType,
+} from 'antd';
 import { useState } from 'react';
-import { flattenCategories } from '@/pages/product-manager/utils';
-import { listCategories } from '@/services/product/category';
+import { useProductCategories } from '@/pages/product-manager/useProductCategories';
+import { flattenCategoryOptions } from '@/pages/product-manager/utils';
+import {
+  isSkuSelected,
+  toggleSkuSelection,
+} from '@/pages/sales-manager/shared/model';
 import { listQuotationSkus } from '@/services/sales/quotation';
 import { useStyles } from './style';
 import {
   currencies,
-  GridTable,
   money,
-  Paginator,
   ProductLabel,
   pageSize,
   QueryStatus,
@@ -34,19 +43,14 @@ export default function SkuPicker({
 }) {
   const t = useText();
   const { styles } = useStyles();
-  const { hasPermission } = useAccess();
   const search = useSearch();
-  const [page, setPage] = useState(1);
+  const { page, setPage } = search;
   const [category, setCategory] = useState<string>();
   const [currencyFilter, setCurrencyFilter] = useState<Sales.Currency>();
   const [spec, setSpec] = useState<string>();
   const [selected, setSelected] = useState<Sales.SkuOption[]>([]);
   const selectedCurrency = selected[0]?.referenceSaleCurrency;
-  const categories = useQuery({
-    queryKey: ['productCategories'],
-    queryFn: listCategories,
-    enabled: hasPermission('product-manager:product-category:query'),
-  });
+  const categories = useProductCategories();
   const broadParams: Sales.SkuQuery = {
     pageNum: page,
     pageSize,
@@ -85,20 +89,86 @@ export default function SkuPicker({
       );
     }
   }
-  const categoryOptions = flattenCategories(categories.data ?? []).map(
-    ({ category, path }) => ({ value: String(category.id), label: path }),
-  );
+  const categoryOptions = flattenCategoryOptions(categories.data ?? []);
   const select = (product: Sales.SkuOption) => {
-    const current = selected.some(
-      (row) => String(row.skuId) === String(product.skuId),
-    );
-    if (current)
-      setSelected(
-        selected.filter((row) => String(row.skuId) !== String(product.skuId)),
-      );
-    else setSelected(replace ? [product] : [...selected, product]);
+    setSelected((current) => toggleSkuSelection(current, product, replace));
   };
   const rows = query.data?.records ?? [];
+  const columns: TableColumnsType<Sales.SkuOption> = [
+    {
+      key: 'selection',
+      title: t('selection'),
+      render: (_, product) => {
+        const label = t('selectSku', {
+          name: `${product.code} ${product.productName}`,
+        });
+        const checked = isSkuSelected(selected, product.skuId);
+        return replace ? (
+          <input
+            type="radio"
+            name="replacement-sku"
+            aria-label={label}
+            checked={checked}
+            onClick={() => {
+              if (checked) select(product);
+            }}
+            onChange={() => select(product)}
+          />
+        ) : (
+          <Checkbox
+            aria-label={label}
+            checked={checked}
+            disabled={Boolean(
+              selectedCurrency &&
+                product.referenceSaleCurrency !== selectedCurrency,
+            )}
+            onChange={() => select(product)}
+          />
+        );
+      },
+    },
+    {
+      title: t('sku'),
+      key: 'sku',
+      render: (_, product) => (
+        <ProductLabel
+          name={product.productName}
+          code={product.code}
+          model={product.model}
+          specification={product.specificationText}
+        />
+      ),
+    },
+    {
+      title: t('unitPrecision'),
+      key: 'unit',
+      render: (_, product) => (
+        <>
+          {product.unitName}
+          <div className={styles.muted}>
+            {product.quantityScale
+              ? t('scale', { count: product.quantityScale })
+              : t('integer')}
+          </div>
+        </>
+      ),
+    },
+    {
+      title: t('referencePrice'),
+      key: 'price',
+      align: 'right',
+      render: (_, product) => (
+        <>
+          <strong>
+            {money(product.referenceSalePrice, product.referenceSaleCurrency)}
+          </strong>
+          <div className={styles.amountCaption}>
+            {product.referenceSaleCurrency}
+          </div>
+        </>
+      ),
+    },
+  ];
   return (
     <Modal
       open
@@ -136,10 +206,7 @@ export default function SkuPicker({
           <Search
             label={t('findSku')}
             value={search.value}
-            onChange={(value) => {
-              search.setValue(value);
-              setPage(1);
-            }}
+            onChange={search.setValue}
           />
           {categoryOptions.length > 0 && (
             <Select
@@ -183,85 +250,19 @@ export default function SkuPicker({
           />
         </div>
         {rows.length ? (
-          <div>
-            <GridTable
-              minimum={620}
-              headers={[
-                t('selection'),
-                t('sku'),
-                t('unitPrecision'),
-                t('referencePrice'),
-              ]}
-              alignRight={[3]}
-            >
-              {rows.map((product) => {
-                const label = t('selectSku', {
-                  name: `${product.code} ${product.productName}`,
-                });
-                const checked = selected.some(
-                  (row) => String(row.skuId) === String(product.skuId),
-                );
-                return (
-                  <tr key={String(product.skuId)}>
-                    <td>
-                      {replace ? (
-                        <input
-                          type="radio"
-                          name="replacement-sku"
-                          aria-label={label}
-                          checked={checked}
-                          onChange={() => select(product)}
-                        />
-                      ) : (
-                        <Checkbox
-                          aria-label={label}
-                          checked={checked}
-                          disabled={Boolean(
-                            selectedCurrency &&
-                              product.referenceSaleCurrency !==
-                                selectedCurrency,
-                          )}
-                          onChange={() => select(product)}
-                        />
-                      )}
-                    </td>
-                    <td>
-                      <ProductLabel
-                        name={product.productName}
-                        code={product.code}
-                        model={product.model}
-                        specification={product.specificationText}
-                      />
-                    </td>
-                    <td>
-                      {product.unitName}
-                      <div className={styles.muted}>
-                        {product.quantityScale
-                          ? t('scale', { count: product.quantityScale })
-                          : t('integer')}
-                      </div>
-                    </td>
-                    <td className="quote-right">
-                      <strong>
-                        {money(
-                          product.referenceSalePrice,
-                          product.referenceSaleCurrency,
-                        )}
-                      </strong>
-                      <div className={styles.amountCaption}>
-                        {product.referenceSaleCurrency}
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </GridTable>
-            <Paginator
-              page={page}
-              total={query.data?.total ?? 0}
-              onChange={setPage}
-            />
-          </div>
+          <Table<Sales.SkuOption>
+            rowKey={(product) => String(product.skuId)}
+            columns={columns}
+            dataSource={rows}
+            pagination={{
+              current: page,
+              pageSize,
+              total: query.data?.total ?? 0,
+              showSizeChanger: false,
+              onChange: setPage,
+            }}
+            scroll={{ x: 620 }}
+          />
         ) : (
           <QueryStatus
             pending={query.isPending}

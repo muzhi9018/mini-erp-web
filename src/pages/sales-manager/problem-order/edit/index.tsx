@@ -1,15 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { history, useParams } from '@umijs/max';
 import { Button } from 'antd';
+import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
-import { useFinanceScopeKey } from '@/pages/finance-manager/role';
-import { QueryStatus } from '@/pages/sales-manager/shared/ui';
+import { useUserScopeKey } from '@/hooks/useUserScopeKey';
 import { getProblemDetail } from '@/services/sales/salesOrderProblem';
 import ProblemForm from '../ProblemForm';
 import { problemPath, useProblemText } from '../shared';
 
 export default function ProblemEditPage() {
-  const scopeKey = useFinanceScopeKey();
+  const scopeKey = useUserScopeKey();
   const { id = '' } = useParams<{ id: string }>();
   const t = useProblemText();
 

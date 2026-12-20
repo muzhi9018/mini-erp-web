@@ -1,14 +1,22 @@
 import { useQuery } from '@tanstack/react-query';
 import { useIntl } from '@umijs/max';
-import { Alert, Button, Modal, Spin, Tag } from 'antd';
-import type { ReactNode } from 'react';
-import { dateText, GridTable, money } from '@/pages/sales-manager/shared/ui';
+import { Alert, Button, Descriptions, Modal, Spin, Tag } from 'antd';
+import { GridTable } from '@/components/GridTable';
 import {
   getAgentCommissionDetail,
   getSalesCommissionDetail,
 } from '@/services/finance/commissions';
+import { dateText } from '@/utils/date';
+import { money } from '@/utils/money';
 import { businessMonthText, cny, cny6, useFinanceText } from '../shared';
 import CommissionPayoutStatusTag from './PayoutStatusTag';
+
+const descriptionProps = {
+  layout: 'vertical',
+  colon: false,
+  size: 'small',
+  styles: { content: { overflowWrap: 'anywhere' } },
+} as const;
 
 export default function CommissionDetailModal({
   kind,
@@ -89,188 +97,200 @@ export default function CommissionDetailModal({
       ) : (
         <div className="grid gap-4">
           <Alert showIcon type="info" title={f('commissionDetailSubtitle')} />
-          <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            <Fact
-              label={f('commissionOrder')}
-              value={`${data.orderNumber} · ${data.customerName || '—'}`}
-            />
-            <Fact
-              label={f('commissionSalesperson')}
-              value={data.salespersonName || '—'}
-            />
-            <Fact
-              label={f('commissionAgent')}
-              value={
-                noAgent
+          <Descriptions
+            {...descriptionProps}
+            column={{ xs: 1, sm: 2, xl: 3 }}
+            items={[
+              {
+                label: f('commissionOrder'),
+                children: `${data.orderNumber} · ${data.customerName || '—'}`,
+              },
+              {
+                label: f('commissionSalesperson'),
+                children: data.salespersonName || '—',
+              },
+              {
+                label: f('commissionAgent'),
+                children: noAgent
                   ? f('commissionNoAgent')
-                  : data.agentName || data.agentId || '—'
-              }
-            />
-            <Fact
-              label={f('commissionCompletionTime')}
-              value={data.completionTime ? dateText(data.completionTime) : '—'}
-            />
-            <Fact
-              label={f('commissionCompletionMonth')}
-              value={businessMonthText(data.completionMonth)}
-            />
-            <Fact
-              label={f('commissionPayoutMonth')}
-              value={businessMonthText(data.payoutMonth)}
-            />
-            <Fact
-              label={f('commissionPostedTime')}
-              value={data.postedAt ? dateText(data.postedAt) : '—'}
-            />
-            <Fact label={f('commissionPostingSource')} value={sourceText} />
-            <Fact
-              label={f('commissionVersion')}
-              value={
-                data.completionVersion == null
-                  ? '—'
-                  : `V${data.completionVersion}`
-              }
-            />
-            <Fact
-              label={f('commissionStatusLabel')}
-              value={
-                <Tag color="blue">
-                  {data.commissionStatus === 'CONFIRMED'
-                    ? f('commissionConfirmed')
-                    : data.commissionStatus}
-                </Tag>
-              }
-            />
-            <Fact
-              label={f('commissionPayoutStatus')}
-              value={
-                <CommissionPayoutStatusTag
-                  status={data.payoutStatus}
-                  kind={kind}
-                />
-              }
-            />
-            <Fact
-              label={f(
-                kind === 'sales'
-                  ? 'commissionPayrollNumber'
-                  : 'commissionPayoutNumber',
-              )}
-              value={
-                payoutId != null && canOpenPayout && onOpenPayout ? (
-                  <Button
-                    type="link"
-                    size="small"
-                    className="!h-auto !p-0"
-                    onClick={() => onOpenPayout(payoutId)}
-                  >
-                    {payoutNumber || String(payoutId)}
-                  </Button>
-                ) : (
-                  payoutNumber || f('commissionNotIncluded')
-                )
-              }
-            />
-            <Fact
-              label={f('commissionPaidAmount')}
-              value={data.payoutStatus === 'PAID' ? cny(data.paidAmount) : '—'}
-            />
-          </dl>
+                  : data.agentName || data.agentId || '—',
+              },
+              {
+                label: f('commissionCompletionTime'),
+                children: data.completionTime
+                  ? dateText(data.completionTime)
+                  : '—',
+              },
+              {
+                label: f('commissionCompletionMonth'),
+                children: businessMonthText(data.completionMonth),
+              },
+              {
+                label: f('commissionPayoutMonth'),
+                children: businessMonthText(data.payoutMonth),
+              },
+              {
+                label: f('commissionPostedTime'),
+                children: data.postedAt ? dateText(data.postedAt) : '—',
+              },
+              {
+                label: f('commissionPostingSource'),
+                children: sourceText,
+              },
+              {
+                label: f('commissionVersion'),
+                children:
+                  data.completionVersion == null
+                    ? '—'
+                    : `V${data.completionVersion}`,
+              },
+              {
+                label: f('commissionStatusLabel'),
+                children: (
+                  <Tag color="blue">
+                    {data.commissionStatus === 'CONFIRMED'
+                      ? f('commissionConfirmed')
+                      : data.commissionStatus}
+                  </Tag>
+                ),
+              },
+              {
+                label: f('commissionPayoutStatus'),
+                children: (
+                  <CommissionPayoutStatusTag
+                    status={data.payoutStatus}
+                    kind={kind}
+                  />
+                ),
+              },
+              {
+                label: f(
+                  kind === 'sales'
+                    ? 'commissionPayrollNumber'
+                    : 'commissionPayoutNumber',
+                ),
+                children:
+                  payoutId != null && canOpenPayout && onOpenPayout ? (
+                    <Button
+                      type="link"
+                      size="small"
+                      className="!h-auto !p-0"
+                      onClick={() => onOpenPayout(payoutId)}
+                    >
+                      {payoutNumber || String(payoutId)}
+                    </Button>
+                  ) : (
+                    payoutNumber || f('commissionNotIncluded')
+                  ),
+              },
+              {
+                label: f('commissionPaidAmount'),
+                children:
+                  data.payoutStatus === 'PAID' ? cny(data.paidAmount) : '—',
+              },
+            ]}
+          />
 
           <section className="grid min-w-0 gap-3">
             <h3 className="font-semibold">{f('commissionBasisTitle')}</h3>
-            <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              <Fact
-                label={f('commissionOrderAmount')}
-                value={
-                  data.orderCurrency
+            <Descriptions
+              {...descriptionProps}
+              column={{ xs: 1, sm: 2, xl: 3 }}
+              items={[
+                {
+                  label: f('commissionOrderAmount'),
+                  children: data.orderCurrency
                     ? money(data.orderAmount, data.orderCurrency)
-                    : cny(data.orderAmount)
-                }
-              />
-              <Fact
-                label={f('commissionSettlement')}
-                value={cny(data.settlementAmount)}
-              />
-              <Fact
-                label={f('commissionPurchaseCost')}
-                value={cny(data.purchaseCostAmount)}
-              />
-              <Fact
-                label={f('commissionOtherCost')}
-                value={cny(data.otherCostAmount)}
-              />
-              <Fact
-                label={f('commissionTotalCost')}
-                value={cny(data.totalCostAmount)}
-              />
-              <Fact
-                label={f('commissionProfitBefore')}
-                value={cny(data.profitAmount)}
-              />
-              <Fact
-                label={f('commissionBaseLabel')}
-                value={cny(data.commissionBase)}
-              />
-            </dl>
+                    : cny(data.orderAmount),
+                },
+                {
+                  label: f('commissionSettlement'),
+                  children: cny(data.settlementAmount),
+                },
+                {
+                  label: f('commissionPurchaseCost'),
+                  children: cny(data.purchaseCostAmount),
+                },
+                {
+                  label: f('commissionOtherCost'),
+                  children: cny(data.otherCostAmount),
+                },
+                {
+                  label: f('commissionTotalCost'),
+                  children: cny(data.totalCostAmount),
+                },
+                {
+                  label: f('commissionProfitBefore'),
+                  children: cny(data.profitAmount),
+                },
+                {
+                  label: f('commissionBaseLabel'),
+                  children: cny(data.commissionBase),
+                },
+              ]}
+            />
           </section>
 
           <section className="grid min-w-0 gap-3">
             <h3 className="font-semibold">{f('commissionRatesTitle')}</h3>
-            <dl className="grid gap-4 sm:grid-cols-3">
-              <Fact
-                label={f('commissionRateSales')}
-                value={rate(data.salespersonCommissionRate)}
-              />
-              <Fact
-                label={f('commissionRateAgentSales')}
-                value={rate(data.agentCommissionShareRate, !noAgent)}
-              />
-              <Fact
-                label={f('commissionRateAgentProfit')}
-                value={rate(data.agentProfitShareRate, !noAgent)}
-              />
-            </dl>
+            <Descriptions
+              {...descriptionProps}
+              column={{ xs: 1, sm: 3 }}
+              items={[
+                {
+                  label: f('commissionRateSales'),
+                  children: rate(data.salespersonCommissionRate),
+                },
+                {
+                  label: f('commissionRateAgentSales'),
+                  children: rate(data.agentCommissionShareRate, !noAgent),
+                },
+                {
+                  label: f('commissionRateAgentProfit'),
+                  children: rate(data.agentProfitShareRate, !noAgent),
+                },
+              ]}
+            />
           </section>
 
           <section className="grid gap-3">
             <h3 className="font-semibold">{f('commissionCalcTitle')}</h3>
-            <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              <Fact
-                label={f('commissionGrossLabel')}
-                value={cny6(data.grossCommission)}
-              />
-              <Fact
-                label={f('commissionA1Label')}
-                value={
-                  noAgent
+            <Descriptions
+              {...descriptionProps}
+              column={{ xs: 1, sm: 2, xl: 3 }}
+              items={[
+                {
+                  label: f('commissionGrossLabel'),
+                  children: cny6(data.grossCommission),
+                },
+                {
+                  label: f('commissionA1Label'),
+                  children: noAgent
                     ? f('commissionNotApplicable')
-                    : cny6(data.agentCommissionShare)
-                }
-              />
-              <Fact
-                label={f('commissionA2Label')}
-                value={
-                  noAgent
+                    : cny6(data.agentCommissionShare),
+                },
+                {
+                  label: f('commissionA2Label'),
+                  children: noAgent
                     ? f('commissionNotApplicable')
-                    : cny6(data.agentProfitShare)
-                }
-              />
-              <Fact
-                label={f('commissionSalesFinal')}
-                value={cny(data.salespersonAmount)}
-              />
-              <Fact
-                label={f('commissionAgentFinal')}
-                value={
-                  noAgent ? f('commissionNotApplicable') : cny(data.agentAmount)
-                }
-              />
-              <Fact
-                label={f('commissionFinalProfit')}
-                value={cny(data.finalProfitAmount)}
-              />
-            </dl>
+                    : cny6(data.agentProfitShare),
+                },
+                {
+                  label: f('commissionSalesFinal'),
+                  children: cny(data.salespersonAmount),
+                },
+                {
+                  label: f('commissionAgentFinal'),
+                  children: noAgent
+                    ? f('commissionNotApplicable')
+                    : cny(data.agentAmount),
+                },
+                {
+                  label: f('commissionFinalProfit'),
+                  children: cny(data.finalProfitAmount),
+                },
+              ]}
+            />
             <p className="text-sm opacity-70">
               {f('commissionSixPrecisionNote')}
             </p>
@@ -340,14 +360,5 @@ export default function CommissionDetailModal({
         </div>
       )}
     </Modal>
-  );
-}
-
-function Fact({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-[12px] opacity-65">{label}</dt>
-      <dd className="mt-1 break-words">{value}</dd>
-    </div>
   );
 }

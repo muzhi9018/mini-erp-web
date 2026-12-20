@@ -1,6 +1,6 @@
-import { Button, Modal, Radio } from 'antd';
+import { Modal, Radio } from 'antd';
 import { useState } from 'react';
-import { useDirtyClose } from '@/pages/finance-manager/dirtyClose';
+import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { cny } from '@/pages/finance-manager/shared';
 import {
   PaymentExecutionStatusTag,
@@ -33,65 +33,67 @@ export default function SelectSupplierPaymentModal({
       width={640}
       title={p('selectSupplierPaymentTitle')}
       onCancel={close}
-      footer={
-        <div className="flex justify-end gap-2">
-          <Button onClick={close}>{p('cancel')}</Button>
-          <Button
-            type="primary"
-            disabled={!selectedId}
-            onClick={() => {
-              if (!selectedId) return;
-              allowNavigation();
-              onConfirm(selectedId);
-            }}
-          >
-            {p('continueExecutePay')}
-          </Button>
-        </div>
-      }
+      onOk={() => {
+        if (!selectedId) return;
+        allowNavigation();
+        onConfirm(selectedId);
+      }}
+      okText={p('continueExecutePay')}
+      cancelText={p('cancel')}
+      okButtonProps={{ disabled: !selectedId }}
     >
       <div className="grid gap-3">
         <p className="m-0 text-xs text-[var(--ant-color-text-secondary)]">
           {p('selectSupplierPaymentHint')}
         </p>
-        {payments.map((item) => {
-          const checked = selectedId === item.id;
-          return (
-            <button
-              key={String(item.id)}
-              type="button"
-              className={`grid cursor-pointer gap-2 rounded-lg border p-3 text-left transition ${
-                checked
-                  ? 'border-[var(--ant-color-primary)] bg-[var(--ant-color-primary-bg)]'
-                  : 'border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-bg-container)] hover:border-[var(--ant-color-primary-border-hover)]'
-              }`}
-              onClick={() => setSelectedId(item.id)}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Radio checked={checked} />
-                  <strong>{item.paymentNumber}</strong>
-                  <span>· {p(stageLabelKey(item.paymentStage))}</span>
-                </div>
-                <PaymentExecutionStatusTag status={item.executionStatus} />
-              </div>
-              <div className="grid gap-2 pl-6 text-xs sm:grid-cols-3">
-                <div>
-                  {p('payColLocked')}：<strong>{cny(item.amount)}</strong>
-                </div>
-                <div>
-                  {p('payColPaid')}：{cny(item.netPaidAmount)}
-                </div>
-                <div>
-                  {p('payColRemaining')}：
-                  <strong className="text-[var(--ant-color-primary-text)]">
-                    {cny(item.remainingAmount)}
-                  </strong>
-                </div>
-              </div>
-            </button>
-          );
-        })}
+        <Radio.Group
+          className="grid w-full gap-3"
+          value={selectedId}
+          onChange={(event) => setSelectedId(event.target.value)}
+        >
+          {payments.map((item) => {
+            const active = selectedId === item.id;
+            return (
+              <Radio
+                key={String(item.id)}
+                value={item.id}
+                className={`flex w-full items-start gap-2 rounded-lg border p-3 transition ${
+                  active
+                    ? 'border-[var(--ant-color-primary)] bg-[var(--ant-color-primary-bg)]'
+                    : 'border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-bg-container)] hover:border-[var(--ant-color-primary-border-hover)]'
+                }`}
+                styles={{
+                  root: { marginInlineEnd: 0 },
+                  label: { flex: 1, minWidth: 0 },
+                }}
+              >
+                <span className="grid w-full gap-2">
+                  <span className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex items-center gap-2">
+                      <strong>{item.paymentNumber}</strong>
+                      <span>· {p(stageLabelKey(item.paymentStage))}</span>
+                    </span>
+                    <PaymentExecutionStatusTag status={item.executionStatus} />
+                  </span>
+                  <span className="grid gap-2 pl-6 text-xs sm:grid-cols-3">
+                    <span>
+                      {p('payColLocked')}：<strong>{cny(item.amount)}</strong>
+                    </span>
+                    <span>
+                      {p('payColPaid')}：{cny(item.netPaidAmount)}
+                    </span>
+                    <span>
+                      {p('payColRemaining')}：
+                      <strong className="text-[var(--ant-color-primary-text)]">
+                        {cny(item.remainingAmount)}
+                      </strong>
+                    </span>
+                  </span>
+                </span>
+              </Radio>
+            );
+          })}
+        </Radio.Group>
       </div>
     </Modal>
   );

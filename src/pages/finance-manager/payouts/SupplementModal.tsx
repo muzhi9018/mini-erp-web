@@ -1,8 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
-import { Alert, App, Button, Checkbox, Input, Modal, Spin } from 'antd';
+import { Alert, App, Checkbox, Input, Modal, Spin } from 'antd';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useDirtyClose } from '@/pages/finance-manager/dirtyClose';
+import { Field } from '@/components/Field';
+import { QueryStatus } from '@/components/QueryStatus';
+import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import { useFinanceScopeKey } from '@/pages/finance-manager/role';
 import {
@@ -19,11 +21,6 @@ import {
   useFinanceText,
 } from '@/pages/finance-manager/shared';
 import {
-  errorMessage,
-  Field,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
-import {
   listAgentCommissions,
   listSalesCommissions,
 } from '@/services/finance/commissions';
@@ -35,6 +32,7 @@ import {
   supplementAgentPayout,
   supplementSalesPayroll,
 } from '@/services/finance/payouts';
+import { errorMessage } from '@/utils/error';
 import type { PayoutKind } from './path';
 
 type PayoutData = Finance.SalesPayroll | Finance.AgentPayout;
@@ -466,21 +464,12 @@ export default function SupplementModal({
       width={860}
       title={f('payoutActionSupplement')}
       onCancel={close}
-      footer={
-        <div className="flex justify-end gap-2">
-          <Button onClick={close} disabled={busy}>
-            {f('cancel')}
-          </Button>
-          <Button
-            type="primary"
-            loading={busy}
-            disabled={busy || sourcesLoading}
-            onClick={() => void handleSubmit()}
-          >
-            {f('payoutSupplementSubmit')}
-          </Button>
-        </div>
-      }
+      onOk={() => void handleSubmit()}
+      okText={f('payoutSupplementSubmit')}
+      cancelText={f('cancel')}
+      confirmLoading={busy}
+      okButtonProps={{ disabled: busy || sourcesLoading }}
+      cancelButtonProps={{ disabled: busy }}
     >
       <div className="grid min-w-0 gap-3" inert={busy}>
         {incomplete && (

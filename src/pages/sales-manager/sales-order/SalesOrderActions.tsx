@@ -2,8 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { history, useAccess, useModel } from '@umijs/max';
 import { Alert, App, Button, Dropdown, Input, Modal } from 'antd';
 import { useRef, useState } from 'react';
+import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { ReviewModal } from '@/pages/finance-manager/sales-order-payment';
-import { useUnsavedChanges } from '@/pages/product-manager/shared';
 import { listCostItemOptions } from '@/services/finance/costItem';
 import { listPaymentAccountOptions } from '@/services/finance/paymentAccount';
 import { getCompletion } from '@/services/finance/salesOrderFinance';
@@ -19,6 +19,7 @@ import {
   money,
   Paginator,
   QueryStatus,
+  splitRowActions,
 } from '../shared/ui';
 import SalesOrderCompletionModal from './SalesOrderCompletionModal';
 import SalesOrderCostModal from './SalesOrderCostModal';
@@ -156,9 +157,7 @@ export default function SalesOrderActions({
   }
   if (permissions.remark) add('remark', 'maintainRemarks');
   if (open && permissions.cancel) add('cancel', 'cancelOrder', true);
-  const visible =
-    actions.length > 3 ? actions.slice(0, detail ? 1 : 2) : actions;
-  const more = actions.slice(visible.length);
+  const { visible, more } = splitRowActions(actions, detail ? 1 : 2);
   const saved = async () => {
     setOperation(undefined);
     await Promise.all(
@@ -416,7 +415,7 @@ function MaintenanceModal({
   onSaved: () => void;
 }) {
   const t = useOrderText();
-  const { modal, message } = App.useApp();
+  const { message } = App.useApp();
   const [base, setBase] = useState(order);
   const [reason, setReason] = useState('');
   const [remark, setRemark] = useState(order.remark ?? '');
@@ -438,23 +437,12 @@ function MaintenanceModal({
       lines.some(
         (line, index) => line.remark !== (base.items?.[index]?.remark ?? ''),
       );
-  const allowNavigation = useUnsavedChanges(dirty || busy, undefined, busy);
-  const close = () => {
-    if (busy) return;
-    const leave = () => {
-      allowNavigation();
-      onClose();
-    };
-    if (dirty)
-      modal.confirm({
-        title: t('discardDraft'),
-        content: t('discardDraftHint'),
-        okText: t('confirm'),
-        cancelText: t('cancel'),
-        onOk: leave,
-      });
-    else leave();
-  };
+  const { allowNavigation, close } = useDirtyClose(dirty, busy, onClose, {
+    discardTitle: t('discardDraft'),
+    discardDescription: t('discardDraftHint'),
+    confirm: t('confirm'),
+    cancel: t('cancel'),
+  });
   const save = async () => {
     if (inFlight.current || latest) return;
     if (cancelling && !reason.trim()) {
@@ -501,24 +489,17 @@ function MaintenanceModal({
       width={680}
       title={t(cancelling ? 'cancelOrder' : 'maintainRemarks')}
       onCancel={close}
-      footer={
-        <div className="flex justify-end gap-2">
-          <Button onClick={close}>{t('cancel')}</Button>
-          <Button
-            type="primary"
-            danger={cancelling}
-            loading={busy}
-            disabled={
-              Boolean(latest) ||
-              (cancelling &&
-                (base.status === 'CANCELLED' || base.status === 'COMPLETED'))
-            }
-            onClick={() => void save()}
-          >
-            {t(cancelling ? 'confirmCancelOrder' : 'saveRemarks')}
-          </Button>
-        </div>
-      }
+      onOk={() => void save()}
+      okText={t(cancelling ? 'confirmCancelOrder' : 'saveRemarks')}
+      cancelText={t('cancel')}
+      confirmLoading={busy}
+      okButtonProps={{
+        danger: cancelling,
+        disabled:
+          Boolean(latest) ||
+          (cancelling &&
+            (base.status === 'CANCELLED' || base.status === 'COMPLETED')),
+      }}
     >
       <div className="grid gap-4" inert={busy}>
         <Alert

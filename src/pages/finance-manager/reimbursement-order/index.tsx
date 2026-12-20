@@ -2,7 +2,11 @@ import { useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess, useModel } from '@umijs/max';
 import { Button, Input, Modal, Select } from 'antd';
 import { useEffect, useState } from 'react';
+import { GridTable } from '@/components/GridTable';
+import { Paginator } from '@/components/Paginator';
+import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useStyles } from '@/components/WorkspacePage/index.style';
 import ExecutePaymentModal from '@/pages/finance-manager/payment-order/ExecutePaymentModal';
 import UnknownResolveModal from '@/pages/finance-manager/payment-order/UnknownResolveModal';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
@@ -10,7 +14,7 @@ import {
   useFinanceScopeKey,
   useFinanceWriter,
 } from '@/pages/finance-manager/role';
-import { cleanInput, cny } from '@/pages/finance-manager/shared';
+import { cny } from '@/pages/finance-manager/shared';
 import { PurchaseOrderInvoiceModal } from '@/pages/purchase-manager/purchase-order/PurchaseOrderInvoiceModal';
 import {
   ActionCell,
@@ -21,12 +25,6 @@ import {
   reimbursementDetailPath,
   usePurchaseText,
 } from '@/pages/purchase-manager/shared/ui';
-import { useStyles } from '@/pages/sales-manager/shared/style';
-import {
-  GridTable,
-  Paginator,
-  QueryStatus,
-} from '@/pages/sales-manager/shared/ui';
 import {
   getReimbursementOrder,
   listReimbursementOrders,
@@ -34,6 +32,7 @@ import {
 } from '@/services/finance/reimbursementOrder';
 import { getPurchaseOrder } from '@/services/purchase/purchaseOrder';
 import { findUsersByPage } from '@/services/user/user';
+import { cleanInput } from '@/utils/string';
 import ReimbursementOrderReviewModal from './ReimbursementOrderReviewModal';
 import ReimbursementOrderSupplementModal from './ReimbursementOrderSupplementModal';
 
@@ -391,7 +390,7 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
           </div>
         </div>
 
-        <section className={`${styles.panel} ${styles.quoteList}`}>
+        <section className={`${styles.panel} ${styles.listRows}`}>
           <div className={styles.filters}>
             <Input
               className="w-[220px] max-w-full"
@@ -511,7 +510,7 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
                   </tr>
                 ))}
               </GridTable>
-              <footer className={styles.templatePager}>
+              <footer className={styles.listPager}>
                 <span className={styles.muted}>
                   {p('recordCount', { count: listQuery.data.total })}
                 </span>
