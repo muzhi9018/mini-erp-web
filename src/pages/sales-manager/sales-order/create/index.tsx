@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { history, useSearchParams } from '@umijs/max';
+import { history, useAccess, useModel, useSearchParams } from '@umijs/max';
 import { Alert, App, Button, Input, Select, Space } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
@@ -7,6 +7,7 @@ import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { getQuotation } from '@/services/sales/quotation';
 import { createOrder, getOrderOwnership } from '@/services/sales/salesOrder';
 import { createUuidV4 } from '@/utils/uuid';
+import { rateToFold } from '../../shared/model';
 import { useStyles } from '../../shared/style';
 import {
   currencySymbol,
@@ -27,6 +28,7 @@ import {
 } from '../model';
 import SkuPicker from '../SkuPicker';
 import { orderDetailPath, orderPath, useOrderText } from '../shared';
+import { useOrderStyles } from '../style';
 import { GoodsEditor } from './GoodsEditor';
 
 type Draft = {
@@ -98,7 +100,13 @@ function manualRow(): OrderRow {
 export default function CreateOrder() {
   const t = useOrderText();
   const { styles } = useStyles();
+  const { styles: orderStyles } = useOrderStyles();
+  const { initialState } = useModel('@@initialState');
+  const { hasPermission } = useAccess();
   const { message, modal } = App.useApp();
+  const canCreate =
+    initialState?.currentUser?.roleCode?.toUpperCase() === 'SALES' &&
+    hasPermission('sales-manager:sales-order:create');
   const [searchParams] = useSearchParams();
   const quotationId = searchParams.get('quotationId') ?? undefined;
   const [draft, setDraft] = useState<Draft>(emptyDraft);
@@ -121,13 +129,14 @@ export default function CreateOrder() {
   const ownership = useQuery({
     queryKey: ['order-ownership'],
     queryFn: getOrderOwnership,
+    enabled: canCreate,
     retry: false,
   });
   const initialized = useRef<string | undefined>(undefined);
   const quoteQuery = useQuery({
     queryKey: ['order-quotation', quotationId],
     queryFn: () => getQuotation(quotationId as string),
-    enabled: Boolean(quotationId),
+    enabled: Boolean(quotationId) && canCreate,
     retry: false,
     gcTime: 0,
   });
@@ -317,6 +326,23 @@ export default function CreateOrder() {
   const quotePending = Boolean(quotationId) && quoteQuery.isPending;
   const blocked =
     quotePending || Boolean(quoteQuery.error) || Boolean(quote?.orderGenerated);
+  if (!canCreate)
+    return (
+      <WorkspacePage
+        title={t('newOrder')}
+        subtitle={t('newOrderIntro')}
+        actions={
+          <Button onClick={() => history.push(orderPath)}>{t('back')}</Button>
+        }
+      >
+        <Alert
+          showIcon
+          type="warning"
+          title={t('noCreatePermission')}
+          description={t('noCreatePermissionHint')}
+        />
+      </WorkspacePage>
+    );
   return (
     <WorkspacePage
       title={t('newOrder')}
@@ -350,12 +376,6 @@ export default function CreateOrder() {
           title={t('submissionUncertain')}
         />
       )}
-      {ownership.isError && (
-        <QueryStatus
-          error={ownership.error}
-          retry={() => ownership.refetch()}
-        />
-      )}
       {quotePending ? (
         <QueryStatus pending />
       ) : quoteQuery.error ? (
@@ -376,51 +396,92 @@ export default function CreateOrder() {
             <Button onClick={() => history.push(orderPath)}>{t('back')}</Button>
           }
         />
-      ) : (
-        <div className={styles.stack} inert={mutation.isPending || uncertain}>
-          <Alert
-            showIcon
-            type="info"
-            title={t('ownerNote')}
-            description={
-              quote
-                ? t('quotationInheritHint')
-                : t('currencyHint', { currency: draft.currency })
-            }
+      ) : ownership.isPending ? (
+        <QueryStatus pending />
+      ) : ownership.isError || !ownership.data ? (
+        <div className={styles.stack}>
+          <QueryStatus
+            error={ownership.error}
+            retry={() => ownership.refetch()}
           />
-          {ownership.data && (
-            <Panel title={t('ownershipPreview')}>
-              <dl className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <dt>{t('salesperson')}</dt>
-                  <dd>{ownership.data.salespersonName}</dd>
-                </div>
-                <div>
-                  <dt>{t('agent')}</dt>
-                  <dd>{ownership.data.agentName || t('noAgent')}</dd>
-                </div>
-                <div>
-                  <dt>{t('commissionRate')}</dt>
-                  <dd>
-                    {ownership.data.salespersonCommissionRate == null
-                      ? '—'
-                      : `${ownership.data.salespersonCommissionRate}%`}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{t('agentRates')}</dt>
-                  <dd>
-                    {ownership.data.agentId
-                      ? `${ownership.data.agentCommissionShareRate ?? '—'}% / ${ownership.data.agentProfitShareRate ?? '—'}%`
-                      : t('notApplicable')}
-                  </dd>
-                </div>
-              </dl>
-            </Panel>
-          )}
+          <div>
+            <Button onClick={() => history.push(orderPath)}>{t('back')}</Button>
+          </div>
+        </div>
+      ) : (
+        <div
+          className={`${styles.stack} ${orderStyles.orderEditor}`}
+          inert={mutation.isPending || uncertain}
+        >
+          <div className={`${styles.groupHint} !mb-0`} role="note">
+            {t('draftNotice')}
+          </div>
+          <div className={orderStyles.ownershipBand}>
+            <dl className={orderStyles.ownershipGrid}>
+              <div>
+                <dt>{t('salesperson')}</dt>
+                <dd>
+                  {ownership.data
+                    ? `${ownership.data.salespersonName}${
+                        ownership.data.salespersonId
+                          ? ` · ${ownership.data.salespersonId}`
+                          : ''
+                      }`
+                    : '—'}
+                </dd>
+              </div>
+              <div>
+                <dt>{t('creator')}</dt>
+                <dd>
+                  {initialState?.currentUser?.username ||
+                    initialState?.currentUser?.realName ||
+                    '—'}
+                </dd>
+              </div>
+              <div>
+                <dt>{t('agent')}</dt>
+                <dd>
+                  {ownership.data
+                    ? ownership.data.agentName
+                      ? `${ownership.data.agentName}${
+                          ownership.data.agentId
+                            ? ` · ${ownership.data.agentId}`
+                            : ''
+                        }`
+                      : t('noAgent')
+                    : '—'}
+                </dd>
+              </div>
+              <div>
+                <dt>{t('ratesPreview')}</dt>
+                <dd>
+                  {ownership.data
+                    ? ownership.data.agentId
+                      ? t('ratesPreviewValue', {
+                          sales:
+                            ownership.data.salespersonCommissionRate ?? '—',
+                          agentShare:
+                            ownership.data.agentCommissionShareRate ?? '—',
+                          agentProfit:
+                            ownership.data.agentProfitShareRate ?? '—',
+                        })
+                      : t('ratesPreviewNoAgent', {
+                          sales:
+                            ownership.data.salespersonCommissionRate ?? '—',
+                          notApplicable: t('notApplicable'),
+                        })
+                    : '—'}
+                </dd>
+              </div>
+              <div>
+                <dt>{t('orderSourceLabel')}</dt>
+                <dd>{quote ? quote.quoteNumber : t('sourceDirect')}</dd>
+              </div>
+            </dl>
+          </div>
           <section className={`${styles.panel} ${styles.padded}`}>
             <h2>{t('customerShipping')}</h2>
-            <div className={`${styles.fields} ${styles.customers}`}>
+            <div className={orderStyles.orderFields}>
               <Field label={t('customerName')}>
                 {(id) => (
                   <Input
@@ -457,19 +518,22 @@ export default function CreateOrder() {
                   />
                 )}
               </Field>
-              <div className="flex items-end">
-                <Button
-                  type="link"
-                  onClick={() =>
-                    update({
-                      shippingRecipient: draft.contactName,
-                      shippingPhone: draft.contactPhone,
-                    })
-                  }
-                >
-                  {t('sameAsCustomer')}
-                </Button>
-              </div>
+              <Field label={t('quickFill')}>
+                {(id) => (
+                  <Button
+                    id={id}
+                    block
+                    onClick={() =>
+                      update({
+                        shippingRecipient: draft.contactName,
+                        shippingPhone: draft.contactPhone,
+                      })
+                    }
+                  >
+                    {t('sameAsCustomer')}
+                  </Button>
+                )}
+              </Field>
               <Field label={t('recipient')}>
                 {(id) => (
                   <Input
@@ -494,7 +558,7 @@ export default function CreateOrder() {
                   />
                 )}
               </Field>
-              <div style={{ gridColumn: '1 / -1' }}>
+              <div className={orderStyles.orderWide}>
                 <Field label={t('address')}>
                   {(id) => (
                     <Input
@@ -594,7 +658,7 @@ export default function CreateOrder() {
             </div>
           </Panel>
           <Panel title={t('paymentInvoice')}>
-            <div className={`${styles.fields} ${styles.customers}`}>
+            <div className={orderStyles.orderFields}>
               <Field label={t('paymentMethodLabel')}>
                 {(id) => (
                   <Select
@@ -621,7 +685,10 @@ export default function CreateOrder() {
                   <Space.Compact block>
                     <Select
                       id={id}
-                      className="w-full"
+                      style={{
+                        width: draft.invoiceType === 'NONE' ? '100%' : 166,
+                        flex: draft.invoiceType === 'NONE' ? 1 : '0 0 166px',
+                      }}
                       value={draft.invoiceType}
                       options={(
                         ['NONE', 'TAX_RATE', 'TAX_AMOUNT'] as const
@@ -640,7 +707,7 @@ export default function CreateOrder() {
                     {draft.invoiceType === 'TAX_RATE' && (
                       <Input
                         aria-label={t('taxRate')}
-                        style={{ width: 130 }}
+                        style={{ flex: 1, minWidth: 0 }}
                         value={draft.taxRate}
                         suffix="%"
                         placeholder="5"
@@ -652,7 +719,7 @@ export default function CreateOrder() {
                     {draft.invoiceType === 'TAX_AMOUNT' && (
                       <Input
                         aria-label={t('taxAmount')}
-                        style={{ width: 150 }}
+                        style={{ flex: 1, minWidth: 0 }}
                         value={draft.taxAmount}
                         suffix={currencySymbol(draft.currency)}
                         onChange={(event) =>
@@ -663,7 +730,7 @@ export default function CreateOrder() {
                   </Space.Compact>
                 )}
               </Field>
-              <div style={{ gridColumn: '1 / -1' }}>
+              <div className={orderStyles.orderWide}>
                 <Field label={t('orderNote')}>
                   {(id) => (
                     <Input.TextArea
@@ -767,6 +834,7 @@ export default function CreateOrder() {
 export { GoodsEditor } from './GoodsEditor';
 
 function QuoteLines({ quote }: { quote: Sales.Detail }) {
+  const t = useOrderText();
   return (
     <GoodsEditor
       readOnly
@@ -786,6 +854,14 @@ function QuoteLines({ quote }: { quote: Sales.Detail }) {
         skuVersion: line.skuVersion,
         images: line.images,
         remark: line.remark ?? '',
+        discountText:
+          line.discountRate != null
+            ? t('foldShort', {
+                value: rateToFold(String(line.discountRate)),
+              })
+            : line.discountedAmount != null
+              ? money(line.discountedAmount, quote.currency)
+              : undefined,
       }))}
     />
   );

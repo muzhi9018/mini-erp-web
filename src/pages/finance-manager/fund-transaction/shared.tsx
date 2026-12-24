@@ -83,7 +83,7 @@ export function LedgerTable({
   ];
   return (
     <GridTable
-      minimum={canBalance ? 1128 : 1040}
+      minimum={canBalance ? 1166 : 1078}
       alignRight={canBalance ? [2, 3, 4] : [2, 3]}
       headers={headers}
     >
@@ -98,7 +98,7 @@ export function LedgerTable({
             >
               {record.ledgerNumber ?? '—'}
             </Button>
-            <div className="text-xs">
+            <div className="text-xs leading-[1.5]">
               {f(transactionTypeKey(record.transactionType))}
               {record.amount === 0 && (
                 <Tag color="default" className="ml-1">
@@ -129,16 +129,18 @@ export function LedgerTable({
           )}
           <td>
             {record.occurredAt ? dateText(record.occurredAt) : '—'}
-            <div className="text-xs">
+            <div className="text-xs leading-[1.5]">
               {record.postedAt ? dateText(record.postedAt) : '—'}
             </div>
           </td>
           <td>
             {record.sourceNumber || '—'}
             {record.orderNumber ? (
-              <div className="text-xs">{record.orderNumber}</div>
+              <div className="text-xs leading-[1.5]">{record.orderNumber}</div>
             ) : null}
-            <div className="text-xs">{record.counterparty ?? '—'}</div>
+            <div className="text-xs leading-[1.5]">
+              {record.counterparty ?? '—'}
+            </div>
           </td>
           <td>
             <Button type="link" size="small" onClick={() => onView(record.id)}>

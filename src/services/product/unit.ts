@@ -19,7 +19,7 @@ export const createUnit = (data: Product.UnitValues): Promise<Product.Unit> =>
  * 更新单位名称和排序。改名会递增受影响的商品版本。
  */
 export const updateUnit = (
-  data: Omit<Product.Unit, 'code'>,
+  data: Product.UnitUpdateValues,
 ): Promise<Product.Unit> => doPost('/product/unit/update', data);
 /**
  * 删除未被有效商品资料引用的单位。

@@ -1,7 +1,7 @@
 export default {
   title: '问题订单',
   subtitle:
-    '登记原销售订单异常、独立确认人民币损失并衔接统一订单赔付，不修改原订单与已确认提成',
+    '独立记录订单问题、原因、双币种损失与人民币赔付；默认公司承担，不自动改写原提成或工资。',
   createTitle: '新建问题单',
   editTitle: '编辑问题单',
   detailTitle: '问题单详情',
@@ -42,10 +42,10 @@ export default {
   statConfirmedCompensation: '确认赔付总额',
   statPaidCompensation: '有效已付金额',
   statRemainingCompensation: '剩余待付金额',
-  statOriginalLossTitle: '原销售币种损失（按币种分别统计，仅作溯源）',
+  statOriginalLossTitle: '原销售币种损失（仅溯源）',
   statOriginalLossCount: '{count} 单',
   dualCurrencyBanner:
-    '原销售币种损失仅用于业务溯源，不换汇、不跨币种汇总；人民币确认损失独立计入经营结果且不扣减公司余额；实际赔付属于确认损失组成，支付时扣减公司余额且不再重复扣减经营结果。',
+    '销售币种损失仅用于溯源，不做汇率折算，也不与人民币损失相加。人民币新增损失确认后计入一次经营结果；实际赔付才扣公司 CNY 账户，不重复扣利润。',
 
   // 筛选条件
   filterProblemNumber: '问题单号',
@@ -62,14 +62,14 @@ export default {
 
   // 列表列
   colProblem: '问题单 / 标题',
-  colOrderCustomer: '原订单 / 客户',
+  colOrderCustomer: '关联订单 / 客户',
   colSalesperson: '销售员',
   colDiscoveredDate: '发现日期',
-  colProcessConfirm: '处理 / 财务确认',
-  colOriginalLoss: '原币损失（仅溯源）',
+  colProcessConfirm: '处理 / 确认',
+  colOriginalLoss: '销售币种损失',
   colCnyLoss: '人民币损失（CNY）',
-  colCompensation: '赔付额度 / 进度',
-  colDeduction: '例外扣成',
+  colCompensation: '赔付总额 / 进度',
+  colDeduction: '例外扣提成',
   colActions: '操作',
   sourceTraceTag: '原币仅溯源',
   newLossInline: '新增计损 {amount}',
@@ -537,4 +537,33 @@ export default {
   detailRefundTotal: '累计真实退款',
   detailRefundRemainingLiability: '剩余赔付责任',
   detailTxnViewOrigin: '查看原流水',
+
+  statAllProblems: '全部问题单',
+  statConfirmedLossCny: '确认人民币损失',
+  statEffectiveNewLoss: '有效新增计损',
+  statOriginalOnlyNote: '不含原币折算',
+  statConfirmedCompCny: '确认赔付总额（CNY）',
+  statEffectivePaid: '有效已付',
+  statRemainingDueCny: '剩余待付赔付（CNY）',
+  statExceptionGap: '默认损失由公司承担 · 例外扣成笔数暂不可用',
+  filterProblemTitle: '问题单号 / 标题',
+  filterProblemTitlePlaceholder: '输入问题单号',
+  filterProblemTitleGap: '当前按问题单号匹配',
+  filterOrderNumberPlaceholder: '输入关联订单号',
+  filterStatusLabel: '处理状态',
+  allStatuses: '全部状态',
+  allCompensations: '全部赔付状态',
+  d4FilterHint: '当前按问题单号、原订单号、客户名称与销售员分别匹配。',
+  colCompensationStatus: '赔付状态',
+  card1Title: '关联订单与问题描述',
+  card1Subtitle:
+    '一张问题单关联一张原订单，同一订单可建多张问题单；不复制或改写原订单',
+  card2Title: '双币种损失与计损来源',
+  card2Subtitle:
+    '销售币种仅溯源、人民币进入经营核算；两种金额独立填写，无汇率、不换算、不相加',
+  card3Title: '赔付决定与例外扣成',
+  card3Subtitle: '默认全部损失由公司承担，不改变原销售提成、代理佣金及员工工资',
+  noCreatePermission: '当前账号无权新建或编辑问题订单',
+  orderCurrencyChangedNotice:
+    '原订单币种已变化，原币损失金额已清空，请按新币种重新核对填写。',
 };

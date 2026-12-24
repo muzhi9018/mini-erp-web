@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   App,
+  Button,
   DatePicker,
   Input,
   Modal,
@@ -13,6 +14,7 @@ import { useRef, useState } from 'react';
 import { Field } from '@/components/Field';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import {
   centsText,
   type IdempotentSubmission,
@@ -49,6 +51,7 @@ export default function ProviderRefundModal({
   const { styles } = useStyles();
   const { message } = App.useApp();
   const client = useQueryClient();
+  useRestoreFocus();
 
   const remainingCents =
     toCents(

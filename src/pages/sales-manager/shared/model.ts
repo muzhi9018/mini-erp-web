@@ -10,6 +10,7 @@ export type DraftLine = {
   code: string;
   model?: string | null;
   specification?: string | null;
+  images?: Sales.SkuOption['images'];
   currency: Sales.Currency;
   price: string;
   unit: string;
@@ -118,6 +119,7 @@ export function selectLine(
     code: product.code,
     model: product.model,
     specification: product.specificationText,
+    images: product.images,
     currency: product.referenceSaleCurrency,
     price: String(product.referenceSalePrice),
     unit: product.unitName,
@@ -139,6 +141,13 @@ function fromLine(line: Sales.QuotationLine): DraftLine {
     code: line.skuCode,
     model: line.model,
     specification: line.specificationText,
+    images: (line as Sales.DocumentLine).images?.map(
+      ({ url, isCover, imageSource }) => ({
+        url,
+        isCover,
+        imageSource: imageSource ?? undefined,
+      }),
+    ),
     currency: line.currency,
     price: String(line.unitPrice),
     unit: line.unitName,

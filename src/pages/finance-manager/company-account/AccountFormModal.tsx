@@ -3,6 +3,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useRef, useState } from 'react';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import {
   createCompanyAccount,
   getCompanyAccountDetail,
@@ -387,6 +388,7 @@ export default function AccountFormModal({
     }
   };
 
+  useRestoreFocus();
   const { allowNavigation, close } = useDirtyClose(
     dirty || uncertain,
     submitting,
@@ -426,15 +428,18 @@ export default function AccountFormModal({
           (Boolean(account) && !canUpdate),
       }}
       cancelButtonProps={{ disabled: submitting }}
+      styles={{
+        body: { maxHeight: 'calc(100dvh - 180px)', overflowY: 'auto' },
+      }}
     >
       <div className={styles.stack}>
-        <Alert showIcon type="info" title={f('companyAccountFormHint')} />
+        <div className={`${styles.groupHint} !mb-0`} role="note">
+          {f('companyAccountFormHint')}
+        </div>
         {account?.opened && (
-          <Alert
-            showIcon
-            type="info"
-            title={f('confirmedOpeningBalanceHint')}
-          />
+          <div className={`${styles.groupHint} !mb-0`} role="note">
+            {f('confirmedOpeningBalanceHint')}
+          </div>
         )}
         {created && (
           <Alert

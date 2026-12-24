@@ -27,6 +27,7 @@ import {
   useProductText,
   useProductUnits,
   useRefreshProduct,
+  useRestoreFocus,
 } from '../shared';
 import { coverImage, formatSkuPrice, normalizeDecimal, sameId } from '../utils';
 import EditModal, { type ProductEdit } from './EditModal';
@@ -241,7 +242,6 @@ export default function SkuTable({
           product={product}
           loading={result.isFetching}
           dataSource={result.data?.records}
-          scroll={{ x: 900 }}
           pagination={{
             current: page.pageNum,
             hideOnSinglePage: true,
@@ -330,11 +330,12 @@ function SkuRows({
         rowKey="id"
         size="small"
         tableLayout="auto"
-        className={styles.table}
+        className={`${styles.table} ${styles.skuTable}`}
         columns={[
           {
             title: t('skuIdentity'),
             key: 'identity',
+            className: 'sku-col-id',
             width: inline ? '19%' : '18%',
             render: (_, sku) => {
               const images = sku.images ?? [];
@@ -347,7 +348,7 @@ function SkuRows({
                 >
                   <button
                     type="button"
-                    className={`block shrink-0 cursor-pointer rounded-[6px] p-0 ${inline ? 'w-[42px]' : ''}`}
+                    className={`block shrink-0 cursor-pointer border-0 bg-transparent rounded-[6px] p-0 ${inline ? 'w-[42px]' : ''}`}
                     aria-label={t('viewSkuImages', { code: sku.code })}
                     onClick={() => setImageSku(sku)}
                   >
@@ -362,10 +363,10 @@ function SkuRows({
                     </span>
                   </button>
                   <div className="min-w-0 wrap-anywhere">
-                    <div className={`${styles.mono} font-semibold`}>
-                      {sku.code}
+                    <div className={styles.skuCode}>{sku.code}</div>
+                    <div className={`text-xs ${styles.muted}`}>
+                      {sku.model || '—'}
                     </div>
-                    <div className={styles.muted}>{sku.model || '—'}</div>
                   </div>
                 </div>
               );
@@ -374,6 +375,7 @@ function SkuRows({
           {
             title: t('specification'),
             key: 'specification',
+            className: 'sku-col-spec',
             width: '24%',
             render: (_, sku) =>
               sku.specValues.some((spec) => spec.specName) ? (
@@ -394,48 +396,60 @@ function SkuRows({
           {
             title: t('referencePrices'),
             key: 'price',
-            width: inline ? '14%' : '15%',
+            className: 'sku-col-price',
+            width: inline ? '15%' : '15%',
             render: (_, sku) => (
-              <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 text-xs tabular-nums">
-                <span className={styles.muted}>{t('purchaseShort')}</span>
-                <span className="wrap-anywhere">
-                  {formatSkuPrice(
-                    sku.referencePurchasePrice,
-                    sku.referencePurchaseCurrency,
-                  )}
-                </span>
-                <span className={styles.muted}>{t('saleShort')}</span>
-                <span className="wrap-anywhere">
-                  {formatSkuPrice(
-                    sku.referenceSalePrice,
-                    sku.referenceSaleCurrency,
-                  )}
-                </span>
+              <div>
+                <div className="sku-price-line">
+                  <span className="sku-price-label">{t('purchaseShort')}</span>
+                  <span>
+                    {formatSkuPrice(
+                      sku.referencePurchasePrice,
+                      sku.referencePurchaseCurrency,
+                    )}
+                  </span>
+                </div>
+                <div className="sku-price-line">
+                  <span className="sku-price-label">{t('saleShort')}</span>
+                  <span>
+                    {formatSkuPrice(
+                      sku.referenceSalePrice,
+                      sku.referenceSaleCurrency,
+                    )}
+                  </span>
+                </div>
               </div>
             ),
           },
           {
             title: t('currentStock'),
             key: 'stock',
-            width: '8%',
+            className: 'sku-col-stock',
+            width: '10%',
             render: (_, sku) => (
-              <span className="wrap-anywhere tabular-nums">
-                {normalizeDecimal(sku.stockQuantity)} {sku.unitName}
-                <small className={`block ${styles.muted}`}>
+              <>
+                <span className="sku-stock-label">{t('stock')}</span>
+                <span className="whitespace-nowrap tabular-nums">
+                  {normalizeDecimal(sku.stockQuantity)}{' '}
+                  <span className={styles.muted}>{sku.unitName}</span>
+                </span>
+                <small className={`block text-xs ${styles.muted}`}>
                   {t('quantityScaleShort', { scale: sku.quantityScale })}
                 </small>
-              </span>
+              </>
             ),
           },
           {
             title: t('status'),
             dataIndex: 'status',
+            className: 'sku-col-state',
             render: (value) => <StatusTag status={value} />,
             width: '8%',
           },
           {
             title: t('actions'),
             key: 'actions',
+            className: 'sku-col-actions',
             align: 'right',
             render: (_, sku) => {
               const nextStatus =
@@ -541,48 +555,16 @@ function SkuRows({
         ]}
       />
       {imageSku && (
-        <Modal
-          open
-          title={t('skuImages')}
-          width={640}
-          onCancel={() => setImageSku(undefined)}
-          footer={
-            <div className="flex justify-end gap-2">
-              <Button onClick={() => setImageSku(undefined)}>
-                {t('close')}
-              </Button>
-              {canEdit && product && (
-                <Button
-                  type="primary"
-                  onClick={() => {
-                    setEditor({ type: 'skuImages', sku: imageSku });
-                    setImageSku(undefined);
-                  }}
-                >
-                  {t('manageImages')}
-                </Button>
-              )}
-            </div>
-          }
-        >
-          <p className="mb-2 font-semibold">{imageSku.code}</p>
-          {imageSku.specificationText && (
-            <p className={styles.muted}>{imageSku.specificationText}</p>
-          )}
-          {!imageSku.images?.length && fallbackImage && (
-            <p className={`mb-3 ${styles.muted}`}>{t('skuImageFallback')}</p>
-          )}
-          <ImageEditor
-            readOnly
-            value={
-              imageSku.images?.length
-                ? imageSku.images
-                : fallbackImage
-                  ? [fallbackImage]
-                  : []
-            }
-          />
-        </Modal>
+        <SkuImagePreviewModal
+          sku={imageSku}
+          fallbackImage={fallbackImage}
+          canEdit={Boolean(canEdit && product)}
+          onClose={() => setImageSku(undefined)}
+          onManage={() => {
+            setEditor({ type: 'skuImages', sku: imageSku });
+            setImageSku(undefined);
+          }}
+        />
       )}
       {product && editor && (
         <EditModal
@@ -603,5 +585,70 @@ function SkuRows({
         />
       )}
     </>
+  );
+}
+
+function SkuImagePreviewModal({
+  sku,
+  fallbackImage,
+  canEdit,
+  onClose,
+  onManage,
+}: {
+  sku: Product.Sku;
+  fallbackImage?: Product.Image;
+  canEdit: boolean;
+  onClose: () => void;
+  onManage: () => void;
+}) {
+  useRestoreFocus();
+  const t = useProductText();
+  const { styles } = useStyles();
+  const hasOwn = Boolean(sku.images?.length);
+  return (
+    <Modal
+      open
+      title={t('skuImages')}
+      width={(sku.images?.length ?? 0) > 1 ? 850 : 520}
+      onCancel={onClose}
+      footer={
+        <div className="flex items-center justify-end gap-2">
+          {canEdit && (
+            <Button
+              type="link"
+              className={styles.recordAction}
+              onClick={onManage}
+            >
+              {t('manageSkuImages')}
+            </Button>
+          )}
+          <Button onClick={onClose}>{t('close')}</Button>
+        </div>
+      }
+    >
+      <div className="grid gap-3">
+        <div>
+          <p className="m-0 font-semibold">{sku.code}</p>
+          {sku.specificationText && (
+            <p className={`m-0 text-xs ${styles.muted}`}>
+              {sku.specificationText}
+            </p>
+          )}
+        </div>
+        {!hasOwn && fallbackImage && (
+          <p className={`m-0 text-xs ${styles.muted}`}>
+            {t('skuImageFallback')}
+          </p>
+        )}
+        <div className={!hasOwn && fallbackImage ? 'max-w-[140px]' : undefined}>
+          <ImageEditor
+            readOnly
+            value={
+              hasOwn ? (sku.images ?? []) : fallbackImage ? [fallbackImage] : []
+            }
+          />
+        </div>
+      </div>
+    </Modal>
   );
 }

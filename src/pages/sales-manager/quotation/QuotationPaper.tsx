@@ -1,6 +1,6 @@
-import { Button, Typography } from 'antd';
-import { ArrowLeft, Bookmark, Camera, Save, X } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { Button, ConfigProvider, theme } from 'antd';
+import { ArrowLeft, Bookmark, Camera, Minimize2, Save } from 'lucide-react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { normalizeDecimal } from '@/utils/decimal';
 import { discountAmounts } from '../shared/model';
@@ -23,6 +23,88 @@ const columns = [
   { label: 'amount', width: 14 },
   { label: 'remark', width: 20 },
 ] as const;
+
+function PaperRemark({
+  text,
+  screenshot,
+}: {
+  text?: string | null;
+  screenshot: boolean;
+}) {
+  const t = useText();
+  const remarkId = useId();
+  const rowRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLParagraphElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const [overflows, setOverflows] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const trimmed = text?.trim() ? text : '';
+
+  useLayoutEffect(() => {
+    if (!trimmed || screenshot) {
+      setOverflows(false);
+      setExpanded(false);
+      return;
+    }
+    const measure = () => {
+      const remark = textRef.current;
+      const toggle = toggleRef.current;
+      if (!remark) return;
+      const computedLineHeight =
+        Number.parseFloat(window.getComputedStyle(remark).lineHeight) || 20;
+      const collapsedHeight = Math.ceil(2 * computedLineHeight);
+      const prevCollapsed = remark.classList.contains(styles.remarkCollapsed);
+      remark.classList.remove(styles.remarkCollapsed);
+      if (toggle) toggle.style.position = 'absolute';
+      const isOverflowing = remark.scrollHeight > collapsedHeight + 1;
+      if (toggle) toggle.style.removeProperty('position');
+      if (prevCollapsed && isOverflowing) {
+        remark.classList.add(styles.remarkCollapsed);
+      }
+      setOverflows(isOverflowing);
+      if (!isOverflowing) setExpanded(false);
+    };
+    measure();
+    if (typeof ResizeObserver === 'function' && rowRef.current) {
+      const observer = new ResizeObserver(measure);
+      observer.observe(rowRef.current);
+      return () => observer.disconnect();
+    }
+    return undefined;
+  }, [trimmed, screenshot]);
+
+  if (!trimmed) return <>—</>;
+  if (screenshot) {
+    return (
+      <div className={styles.remarkRow}>
+        <p className={styles.remarkText}>{trimmed}</p>
+      </div>
+    );
+  }
+  return (
+    <div ref={rowRef} className={styles.remarkRow}>
+      <p
+        ref={textRef}
+        id={remarkId}
+        className={`${styles.remarkText} ${overflows && !expanded ? styles.remarkCollapsed : ''}`}
+      >
+        {trimmed}
+      </p>
+      {overflows && (
+        <button
+          ref={toggleRef}
+          type="button"
+          className={styles.noteToggle}
+          aria-controls={remarkId}
+          aria-expanded={expanded}
+          onClick={() => setExpanded((previous) => !previous)}
+        >
+          {t(expanded ? 'collapseRemark' : 'expandRemark')}
+        </button>
+      )}
+    </div>
+  );
+}
 
 function PaperLine({
   item,
@@ -136,29 +218,19 @@ function PaperLine({
         <span className={styles.cellLabel} aria-hidden="true">
           {t('remark')}
         </span>
-        <Typography.Paragraph
-          className={styles.lineNoteText}
-          classNames={{ actions: styles.remarkActions }}
-          ellipsis={
-            !screenshot && {
-              rows: 2,
-              expandable: 'collapsible',
-              symbol: (expanded) => (
-                <span data-expanded={expanded}>
-                  {t(expanded ? 'collapseRemark' : 'expandRemark')}
-                </span>
-              ),
-            }
-          }
-        >
-          {item.remark || '—'}
-        </Typography.Paragraph>
+        <PaperRemark text={item.remark} screenshot={screenshot} />
       </td>
     </tr>
   );
 }
 
-function PaperSummary({ document }: { document: Sales.Document }) {
+function PaperSummary({
+  document,
+  screenshot,
+}: {
+  document: Sales.Document;
+  screenshot: boolean;
+}) {
   const t = useText();
   const { currency } = document;
   const values = document;
@@ -169,10 +241,10 @@ function PaperSummary({ document }: { document: Sales.Document }) {
   return (
     <div className={`${styles.section} ${styles.bottom}`}>
       <div>
-        {document.remark && (
+        {document.remark?.trim() && (
           <>
             <h2>{t('quoteRemark')}</h2>
-            <p className={styles.note}>{document.remark}</p>
+            <PaperRemark text={document.remark} screenshot={screenshot} />
           </>
         )}
       </div>
@@ -232,6 +304,8 @@ function PaperDocument({
   const fields = (
     Object.keys(customerFields) as (keyof Sales.Customer)[]
   ).filter((field) => document[field]?.trim());
+  const issuerInitial =
+    (document.issuerName || '築').trim().slice(0, 1) || '築';
   return (
     <article
       className={styles.paper}
@@ -241,10 +315,14 @@ function PaperDocument({
       <header className={styles.header}>
         <div>
           <div className={styles.issuer}>
-            {document.issuerLogoUrl && (
+            {document.issuerLogoUrl ? (
               <img src={document.issuerLogoUrl} alt="" />
+            ) : (
+              <span className={styles.issuerMark} aria-hidden="true">
+                {issuerInitial}
+              </span>
             )}
-            {document.issuerName}
+            <span>{document.issuerName}</span>
           </div>
           <h1 id={`${id}-title`}>{document.title}</h1>
           {document.issuerContact && (
@@ -253,8 +331,10 @@ function PaperDocument({
         </div>
         <dl className={styles.meta}>
           <div>
-            <dt>{t('quoteNumber')}</dt>
-            <dd>{document.quoteNumber || t('noNumber')}</dd>
+            <dt>{t('paperQuoteNumber')}</dt>
+            <dd className={styles.mono}>
+              {document.quoteNumber || t('noNumber')}
+            </dd>
           </div>
           <div>
             <dt>{t('date')}</dt>
@@ -328,7 +408,7 @@ function PaperDocument({
           </tbody>
         </table>
       </section>
-      <PaperSummary document={document} />
+      <PaperSummary document={document} screenshot={screenshot} />
     </article>
   );
 }
@@ -355,67 +435,92 @@ export default function QuotationPaper({
     const previous = window.document.activeElement;
     viewport.current?.focus();
     return () => {
-      if (previous instanceof HTMLElement) previous.focus();
+      if (previous instanceof HTMLElement && previous.isConnected) {
+        previous.focus();
+      }
     };
   }, []);
   return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={t('viewPaper')}
-      className={styles.viewport}
-      ref={viewport}
-      tabIndex={-1}
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape' || saving) return;
-        event.stopPropagation();
-        if (shot) setShot(false);
-        else onBack();
-      }}
-    >
+    <ConfigProvider theme={{ algorithm: theme.defaultAlgorithm }}>
       <div
-        className={`${styles.toolbar} ${shot ? styles.screenshotTools : ''}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('viewPaper')}
+        className={`${styles.viewport} ${shot ? styles.screenshotViewport : ''}`}
+        ref={viewport}
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || saving) return;
+          event.stopPropagation();
+          if (shot) setShot(false);
+          else onBack();
+        }}
       >
         {shot ? (
-          <Button icon={<X size={16} />} onClick={() => setShot(false)}>
-            {t('exitScreenshot')}
-          </Button>
-        ) : (
-          <>
+          <div className={styles.shotBar}>
             <Button
-              icon={<ArrowLeft size={16} />}
-              disabled={saving}
-              onClick={onBack}
+              className={styles.exitShotBtn}
+              icon={<Minimize2 size={15} />}
+              onClick={() => setShot(false)}
             >
-              {backLabel ?? t('backDetail')}
+              {t('exitScreenshot')}
             </Button>
-            <div className={styles.tools}>
-              <Button icon={<Camera size={16} />} onClick={() => setShot(true)}>
-                {t('screenshot')}
-              </Button>
-              {onSaveTemplate && (
-                <Button icon={<Bookmark size={16} />} onClick={onSaveTemplate}>
-                  {t('saveAs')}
-                </Button>
-              )}
-              {onSave && (
+          </div>
+        ) : (
+          <div className={styles.toolbarBar}>
+            <div className={styles.toolbar}>
+              <div className={styles.tools}>
                 <Button
-                  type="primary"
-                  icon={<Save size={16} />}
-                  loading={saving}
-                  onClick={onSave}
+                  icon={<ArrowLeft size={16} />}
+                  disabled={saving}
+                  onClick={onBack}
                 >
-                  {t('saveQuote')}
+                  {backLabel ?? t('backDetail')}
                 </Button>
-              )}
+                <strong className={styles.toolbarTitle}>
+                  {t(onSave ? 'paperPreviewTitle' : 'paperDocTitle')}
+                </strong>
+                <span className={`${styles.toolbarMeta} ${styles.mono}`}>
+                  {document.quoteNumber || t('noNumber')}
+                </span>
+                <span className={styles.toolbarMeta}>
+                  · {t('paperItemCount', { count: document.items.length })}
+                </span>
+              </div>
+              <div className={styles.tools}>
+                {onSaveTemplate && (
+                  <Button
+                    icon={<Bookmark size={16} />}
+                    onClick={onSaveTemplate}
+                  >
+                    {t('saveAs')}
+                  </Button>
+                )}
+                <Button
+                  icon={<Camera size={16} />}
+                  onClick={() => setShot(true)}
+                >
+                  {t('screenshot')}
+                </Button>
+                {onSave && (
+                  <Button
+                    type="primary"
+                    icon={<Save size={16} />}
+                    loading={saving}
+                    onClick={onSave}
+                  >
+                    {t('saveQuote')}
+                  </Button>
+                )}
+              </div>
             </div>
-          </>
+          </div>
         )}
+        <div className={styles.documents}>
+          <PaperDocument document={document} screenshot={shot} />
+        </div>
       </div>
-      <div className={styles.documents}>
-        <PaperDocument document={document} screenshot={shot} />
-      </div>
-    </div>,
+    </ConfigProvider>,
     window.document.body,
   );
 }

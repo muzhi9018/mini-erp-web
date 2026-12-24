@@ -85,7 +85,7 @@ function QuotationDetails({ detail }: { detail: Sales.Detail }) {
         }
       >
         {orderGenerated && <Alert showIcon type="info" title={t('locked')} />}
-        <div className={styles.columns}>
+        <div className={styles.quoteColumns}>
           <div className={styles.stack}>
             <Panel title={t('customer')}>
               <dl
@@ -170,7 +170,7 @@ function QuotationDetails({ detail }: { detail: Sales.Detail }) {
               </Panel>
             )}
           </div>
-          <aside className={styles.detailSummary}>
+          <aside className={`${styles.detailSummary} ${styles.quoteSummary}`}>
             <Panel title={t('summary')}>
               <div className={styles.detailDiscount}>
                 <span className={styles.muted}>{t('orderDiscountMode')}</span>

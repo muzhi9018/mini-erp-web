@@ -7,7 +7,7 @@ import { ReviewModal } from '@/pages/finance-manager/sales-order-payment';
 import { listCostItemOptions } from '@/services/finance/costItem';
 import { listPaymentAccountOptions } from '@/services/finance/paymentAccount';
 import { getCompletion } from '@/services/finance/salesOrderFinance';
-import { listOrderPayments } from '@/services/finance/salesOrderPayment';
+import { listPendingOrderPayments } from '@/services/finance/salesOrderPayment';
 import {
   cancelOrder,
   getOrder,
@@ -17,7 +17,6 @@ import {
   errorMessage,
   Field,
   money,
-  Paginator,
   QueryStatus,
   splitRowActions,
 } from '../shared/ui';
@@ -26,17 +25,10 @@ import SalesOrderCostModal from './SalesOrderCostModal';
 import SalesOrderPaymentModal from './SalesOrderPaymentModal';
 import SalesOrderPostingModal from './SalesOrderPostingModal';
 import SalesOrderRevisionModal from './SalesOrderRevisionModal';
-import {
-  lineName,
-  orderDetailPath,
-  paymentCategoryKey,
-  statusKey,
-  useOrderText,
-} from './shared';
+import { lineName, orderDetailPath, statusKey, useOrderText } from './shared';
 
 type Operation =
   | 'payment'
-  | 'review'
   | 'cost'
   | 'complete'
   | 'revise'
@@ -83,15 +75,19 @@ export default function SalesOrderActions({
   order,
   detail = false,
   onSaved,
+  onShowPayments,
 }: {
   order: Sales.Order;
   detail?: boolean;
   onSaved?: () => void;
+  onShowPayments?: () => void;
 }) {
   const t = useOrderText();
   const permissions = useOrderPermissions();
   const client = useQueryClient();
   const [operation, setOperation] = useState<Operation>();
+  const [reviewId, setReviewId] = useState<Finance.Id>();
+  const [pendingErrorOpen, setPendingErrorOpen] = useState(false);
   const container = useRef<HTMLSpanElement>(null);
   const moreTrigger = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
@@ -105,8 +101,17 @@ export default function SalesOrderActions({
     });
   const open =
     order.status === 'RECEIVING' || order.status === 'PENDING_COMPLETION';
+  const needsPendingCheck =
+    open && permissions.review && (order.pendingPaymentAmount ?? 0) > 0;
+  const pendingQuery = useQuery({
+    queryKey: ['order-pending-payments', order.id],
+    queryFn: () => listPendingOrderPayments(order.id),
+    enabled: needsPendingCheck,
+    retry: false,
+  });
+  const pendingPayments = pendingQuery.data;
   const actions: {
-    key: Operation | 'detail';
+    key: Operation | 'detail' | 'review';
     label: string;
     danger?: boolean;
     run: () => void;
@@ -128,9 +133,34 @@ export default function SalesOrderActions({
       danger,
       run: () => setOperation(key),
     });
-  // 优先核对待审收款；收齐但尚有待审时不提供完结主操作。
-  if (open && permissions.review && (order.pendingPaymentAmount ?? 0) > 0)
-    add('review', 'reviewPayments');
+  // 优先核对待审收款；1 笔直接核对最新版，多笔进入该订单收款区，0 笔隐藏。
+  if (
+    needsPendingCheck &&
+    (pendingQuery.isError || (pendingPayments && pendingPayments.length > 0))
+  ) {
+    const count = pendingPayments?.length;
+    actions.push({
+      key: 'review',
+      label: pendingQuery.isError
+        ? t('reviewQueryFailed')
+        : count && count > 1
+          ? `${t('reviewPayments')} (${count})`
+          : t('reviewPayments'),
+      run: () => {
+        if (pendingQuery.isError) {
+          setPendingErrorOpen(true);
+          return;
+        }
+        if (count === 1 && pendingPayments?.[0]) {
+          setReviewId(pendingPayments[0].id);
+          return;
+        }
+        setOperation(undefined);
+        if (onShowPayments) onShowPayments();
+        else history.push(`${orderDetailPath(order.id)}?tab=payments`);
+      },
+    });
+  }
   if (
     order.status === 'PENDING_COMPLETION' &&
     permissions.complete &&
@@ -177,13 +207,19 @@ export default function SalesOrderActions({
         'agent-commission-stat',
         'order-changes',
         'review-payments',
+        'order-pending-payments',
       ].map((key) => client.invalidateQueries({ queryKey: [key] })),
     );
     onSaved?.();
     restoreFocus(true);
   };
   return (
-    <span ref={container} className="inline-flex flex-wrap items-center gap-1">
+    <span
+      ref={container}
+      className={`inline-flex items-center gap-1 ${
+        detail ? 'flex-wrap' : 'flex-nowrap'
+      }`}
+    >
       {visible.map((action) => (
         <Button
           key={action.key}
@@ -233,6 +269,45 @@ export default function SalesOrderActions({
           }}
           onSaved={saved}
         />
+      )}
+      {reviewId && (
+        <ReviewModal
+          id={reviewId}
+          canReview
+          onClose={() => {
+            setReviewId(undefined);
+            restoreFocus();
+          }}
+          onSaved={() => {
+            setReviewId(undefined);
+            void saved();
+          }}
+        />
+      )}
+      {pendingErrorOpen && (
+        <Modal
+          open
+          title={t('reviewQueryFailed')}
+          onCancel={() => {
+            setPendingErrorOpen(false);
+            restoreFocus();
+          }}
+          footer={
+            <Button
+              onClick={() => {
+                setPendingErrorOpen(false);
+                restoreFocus();
+              }}
+            >
+              {t('close')}
+            </Button>
+          }
+        >
+          <QueryStatus
+            error={pendingQuery.error}
+            retry={() => void pendingQuery.refetch()}
+          />
+        </Modal>
       )}
     </span>
   );
@@ -316,8 +391,6 @@ function OrderOperation({
         onSaved={onSaved}
       />
     );
-  if (operation === 'review')
-    return <OrderReviews order={order} onClose={onClose} onSaved={onSaved} />;
   if (operation === 'post' || operation === 'result')
     return (
       <SalesOrderPostingModal
@@ -625,72 +698,5 @@ function MaintenanceModal({
         )}
       </div>
     </Modal>
-  );
-}
-
-function OrderReviews({
-  order,
-  onClose,
-  onSaved,
-}: {
-  order: Sales.Order;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const t = useOrderText();
-  const [page, setPage] = useState(1);
-  const [opened, setOpened] = useState<string>();
-  const query = useQuery({
-    queryKey: ['order-payments', order.id, page],
-    queryFn: () => listOrderPayments(order.id, page),
-    retry: false,
-  });
-  return (
-    <>
-      <Modal
-        open
-        title={t('reviewPayments')}
-        onCancel={onClose}
-        footer={<Button onClick={onClose}>{t('close')}</Button>}
-      >
-        {query.isPending || query.isError ? (
-          <QueryStatus
-            pending={query.isPending}
-            error={query.error}
-            retry={() => query.refetch()}
-          />
-        ) : (
-          <div className="grid gap-3">
-            {query.data.records.map((payment) => (
-              <div
-                key={payment.id}
-                className="flex flex-wrap items-center justify-between gap-2"
-              >
-                <span>
-                  {t(paymentCategoryKey(payment.category))} ·{' '}
-                  {money(payment.amount, order.currency)}
-                </span>
-                <Button onClick={() => setOpened(payment.id)}>
-                  {t(payment.status === 'PENDING' ? 'reviewPayments' : 'view')}
-                </Button>
-              </div>
-            ))}
-            <Paginator
-              page={page}
-              total={query.data.total}
-              onChange={setPage}
-            />
-          </div>
-        )}
-      </Modal>
-      {opened && (
-        <ReviewModal
-          id={opened}
-          canReview
-          onClose={() => setOpened(undefined)}
-          onSaved={onSaved}
-        />
-      )}
-    </>
   );
 }

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useAccess } from '@umijs/max';
+import { history, Link, useAccess } from '@umijs/max';
 import { Alert, Button, DatePicker, Spin, Tag } from 'antd';
 import { useEffect, useState } from 'react';
 import { GridTable } from '@/components/GridTable';
@@ -18,7 +18,6 @@ import {
 import {
   getSalesPayrollMonth,
   listSalesPayrolls,
-  statSalesPayrolls,
 } from '@/services/finance/payouts';
 import { dateText } from '@/utils/date';
 import { errorMessage } from '@/utils/error';
@@ -33,19 +32,19 @@ import { payoutDetailPath } from '../payouts/path';
 import {
   currentTaipeiMonth,
   monthToDayjs,
+  PayoutCombinedStateTag,
   PayoutFailureList,
   PayoutFilters,
   PayoutListFeedback,
   PayoutListFooter,
-  PayoutPaymentStateTag,
   PayoutPendingPostingAlert,
   PayoutReviewStatusTag,
   PayoutRowActions,
-  PayoutSummary,
   payoutBlockKey,
   payoutListHeaders,
   payoutMissingReasonKey,
   payoutPaymentActions,
+  profileStatusKey,
 } from '../payouts/shared';
 
 const paymentPath = '/finance-manager/payment-order';
@@ -78,7 +77,9 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
   const [draft, setDraft] = useState<PayoutListFilter>(initial.draft);
   const [applied, setApplied] = useState<PayoutListFilter>(initial.applied);
   const [page, setPage] = useState(initial.page);
-  const [month, setMonth] = useState(currentTaipeiMonth);
+  const [month, setMonth] = useState(
+    () => initial.applied.payoutMonth || currentTaipeiMonth(),
+  );
   const [generating, setGenerating] = useState(false);
 
   useEffect(() => {
@@ -96,21 +97,13 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
       ? { salespersonName: clean.personName }
       : {}),
     ...(clean.number ? { payrollNumber: clean.number } : {}),
-    ...(clean.orderNumber ? { orderNumber: clean.orderNumber } : {}),
     ...(clean.status ? { status: clean.status } : {}),
-    ...(clean.paymentState ? { paymentState: clean.paymentState } : {}),
   };
 
   const listQuery = useQuery({
     queryKey: ['sales-payrolls', scopeKey, queryBase, page],
     queryFn: () =>
       listSalesPayrolls({ ...queryBase, pageNum: page, pageSize: 15 }),
-    enabled: allowed,
-    retry: false,
-  });
-  const statQuery = useQuery({
-    queryKey: ['sales-payroll-stat', scopeKey, queryBase],
-    queryFn: () => statSalesPayrolls(queryBase),
     enabled: allowed,
     retry: false,
   });
@@ -122,8 +115,12 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
   });
 
   const applyFilters = () => {
-    setApplied(cleanPayoutFilter(draft));
+    const next = cleanPayoutFilter(draft);
+    setApplied(next);
     setPage(1);
+    if (next.payoutMonth) {
+      setMonth(next.payoutMonth);
+    }
   };
   const resetFilters = () => {
     setDraft({});
@@ -210,20 +207,149 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
     };
   });
 
-  const stat = statQuery.data;
   const paymentLink = (keyword: string) =>
     `${paymentPath}?tab=PAYROLL&keyword=${encodeURIComponent(keyword)}`;
 
   return (
-    <WorkspacePage title={f('payoutsTitle')} subtitle={f('payoutsSubtitle')}>
+    <WorkspacePage
+      title={financeWriter ? f('payoutsTitle') : f('payoutsTitleSelf')}
+      subtitle={financeWriter ? f('payoutsSubtitle') : f('payoutSelfSubtitle')}
+      actions={
+        hasPermission('finance-manager:sales-commission:query') ? (
+          <Button
+            onClick={() => history.push('/finance-manager/sales-commission')}
+          >
+            {f('payoutViewSalesCommission')}
+          </Button>
+        ) : undefined
+      }
+    >
       <div className={styles.stack}>
-        {!financeWriter && (
-          <Alert showIcon type="info" title={f('payoutSelfScopeHint')} />
-        )}
+        <div className={`${styles.groupHint} !mb-0`} role="note">
+          {financeWriter ? f('payoutRuleNotice') : f('payoutSelfScopeHint')}
+        </div>
+
+        <section
+          className={`${styles.panel} ${styles.listRows} ${styles.payoutRows}`}
+        >
+          <PayoutFilters
+            draft={draft}
+            onChange={setDraft}
+            canFilterPerson={financeWriter}
+            onApply={applyFilters}
+            onReset={resetFilters}
+          />
+
+          <PayoutListFeedback
+            pending={listQuery.isPending}
+            error={listQuery.error}
+            retry={() => void listQuery.refetch()}
+            empty={
+              !listQuery.data?.records.length
+                ? f(
+                    Object.keys(clean).length
+                      ? 'payoutEmptyFiltered'
+                      : financeWriter
+                        ? 'payoutNoGenerated'
+                        : 'payoutNoGeneratedSelf',
+                  )
+                : undefined
+            }
+            emptyAction={
+              !listQuery.data?.records.length && Object.keys(clean).length ? (
+                <Button onClick={resetFilters}>
+                  {f('payoutResetFilters')}
+                </Button>
+              ) : undefined
+            }
+          >
+            {listQuery.data?.records.length ? (
+              <>
+                <GridTable
+                  minimum={1020}
+                  alignRight={[4, 5, 6]}
+                  headers={payoutListHeaders(f, 'PAYROLL')}
+                >
+                  {listQuery.data.records.map((row) => {
+                    const actions = payoutPaymentActions(canPaymentQuery, row);
+                    const keyword = row.paymentNumber || row.payrollNumber;
+                    return (
+                      <tr key={String(row.id)}>
+                        <td className={styles.listTitle}>
+                          <Link
+                            className="min-h-9 leading-9 whitespace-nowrap"
+                            to={payoutDetailPath('PAYROLL', row.id)}
+                          >
+                            {row.payrollNumber}
+                          </Link>
+                          <span className={styles.muted}>
+                            {f(
+                              row.originalPayrollId != null
+                                ? 'payoutItemKindSupplement'
+                                : 'payoutKindMonthlyFull',
+                            )}
+                          </span>
+                        </td>
+                        <td>{row.salespersonName}</td>
+                        <td className="whitespace-nowrap">
+                          <strong>{businessMonthText(row.payoutMonth)}</strong>
+                          <div className={styles.muted}>
+                            {f('payoutCompletionShort', {
+                              month: businessMonthText(row.completionMonth),
+                            })}
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap">
+                          {row.plannedPaymentDate
+                            ? businessDateText(row.plannedPaymentDate)
+                            : '—'}
+                        </td>
+                        <td className="quote-right whitespace-nowrap">
+                          {cny(row.baseSalary)}
+                        </td>
+                        <td className="quote-right whitespace-nowrap">
+                          {cny(row.commissionAmount)}
+                        </td>
+                        <td className="quote-right whitespace-nowrap">
+                          <strong>{cny(row.amount)}</strong>
+                        </td>
+                        <td>
+                          <PayoutCombinedStateTag
+                            status={row.status}
+                            paymentState={row.paymentState}
+                          />
+                        </td>
+                        <td>
+                          <PayoutRowActions
+                            kind="PAYROLL"
+                            id={row.id}
+                            paymentOrderId={row.paymentOrderId}
+                            canViewPayment={actions.canViewPayment}
+                            canResolve={actions.canResolve}
+                            canGoPay={actions.canGoPay}
+                            paymentLink={paymentLink(keyword)}
+                          />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </GridTable>
+                <PayoutListFooter
+                  page={page}
+                  total={listQuery.data.total}
+                  onChange={setPage}
+                />
+              </>
+            ) : null}
+          </PayoutListFeedback>
+        </section>
 
         {financeWriter && (
-          <section className={`${styles.panel} p-4`}>
-            <div className="flex flex-wrap items-center justify-between gap-2">
+          <section
+            className={styles.panel}
+            aria-label={f('payoutMonthResultTitle')}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-solid border-[var(--ant-color-border-secondary)] px-[22px] py-4 max-[800px]:px-4">
               <div>
                 <h2 className="m-0 text-base font-semibold">
                   {f('payoutMonthPanelTitle')}
@@ -255,7 +381,7 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
                 )}
               </div>
             </div>
-            <div className="mt-3">
+            <div className="px-[22px] py-4 max-[800px]:px-4">
               {monthQuery.isPending ? (
                 <div className="flex justify-center py-4">
                   <Spin size="small" />
@@ -279,6 +405,18 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
                 />
               ) : monthData ? (
                 <div className="grid min-w-0 grid-cols-1 gap-3">
+                  <div className={`${styles.muted} text-xs`}>
+                    {f('payoutMonthResultMonth', {
+                      month: businessMonthText(monthData.payoutMonth),
+                      completionMonth: businessMonthText(
+                        monthData.completionMonth,
+                      ),
+                    })}
+                    {' · '}
+                    {f('payoutMonthPlanDate', {
+                      date: businessDateText(monthData.plannedPaymentDate),
+                    })}
+                  </div>
                   <PayoutPendingPostingAlert
                     pending={monthData.pendingPosting}
                     message={monthData.pendingPostingMessage}
@@ -317,11 +455,11 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
                   </div>
 
                   {generated.length > 0 && (
-                    <div className="min-w-0">
-                      <h3 className="mb-2 text-sm font-semibold">
-                        {f('payoutGeneratedTitle')}
-                      </h3>
-                      <div className="grid min-w-0 gap-1 text-xs">
+                    <details className="min-w-0 text-xs">
+                      <summary className="cursor-pointer text-sm font-semibold">
+                        {f('payoutGeneratedTitle')}（{generated.length}）
+                      </summary>
+                      <div className="mt-2 grid min-w-0 gap-1">
                         {generated.map((row) => (
                           <div
                             key={String(row.id)}
@@ -343,196 +481,114 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
                       <p className={`${styles.muted} mt-1 text-xs`}>
                         {f('payoutGeneratedKeepNote')}
                       </p>
-                    </div>
+                    </details>
                   )}
 
-                  <div className="min-w-0 max-w-full">
-                    <h3 className="mb-2 text-sm font-semibold">
-                      {f('payoutMissingTitle')}
-                    </h3>
-                    {missing.length ? (
-                      <GridTable
-                        minimum={900}
-                        headers={[
-                          f('payoutColPerson'),
-                          f('payoutProfileStatus'),
-                          f('payoutSalaryColumn'),
-                          f('payoutReason'),
-                          f('payoutActions'),
-                        ]}
-                      >
-                        {missing.map((row) => (
-                          <tr key={String(row.payeeId)}>
-                            <td>
-                              <strong>{row.payeeName}</strong>
-                            </td>
-                            <td>{row.profileStatus || '—'}</td>
-                            <td>
-                              {row.baseSalary == null ? (
-                                <Tag color="red">{f('payoutUnsetShort')}</Tag>
-                              ) : (
-                                <span className="tabular-nums">
-                                  {cny(row.baseSalary)}
-                                  {Number(row.baseSalary) === 0 && (
-                                    <span
-                                      className={`${styles.muted} ml-1 text-xs`}
-                                    >
-                                      ({f('payoutMissingSalaryZeroHint')})
-                                    </span>
-                                  )}
-                                </span>
-                              )}
-                            </td>
-                            <td>
-                              <div className="text-xs">
-                                {missingReasonText(row)}
-                              </div>
-                              {row.lastFailureReason && (
-                                <div className="text-xs text-[var(--ant-color-error)]">
-                                  {f('payoutLastFailure')}：
-                                  {row.lastFailureReason}
-                                </div>
-                              )}
-                              {row.lastFailureAt && (
-                                <div className={`${styles.muted} text-xs`}>
-                                  {dateText(row.lastFailureAt)}
-                                  {row.lastOperatorName
-                                    ? ` · ${row.lastOperatorName}`
-                                    : ''}
-                                </div>
-                              )}
-                            </td>
-                            <td>
-                              {canOpenSalesperson && (
-                                <Link to="/team-manager/salesperson">
-                                  {f('payoutGoSalesperson')}
-                                </Link>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </GridTable>
-                    ) : (
-                      <p className={`${styles.muted} text-sm`}>
-                        {f('payoutNoMissing')}
-                      </p>
-                    )}
-                  </div>
+                  <details className="min-w-0 max-w-full text-xs">
+                    <summary className="cursor-pointer text-sm font-semibold">
+                      {f('payoutMissingExpand', { count: missing.length })}
+                    </summary>
+                    <div className="mt-2 min-w-0 max-w-full">
+                      {missing.length ? (
+                        <GridTable
+                          minimum={900}
+                          headers={[
+                            f('payoutColPerson'),
+                            f('payoutProfileStatus'),
+                            f('payoutSalaryColumn'),
+                            f('payoutReason'),
+                            f('payoutActions'),
+                          ]}
+                        >
+                          {missing.map((row) => (
+                            <tr key={String(row.payeeId)}>
+                              <td>
+                                <strong>{row.payeeName}</strong>
+                              </td>
+                              <td>
+                                {row.profileStatus &&
+                                profileStatusKey(row.profileStatus)
+                                  ? f(
+                                      profileStatusKey(row.profileStatus) as
+                                        | 'payoutProfileEnabled'
+                                        | 'payoutProfileDisabled',
+                                    )
+                                  : '—'}
+                              </td>
+                              <td>
+                                {row.baseSalary == null ? (
+                                  <Tag color="red">{f('payoutUnsetShort')}</Tag>
+                                ) : (
+                                  <span className="tabular-nums">
+                                    {cny(row.baseSalary)}
+                                    {Number(row.baseSalary) === 0 && (
+                                      <span
+                                        className={`${styles.muted} ml-1 text-xs`}
+                                      >
+                                        ({f('payoutMissingSalaryZeroHint')})
+                                      </span>
+                                    )}
+                                  </span>
+                                )}
+                              </td>
+                              <td>
+                                <details>
+                                  <summary className="cursor-pointer">
+                                    {missingReasonText(row)}
+                                  </summary>
+                                  <div className="mt-1 space-y-1">
+                                    {row.lastFailureReason && (
+                                      <div className="text-[var(--ant-color-error)]">
+                                        {f('payoutLastFailure')}：
+                                        {row.lastFailureReason}
+                                      </div>
+                                    )}
+                                    {row.lastFailureAt && (
+                                      <div className={styles.muted}>
+                                        {dateText(row.lastFailureAt)}
+                                        {row.lastOperatorName
+                                          ? ` · ${row.lastOperatorName}`
+                                          : ''}
+                                      </div>
+                                    )}
+                                  </div>
+                                </details>
+                              </td>
+                              <td>
+                                {canOpenSalesperson && (
+                                  <Link to="/team-manager/salesperson">
+                                    {f('payoutGoSalesperson')}
+                                  </Link>
+                                )}
+                              </td>
+                            </tr>
+                          ))}
+                        </GridTable>
+                      ) : (
+                        <p className={`${styles.muted} text-sm`}>
+                          {f('payoutNoMissing')}
+                        </p>
+                      )}
+                    </div>
+                  </details>
 
-                  <PayoutFailureList
-                    title={f('payoutFailuresTitle')}
-                    failures={failures}
-                    payeeNames={nameById}
-                  />
+                  <details className="min-w-0 text-xs">
+                    <summary className="cursor-pointer text-sm font-semibold">
+                      {f('payoutFailureExpand', { count: failures.length })}
+                    </summary>
+                    <div className="mt-2">
+                      <PayoutFailureList
+                        title={f('payoutFailuresTitle')}
+                        failures={failures}
+                        payeeNames={nameById}
+                      />
+                    </div>
+                  </details>
                 </div>
               ) : null}
             </div>
           </section>
         )}
-
-        <PayoutSummary stat={stat} />
-
-        <section className={`${styles.panel} ${styles.listRows}`}>
-          <PayoutFilters
-            draft={draft}
-            onChange={setDraft}
-            canFilterPerson={financeWriter}
-            onApply={applyFilters}
-            onReset={resetFilters}
-          />
-
-          <PayoutListFeedback
-            pending={listQuery.isPending}
-            error={listQuery.error}
-            retry={() => void listQuery.refetch()}
-            empty={
-              !listQuery.data?.records.length
-                ? f(
-                    Object.keys(clean).length
-                      ? 'payoutEmptyFiltered'
-                      : 'payoutNoGenerated',
-                  )
-                : undefined
-            }
-          >
-            {listQuery.data?.records.length ? (
-              <>
-                <GridTable
-                  minimum={1180}
-                  alignRight={[3, 4]}
-                  headers={payoutListHeaders(f)}
-                >
-                  {listQuery.data.records.map((row) => {
-                    const actions = payoutPaymentActions(canPaymentQuery, row);
-                    const keyword = row.paymentNumber || row.payrollNumber;
-                    return (
-                      <tr key={String(row.id)}>
-                        <td className={styles.listTitle}>
-                          <Link to={payoutDetailPath('PAYROLL', row.id)}>
-                            {row.payrollNumber}
-                          </Link>
-                          {row.originalPayrollId != null && (
-                            <Tag color="orange" className="ml-1">
-                              {f('payoutItemKindSupplement')}
-                            </Tag>
-                          )}
-                          <span className={styles.muted}>
-                            {row.plannedPaymentDate
-                              ? `${f('payoutPlan')} ${businessDateText(row.plannedPaymentDate)}`
-                              : ''}
-                          </span>
-                        </td>
-                        <td>{row.salespersonName}</td>
-                        <td className="whitespace-nowrap">
-                          <strong>{businessMonthText(row.payoutMonth)}</strong>
-                          <div className={styles.muted}>
-                            {businessMonthText(row.completionMonth)}
-                          </div>
-                        </td>
-                        <td className="quote-right whitespace-nowrap">
-                          <strong>{cny(row.amount)}</strong>
-                          <div className={`${styles.muted} text-xs`}>
-                            {f('payoutBaseSalaryShort')} {cny(row.baseSalary)} ·{' '}
-                            {f('payoutCommissionShort')}{' '}
-                            {cny(row.commissionAmount)}
-                          </div>
-                        </td>
-                        <td className="quote-right whitespace-nowrap">
-                          <div>{cny(row.paidAmount)}</div>
-                          <div className={`${styles.muted} text-xs`}>
-                            {cny(row.remainingAmount)}
-                          </div>
-                        </td>
-                        <td>
-                          <PayoutReviewStatusTag status={row.status} />
-                        </td>
-                        <td>
-                          <PayoutPaymentStateTag state={row.paymentState} />
-                        </td>
-                        <td>
-                          <PayoutRowActions
-                            kind="PAYROLL"
-                            id={row.id}
-                            paymentOrderId={row.paymentOrderId}
-                            canViewPayment={actions.canViewPayment}
-                            canResolve={actions.canResolve}
-                            canGoPay={actions.canGoPay}
-                            paymentLink={paymentLink(keyword)}
-                          />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </GridTable>
-                <PayoutListFooter
-                  page={page}
-                  total={listQuery.data.total}
-                  onChange={setPage}
-                />
-              </>
-            ) : null}
-          </PayoutListFeedback>
-        </section>
       </div>
 
       {generating && monthData && (
@@ -550,7 +606,6 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
             await Promise.all([
               monthQuery.refetch({ throwOnError: true }),
               listQuery.refetch({ throwOnError: true }),
-              statQuery.refetch({ throwOnError: true }),
             ]);
           }}
         />

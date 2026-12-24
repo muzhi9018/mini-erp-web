@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess, useModel } from '@umijs/max';
 import { Button, Input, Modal, Select } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GridTable } from '@/components/GridTable';
 import { Paginator } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
@@ -18,9 +18,7 @@ import { cny } from '@/pages/finance-manager/shared';
 import { PurchaseOrderInvoiceModal } from '@/pages/purchase-manager/purchase-order/PurchaseOrderInvoiceModal';
 import {
   ActionCell,
-  PaymentExecutionStatusTag,
   purchaseDetailPath,
-  ReimbursementStatusTag,
   type RowActionItem,
   reimbursementDetailPath,
   usePurchaseText,
@@ -33,6 +31,7 @@ import {
 import { getPurchaseOrder } from '@/services/purchase/purchaseOrder';
 import { findUsersByPage } from '@/services/user/user';
 import { cleanInput } from '@/utils/string';
+import { ReimbursementLifecycleTag } from './ReimbursementLifecycleTag';
 import ReimbursementOrderReviewModal from './ReimbursementOrderReviewModal';
 import ReimbursementOrderSupplementModal from './ReimbursementOrderSupplementModal';
 
@@ -151,6 +150,21 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
   const [payId, setPayId] = useState<Purchase.Id>();
   const [resolveId, setResolveId] = useState<Purchase.Id>();
   const [invoicePoId, setInvoicePoId] = useState<Purchase.Id>();
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
+
+  const rememberTrigger = (row: Finance.ReimbursementOrder) => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && !active.closest('.ant-dropdown')) {
+      restoreFocusRef.current = active;
+      return;
+    }
+    // 从「更多」浮层打开时浮层项会卸载，关闭后回到行尾「更多」按钮。
+    const rowElement = [...document.querySelectorAll('tbody tr')].find(
+      (element) => element.textContent?.includes(row.reimbursementNumber),
+    );
+    restoreFocusRef.current =
+      rowElement?.querySelector<HTMLElement>('button:last-of-type') ?? null;
+  };
 
   const canReview =
     financeWriter &&
@@ -301,7 +315,10 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
         label: p('reimbActionReview'),
         disabled: row.hasPendingChange,
         disabledReason: row.hasPendingChange ? p('payPaused') : undefined,
-        onClick: () => setReviewId(row.id),
+        onClick: () => {
+          rememberTrigger(row);
+          setReviewId(row.id);
+        },
       });
     }
     if (
@@ -313,33 +330,40 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
         label: p('reimbActionSupplement'),
         disabled: row.hasPendingChange,
         disabledReason: row.hasPendingChange ? p('payPaused') : undefined,
-        onClick: () => setSupplementId(row.id),
+        onClick: () => {
+          rememberTrigger(row);
+          setSupplementId(row.id);
+        },
       });
     }
 
-    if (row.status === 'APPROVED' && row.paymentId && canExecutePay) {
+    if (row.status === 'APPROVED' && row.paymentId && financeWriter) {
       const targetPaymentId = row.paymentId;
-      if (row.hasUnknownPayment) {
+      if (row.hasUnknownPayment && canExecutePay) {
         items.push({
           key: 'resolve',
           label: p('reimbActionResolveUnknown'),
           onClick: () => setResolveId(targetPaymentId),
         });
-      } else {
-        items.push({
-          key: 'pay',
-          label: p('reimbActionPay'),
-          disabled: !row.executable,
-          disabledReason: !row.executable
-            ? row.hasPendingChange
-              ? p('payPaused')
-              : row.executionStatus === 'PAID'
-                ? p('payPaid')
-                : p('actionFailed')
-            : undefined,
-          onClick: () => setPayId(targetPaymentId),
-        });
       }
+      const payDisabledReason = row.hasUnknownPayment
+        ? p('reimbResolveFirst')
+        : !row.executable
+          ? row.hasPendingChange
+            ? p('payPaused')
+            : row.executionStatus === 'PAID'
+              ? p('payPaid')
+              : p('reimbPayBlocked')
+          : undefined;
+      items.push({
+        key: 'pay',
+        label: p('reimbActionPay'),
+        disabled: !canExecutePay || Boolean(payDisabledReason),
+        disabledReason: !canExecutePay
+          ? p('financeRoleRequired')
+          : payDisabledReason,
+        onClick: () => setPayId(targetPaymentId),
+      });
     }
 
     if (canInvoice && canPurchaseQuery) {
@@ -358,55 +382,78 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
   return (
     <WorkspacePage
       title={p('reimbursementsTitle')}
-      subtitle={p('reimbursementsSubtitle')}
+      subtitle={
+        financeWriter
+          ? p('reimbursementsSubtitle')
+          : p('reimbursementsSubtitleSelf')
+      }
     >
       <div className={styles.stack}>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>
-              {financeWriter ? p('reimbStatTotal') : p('reimbStatTotalSelf')}
+        <div className={styles.stats}>
+          {[
+            {
+              key: 'total',
+              label: financeWriter
+                ? p('reimbStatTotal')
+                : p('reimbStatTotalSelf'),
+              value: cny(statQuery.data?.totalAmount),
+              hint: p('reimbStatTotalHint'),
+            },
+            {
+              key: 'paid',
+              label: p('reimbStatPaid'),
+              value: cny(statQuery.data?.reimbursedAmount),
+              hint: p('reimbStatPaidHint'),
+            },
+            {
+              key: 'pending',
+              label: p('reimbStatPending'),
+              value: statQuery.data?.pendingCount ?? '—',
+              hint: p('reimbStatPendingHint'),
+            },
+            {
+              key: 'rejected',
+              label: p('reimbStatRejected'),
+              value: statQuery.data?.rejectedCount ?? '—',
+              hint: p('reimbStatRejectedHint'),
+            },
+          ].map((item) => (
+            <div key={item.key} className={styles.stat}>
+              <span>{item.label}</span>
+              <strong>{item.value}</strong>
+              <small>{item.hint}</small>
             </div>
-            <div className="mt-1 text-xl font-bold tabular-nums">
-              {cny(statQuery.data?.totalAmount)}
-            </div>
-          </div>
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{p('reimbStatPaid')}</div>
-            <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-success)]">
-              {cny(statQuery.data?.reimbursedAmount)}
-            </div>
-          </div>
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{p('reimbStatPending')}</div>
-            <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-warning-text-active)]">
-              {statQuery.data?.pendingCount ?? '—'}
-            </div>
-          </div>
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{p('reimbStatRejected')}</div>
-            <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-error)]">
-              {statQuery.data?.rejectedCount ?? '—'}
-            </div>
-          </div>
+          ))}
         </div>
 
-        <section className={`${styles.panel} ${styles.listRows}`}>
-          <div className={styles.filters}>
-            <Input
-              className="w-[220px] max-w-full"
-              allowClear
-              placeholder={p('reimbFilterKeyword')}
-              value={keywordInput}
-              onChange={(e) => setKeywordInput(e.target.value)}
-              onPressEnter={handleSearch}
-            />
+        <div className={`${styles.groupHint} !mb-0`} role="note">
+          {p('reimbHint')}
+        </div>
+
+        <section
+          className={`${styles.panel} ${styles.listRows} ${styles.reimbRows}`}
+        >
+          <form
+            className={styles.queryFilters}
+            onSubmit={(event) => {
+              event.preventDefault();
+              handleSearch();
+            }}
+          >
+            <div className="erp-query-field">
+              <span>{p('reimbFilterKeyword')}</span>
+              <Input
+                allowClear
+                aria-label={p('reimbFilterKeyword')}
+                placeholder={p('reimbFilterKeywordPlaceholder')}
+                value={keywordInput}
+                onChange={(e) => setKeywordInput(e.target.value)}
+              />
+            </div>
             {canFilterEmployees && (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('reimbFilterEmployeeShort')}
-                </span>
+              <div className="erp-query-field">
+                <span>{p('reimbFilterEmployee')}</span>
                 <Select
-                  className="w-[180px] max-w-full"
                   allowClear
                   showSearch={{
                     filterOption: false,
@@ -427,26 +474,44 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
                     );
                   }}
                 />
-              </span>
+              </div>
             )}
-            <Select
-              className="w-[160px]"
-              allowClear
-              placeholder={p('reimbFilterStatus')}
-              value={statusInput}
-              options={[
-                { value: 'PENDING', label: p('reimbPending') },
-                { value: 'REJECTED', label: p('reimbRejected') },
-                { value: 'APPROVED', label: p('reimbApproved') },
-                { value: 'VOIDED', label: p('reimbVoided') },
-              ]}
-              onChange={setStatusInput}
-            />
-            <Button type="primary" onClick={handleSearch}>
-              {p('query')}
-            </Button>
-            <Button onClick={handleReset}>{p('reset')}</Button>
-          </div>
+            {!canFilterEmployees && (
+              <div className="erp-query-field">
+                <span>{p('reimbFilterEmployee')}</span>
+                <Input
+                  disabled
+                  aria-label={p('reimbFilterEmployee')}
+                  value={currentUser?.realName || currentUser?.username || ''}
+                  placeholder={p('reimbFilterEmployeeSelf')}
+                />
+              </div>
+            )}
+            <div className="erp-query-field">
+              <span>{p('reimbFilterStatus')}</span>
+              <Select
+                aria-label={p('reimbFilterStatus')}
+                allowClear
+                placeholder={p('reimbFilterStatusAll')}
+                value={statusInput}
+                options={[
+                  { value: 'PENDING', label: p('reimbPending') },
+                  { value: 'REJECTED', label: p('reimbRejected') },
+                  { value: 'APPROVED', label: p('reimbApproved') },
+                  { value: 'VOIDED', label: p('reimbVoided') },
+                ]}
+                onChange={setStatusInput}
+              />
+            </div>
+            <div className="erp-query-actions">
+              <Button type="primary" htmlType="submit">
+                {p('query')}
+              </Button>
+              <Button htmlType="button" onClick={handleReset}>
+                {p('reset')}
+              </Button>
+            </div>
+          </form>
 
           {listQuery.data?.records.length ? (
             <>
@@ -495,14 +560,10 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
                     <td className="quote-right">{cny(row.paidAmount)}</td>
                     <td className="quote-right">{cny(row.unpaidAmount)}</td>
                     <td>
-                      <div className="flex flex-wrap gap-1">
-                        <ReimbursementStatusTag status={row.status} />
-                        {row.status === 'APPROVED' && row.executionStatus && (
-                          <PaymentExecutionStatusTag
-                            status={row.executionStatus}
-                          />
-                        )}
-                      </div>
+                      <ReimbursementLifecycleTag
+                        status={row.status}
+                        executionStatus={row.executionStatus}
+                      />
                     </td>
                     <td>
                       <ActionCell actions={buildActions(row)} />
@@ -522,9 +583,18 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
               </footer>
             </>
           ) : listQuery.data ? (
-            <p className={`${styles.muted} px-4 py-10 text-center`}>
-              {p('reimbEmpty')}
-            </p>
+            <div className="grid justify-items-center gap-3 px-4 py-10 text-center">
+              <p className={`${styles.muted} m-0`}>
+                {applied.keyword || applied.status || applied.employeeId
+                  ? p('reimbEmpty')
+                  : p('reimbEmptyNoData')}
+              </p>
+              {(applied.keyword || applied.status || applied.employeeId) && (
+                <Button size="small" onClick={handleReset}>
+                  {p('reset')}
+                </Button>
+              )}
+            </div>
           ) : (
             <QueryStatus
               pending={listQuery.isPending}
@@ -568,12 +638,14 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
             reimbursement={modalDetailQuery.data}
             onCancel={() => setReviewId(undefined)}
             onSaved={onActionDone}
+            restoreFocusTrigger={restoreFocusRef.current}
           />
         ) : (
           <ReimbursementOrderSupplementModal
             reimbursement={modalDetailQuery.data}
             onCancel={() => setSupplementId(undefined)}
             onSaved={onActionDone}
+            restoreFocusTrigger={restoreFocusRef.current}
           />
         ))}
 

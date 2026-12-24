@@ -196,6 +196,8 @@ declare namespace Sales {
     specificationText?: string | null;
     unitName?: string | null;
     quantityScale?: number | null;
+    version?: number | null;
+    sourceSkuVersion?: number | null;
     images?: {
       url?: string | null;
       isCover?: boolean;

@@ -15,6 +15,7 @@ import purchase from './zh-TW/purchase';
 import quotation from './zh-TW/quotation';
 import settingDrawer from './zh-TW/settingDrawer';
 import settings from './zh-TW/settings';
+import shell from './zh-TW/shell';
 import systemUserManager from './zh-TW/systemUserManager';
 import team from './zh-TW/team';
 import teamAgent from './zh-TW/teamAgent';
@@ -24,6 +25,8 @@ import vaultSite from './zh-TW/vaultSite';
 import website from './zh-TW/website';
 import websiteCategoryManager from './zh-TW/websiteCategoryManager';
 import websiteProductManager from './zh-TW/websiteProductManager';
+import welcome from './zh-TW/welcome';
+import workspaceList from './zh-TW/workspaceList';
 
 export default {
   ...team,
@@ -68,6 +71,9 @@ export default {
   ...vaultSite,
   ...network,
   ...component,
+  ...shell,
+  ...welcome,
+  ...workspaceList,
   ...website,
   ...websiteCategoryManager,
   ...websiteProductManager,

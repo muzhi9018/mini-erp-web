@@ -11,6 +11,7 @@ import { Alert, App, Button, Input, Select } from 'antd';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useFinanceScopeKey } from '@/pages/finance-manager/role';
 import {
   changeCostItemStatus,
   createCostItem,
@@ -21,7 +22,6 @@ import { errorMessage } from '@/utils/error';
 import {
   createFinancePagination,
   FinanceRecordModalForm,
-  FinanceStatusSelect,
   FinanceStatusText,
   FinanceTableEmpty,
   useFinanceText,
@@ -32,11 +32,15 @@ export default function CostItems() {
   const intl = useIntl();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
+  const scopeKey = useFinanceScopeKey();
   const { message, modal } = App.useApp();
   const client = useQueryClient();
   const [name, setName] = useState('');
   const [status, setStatus] = useState<Finance.Status>();
-  const [source, setSource] = useState<Finance.CostSource>();
+  const [applied, setApplied] = useState<{
+    name?: string;
+    status?: Finance.Status;
+  }>({});
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<Finance.CostItem | null>();
   const canCreate = hasPermission('finance-manager:cost-item:create');
@@ -46,12 +50,10 @@ export default function CostItems() {
   const params: Finance.CostItemQuery = {
     pageNum: page,
     pageSize: 15,
-    name: name.trim() || undefined,
-    status,
-    source,
+    ...applied,
   };
   const query = useQuery({
-    queryKey: ['cost-items', params, intl.locale],
+    queryKey: ['cost-items', scopeKey, params, intl.locale],
     queryFn: () => listCostItems(params),
     retry: false,
   });
@@ -70,7 +72,14 @@ export default function CostItems() {
   const reset = () => {
     setName('');
     setStatus(undefined);
-    setSource(undefined);
+    setApplied({});
+    setPage(1);
+  };
+  const applyQuery = () => {
+    setApplied({
+      name: name.trim() || undefined,
+      status,
+    });
     setPage(1);
   };
   const columns: ProColumns<Finance.CostItem>[] = [
@@ -91,73 +100,91 @@ export default function CostItems() {
       title: f('description'),
       dataIndex: 'description',
       key: 'description',
-      render: (_, item) => item.description || '—',
-    },
-    {
-      title: f('source'),
-      dataIndex: 'source',
-      key: 'source',
-      render: (_, item) =>
-        f(item.source === 'PURCHASE' ? 'sourcePurchase' : 'sourceManual'),
+      render: (_, item) => (
+        <>
+          {item.description ||
+            (item.source === 'PURCHASE' ? f('sourcePurchaseDescription') : '—')}
+          <div className={styles.muted}>
+            {f('sourceInline', {
+              source: f(
+                item.source === 'PURCHASE' ? 'sourcePurchase' : 'sourceManual',
+              ),
+            })}
+          </div>
+        </>
+      ),
     },
     {
       title: f('status'),
       dataIndex: 'status',
       key: 'status',
-      render: (_, item) => <FinanceStatusText status={item.status} />,
-    },
-    {
-      title: f('actions'),
-      key: 'actions',
-      valueType: 'option',
       render: (_, item) => (
-        <div className={styles.rowActions}>
-          {item.source === 'MANUAL' ? (
-            <>
-              {canUpdate && (
-                <Button
-                  type="link"
-                  size="small"
-                  onClick={() => setEditing(item)}
-                >
-                  {f('edit')}
-                </Button>
-              )}
-              {canStatus && (
-                <Button
-                  type="link"
-                  size="small"
-                  danger={item.status === 'ENABLED'}
-                  onClick={() =>
-                    modal.confirm({
-                      title: f(
-                        item.status === 'ENABLED'
-                          ? 'disableTitle'
-                          : 'enableTitle',
-                      ),
-                      content: f('statusHint'),
-                      okText: f('confirm'),
-                      cancelText: f('cancel'),
-                      onOk: () =>
-                        toggleMutation.mutate({
-                          id: item.id,
-                          version: item.version,
-                          status:
-                            item.status === 'ENABLED' ? 'DISABLED' : 'ENABLED',
-                        }),
-                    })
-                  }
-                >
-                  {f(item.status === 'ENABLED' ? 'disable' : 'enable')}
-                </Button>
-              )}
-            </>
-          ) : (
-            <span className={styles.muted}>{f('readonly')}</span>
+        <>
+          <FinanceStatusText status={item.status} />
+          {item.status === 'DISABLED' && (
+            <div className={styles.muted}>{f('disabledReason')}</div>
           )}
-        </div>
+        </>
       ),
     },
+    ...(canUpdate || canStatus
+      ? [
+          {
+            title: f('actions'),
+            key: 'actions',
+            valueType: 'option' as const,
+            render: (_: unknown, item: Finance.CostItem) => (
+              <div className={styles.rowActions}>
+                {item.source === 'MANUAL' ? (
+                  <>
+                    {canUpdate && (
+                      <Button
+                        type="link"
+                        size="small"
+                        onClick={() => setEditing(item)}
+                      >
+                        {f('edit')}
+                      </Button>
+                    )}
+                    {canStatus && (
+                      <Button
+                        type="link"
+                        size="small"
+                        danger={item.status === 'ENABLED'}
+                        onClick={() =>
+                          modal.confirm({
+                            title: f(
+                              item.status === 'ENABLED'
+                                ? 'disableTitle'
+                                : 'enableTitle',
+                            ),
+                            content: f('statusHint'),
+                            okText: f('confirm'),
+                            cancelText: f('cancel'),
+                            onOk: () =>
+                              toggleMutation.mutate({
+                                id: item.id,
+                                version: item.version,
+                                status:
+                                  item.status === 'ENABLED'
+                                    ? 'DISABLED'
+                                    : 'ENABLED',
+                              }),
+                          })
+                        }
+                      >
+                        {f(item.status === 'ENABLED' ? 'disable' : 'enable')}
+                      </Button>
+                    )}
+                  </>
+                ) : (
+                  <span className={styles.muted}>{f('readonly')}</span>
+                )}
+              </div>
+            ),
+          },
+        ]
+      : []),
   ];
   return (
     <WorkspacePage
@@ -175,54 +202,57 @@ export default function CostItems() {
         )
       }
     >
+      <div className={`${styles.groupHint} !mb-0`} role="note">
+        {f('costItemsHint')}
+      </div>
       <section className={`${styles.panel} ${styles.listRows}`}>
-        <div className={styles.filters}>
-          <Input
-            className={styles.search}
-            aria-label={f('findCostItem')}
-            placeholder={f('findCostItem')}
-            allowClear
-            value={name}
-            onChange={(event) => {
-              setName(event.target.value);
-              setPage(1);
-            }}
-          />
-          <Select
-            aria-label={f('source')}
-            className="w-[160px]"
-            allowClear
-            placeholder={f('allSources')}
-            value={source}
-            options={(['MANUAL', 'PURCHASE'] as const).map((value) => ({
-              value,
-              label: f(
-                value === 'PURCHASE' ? 'sourcePurchase' : 'sourceManual',
-              ),
-            }))}
-            onChange={(value) => {
-              setSource(value);
-              setPage(1);
-            }}
-          />
-          <FinanceStatusSelect
-            value={status}
-            onChange={(value) => {
-              setStatus(value);
-              setPage(1);
-            }}
-          />
-          <Button type="link" onClick={reset}>
-            {f('reset')}
-          </Button>
-        </div>
-        <Alert
-          className="mx-4 mt-4"
-          showIcon
-          type="info"
-          title={f('costItemsHint')}
-        />
+        <form
+          className={`${styles.queryFilters} ${styles.evenFirst}`}
+          onSubmit={(event) => {
+            event.preventDefault();
+            applyQuery();
+          }}
+        >
+          <div className="erp-query-field">
+            <span>{f('costItemSearchLabel')}</span>
+            <Input
+              aria-label={f('findCostItem')}
+              placeholder={f('findCostItem')}
+              allowClear
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          </div>
+          <div className="erp-query-field">
+            <span>{f('status')}</span>
+            <Select
+              aria-label={f('status')}
+              allowClear
+              placeholder={f('allStatuses')}
+              value={status}
+              options={(['ENABLED', 'DISABLED'] as const).map((value) => ({
+                value,
+                label: f(value === 'ENABLED' ? 'enabled' : 'disabled'),
+              }))}
+              onChange={setStatus}
+            />
+          </div>
+          <div className="erp-query-actions">
+            <Button type="primary" htmlType="submit">
+              {f('query')}
+            </Button>
+            <Button htmlType="button" onClick={reset}>
+              {f('reset')}
+            </Button>
+          </div>
+        </form>
+        <p
+          className={`${styles.muted} border-b border-[var(--ant-color-border-secondary)] px-5 pb-3 text-xs`}
+        >
+          {f('descriptionSearchGap')}
+        </p>
         <ProTable<Finance.CostItem>
+          className={styles.protoProTable}
           rowKey="id"
           columns={columns}
           dataSource={query.data?.records ?? []}

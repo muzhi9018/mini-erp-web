@@ -1,6 +1,7 @@
 import { Alert, App, Button, Checkbox, Modal } from 'antd';
 import { useRef, useState } from 'react';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
   cny,
@@ -190,6 +191,7 @@ export default function GenerateModal({
   const f = useFinanceText();
   const { message } = App.useApp();
   const refreshFinance = useFinanceRefresh();
+  useRestoreFocus();
   const isPayroll = kind === 'PAYROLL';
 
   const [confirmed, setConfirmed] = useState(false);

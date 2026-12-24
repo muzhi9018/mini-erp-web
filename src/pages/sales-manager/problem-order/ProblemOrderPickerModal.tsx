@@ -12,6 +12,7 @@ import {
 import type { KeyboardEvent } from 'react';
 import { pageSize } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import {
   useDefaultOrderSelection,
   useSalesOrderPicker,
@@ -51,6 +52,7 @@ export default function ProblemOrderPickerModal({
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const scopeKey = useUserScopeKey();
+  useRestoreFocus();
 
   const picker = useSalesOrderPicker<Sales.ProblemOrderOption>();
 
@@ -173,6 +175,7 @@ export default function ProblemOrderPickerModal({
       open
       destroyOnHidden
       width={1040}
+      className={styles.problemModal}
       title={t('pickerTitle')}
       onCancel={onCancel}
       footer={

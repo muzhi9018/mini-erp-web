@@ -1,10 +1,12 @@
 import type { RequestOptions } from '@@/plugin-request/request';
 import { LinkOutlined } from '@ant-design/icons';
-import type { Settings as LayoutSettings } from '@ant-design/pro-components';
-import { SettingDrawer } from '@ant-design/pro-components';
+import type {
+  Settings as LayoutSettings,
+  HeaderProps as ProLayoutHeaderProps,
+} from '@ant-design/pro-components';
 import type { RequestConfig, RunTimeLayoutConfig } from '@umijs/max';
 import { getIntl, getLocale, history, Link } from '@umijs/max';
-import { App, ConfigProvider, type ThemeConfig, theme } from 'antd';
+import { App, ConfigProvider, theme } from 'antd';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import React from 'react';
@@ -14,8 +16,24 @@ import {
   Footer,
   LangDropdown,
   OfflineBanner,
+  ThemeSettingDrawer,
 } from '@/components';
+import {
+  BusinessContent,
+  isBusinessWorkspacePath,
+  WorkspaceHeader,
+  WorkspaceSidebarToggle,
+  WorkspaceSiderMenu,
+} from '@/components/WorkspaceChrome';
 import { currentUser } from '@/services/auth/auth';
+import {
+  buildErpTheme,
+  type ErpThemePreference,
+  getErpLayoutToken,
+  systemFontFamily,
+  systemPrefersDark,
+  usesActionPrimary,
+} from '@/theme';
 import defaultSettings from '../config/defaultSettings';
 import { erpTheme, getLightLayoutToken } from '../config/erpTheme';
 import { errorConfig } from './requestErrorConfig';
@@ -44,6 +62,9 @@ export async function getInitialState(): Promise<{
   loading?: boolean;
   fetchUserInfo?: () => Promise<Auth.CurrentUser | undefined>;
   settingDrawerOpen?: boolean;
+  themePreference?: ErpThemePreference;
+  siderCollapsed?: boolean;
+  mobileMenuOpen?: boolean;
 }> {
   const fetchUserInfo = async (): Promise<Auth.CurrentUser | undefined> => {
     try {
@@ -70,98 +91,24 @@ export async function getInitialState(): Promise<{
       fetchUserInfo,
       settings: defaultSettings as Partial<LayoutSettings>,
       settingDrawerOpen: false,
+      siderCollapsed: false,
+      mobileMenuOpen: false,
     };
   }
   const currentUserInfo = await fetchUserInfo();
+  const systemDark = systemPrefersDark();
   return {
     fetchUserInfo,
     currentUser: currentUserInfo,
-    settings: defaultSettings as Partial<LayoutSettings>,
+    settings: {
+      ...defaultSettings,
+      navTheme: systemDark ? 'realDark' : 'light',
+    } as Partial<LayoutSettings>,
     settingDrawerOpen: false,
+    themePreference: 'system',
+    siderCollapsed: false,
+    mobileMenuOpen: false,
   };
-}
-
-type ThemeSettingDrawerProps = Omit<
-  React.ComponentProps<typeof SettingDrawer>,
-  'collapse' | 'onCollapseChange' | 'drawerProps'
-> & {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-};
-
-function ThemeSettingDrawer({
-  open,
-  onOpenChange,
-  ...props
-}: ThemeSettingDrawerProps) {
-  const triggerRef = React.useRef<HTMLElement | null>(null);
-  const pendingRestoreRef = React.useRef(false);
-
-  const restoreTriggerFocus = () => {
-    const target = triggerRef.current;
-    if (target?.isConnected) {
-      window.setTimeout(() => target.focus({ preventScroll: true }), 0);
-    }
-  };
-
-  // SettingDrawer 自带的手柄是 div 且层级为 0，打开后被抽屉遮住；补成可访问开关并置于抽屉之上。
-  React.useEffect(() => {
-    const handle = document.querySelector<HTMLElement>(
-      '.ant-pro-setting-drawer-handle',
-    );
-    if (!handle) return;
-    triggerRef.current = handle;
-    handle.style.zIndex = '1001';
-    handle.setAttribute('role', 'button');
-    handle.setAttribute('tabindex', '0');
-    handle.setAttribute(
-      'aria-label',
-      getIntl().formatMessage({
-        id: 'component.globalHeader.themeSettings',
-        defaultMessage: '主题设置',
-      }),
-    );
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        handle.click();
-      }
-    };
-    handle.addEventListener('keydown', onKeyDown);
-    return () => handle.removeEventListener('keydown', onKeyDown);
-  }, []);
-
-  React.useEffect(() => {
-    if (open) {
-      pendingRestoreRef.current = true;
-      return;
-    }
-    if (!pendingRestoreRef.current) return;
-    const timer = window.setTimeout(() => {
-      if (!pendingRestoreRef.current) return;
-      pendingRestoreRef.current = false;
-      restoreTriggerFocus();
-    }, 250);
-    return () => window.clearTimeout(timer);
-  }, [open]);
-
-  return (
-    <SettingDrawer
-      {...props}
-      collapse={open}
-      onCollapseChange={onOpenChange}
-      drawerProps={{
-        closable: true,
-        keyboard: true,
-        onClose: () => onOpenChange(false),
-        afterOpenChange: (visible) => {
-          if (visible || !pendingRestoreRef.current) return;
-          pendingRestoreRef.current = false;
-          restoreTriggerFocus();
-        },
-      }}
-    />
-  );
 }
 
 // ProLayout 支持的api https://procomponents.ant.design/components/layout
@@ -173,26 +120,14 @@ export const layout: RunTimeLayoutConfig = ({
   const colorPrimary = settings?.colorPrimary ?? erpTheme.prototypeBlue.color;
   const isDark = settings?.navTheme === 'realDark';
   const isPrototypeBlue = colorPrimary === erpTheme.prototypeBlue.color;
-  const lightTheme: ThemeConfig = isDark
-    ? {
-        algorithm: theme.darkAlgorithm,
-        token: { ...erpTheme.tokens, colorPrimary },
-        components: erpTheme.components,
-      }
-    : {
-        token: {
-          ...erpTheme.tokens,
-          ...erpTheme.lightTokens,
-          colorPrimary,
-          ...(isPrototypeBlue
-            ? erpTheme.prototypeTokens
-            : { colorLink: colorPrimary }),
-        },
-        components: {
-          ...erpTheme.components,
-          ...(isPrototypeBlue ? erpTheme.prototypeComponents : {}),
-        },
-      };
+  const actionPrimary = usesActionPrimary(history.location.pathname);
+  const themeConfig = buildErpTheme(
+    isDark,
+    colorPrimary,
+    systemFontFamily,
+    actionPrimary,
+  );
+  const businessRoute = isBusinessWorkspacePath(history.location.pathname);
 
   return {
     menuItemRender: (item, dom) => {
@@ -212,7 +147,7 @@ export const layout: RunTimeLayoutConfig = ({
         (initialState?.settings as { locale?: boolean })?.locale !== false;
       return [
         localeEnabled && (
-          <ConfigProvider key="lang" theme={lightTheme}>
+          <ConfigProvider key="lang" theme={themeConfig}>
             <LangDropdown />
           </ConfigProvider>
         ),
@@ -225,7 +160,7 @@ export const layout: RunTimeLayoutConfig = ({
         initialState?.currentUser?.realName ||
         initialState?.currentUser?.username,
       render: (_, avatarChildren) => (
-        <ConfigProvider theme={lightTheme}>
+        <ConfigProvider theme={themeConfig}>
           <App>
             <AvatarDropdown>{avatarChildren}</AvatarDropdown>
           </App>
@@ -235,11 +170,13 @@ export const layout: RunTimeLayoutConfig = ({
     // waterMarkProps: {
     //   content: initialState?.currentUser?.name,
     // },
-    footerRender: () => (
-      <ConfigProvider theme={lightTheme}>
-        <Footer />
-      </ConfigProvider>
-    ),
+    footerRender: businessRoute
+      ? false
+      : () => (
+          <ConfigProvider theme={themeConfig}>
+            <Footer />
+          </ConfigProvider>
+        ),
     onPageChange: () => {
       const { location } = history;
       // 如果没有登录，重定向到 login
@@ -253,41 +190,43 @@ export const layout: RunTimeLayoutConfig = ({
         );
       }
     },
-    bgLayoutImgList: isDark
-      ? [
-          {
-            src: 'https://mdn.alipayobjects.com/yuyan_qk0oxh/afts/img/D2LWSqNny4sAAAAAAAAAAAAAFl94AQBr',
-            left: 85,
-            bottom: 100,
-            height: '303px',
-          },
-          {
-            src: 'https://mdn.alipayobjects.com/yuyan_qk0oxh/afts/img/C2TWRpJpiC0AAAAAAAAAAAAAFl94AQBr',
-            bottom: -68,
-            right: -45,
-            height: '303px',
-          },
-          {
-            src: 'https://mdn.alipayobjects.com/yuyan_qk0oxh/afts/img/F6vSTbj8KpYAAAAAAAAAAAAAFl94AQBr',
-            bottom: 0,
-            left: 0,
-            width: '331px',
-          },
-        ]
-      : undefined,
-    links: isDev
-      ? [
-          <Link key="openapi" to="/umi/plugin/openapi" target="_blank">
-            <LinkOutlined />
-            <span>
-              {getIntl().formatMessage({
-                id: 'component.globalHeader.openApiDocs',
-                defaultMessage: 'OpenAPI 文档',
-              })}
-            </span>
-          </Link>,
-        ]
-      : [],
+    bgLayoutImgList:
+      isDark && !businessRoute
+        ? [
+            {
+              src: 'https://mdn.alipayobjects.com/yuyan_qk0oxh/afts/img/D2LWSqNny4sAAAAAAAAAAAAAFl94AQBr',
+              left: 85,
+              bottom: 100,
+              height: '303px',
+            },
+            {
+              src: 'https://mdn.alipayobjects.com/yuyan_qk0oxh/afts/img/C2TWRpJpiC0AAAAAAAAAAAAAFl94AQBr',
+              bottom: -68,
+              right: -45,
+              height: '303px',
+            },
+            {
+              src: 'https://mdn.alipayobjects.com/yuyan_qk0oxh/afts/img/F6vSTbj8KpYAAAAAAAAAAAAAFl94AQBr',
+              bottom: 0,
+              left: 0,
+              width: '331px',
+            },
+          ]
+        : undefined,
+    links:
+      isDev && !businessRoute
+        ? [
+            <Link key="openapi" to="/umi/plugin/openapi" target="_blank">
+              <LinkOutlined />
+              <span>
+                {getIntl().formatMessage({
+                  id: 'component.globalHeader.openApiDocs',
+                  defaultMessage: 'OpenAPI 文档',
+                })}
+              </span>
+            </Link>,
+          ]
+        : [],
     // Replace ProLayout's default ErrorBoundary with our offline-aware version,
     // so chunk load errors show friendly messages instead of "Something went wrong."
     ErrorBoundary,
@@ -297,7 +236,7 @@ export const layout: RunTimeLayoutConfig = ({
     // 增加一个 loading 的状态
     childrenRender: (children) => (
       <ConfigProvider
-        theme={lightTheme}
+        theme={themeConfig}
         variant="outlined"
         button={erpTheme.button}
         modal={erpTheme.modal}
@@ -324,43 +263,89 @@ export const layout: RunTimeLayoutConfig = ({
         }}
       >
         <App className="flex min-h-0 flex-1 flex-col">
-          {children}
-          <ThemeSettingDrawer
-            open={Boolean(initialState?.settingDrawerOpen)}
-            onOpenChange={(open) => {
-              setInitialState((s) => ({
-                ...s,
-                settingDrawerOpen: open,
-              }));
-            }}
-            disableUrlParams
-            enableDarkTheme
-            colorList={erpTheme.colorPresets.map((preset) => ({
-              ...preset,
-              title: getIntl().formatMessage({
-                id: `app.setting.themecolor.${preset.key}`,
-              }),
-            }))}
-            settings={{ ...settings, colorPrimary }}
-            onSettingChange={(settings) => {
-              setInitialState((s) => ({
-                ...s,
-                settings,
-              }));
-            }}
-          />
+          {businessRoute ? (
+            <BusinessContent>{children}</BusinessContent>
+          ) : (
+            children
+          )}
+          {!businessRoute && (
+            <ThemeSettingDrawer
+              open={Boolean(initialState?.settingDrawerOpen)}
+              onOpenChange={(open) => {
+                setInitialState((s) => ({
+                  ...s,
+                  settingDrawerOpen: open,
+                }));
+              }}
+              disableUrlParams
+              enableDarkTheme
+              colorList={erpTheme.colorPresets.map((preset) => ({
+                ...preset,
+                title: getIntl().formatMessage({
+                  id: `app.setting.themecolor.${preset.key}`,
+                }),
+              }))}
+              settings={{ ...settings, colorPrimary }}
+              onSettingChange={(settings) => {
+                setInitialState((s) => ({
+                  ...s,
+                  settings,
+                  themePreference:
+                    settings.navTheme !== s?.settings?.navTheme
+                      ? settings.navTheme === 'realDark'
+                        ? 'dark'
+                        : 'light'
+                      : s?.themePreference,
+                }));
+              }}
+            />
+          )}
         </App>
       </ConfigProvider>
     ),
     ...settings,
+    ...(businessRoute
+      ? {
+          className: `erp-workspace-layout${
+            actionPrimary ? ' erp-action-primary' : ''
+          }`,
+          layout: 'mix' as const,
+          fixedHeader: true,
+          fixSiderbar: true,
+          siderWidth: 224,
+          breakpoint: false as const,
+          menu: { locale: true, collapsedWidth: 64 },
+          disableMobile: true,
+          collapsed: Boolean(initialState?.siderCollapsed),
+          onCollapse: (next: boolean) => {
+            setInitialState((state) => ({
+              ...state,
+              siderCollapsed: next,
+            }));
+          },
+          menuHeaderRender: false as const,
+          collapsedButtonRender: (collapsed?: boolean) => (
+            <WorkspaceSidebarToggle collapsed={Boolean(collapsed)} />
+          ),
+          headerRender: (props: ProLayoutHeaderProps) => (
+            <WorkspaceHeader {...props} />
+          ),
+          menuContentRender: (props: ProLayoutHeaderProps) => (
+            <WorkspaceSiderMenu {...props} />
+          ),
+          links: [],
+        }
+      : {}),
     colorPrimary,
-    token: isDark
-      ? undefined
-      : getLightLayoutToken(
-          isPrototypeBlue
-            ? erpTheme.prototypeTokens
-            : theme.getDesignToken({ token: { colorPrimary } }),
-        ),
+    token: businessRoute
+      ? getErpLayoutToken(isDark)
+      : isDark
+        ? undefined
+        : getLightLayoutToken(
+            isPrototypeBlue
+              ? erpTheme.prototypeTokens
+              : theme.getDesignToken({ token: { colorPrimary } }),
+          ),
   };
 };
 

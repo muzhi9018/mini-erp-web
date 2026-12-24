@@ -1,6 +1,7 @@
 import {
   Alert,
   App,
+  Button,
   DatePicker,
   Descriptions,
   Form,
@@ -14,6 +15,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useRef, useState } from 'react';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { correctFundTransaction } from '@/services/finance/fundTransaction';
 import { linkFundTransactionAttachments } from '@/services/finance/fundTransactionAttachment';
 import { dateText } from '@/utils/date';
@@ -70,6 +72,7 @@ export function CorrectModal({
     submitting,
     onClose,
   );
+  useRestoreFocus();
   const accountOptions = (options.data ?? []).filter(
     (account) =>
       mode === 'general' || String(account.id) !== String(record.accountId),
@@ -205,7 +208,13 @@ export function CorrectModal({
   return (
     <Modal
       open
-      width={620}
+      width="min(620px, calc(100vw - 32px))"
+      styles={{
+        body: {
+          maxHeight: 'min(760px, calc(100dvh - 150px))',
+          overflowY: 'auto',
+        },
+      }}
       title={f('correctTitle')}
       onCancel={close}
       onOk={() => void submit()}

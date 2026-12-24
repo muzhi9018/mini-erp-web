@@ -55,7 +55,7 @@ export function DiscountControl({
       <div className={styles.discount}>
         <Select
           aria-label={
-            line ? t('lineDiscountMode', { line }) : t('discountMode')
+            line ? t('lineDiscountMode', { line }) : t('orderDiscountMode')
           }
           value={value.mode}
           options={(['none', 'fold', 'fixed'] as const).map((mode) => ({

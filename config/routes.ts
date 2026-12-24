@@ -332,27 +332,6 @@ export default [
         hideInMenu: true,
       },
       {
-        // 销售订单收款审核
-        path: '/finance-manager/sales-order-payment',
-        name: 'sales-order-payment',
-        component: './finance-manager/sales-order-payment',
-        access: 'finance-manager:sales-order-payment',
-      },
-      {
-        // 收款账户配置
-        path: '/finance-manager/payment-account',
-        name: 'payment-account',
-        component: './finance-manager/payment-account',
-        access: 'finance-manager:payment-account:query',
-      },
-      {
-        // 成本项配置
-        path: '/finance-manager/cost-item',
-        name: 'cost-item',
-        component: './finance-manager/cost-item',
-        access: 'finance-manager:cost-item:query',
-      },
-      {
         // 公司账户列表
         path: '/finance-manager/company-account',
         name: 'company-account',
@@ -367,13 +346,6 @@ export default [
         access: 'finance-manager:company-account',
         hideInMenu: true,
         parentKeys: ['/finance-manager/company-account'],
-      },
-      {
-        // 资金流水
-        path: '/finance-manager/fund-transaction',
-        name: 'fund-transaction',
-        component: './finance-manager/fund-transaction',
-        access: 'finance-manager:fund-transaction',
       },
       {
         // 报销单列表
@@ -415,6 +387,13 @@ export default [
         access: 'finance-manager:payment-order:query',
         hideInMenu: true,
         parentKeys: ['/finance-manager/payment-order'],
+      },
+      {
+        // 资金流水
+        path: '/finance-manager/fund-transaction',
+        name: 'fund-transaction',
+        component: './finance-manager/fund-transaction',
+        access: 'finance-manager:fund-transaction',
       },
       {
         // 销售提成独立查询
@@ -461,6 +440,27 @@ export default [
         access: 'finance-manager:agent-payout',
         hideInMenu: true,
         parentKeys: ['/finance-manager/agent-payout'],
+      },
+      {
+        // 销售订单收款审核
+        path: '/finance-manager/sales-order-payment',
+        name: 'sales-order-payment',
+        component: './finance-manager/sales-order-payment',
+        access: 'finance-manager:sales-order-payment',
+      },
+      {
+        // 收款账户配置
+        path: '/finance-manager/payment-account',
+        name: 'payment-account',
+        component: './finance-manager/payment-account',
+        access: 'finance-manager:payment-account:query',
+      },
+      {
+        // 成本项配置
+        path: '/finance-manager/cost-item',
+        name: 'cost-item',
+        component: './finance-manager/cost-item',
+        access: 'finance-manager:cost-item:query',
       },
     ],
   },

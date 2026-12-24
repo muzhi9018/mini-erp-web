@@ -1,11 +1,11 @@
 import { PlusOutlined } from '@ant-design/icons';
 import { type ProColumns, ProTable } from '@ant-design/pro-components';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { history, Link, Navigate, useAccess, useParams } from '@umijs/max';
 import { Alert, Button, Tabs } from 'antd';
-import { useState } from 'react';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
-import { getTemplate, listTemplates } from '@/services/sales/quotationTemplate';
+import { listTemplates } from '@/services/sales/quotationTemplate';
 import {
   createQuotationPagination,
   useDeletePageFallback,
@@ -24,7 +24,17 @@ import {
   useSearch,
   useText,
 } from '../shared/ui';
-import { applyPath, editPath, scopePath, useTemplateDelete } from './shared';
+import {
+  applyPath,
+  consumeTemplateTabFocus,
+  editPath,
+  getTemplateListSnapshot,
+  requestTemplateTabFocus,
+  saveTemplateListSnapshot,
+  scopePath,
+  useTemplateDelete,
+  useTemplateLineCounts,
+} from './shared';
 
 export default function QuotationTemplates() {
   const t = useText();
@@ -61,9 +71,23 @@ function TemplateList({
   const canCreate = hasPermission(templatePermission(scope, 'create'));
   const canUpdate = hasPermission(templatePermission(scope, 'update'));
   const canApply = hasPermission(quotePermission('create'));
-  const search = useSearch();
+  const initialSnapshot = useRef(getTemplateListSnapshot(scope)).current;
+  const search = useSearch(
+    initialSnapshot
+      ? {
+          value: initialSnapshot.value,
+          keyword: initialSnapshot.keyword,
+          page: initialSnapshot.page,
+        }
+      : undefined,
+  );
   const { page, setPage } = search;
-  const [pageSize, setPageSize] = useState(10);
+  const [pageSize, setPageSize] = useState(
+    () => initialSnapshot?.pageSize ?? 10,
+  );
+  const tabHostRef = useRef<HTMLDivElement>(null);
+  const skipSnapshotWrite = useRef(true);
+  const restoredScroll = useRef(false);
   const params = {
     pageNum: page,
     pageSize,
@@ -78,20 +102,65 @@ function TemplateList({
   const records = query.data?.records ?? [];
   const total = query.data?.total ?? 0;
   // The list response has no line count. A saved template version has a fixed set of lines.
-  const lineCounts = useQueries({
-    queries: records.map((row) => ({
-      queryKey: ['quotation-template-line-count', scope, row.id, row.version],
-      queryFn: async ({ signal }: { signal: AbortSignal }) => {
-        const detail = await getTemplate(scope, String(row.id), {
-          signal,
-          skipErrorHandler: true,
-        });
-        return detail.items.length;
-      },
-      staleTime: Number.POSITIVE_INFINITY,
-      retry: false,
-    })),
-  });
+  const lineCounts = useTemplateLineCounts(scope, records);
+  const rememberListState = () => {
+    saveTemplateListSnapshot(scope, {
+      value: search.value,
+      keyword: search.keyword,
+      page,
+      pageSize,
+      scrollY: typeof window !== 'undefined' ? window.scrollY : 0,
+    });
+  };
+  useEffect(() => {
+    if (skipSnapshotWrite.current) {
+      skipSnapshotWrite.current = false;
+      return;
+    }
+    rememberListState();
+  }, [search.value, search.keyword, page, pageSize]);
+  useEffect(() => {
+    if (!query.data || restoredScroll.current) return;
+    restoredScroll.current = true;
+    const scrollY = initialSnapshot?.scrollY ?? 0;
+    if (scrollY > 0) {
+      window.requestAnimationFrame(() => window.scrollTo(0, scrollY));
+    }
+  }, [query.data, initialSnapshot]);
+  useEffect(() => {
+    if (!query.data || records.length || page <= 1 || total <= 0) return;
+    setPage(Math.max(1, Math.ceil(total / pageSize)));
+  }, [query.data, records.length, page, total, pageSize, setPage]);
+  useEffect(() => {
+    if (!consumeTemplateTabFocus()) return;
+    window.requestAnimationFrame(() => {
+      tabHostRef.current
+        ?.querySelector<HTMLElement>('.ant-tabs-tab-active .ant-tabs-tab-btn')
+        ?.focus({ preventScroll: true });
+    });
+  }, []);
+  const switchScope = (next: Sales.Scope) => {
+    if (next === scope || !available.includes(next)) return;
+    rememberListState();
+    requestTemplateTabFocus();
+    history.push(scopePath(next));
+  };
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const tab = (event.target as HTMLElement).closest('[role="tab"]');
+    if (!tab || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    let next: Sales.Scope;
+    if (event.key === 'Home') next = available[0];
+    else if (event.key === 'End') next = available[available.length - 1];
+    else {
+      const index = available.indexOf(scope);
+      const delta = event.key === 'ArrowRight' ? 1 : -1;
+      next = available[(index + delta + available.length) % available.length];
+    }
+    switchScope(next);
+  };
   const deletePageFallback = useDeletePageFallback(
     page,
     records.length,
@@ -106,7 +175,9 @@ function TemplateList({
         const detail = templateDetailPath(scope, String(row.id));
         return (
           <div className={styles.listTitle}>
-            <Link to={detail}>{row.name}</Link>
+            <Link to={detail} onClick={rememberListState}>
+              {row.name}
+            </Link>
           </div>
         );
       },
@@ -120,9 +191,13 @@ function TemplateList({
       title: t('lines'),
       key: 'lines',
       render: (_, _row, index) => {
-        const count = lineCounts[index]?.data;
+        const result = lineCounts[index];
+        const count = result?.data;
         return (
-          <span className={styles.money}>
+          <span
+            className={styles.money}
+            title={result?.isError ? t('lineCountUnavailable') : undefined}
+          >
             {count === undefined ? '—' : t('lineCount', { count })}
           </span>
         );
@@ -153,7 +228,10 @@ function TemplateList({
             <Button
               type="link"
               size="small"
-              onClick={() => history.push(detail)}
+              onClick={() => {
+                rememberListState();
+                history.push(detail);
+              }}
             >
               {t('view')}
             </Button>
@@ -161,7 +239,10 @@ function TemplateList({
               <Button
                 type="link"
                 size="small"
-                onClick={() => history.push(editPath(scope, id))}
+                onClick={() => {
+                  rememberListState();
+                  history.push(editPath(scope, id));
+                }}
               >
                 {t(row.usable ? 'edit' : 'templateRepairAction')}
               </Button>
@@ -171,7 +252,10 @@ function TemplateList({
                 type="link"
                 size="small"
                 disabled={!row.usable}
-                onClick={() => history.push(applyPath(scope, id))}
+                onClick={() => {
+                  rememberListState();
+                  history.push(applyPath(scope, id, 'list'));
+                }}
               >
                 {t('templateApplyAction')}
               </Button>
@@ -193,7 +277,10 @@ function TemplateList({
           <Button
             type="primary"
             icon={<PlusOutlined aria-hidden="true" />}
-            onClick={() => history.push(`${scopePath(scope)}/create`)}
+            onClick={() => {
+              rememberListState();
+              history.push(`${scopePath(scope)}/create`);
+            }}
           >
             {t('newTemplate')}
           </Button>
@@ -201,68 +288,71 @@ function TemplateList({
       }
     >
       <section className={`${styles.panel} ${styles.templateList}`}>
-        <Tabs
-          className={styles.tabs}
-          activeKey={scope}
-          items={available.map((value) => ({
-            key: value,
-            label: t(value),
-            children:
-              value === scope &&
-              (canQuery ? (
-                <>
-                  <div className={styles.filters}>
-                    <Search
-                      label={t('findTemplate')}
-                      value={search.value}
-                      onChange={search.setValue}
+        <div ref={tabHostRef} onKeyDownCapture={handleTabKeyDown}>
+          <Tabs
+            className={styles.tabs}
+            activeKey={scope}
+            items={available.map((value) => ({
+              key: value,
+              label: t(value),
+              children:
+                value === scope &&
+                (canQuery ? (
+                  <>
+                    <div className={styles.filters}>
+                      <Search
+                        label={t('findTemplate')}
+                        value={search.value}
+                        onChange={search.setValue}
+                      />
+                    </div>
+                    <ProTable<Sales.TemplateSummary>
+                      className={`${styles.quoteTable} ${styles.quoteProTable}`}
+                      rowKey={(row) => String(row.id)}
+                      columns={columns}
+                      dataSource={records}
+                      loading={query.isFetching}
+                      options={false}
+                      dateFormatter="string"
+                      search={false}
+                      pagination={
+                        query.data
+                          ? createQuotationPagination({
+                              current: page,
+                              pageSize,
+                              total,
+                              t,
+                              onPageChange: setPage,
+                              onPageSizeChange: setPageSize,
+                            })
+                          : false
+                      }
+                      locale={{
+                        emptyText: query.error ? (
+                          <QueryStatus
+                            pending={false}
+                            error={query.error}
+                            retry={() => query.refetch()}
+                          />
+                        ) : query.data ? (
+                          <TemplateEmpty
+                            title={t('noTemplates')}
+                            hint={t('templateSearchHint')}
+                          />
+                        ) : (
+                          <QueryStatus pending />
+                        ),
+                      }}
+                      scroll={{ x: 830 }}
                     />
-                  </div>
-                  <ProTable<Sales.TemplateSummary>
-                    rowKey={(row) => String(row.id)}
-                    columns={columns}
-                    dataSource={records}
-                    loading={query.isFetching}
-                    options={false}
-                    dateFormatter="string"
-                    search={false}
-                    pagination={
-                      query.data
-                        ? createQuotationPagination({
-                            current: page,
-                            pageSize,
-                            total,
-                            t,
-                            onPageChange: setPage,
-                            onPageSizeChange: setPageSize,
-                          })
-                        : false
-                    }
-                    locale={{
-                      emptyText: query.error ? (
-                        <QueryStatus
-                          pending={false}
-                          error={query.error}
-                          retry={() => query.refetch()}
-                        />
-                      ) : query.data ? (
-                        <TemplateEmpty
-                          title={t('noTemplates')}
-                          hint={t('templateSearchHint')}
-                        />
-                      ) : (
-                        <QueryStatus pending />
-                      ),
-                    }}
-                    scroll={{ x: 830 }}
-                  />
-                </>
-              ) : (
-                <Alert type="info" showIcon title={t('noTemplateQuery')} />
-              )),
-          }))}
-          onChange={(value) => history.push(scopePath(value as Sales.Scope))}
-        />
+                  </>
+                ) : (
+                  <Alert type="info" showIcon title={t('noTemplateQuery')} />
+                )),
+            }))}
+            onChange={(value) => switchScope(value as Sales.Scope)}
+          />
+        </div>
       </section>
     </WorkspacePage>
   );

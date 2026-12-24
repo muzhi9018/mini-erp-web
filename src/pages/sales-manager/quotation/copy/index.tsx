@@ -57,6 +57,7 @@ export default function QuotationCopy() {
       key={id + search}
       initial={fromDetail(query.data, false)}
       mode="copy"
+      sourceQuoteNumber={query.data.quoteNumber}
       back={back}
       canQuery
     />

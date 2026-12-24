@@ -15,6 +15,7 @@ import {
   type Profile,
   QueryFeedback,
   Rate,
+  Salary,
   Status,
   TeamPage,
   useTeamIdentity,
@@ -51,7 +52,14 @@ function RelatedPeople({
   }, [focusRelated, query.isSuccess]);
   return (
     <section ref={target} tabIndex={-1} aria-label={t('related')}>
-      <Panel title={t('related')} hint={t('relatedHint')}>
+      <Panel
+        title={
+          profile.salespersonCount != null
+            ? t('relatedCount', { count: profile.salespersonCount })
+            : t('related')
+        }
+        hint={t('relatedHint')}
+      >
         {!permissions.salespeople ? (
           <p className="p-6">
             {t('noRelatedPermission', {
@@ -195,26 +203,44 @@ export default function ProfileDetail({
         </Panel>
         {kind === 'salesperson' && (
           <>
-            {permissions.ratesRead && (
-              <Panel title={t('ownCommission')} hint={t('commissionHint')}>
+            {(permissions.ratesRead || permissions.salaryRead) && (
+              <Panel
+                title={t('ownCommission')}
+                hint={t(
+                  permissions.salaryRead
+                    ? 'commissionSalaryHint'
+                    : 'commissionHint',
+                )}
+              >
                 {facts([
-                  [t('basis'), t('profit')],
-                  [
-                    t('commissionRate'),
-                    <Rate key="rate" value={profile.commissionRate} large />,
-                  ],
-                ])}
-              </Panel>
-            )}
-            {permissions.salaryRead && (
-              <Panel title={t('baseSalary')} hint={t('salaryHint')}>
-                {facts([
-                  [
-                    t('baseSalary'),
-                    profile.baseSalary == null
-                      ? t('salaryUnconfigured')
-                      : `${profile.baseSalary} CNY`,
-                  ],
+                  ...(permissions.ratesRead
+                    ? ([
+                        [t('basis'), t('profit')],
+                        [
+                          t('commissionRate'),
+                          <Rate
+                            key="rate"
+                            value={profile.commissionRate}
+                            large
+                          />,
+                        ],
+                      ] as [string, ReactNode][])
+                    : []),
+                  ...(permissions.salaryRead
+                    ? ([
+                        [
+                          t('baseSalary'),
+                          <span key="salary">
+                            <Salary value={profile.baseSalary} large />
+                            <small
+                              className={`${styles.block} ${styles.muted}`}
+                            >
+                              {t('salaryDetailNote')}
+                            </small>
+                          </span>,
+                        ],
+                      ] as [string, ReactNode][])
+                    : []),
                 ])}
               </Panel>
             )}

@@ -8,8 +8,7 @@ import { useStyles } from '@/components/WorkspacePage/index.style';
 import { cny } from '@/pages/finance-manager/shared';
 import {
   payableDetailPath,
-  purchaseDetailPath,
-  stageLabelKey,
+  purchasePath,
   usePurchaseText,
   WriteoffStatusTag,
 } from '@/pages/purchase-manager/shared/ui';
@@ -45,6 +44,14 @@ export function SupplierPayablesTab({
 }) {
   const p = usePurchaseText();
   const { styles } = useStyles();
+  const hasFilter = Boolean(
+    applied.keyword || applied.supplierName || applied.writeoffStatus,
+  );
+  const reset = () => {
+    const clean = emptyPayableFilter();
+    onDraftChange(clean);
+    onAppliedChange(clean);
+  };
 
   const handlePayableExecuteClick = (payable: Finance.PurchasePayable) => {
     const executable = (payable.executableSupplierPayments ?? []).filter(
@@ -70,54 +77,67 @@ export function SupplierPayablesTab({
   };
 
   return (
-    <div className={styles.listRows}>
+    <div
+      className={`${styles.listRows} ${styles.protoTableRows} ${styles.paymentRows}`}
+    >
       <div className={styles.filters}>
-        <Input
-          className="w-[210px] max-w-full"
-          allowClear
-          placeholder={p('payableFilterKeyword')}
-          value={draft.keyword}
-          onChange={(e) => onDraftChange({ ...draft, keyword: e.target.value })}
-          onPressEnter={() => onAppliedChange({ ...draft, page: 1 })}
-        />
-        <Input
-          className="w-[180px] max-w-full"
-          allowClear
-          placeholder={p('payableFilterSupplier')}
-          value={draft.supplierName}
-          onChange={(e) =>
-            onDraftChange({ ...draft, supplierName: e.target.value })
-          }
-          onPressEnter={() => onAppliedChange({ ...draft, page: 1 })}
-        />
-        <Select
-          className="w-[150px]"
-          allowClear
-          placeholder={p('payableFilterStatus')}
-          value={draft.writeoffStatus}
-          options={[
-            { value: 'UNPAID', label: p('writeoffPayableUnpaid') },
-            { value: 'PARTIAL', label: p('writeoffPayablePartial') },
-            { value: 'SETTLED', label: p('writeoffPayableSettled') },
-            { value: 'VOIDED', label: p('writeoffVoided') },
-          ]}
-          onChange={(val) => onDraftChange({ ...draft, writeoffStatus: val })}
-        />
+        <div className="grid gap-1.5">
+          <span className="text-xs text-[var(--ant-color-text-secondary)]">
+            {p('payableFilterKeyword')}
+          </span>
+          <Input
+            style={{ width: 210, maxWidth: '100%' }}
+            allowClear
+            aria-label={p('payableFilterKeyword')}
+            placeholder={p('payableFilterKeywordPlaceholder')}
+            value={draft.keyword}
+            onChange={(e) =>
+              onDraftChange({ ...draft, keyword: e.target.value })
+            }
+            onPressEnter={() => onAppliedChange({ ...draft, page: 1 })}
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <span className="text-xs text-[var(--ant-color-text-secondary)]">
+            {p('payableFilterSupplier')}
+          </span>
+          <Input
+            style={{ width: 180, maxWidth: '100%' }}
+            allowClear
+            aria-label={p('payableFilterSupplier')}
+            placeholder={p('payableFilterSupplierPlaceholder')}
+            value={draft.supplierName}
+            onChange={(e) =>
+              onDraftChange({ ...draft, supplierName: e.target.value })
+            }
+            onPressEnter={() => onAppliedChange({ ...draft, page: 1 })}
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <span className="text-xs text-[var(--ant-color-text-secondary)]">
+            {p('payableFilterStatus')}
+          </span>
+          <Select
+            style={{ width: 150 }}
+            allowClear
+            aria-label={p('payableFilterStatus')}
+            placeholder={p('reimbFilterStatusAll')}
+            value={draft.writeoffStatus}
+            options={[
+              { value: 'UNPAID', label: p('writeoffPayableUnpaid') },
+              { value: 'PARTIAL', label: p('writeoffPayablePartial') },
+              { value: 'SETTLED', label: p('writeoffPayableSettled') },
+            ]}
+            onChange={(val) => onDraftChange({ ...draft, writeoffStatus: val })}
+          />
+        </div>
         <Button
           type="primary"
           onClick={() => onAppliedChange({ ...draft, page: 1 })}
         >
           {p('query')}
         </Button>
-        <Button
-          onClick={() => {
-            const clean = emptyPayableFilter();
-            onDraftChange(clean);
-            onAppliedChange(clean);
-          }}
-        >
-          {p('reset')}
-        </Button>
+        <Button onClick={reset}>{p('reset')}</Button>
       </div>
 
       {!canPayableQuery ? (
@@ -127,7 +147,8 @@ export function SupplierPayablesTab({
       ) : query.data?.records.length ? (
         <>
           <GridTable
-            minimum={1020}
+            minimum={1175}
+            widths={[180, 136, 128, 128, 128, 128, 96, 251]}
             alignRight={[2, 3, 4, 5]}
             headers={[
               p('payableColDoc'),
@@ -148,44 +169,20 @@ export function SupplierPayablesTab({
                 (item) =>
                   item.sourceType === 'PURCHASE' && item.hasUnknownTransaction,
               );
-              const stages = (row.payments ?? [])
-                .filter(
-                  (item) =>
-                    item.sourceType === 'PURCHASE' &&
-                    item.paymentStage &&
-                    item.status !== 'VOIDED',
-                )
-                .map((item) => item.paymentStage as Finance.PaymentStage);
               return (
                 <tr key={String(row.purchaseOrderId)}>
                   <td className={styles.listTitle}>
-                    <Link to={payableDetailPath(row.purchaseOrderId)}>
+                    <Link
+                      className="whitespace-nowrap"
+                      to={payableDetailPath(row.purchaseOrderId)}
+                    >
                       {row.payableNumber}
                     </Link>
-                    <span className={styles.muted}>
-                      {canPurchaseQuery ? (
-                        <Link to={purchaseDetailPath(row.purchaseOrderId)}>
-                          {row.purchaseNumber || row.purchaseOrderId}
-                        </Link>
-                      ) : (
-                        row.purchaseNumber || '—'
-                      )}
-                    </span>
                   </td>
                   <td>
-                    <div>{row.supplierName || '—'}</div>
-                    <div className={styles.muted}>
-                      {p('splitSummaryEmployee')} {cny(row.advanceAmount)} ·{' '}
-                      {p('splitSummaryDirect')} {cny(row.directAmount)}
+                    <div className="whitespace-nowrap">
+                      {row.supplierName || '—'}
                     </div>
-                    {stages.length > 0 && (
-                      <div className={styles.muted}>
-                        {p('scheduleStage')}：
-                        {[...new Set(stages)]
-                          .map((stage) => p(stageLabelKey(stage)))
-                          .join(' / ')}
-                      </div>
-                    )}
                   </td>
                   <td className="quote-right">
                     <strong>{cny(row.totalAmount)}</strong>
@@ -269,7 +266,21 @@ export function SupplierPayablesTab({
           </footer>
         </>
       ) : query.data ? (
-        <p className={`${styles.muted} py-10 text-center`}>{p('empty')}</p>
+        <div className="grid justify-items-center gap-3 py-10">
+          <p className={`${styles.muted} m-0 text-center`}>
+            {p(hasFilter ? 'payableNoMatch' : 'payableEmptyTitle')}
+          </p>
+          <span className={`${styles.muted} text-center`}>
+            {p(hasFilter ? 'payableNoMatchHint' : 'payableEmptyHint')}
+          </span>
+          {hasFilter ? (
+            <Button onClick={reset}>{p('reset')}</Button>
+          ) : canPurchaseQuery ? (
+            <Button onClick={() => history.push(purchasePath)}>
+              {p('payGoPurchases')}
+            </Button>
+          ) : null}
+        </div>
       ) : (
         <QueryStatus
           pending={query.isPending}

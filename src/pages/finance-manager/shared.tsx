@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import type { ReactNode } from 'react';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import zh from '@/locales/zh-CN/finance';
 import { createUuidV4, SecureRandomUnavailableError } from '@/utils/uuid';
 
@@ -34,6 +35,7 @@ export function FinanceStatusSelect({
   onChange: (value?: Finance.Status) => void;
 }) {
   const f = useFinanceText();
+  useRestoreFocus();
   return (
     <Select
       aria-label={f('status')}
@@ -118,6 +120,7 @@ export function FinanceRecordModalForm<T extends Record<string, unknown>>({
   children: ReactNode;
 }) {
   const f = useFinanceText();
+  useRestoreFocus();
   return (
     <ModalForm<T>
       open

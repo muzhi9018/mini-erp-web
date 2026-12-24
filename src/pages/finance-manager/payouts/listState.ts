@@ -4,9 +4,7 @@ export type PayoutListFilter = {
   payoutMonth?: string;
   personName?: string;
   number?: string;
-  orderNumber?: string;
   status?: Finance.PersonnelPayoutStatus;
-  paymentState?: Finance.PersonnelPaymentState;
 };
 
 export type SavedPayoutListState = {
@@ -61,8 +59,6 @@ export function cleanPayoutFilter(filter: PayoutListFilter): PayoutListFilter {
   if (payoutMonth) clean.payoutMonth = payoutMonth;
   if (filter.personName?.trim()) clean.personName = filter.personName.trim();
   if (filter.number?.trim()) clean.number = filter.number.trim();
-  if (filter.orderNumber?.trim()) clean.orderNumber = filter.orderNumber.trim();
   if (filter.status) clean.status = filter.status;
-  if (filter.paymentState) clean.paymentState = filter.paymentState;
   return clean;
 }

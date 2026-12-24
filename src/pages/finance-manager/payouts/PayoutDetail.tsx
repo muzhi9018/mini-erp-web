@@ -40,11 +40,13 @@ import {
 } from './path';
 import SupplementModal from './SupplementModal';
 import {
+  EmployeePayoutTable,
   Fact,
   PayoutChangeTimeline,
   PayoutPaymentStateTag,
   PayoutReviewStatusTag,
   PayoutTransactionsTable,
+  payoutRoleLabel,
 } from './shared';
 
 const paymentPath = '/finance-manager/payment-order';
@@ -157,9 +159,11 @@ function PayoutDetailContent({
   const canBalance =
     financeWriter &&
     hasPermission('finance-manager:company-account:balance-query');
-  const canOpenSalesperson =
-    hasPermission('team-manager:salesperson:query') ||
-    hasPermission('team-manager:salesperson:update');
+  const canOpenPayeeProfile = isPayroll
+    ? hasPermission('team-manager:salesperson:query') ||
+      hasPermission('team-manager:salesperson:update')
+    : hasPermission('team-manager:agent:query') ||
+      hasPermission('team-manager:agent:update');
 
   if (!allowed) {
     return (
@@ -244,10 +248,14 @@ function PayoutDetailContent({
       <p className={`${styles.muted} mb-2 text-sm`}>
         {f('payoutTransactionsHint')}
       </p>
-      <PayoutTransactionsTable
-        transactions={payout.paymentTransactions}
-        canBalance={canBalance}
-      />
+      {financeWriter ? (
+        <PayoutTransactionsTable
+          transactions={payout.paymentTransactions}
+          canBalance={canBalance}
+        />
+      ) : (
+        <EmployeePayoutTable transactions={payout.paymentTransactions} />
+      )}
     </Panel>
   );
 
@@ -341,7 +349,9 @@ function PayoutDetailContent({
     >
       <div className={styles.stack}>
         {!financeWriter && (
-          <Alert showIcon type="info" title={f('payoutSelfScopeHint')} />
+          <div className={`${styles.groupHint} !mb-0`} role="note">
+            {f('payoutSelfScopeHint')}
+          </div>
         )}
         {payout.status === 'REJECTED' && (
           <Alert
@@ -351,7 +361,9 @@ function PayoutDetailContent({
           />
         )}
         {zero && (
-          <Alert showIcon type="info" title={f('payoutZeroNoPayment')} />
+          <div className={`${styles.groupHint} !mb-0`} role="note">
+            {f('payoutZeroNoPayment')}
+          </div>
         )}
         {paid && (
           <Alert showIcon type="success" title={f('payoutAlreadyPaid')} />
@@ -371,10 +383,14 @@ function PayoutDetailContent({
           !isUnknown &&
           payout.status !== 'APPROVED' &&
           payout.blockReason && (
-            <Alert showIcon type="info" title={payout.blockReason} />
+            <div className={`${styles.groupHint} !mb-0`} role="note">
+              {payout.blockReason}
+            </div>
           )}
         {payout.status === 'PENDING' && (
-          <Alert showIcon type="info" title={f('payoutStatusPending')} />
+          <div className={`${styles.groupHint} !mb-0`} role="note">
+            {f('payoutStatusPending')}
+          </div>
         )}
 
         <Panel title={f('payoutInfoTitle')}>
@@ -382,7 +398,7 @@ function PayoutDetailContent({
             <Fact label={f('payoutNumberLabel')}>{number}</Fact>
             <Fact label={f('payoutPersonLabel')}>
               {personName}
-              {canOpenSalesperson && payeeId != null && (
+              {canOpenPayeeProfile && payeeId != null && (
                 <span className="ml-2 text-xs">
                   <Link
                     to={`/team-manager/${isPayroll ? 'salesperson' : 'agent'}`}
@@ -419,9 +435,9 @@ function PayoutDetailContent({
               {payout.reviewedAt ? dateText(payout.reviewedAt) : '—'}
             </Fact>
             <Fact label={f('payoutReviewRole')}>
-              {payout.reviewRoleCode || '—'}
+              {payoutRoleLabel(f, payout.reviewRoleCode)}
             </Fact>
-            {payout.paymentNumber && (
+            {financeWriter && payout.paymentNumber && (
               <Fact label={f('payoutPaymentNumberLabel')}>
                 {canViewPayment && payout.paymentOrderId ? (
                   <Link

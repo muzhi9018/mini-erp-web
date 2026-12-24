@@ -1,3 +1,4 @@
+import { PictureOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { history, useAccess } from '@umijs/max';
 import {
@@ -8,7 +9,7 @@ import {
   Empty,
   Input,
   Modal,
-  Select,
+  Radio,
   Tag,
 } from 'antd';
 import dayjs from 'dayjs';
@@ -21,9 +22,10 @@ import {
   Save,
   Trash2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useFieldStyles } from '@/components/Field/index.style';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import {
   createQuotation,
   listQuotationSkus,
@@ -58,10 +60,6 @@ import {
   GridTable,
   money,
   Panel,
-  ProductLabel,
-  QuotationLineAmount,
-  QuotationLinePrice,
-  QuotationLineTable,
   quoteDetailPath,
   quotePath,
   scopes,
@@ -79,6 +77,7 @@ export default function QuotationEditor({
   initial,
   mode,
   quoteNumber,
+  sourceQuoteNumber,
   back,
   initialError,
   canQuery,
@@ -86,6 +85,7 @@ export default function QuotationEditor({
   initial: Draft;
   mode: 'edit' | 'copy' | 'new';
   quoteNumber?: string | null;
+  sourceQuoteNumber?: string | null;
   back: string;
   initialError?: unknown;
   canQuery: boolean;
@@ -111,6 +111,7 @@ export default function QuotationEditor({
   const [templateDialog, setTemplateDialog] = useState<
     'chooser' | { scope: Sales.Scope; id: Sales.Id }
   >();
+  const templateTriggerRef = useRef<HTMLElement | null>(null);
   const [savingTemplate, setSavingTemplate] = useState(false);
   const { cancel, allowNavigation } = useLeave(
     dirty && !saved,
@@ -271,8 +272,7 @@ export default function QuotationEditor({
         : undefined;
       if (
         line &&
-        !line.sourceItemId &&
-        /变更|變更|变动|變動|不可用|changed|unavailable|refresh|version/i.test(
+        /变更|變更|变动|變動|变化|變化|不可用|changed|unavailable|refresh|version/i.test(
           serverMessage,
         )
       ) {
@@ -338,7 +338,9 @@ export default function QuotationEditor({
         subtitle={
           quoteNumber
             ? `${t('quoteNumber')} ${quoteNumber}`
-            : t('numberPending')
+            : mode === 'copy' && sourceQuoteNumber
+              ? t('copySubtitle', { number: sourceQuoteNumber })
+              : t('numberPending')
         }
         actions={
           <>
@@ -369,7 +371,7 @@ export default function QuotationEditor({
           <Alert showIcon type="info" title={t('copyHint')} />
         )}
         {error && <Alert showIcon type="error" title={error} />}
-        <div className={styles.columns}>
+        <div className={styles.quoteColumns}>
           <div className={styles.stack}>
             <Panel title={t('info')}>
               <div className={styles.fields}>
@@ -474,13 +476,19 @@ export default function QuotationEditor({
                   <span className={styles.muted}>
                     {t('lineCount', { count: draft.lines.length })}
                   </span>
+                  {draft.lines.length > 0 && (
+                    <span className={styles.muted}>{t('noteVisibleHint')}</span>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {!editing && canChooseTemplate && (
                     <Button
                       icon={<Layers size={iconSize} />}
                       disabled={saved}
-                      onClick={() => setTemplateDialog('chooser')}
+                      onClick={(event) => {
+                        templateTriggerRef.current = event.currentTarget;
+                        setTemplateDialog('chooser');
+                      }}
                     >
                       {t('apply')}
                     </Button>
@@ -495,7 +503,18 @@ export default function QuotationEditor({
                 </div>
               </div>
               {draft.lines.length ? (
-                <QuotationLineTable edit>
+                <div className={styles.quoteLines}>
+                  <div className={styles.quoteEditHead} aria-hidden="true">
+                    <span>#</span>
+                    <span>{t('productInfo')}</span>
+                    <span>
+                      {t('price')} ({currency || '—'})
+                    </span>
+                    <span>{t('quantity')}</span>
+                    <span>{t('discount')}</span>
+                    <span>{t('amount')}</span>
+                    <span>{t('actions')}</span>
+                  </div>
                   {draft.lines.map((line, index) => {
                     const result = computed.lines[index];
                     const position = index + 1;
@@ -509,65 +528,95 @@ export default function QuotationEditor({
                         ? t(result.error)
                         : undefined;
                     return (
-                      <tr key={line.key}>
-                        <td className={styles.index}>
+                      <article
+                        key={line.key}
+                        className={styles.quoteEditLine}
+                        aria-label={t('lineItem', { line: position })}
+                      >
+                        <span className={styles.quoteEditIndex}>
                           {String(position).padStart(2, '0')}
-                        </td>
-                        <td>
-                          <ProductLabel
-                            name={line.name}
-                            code={line.code}
-                            model={line.model}
-                            specification={line.specification}
-                            historical={Boolean(line.sourceItemId)}
-                          />
-                          {conflicts.includes(line.key) && (
-                            <div>
-                              <span className={fieldStyles.error}>
-                                {t('skuChanged')}
+                        </span>
+                        <div className={styles.quoteEditInfo}>
+                          <div className={styles.quoteEditImage}>
+                            <QuoteLineImage
+                              images={line.images}
+                              name={line.name}
+                            />
+                          </div>
+                          <div className={styles.quoteEditProduct}>
+                            <strong>{line.name}</strong>
+                            {(line.code || line.model) && (
+                              <span className={`${styles.muted} font-mono`}>
+                                {[line.code, line.model]
+                                  .filter(Boolean)
+                                  .join(' · ')}
                               </span>
-                              <Button
-                                size="small"
-                                type="link"
-                                onClick={() => void refresh(line)}
-                              >
-                                {t('refreshLine')}
-                              </Button>
-                            </div>
-                          )}
-                        </td>
-                        <QuotationLinePrice
-                          price={line.price}
-                          currency={line.currency}
-                        />
-                        <td>
-                          <Input
-                            aria-label={t('lineQuantity', { line: position })}
-                            inputMode="decimal"
-                            style={{ width: 86, textAlign: 'right' }}
-                            maxLength={32}
-                            value={line.quantity}
-                            status={quantityError ? 'error' : undefined}
-                            onChange={(event) =>
-                              changeLine(line.key, (previous) => ({
-                                ...previous,
-                                quantity: event.target.value,
-                              }))
-                            }
-                          />
-                          <div className={styles.muted}>
-                            {line.unit} ·{' '}
-                            {line.scale
-                              ? t('scale', { count: line.scale })
-                              : t('integer')}
+                            )}
+                            {(line.specification || line.sourceItemId) && (
+                              <span className={styles.muted}>
+                                {[
+                                  line.specification,
+                                  line.sourceItemId && t('historical'),
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div className={styles.quoteEditPrice}>
+                          <span className={styles.quoteEditLabel}>
+                            {t('price')}
+                          </span>
+                          <div>{money(line.price, line.currency)}</div>
+                        </div>
+                        <div className={styles.quoteEditQuantity}>
+                          <label
+                            className={styles.quoteEditLabel}
+                            htmlFor={`qty-${line.key}`}
+                          >
+                            {t('quantity')}
+                          </label>
+                          <div
+                            className={styles.quoteQtyControl}
+                            data-invalid={Boolean(quantityError)}
+                          >
+                            <Input
+                              id={`qty-${line.key}`}
+                              aria-label={t('lineQuantity', { line: position })}
+                              inputMode="decimal"
+                              maxLength={32}
+                              title={
+                                line.scale
+                                  ? t('scale', { count: line.scale })
+                                  : t('integer')
+                              }
+                              value={line.quantity}
+                              status={quantityError ? 'error' : undefined}
+                              onChange={(event) =>
+                                changeLine(line.key, (previous) => ({
+                                  ...previous,
+                                  quantity: event.target.value,
+                                }))
+                              }
+                            />
+                            <span
+                              className={styles.quoteQtyUnit}
+                              aria-hidden="true"
+                            >
+                              {line.unit}
+                            </span>
                           </div>
                           {quantityError && (
-                            <div className={fieldStyles.error}>
+                            <div role="alert" className={fieldStyles.error}>
                               {quantityError}
                             </div>
                           )}
-                        </td>
-                        <td>
+                        </div>
+                        <div className={styles.quoteEditDiscount}>
+                          <span className={styles.quoteEditLabel}>
+                            {t('discount')}
+                          </span>
                           <DiscountControl
                             value={line.discount}
                             currency={line.currency}
@@ -580,26 +629,60 @@ export default function QuotationEditor({
                               }))
                             }
                           />
-                        </td>
-                        <QuotationLineAmount
-                          amount={
-                            result.amount === undefined
-                              ? undefined
-                              : decimalText(result.amount)
-                          }
-                          original={
-                            result.original === undefined
-                              ? undefined
-                              : decimalText(result.original)
-                          }
-                          currency={line.currency}
-                        />
-                        <td>
+                        </div>
+                        <div className={styles.quoteEditAmount}>
+                          <span className={styles.quoteEditLabel}>
+                            {t('amount')}
+                          </span>
+                          <strong>
+                            {money(
+                              result.amount === undefined
+                                ? undefined
+                                : decimalText(result.amount),
+                              line.currency,
+                            )}
+                          </strong>
+                          {result.original !== undefined &&
+                            result.amount !== undefined &&
+                            result.original !== result.amount && (
+                              <span className={styles.quoteAmountSub}>
+                                {t('originalShort', {
+                                  amount: money(
+                                    decimalText(result.original),
+                                    line.currency,
+                                  ),
+                                })}
+                              </span>
+                            )}
+                        </div>
+                        <div className={styles.quoteEditActions}>
+                          <Button
+                            aria-label={t('replace', { line: position })}
+                            title={t('replace', { line: position })}
+                            icon={<Repeat2 size={iconSize} />}
+                            onClick={() => setPicker({ replace: line.key })}
+                          />
+                          <Button
+                            aria-label={t('remove', { line: position })}
+                            title={t('remove', { line: position })}
+                            danger
+                            icon={<Trash2 size={iconSize} />}
+                            onClick={() => remove(line.key)}
+                          />
+                        </div>
+                        <div className={styles.quoteEditNote}>
+                          <span>{t('lineRemarkLabel')}</span>
                           <Input.TextArea
                             aria-label={t('lineRemark', { line: position })}
                             value={line.remark}
                             rows={1}
+                            style={{
+                              height: 36,
+                              minHeight: 36,
+                              resize: 'vertical',
+                            }}
                             maxLength={1024}
+                            placeholder={t('lineRemarkPlaceholder')}
                             onChange={(event) =>
                               changeLine(line.key, (previous) => ({
                                 ...previous,
@@ -607,28 +690,25 @@ export default function QuotationEditor({
                               }))
                             }
                           />
-                        </td>
-                        <td>
-                          <div className={styles.lineAction}>
+                        </div>
+                        {conflicts.includes(line.key) && (
+                          <div className={styles.quoteEditConflict}>
+                            <span className={fieldStyles.error}>
+                              {t('skuChanged')}
+                            </span>
                             <Button
-                              aria-label={t('replace', { line: position })}
-                              title={t('replace', { line: position })}
-                              icon={<Repeat2 size={iconSize} />}
-                              onClick={() => setPicker({ replace: line.key })}
-                            />
-                            <Button
-                              aria-label={t('remove', { line: position })}
-                              title={t('remove', { line: position })}
-                              danger
-                              icon={<Trash2 size={iconSize} />}
-                              onClick={() => remove(line.key)}
-                            />
+                              size="small"
+                              type="link"
+                              onClick={() => void refresh(line)}
+                            >
+                              {t('refreshLine')}
+                            </Button>
                           </div>
-                        </td>
-                      </tr>
+                        )}
+                      </article>
                     );
                   })}
-                </QuotationLineTable>
+                </div>
               ) : (
                 <Empty
                   image={Empty.PRESENTED_IMAGE_SIMPLE}
@@ -642,7 +722,7 @@ export default function QuotationEditor({
               )}
             </section>
           </div>
-          <aside className={styles.stack}>
+          <aside className={`${styles.stack} ${styles.quoteSummary}`}>
             <Panel title={t('summary')}>
               <div className="mt-4 grid gap-1.5">
                 <strong>{t('orderDiscount')}</strong>
@@ -671,8 +751,9 @@ export default function QuotationEditor({
               )}
             </Panel>
             <Panel title={t('orderRemark')}>
+              <div className={`mt-2 ${styles.muted}`}>{t('remarkHint')}</div>
               <Input.TextArea
-                className="mt-3"
+                className="mt-2"
                 aria-label={t('orderRemark')}
                 rows={3}
                 style={{ height: 75 }}
@@ -687,7 +768,6 @@ export default function QuotationEditor({
                   }));
                 }}
               />
-              <div className={`mt-1 ${styles.muted}`}>{t('remarkHint')}</div>
             </Panel>
           </aside>
         </div>
@@ -733,22 +813,12 @@ export default function QuotationEditor({
           }}
         />
       ) : templateDialog ? (
-        <Modal
-          open
-          width={520}
-          className={styles.templateConfirm}
-          title={t('applyConfirm')}
-          cancelText={t('cancel')}
-          okText={t('applyConfirmAction')}
-          closable={{ disabled: applying }}
-          mask={{ closable: false }}
-          confirmLoading={applying}
-          cancelButtonProps={{ disabled: applying }}
+        <TemplateReplaceModal
+          applying={applying}
+          trigger={templateTriggerRef.current}
           onCancel={() => setTemplateDialog(undefined)}
-          onOk={() => void apply(templateDialog.scope, templateDialog.id)}
-        >
-          {t('applyHint')}
-        </Modal>
+          onConfirm={() => void apply(templateDialog.scope, templateDialog.id)}
+        />
       ) : null}
       {paper && (
         <QuotationPaper
@@ -776,6 +846,79 @@ export default function QuotationEditor({
   );
 }
 
+function QuoteLineImage({
+  images,
+  name,
+}: {
+  images?: Sales.SkuOption['images'];
+  name: string;
+}) {
+  const t = useText();
+  const ordered = [...(images ?? [])].sort(
+    (left, right) =>
+      Number(Boolean(right.isCover)) - Number(Boolean(left.isCover)),
+  );
+  const candidates = [
+    ...ordered.filter((image) => image.url && image.imageSource !== 'PRODUCT'),
+    ...ordered.filter((image) => image.url && image.imageSource === 'PRODUCT'),
+  ].map((image) => image.url as string);
+  const [failed, setFailed] = useState<string[]>([]);
+  const current = candidates.find((url) => !failed.includes(url));
+  if (current)
+    return (
+      <img
+        src={current}
+        alt={name}
+        loading="lazy"
+        onError={() =>
+          setFailed((previous) =>
+            previous.includes(current) ? previous : [...previous, current],
+          )
+        }
+      />
+    );
+  return (
+    <span role="img" aria-label={t('noImage')}>
+      <PictureOutlined aria-hidden="true" />
+      <span aria-hidden="true">{t('noImage')}</span>
+    </span>
+  );
+}
+
+function TemplateReplaceModal({
+  applying,
+  trigger,
+  onCancel,
+  onConfirm,
+}: {
+  applying: boolean;
+  trigger: HTMLElement | null;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const t = useText();
+  const { styles } = useStyles();
+  useRestoreFocus(undefined, trigger);
+  return (
+    <Modal
+      open
+      width={520}
+      className={styles.templateConfirm}
+      title={t('applyConfirm')}
+      cancelText={t('cancel')}
+      okText={t('applyConfirmAction')}
+      closable={{ disabled: applying }}
+      mask={{ closable: false }}
+      confirmLoading={applying}
+      cancelButtonProps={{ disabled: applying }}
+      onCancel={onCancel}
+      onOk={onConfirm}
+    >
+      {t('applyHint')}
+    </Modal>
+  );
+}
+
 function SaveAsModal({
   draft,
   scopes: available,
@@ -789,10 +932,14 @@ function SaveAsModal({
   const { styles } = useStyles();
   const { message } = App.useApp();
   const client = useQueryClient();
+  useRestoreFocus();
   const [name, setName] = useState('');
   const [scope, setScope] = useState(available[0]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const hasFixedDiscount =
+    draft.discount.mode === 'fixed' ||
+    draft.lines.some((line) => line.discount.mode === 'fixed');
   return (
     <Modal
       open
@@ -803,6 +950,7 @@ function SaveAsModal({
       zIndex={1300}
       onCancel={loading ? undefined : onClose}
       onOk={async () => {
+        if (loading) return;
         if (!name.trim()) {
           setError(t('templateNameRequired'));
           return;
@@ -836,15 +984,36 @@ function SaveAsModal({
         </Field>
         <Field label={t('templateScope')}>
           {(id) => (
-            <Select
+            <Radio.Group
               id={id}
               value={scope}
-              onChange={setScope}
-              options={available.map((value) => ({ value, label: t(value) }))}
-            />
+              className="flex flex-wrap gap-2"
+              onChange={(event) => setScope(event.target.value)}
+            >
+              {available.map((value) => (
+                <Radio
+                  key={value}
+                  value={value}
+                  className={`${styles.saveScopeChoice} ${
+                    scope === value ? styles.saveScopeChoiceSelected : ''
+                  }`}
+                >
+                  {t(value)}
+                </Radio>
+              ))}
+            </Radio.Group>
           )}
         </Field>
+        <div className={styles.muted}>
+          {t('saveAsSummary', {
+            title: draft.title || '—',
+            count: draft.lines.length,
+          })}
+        </div>
         <div className={styles.muted}>{t('saveAsHint')}</div>
+        {hasFixedDiscount && (
+          <Alert showIcon type="info" title={t('saveAsFixedExcluded')} />
+        )}
         {error && <Alert showIcon type="error" title={error} />}
       </div>
     </Modal>

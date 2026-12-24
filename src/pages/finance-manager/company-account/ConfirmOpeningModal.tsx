@@ -1,8 +1,9 @@
-import { Alert, App, Descriptions, Form, Modal } from 'antd';
+import { Alert, App, Button, Descriptions, Form, Modal } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useRef, useState } from 'react';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { getCompanyAccountDetail } from '@/services/finance/companyAccount';
 import { confirmCompanyAccountOpening } from '@/services/finance/companyAccountOpening';
 import { errorMessage } from '@/utils/error';
@@ -42,6 +43,7 @@ export function ConfirmOpeningModal({
   const [uncertain, setUncertain] = useState(false);
   const [error, setError] = useState<string>();
   const inFlight = useRef(false);
+  useRestoreFocus();
   const { allowNavigation, close } = useDirtyClose(
     dirty || uncertain,
     submitting,
@@ -117,9 +119,14 @@ export function ConfirmOpeningModal({
       confirmLoading={submitting}
       okButtonProps={{ disabled: uncertain }}
       cancelButtonProps={{ disabled: submitting }}
+      styles={{
+        body: { maxHeight: 'calc(100dvh - 180px)', overflowY: 'auto' },
+      }}
     >
       <div className={styles.stack}>
-        <Alert showIcon type="info" title={f('confirmOpeningReviewHint')} />
+        <div className={`${styles.groupHint} !mb-0`} role="note">
+          {f('confirmOpeningReviewHint')}
+        </div>
         <Descriptions
           bordered
           size="small"
@@ -171,7 +178,9 @@ export function ConfirmOpeningModal({
             },
           ]}
         />
-        <Alert showIcon type="info" title={f('openingZeroHint')} />
+        <div className={`${styles.groupHint} !mb-0`} role="note">
+          {f('openingZeroHint')}
+        </div>
         {uncertain && (
           <Alert
             showIcon

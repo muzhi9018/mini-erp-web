@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Field } from '@/components/Field';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { cny, isVersionConflict } from '@/pages/finance-manager/shared';
 import { cancelPurchaseOrder } from '@/services/purchase/purchaseOrder';
 import { errorMessage } from '@/utils/error';
@@ -43,6 +44,7 @@ export default function CancelPurchaseOrderModal({
   const p = usePurchaseText();
   const { styles } = useStyles();
   const { message } = App.useApp();
+  useRestoreFocus();
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string>();
 
@@ -82,7 +84,10 @@ export default function CancelPurchaseOrderModal({
     <Modal
       open
       destroyOnHidden
-      width={620}
+      width="min(620px, calc(100vw - 32px))"
+      styles={{
+        body: { maxHeight: 'calc(100dvh - 200px)', overflowY: 'auto' },
+      }}
       title={p('cancelModalTitle')}
       onCancel={close}
       onOk={() => {

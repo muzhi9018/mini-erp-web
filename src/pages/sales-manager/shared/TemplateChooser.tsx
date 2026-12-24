@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
 import { Alert, Button, Modal, Table, type TableColumnsType, Tabs } from 'antd';
 import { useState } from 'react';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { listTemplates } from '@/services/sales/quotationTemplate';
+import { useTemplateLineCounts } from '../quotation-template/shared';
 import { useStyles } from './style';
 import {
   pageSize,
@@ -27,6 +29,7 @@ export default function TemplateChooser({
   const t = useText();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
+  useRestoreFocus();
   const available = scopes.filter((scope) =>
     hasPermission(templatePermission(scope, 'query')),
   );
@@ -44,16 +47,23 @@ export default function TemplateChooser({
     enabled: available.includes(scope),
     retry: false,
   });
+  const lineCounts = useTemplateLineCounts(scope, query.data?.records ?? []);
   const columns: TableColumnsType<Sales.TemplateSummary> = [
     {
-      title: t('templateName'),
+      title: t('templateNameTitle'),
       key: 'name',
-      render: (_, item) => (
-        <>
-          <strong>{item.name}</strong>
-          <div className={styles.muted}>{item.title}</div>
-        </>
-      ),
+      render: (_, item, index) => {
+        const count = lineCounts[index]?.data;
+        return (
+          <>
+            <strong>{item.name}</strong>
+            <div className={styles.muted}>
+              {item.title}
+              {count === undefined ? '' : ` · ${t('lineCount', { count })}`}
+            </div>
+          </>
+        );
+      },
     },
     {
       title: t('templateStatus'),
@@ -70,7 +80,7 @@ export default function TemplateChooser({
           disabled={!item.usable || busy}
           onClick={() => onApply(scope, String(item.id))}
         >
-          {t('apply')}
+          {t('templateApplyAction')}
         </Button>
       ),
     },
@@ -78,7 +88,7 @@ export default function TemplateChooser({
   return (
     <Modal
       open
-      title={t('apply')}
+      title={t('chooseTemplateTitle')}
       width={850}
       footer={
         <Button disabled={busy} onClick={onCancel}>
@@ -89,7 +99,7 @@ export default function TemplateChooser({
     >
       <Tabs
         activeKey={scope}
-        className={styles.tabs}
+        className={styles.templateChooserTabs}
         items={available.map((key) => ({ key, label: t(key) }))}
         onChange={(key) => {
           setScope(key as Sales.Scope);
@@ -106,6 +116,7 @@ export default function TemplateChooser({
       {query.data?.records.length ? (
         <Table<Sales.TemplateSummary>
           rowKey="id"
+          className={styles.templateChooserTable}
           columns={columns}
           dataSource={query.data.records}
           pagination={{
@@ -121,7 +132,7 @@ export default function TemplateChooser({
           pending={query.isPending}
           error={query.error}
           retry={() => query.refetch()}
-          empty={t('noTemplates')}
+          empty={search.keyword ? t('noTemplates') : t('noScopeTemplates')}
         />
       ) : (
         <Alert type="info" title={t('noTemplateQuery')} />

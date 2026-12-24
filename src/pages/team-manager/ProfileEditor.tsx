@@ -98,6 +98,10 @@ export default function ProfileEditor({
   const relationEdit = configuration && basicEdit;
   const binding = permissions.binding && (basicEdit || operation === 'binding');
   const showRates = permissions.ratesRead || configuration;
+  const showSalary =
+    kind === 'salesperson' &&
+    operation !== 'commission' &&
+    (permissions.salaryRead || permissions.salaryWrite);
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
   const allowNavigation = useUnsavedChanges(
     dirty || busy || unknown,
@@ -427,59 +431,69 @@ export default function ProfileEditor({
           </Panel>
           {kind === 'salesperson' && (
             <>
-              <Panel title={t('ownCommission')} hint={t('commissionEditHint')}>
+              <Panel
+                title={t('ownCommission')}
+                hint={t(
+                  showSalary
+                    ? 'commissionSalaryEditHint'
+                    : 'commissionEditHint',
+                )}
+              >
                 <div className={`${styles.padded} ${styles.formGrid}`}>
-                  <Form.Item label={t('basis')}>
-                    <div className={styles.staticField}>
-                      <span>{t('profit')}</span>
-                      <small>{t('fixed')}</small>
-                    </div>
-                  </Form.Item>
-                  {showRates ? (
-                    rateField(
-                      'commissionRate',
-                      t('commissionFieldHint'),
-                      configuration,
-                    )
-                  ) : (
-                    <p>{t(base ? 'noRates' : 'defaultRates')}</p>
+                  {showRates && (
+                    <>
+                      <Form.Item label={t('basis')}>
+                        <div className={styles.staticField}>
+                          <span>{t('profit')}</span>
+                          <small>{t('fixed')}</small>
+                        </div>
+                      </Form.Item>
+                      {rateField(
+                        'commissionRate',
+                        t('commissionFieldHint'),
+                        configuration,
+                      )}
+                    </>
+                  )}
+                  {showSalary && (
+                    <Form.Item
+                      name="baseSalary"
+                      label={t('baseSalary')}
+                      extra={t('salaryEmptyHint')}
+                      className={showRates ? 'col-span-full' : ''}
+                      rules={
+                        permissions.salaryWrite
+                          ? [
+                              {
+                                validator: async (_, value: string) => {
+                                  const text = String(value ?? '').trim();
+                                  if (
+                                    text !== '' &&
+                                    !/^\d{1,14}(\.\d{1,2})?$/.test(text)
+                                  )
+                                    throw new Error(t('salaryInvalid'));
+                                },
+                              },
+                            ]
+                          : []
+                      }
+                    >
+                      <Input
+                        inputMode="decimal"
+                        prefix="CNY"
+                        autoComplete="off"
+                        readOnly={!permissions.salaryWrite}
+                        placeholder={t('salaryUnconfigured')}
+                      />
+                    </Form.Item>
+                  )}
+                  {!showRates && !showSalary && (
+                    <p className="col-span-full">
+                      {t(base ? 'noRates' : 'defaultRates')}
+                    </p>
                   )}
                 </div>
               </Panel>
-              {basicEdit &&
-                (permissions.salaryRead || permissions.salaryWrite) && (
-                  <Panel title={t('baseSalary')} hint={t('salaryHint')}>
-                    <div className={styles.padded}>
-                      <Form.Item
-                        name="baseSalary"
-                        label={t('baseSalary')}
-                        extra={t('salaryEmptyHint')}
-                        rules={
-                          permissions.salaryWrite
-                            ? [
-                                {
-                                  validator: async (_, value: string) => {
-                                    if (
-                                      value !== '' &&
-                                      !/^\d{1,18}(\.\d{1,2})?$/.test(value)
-                                    )
-                                      throw new Error(t('salaryInvalid'));
-                                  },
-                                },
-                              ]
-                            : []
-                        }
-                      >
-                        <Input
-                          inputMode="decimal"
-                          suffix="CNY"
-                          readOnly={!permissions.salaryWrite}
-                          placeholder={t('salaryUnconfigured')}
-                        />
-                      </Form.Item>
-                    </div>
-                  </Panel>
-                )}
               {operation !== 'commission' && (
                 <Panel title={t('allocation')} hint={t('allocationHint')}>
                   <div className={`${styles.padded} grid gap-5`}>

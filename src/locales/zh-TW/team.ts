@@ -129,6 +129,7 @@ export default {
   'team.DISABLE': '停用檔案',
   'team.emptyChanges': '暫無可見變更紀錄',
   'team.related': '目前關聯銷售員',
+  'team.relatedCount': '目前關聯銷售員 · {count} 位',
   'team.relatedHint': '包含啟用與停用銷售員；逐人設定在銷售檔案中維護。',
   'team.noRelatedPermission':
     '共 {count} 位關聯銷售員。目前無銷售員查詢權限，無法展開名單。',
@@ -170,4 +171,11 @@ export default {
   'team.total': '共 {total} 筆',
   'team.editCommission': '修改自身提成',
   'team.editBinding': '維護帳號關聯',
+  'team.salaryInvalidValue': '資料異常',
+  'team.salaryDetailNote':
+    '固定人民幣 CNY · 修改僅影響尚未產生的薪資單，不覆蓋歷史薪資或訂單快照',
+  'team.commissionSalaryHint':
+    '統一按利潤設定提成，同區維護固定人民幣基本工資；0 與未配置明確區分。',
+  'team.commissionSalaryEditHint':
+    '與代理分配比例分別維護；同區維護固定人民幣基本工資。',
 };

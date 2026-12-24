@@ -1,0 +1,16 @@
+export default {
+  'shell.workspace': 'Workspace',
+  'shell.breadcrumb': 'Breadcrumb',
+  'shell.primaryNav': 'Main navigation',
+  'shell.moduleNav': 'Business modules',
+  'shell.moduleSubnav': 'Module submenu',
+  'shell.expandMenu': 'Open navigation',
+  'shell.collapseMenu': 'Close navigation',
+  'shell.closeMenu': 'Close menu',
+  'shell.skip': 'Skip to main content',
+  'shell.switchToLight': 'Switch to light mode',
+  'shell.switchToDark': 'Switch to dark mode',
+  'shell.lightMode': 'Light mode',
+  'shell.darkMode': 'Dark mode',
+  'shell.userMenu': 'Current user menu',
+};

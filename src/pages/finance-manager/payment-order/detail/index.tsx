@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { history, Link, useAccess, useParams } from '@umijs/max';
-import { Alert, Button, Progress } from 'antd';
+import { Button, Progress } from 'antd';
 import { useEffect, useState } from 'react';
 import { Panel } from '@/components/Panel';
 import { QueryStatus } from '@/components/QueryStatus';
@@ -24,7 +24,6 @@ import {
   PaymentExecutionStatusTag,
   payableDetailPath,
   paymentPath,
-  paymentTypeLabelKey,
   purchaseDetailPath,
   reimbursementDetailPath,
   stageLabelKey,
@@ -40,7 +39,9 @@ import {
   listPaymentOrderChanges,
 } from '@/services/finance/paymentOrder';
 import { getProblemPayments } from '@/services/sales/salesOrderProblem';
+import { PaymentBanner } from '../components/PaymentBanner';
 import ExecutePaymentModal from '../ExecutePaymentModal';
+import { paymentBusinessTypeKey } from '../paymentOrderFilters';
 import UnknownResolveModal from '../UnknownResolveModal';
 
 export default function PaymentDetailPage() {
@@ -232,11 +233,38 @@ function PaymentDetailContent({
       ? Math.min(100, Number((paidCents * 100n) / lockedCents))
       : 0;
   const transactions = payment.transactions ?? [];
+  const sourceDocText =
+    payment.sourceType === 'PURCHASE'
+      ? payableNumber || purchaseNumber || '—'
+      : payment.sourceType === 'REIMBURSEMENT'
+        ? reimbursementNumber || '—'
+        : payment.problemNumber || payment.sourceNumber || '—';
+  const subtitle = compensation
+    ? p('payDetailSubtitleCompensation', {
+        source: payment.problemNumber || payment.sourceNumber || '—',
+        order: payment.orderNumber || '—',
+        payee: payment.payeeName || '—',
+      })
+    : payment.sourceType === 'REIMBURSEMENT'
+      ? p('payDetailSubtitleEmployee', {
+          source: sourceDocText,
+          payee: payment.payeeName || '—',
+        })
+      : payment.sourceType === 'PURCHASE'
+        ? p('payDetailSubtitleSupplier', {
+            stage: stage ? p(stageLabelKey(stage)) : p('stageFull'),
+            purchase: purchaseNumber || '—',
+            payee: payment.payeeName || '—',
+          })
+        : p('payDetailSubtitlePersonnel', {
+            source: payment.sourceNumber || '—',
+            payee: payment.payeeName || '—',
+          });
 
   return (
     <WorkspacePage
       title={payment.paymentNumber}
-      subtitle={`${p(paymentTypeLabelKey(payment.sourceType))}${stage ? ` · ${p(stageLabelKey(stage))}` : ''} · ${payment.payeeName}`}
+      subtitle={subtitle}
       badge={<PaymentExecutionStatusTag status={payment.executionStatus} />}
       actions={
         <div className="flex flex-wrap gap-2">
@@ -245,7 +273,7 @@ function PaymentDetailContent({
             <Button
               onClick={() => history.push(purchaseDetailPath(purchaseOrderId))}
             >
-              {p('filterPurchaseNumber')}：{purchaseNumber || purchaseOrderId}
+              {p('payBackToPurchase')}
             </Button>
           )}
           {canReimbQuery && reimbursementId && (
@@ -254,14 +282,7 @@ function PaymentDetailContent({
                 history.push(reimbursementDetailPath(reimbursementId))
               }
             >
-              {p('reimbDetailTitle')}
-            </Button>
-          )}
-          {canPayableQuery && purchaseOrderId && (
-            <Button
-              onClick={() => history.push(payableDetailPath(purchaseOrderId))}
-            >
-              {p('payableDetailTitle')}
+              {p('payViewSourceReimb')}
             </Button>
           )}
           {canReadSource &&
@@ -326,41 +347,77 @@ function PaymentDetailContent({
         {/* 顶部 3 指标卡 */}
         <div className="grid gap-3 sm:grid-cols-3">
           <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{p('payColLocked')}</div>
+            <div className={styles.muted}>{p('payCardLockedTitle')}</div>
             <div className="mt-1 text-xl font-bold tabular-nums">
               {cny(payment.amount)}
             </div>
             <div className="mt-2">
               <Progress percent={percent} size="small" />
             </div>
-          </div>
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{p('payColPaid')}</div>
-            <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-success)]">
-              {cny(payment.netPaidAmount)}
+            <div className={`${styles.muted} mt-2`}>
+              {p('payCardLockedHint', { percent })}
             </div>
           </div>
           <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{p('payColRemaining')}</div>
+            <div className={styles.muted}>{p('payCardPaidTitle')}</div>
+            <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-success)]">
+              {cny(payment.netPaidAmount)}
+            </div>
+            <div className={`${styles.muted} mt-2`}>
+              {transactions.length > 0
+                ? p('payCardPaidCount', { count: transactions.length })
+                : (toCents(payment.netPaidAmount) ?? 0n) > 0n
+                  ? p('payCardPaidWait')
+                  : p('payCardPaidNotDeducted')}
+            </div>
+          </div>
+          <div className={`${styles.panel} p-4`}>
+            <div className={styles.muted}>{p('payCardRemainingTitle')}</div>
             <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-primary-text)]">
               {cny(payment.remainingAmount)}
+            </div>
+            <div className={`${styles.muted} mt-2`}>
+              {p(
+                (toCents(payment.remainingAmount) ?? 0n) <= 0n
+                  ? 'payCardRemainingDone'
+                  : 'payCardRemainingHint',
+              )}
             </div>
           </div>
         </div>
 
         {/* 语义横幅 */}
         {payment.hasUnknownTransaction && (
-          <Alert showIcon type="warning" title={p('unknownBlockPayHint')} />
+          <PaymentBanner tone="warn" label={p('payUnknown')}>
+            {p(
+              compensation
+                ? 'payBannerCompUnknownDesc'
+                : 'payBannerUnknownDesc',
+            )}
+          </PaymentBanner>
         )}
         {payment.hasPendingChange && (
-          <Alert
-            showIcon
-            type="warning"
-            title={p(compensation ? 'compPausedHint' : 'payPaused')}
-          />
+          <PaymentBanner
+            tone="warn"
+            label={p(
+              compensation ? 'payChangeConfirmLabel' : 'payChangePausedLabel',
+            )}
+          >
+            {p(
+              compensation ? 'payBannerCompPausedDesc' : 'payBannerPausedDesc',
+              {
+                purchase: purchaseNumber || '',
+                problem: payment.problemNumber || payment.sourceNumber || '',
+              },
+            )}
+          </PaymentBanner>
         )}
         {payment.executionStatus === 'VOIDED' && (
-          <Alert showIcon type="error" title={p('payVoided')} />
+          <PaymentBanner tone="err" label={p('payVoided')}>
+            {p(
+              compensation ? 'payBannerCompVoidedDesc' : 'payBannerVoidedDesc',
+            )}
+          </PaymentBanner>
         )}
         {!payment.hasUnknownTransaction &&
           !payment.hasPendingChange &&
@@ -368,64 +425,182 @@ function PaymentDetailContent({
           payment.executionStatus !== 'PAID' &&
           !payment.executable &&
           payment.blockReason && (
-            <Alert showIcon type="warning" title={payment.blockReason} />
+            <PaymentBanner tone="warn" label={p('payBannerBlocked')}>
+              {payment.blockReason}
+            </PaymentBanner>
           )}
         {payment.executionStatus === 'PAID' && (
-          <Alert showIcon type="success" title={p('payPaid')} />
+          <PaymentBanner tone="ok" label={p('payPaid')}>
+            {p(compensation ? 'payBannerCompPaidDesc' : 'payBannerPaidDesc')}
+          </PaymentBanner>
         )}
 
         {/* 锁定付款信息 + 固定收款资料卡 */}
         <Panel title={p('paymentLockedInfoCard')}>
-          <dl className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <dl className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('payTypeLabel')}
+                {p('status')}
               </dt>
-              <dd className="m-0 font-medium">
-                {p(paymentTypeLabelKey(payment.sourceType))}
+              <dd className="m-0">
+                <PaymentExecutionStatusTag status={payment.executionStatus} />
               </dd>
             </div>
-            {stage && (
+            <div>
+              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+                {p('payLockedTypeStage')}
+              </dt>
+              <dd className="m-0 inline-flex items-center gap-1.5 font-medium">
+                <span
+                  className={`inline-block h-2 w-2 rounded-full ${
+                    payment.sourceType === 'REIMBURSEMENT'
+                      ? 'bg-emerald-500'
+                      : payment.sourceType === 'COMPENSATION'
+                        ? 'bg-amber-500'
+                        : payment.sourceType === 'PURCHASE'
+                          ? 'bg-blue-500'
+                          : 'bg-violet-500'
+                  }`}
+                />
+                {p(paymentBusinessTypeKey(payment.sourceType))}
+                {stage ? ` · ${p(stageLabelKey(stage))}` : ''}
+              </dd>
+            </div>
+            {reimbursementId ? (
+              <>
+                <div>
+                  <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+                    {p('payLockedSourceReimb')}
+                  </dt>
+                  <dd className="m-0 font-semibold">
+                    {canReimbQuery ? (
+                      <Link to={reimbursementDetailPath(reimbursementId)}>
+                        {reimbursementNumber || reimbursementId}
+                      </Link>
+                    ) : (
+                      reimbursementNumber || reimbursementId
+                    )}
+                  </dd>
+                </div>
+                {purchaseNumber && (
+                  <div>
+                    <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+                      {p('payLockedSourcePurchaseReimb')}
+                    </dt>
+                    <dd className="m-0 font-semibold">
+                      {purchaseOrderId && canPurchaseQuery ? (
+                        <Link to={purchaseDetailPath(purchaseOrderId)}>
+                          {purchaseNumber}
+                        </Link>
+                      ) : (
+                        purchaseNumber
+                      )}
+                    </dd>
+                  </div>
+                )}
+                <div>
+                  <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+                    {p('payLockedEmployee')}
+                  </dt>
+                  <dd className="m-0 font-medium">{payment.payeeName}</dd>
+                </div>
+              </>
+            ) : payment.sourceType === 'PURCHASE' ? (
+              <>
+                <div>
+                  <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+                    {p('payLockedSourcePurchase')}
+                  </dt>
+                  <dd className="m-0 font-semibold">
+                    {purchaseOrderId && canPurchaseQuery ? (
+                      <Link to={purchaseDetailPath(purchaseOrderId)}>
+                        {purchaseNumber || purchaseOrderId}
+                      </Link>
+                    ) : (
+                      purchaseNumber || '—'
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+                    {p('payLockedRelatedOrder')}
+                  </dt>
+                  <dd className="m-0 font-medium tabular-nums">
+                    {payment.orderNumber ? (
+                      payment.orderId && canOrderQuery ? (
+                        <Link to={orderDetailPath(payment.orderId)}>
+                          {payment.orderNumber}
+                        </Link>
+                      ) : (
+                        payment.orderNumber
+                      )
+                    ) : (
+                      p('payNoLinkedOrder')
+                    )}
+                  </dd>
+                </div>
+              </>
+            ) : compensation ? (
+              <>
+                <div>
+                  <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+                    {p('compColProblem')}
+                  </dt>
+                  <dd className="m-0 font-semibold">
+                    {canProblemQuery && payment.sourceId != null ? (
+                      <Link to={problemDetailPath(payment.sourceId)}>
+                        {payment.problemNumber ||
+                          payment.sourceNumber ||
+                          String(payment.sourceId)}
+                      </Link>
+                    ) : (
+                      payment.problemNumber || payment.sourceNumber || '—'
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+                    {p('payLockedRelatedSourceOrder')}
+                  </dt>
+                  <dd className="m-0 font-medium tabular-nums">
+                    {payment.orderNumber ? (
+                      canOrderQuery && payment.orderId != null ? (
+                        <Link to={orderDetailPath(payment.orderId)}>
+                          {payment.orderNumber}
+                        </Link>
+                      ) : (
+                        payment.orderNumber
+                      )
+                    ) : (
+                      '—'
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+                    {p('payLockedRecipient')}
+                  </dt>
+                  <dd className="m-0 font-medium">{payment.payeeName}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+                    {p('payLockedBusinessScope')}
+                  </dt>
+                  <dd className="m-0 text-[13px]">{p('payScopeComp')}</dd>
+                </div>
+              </>
+            ) : (
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('scheduleStage')}
+                  {p('paySourcePayout')}
                 </dt>
-                <dd className="m-0 font-medium">{p(stageLabelKey(stage))}</dd>
-              </div>
-            )}
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('payColPayee')}
-              </dt>
-              <dd className="m-0 font-medium">{payment.payeeName}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('payColSource')}
-              </dt>
-              <dd className="m-0 grid gap-0.5">
-                {reimbursementId ? (
-                  canReimbQuery ? (
-                    <Link to={reimbursementDetailPath(reimbursementId)}>
-                      {reimbursementNumber || reimbursementId}
-                    </Link>
-                  ) : (
-                    reimbursementNumber || reimbursementId
-                  )
-                ) : purchaseOrderId && payment.sourceType === 'PURCHASE' ? (
-                  canPayableQuery ? (
-                    <Link to={payableDetailPath(purchaseOrderId)}>
-                      {payableNumber || purchaseOrderId}
-                    </Link>
-                  ) : (
-                    payableNumber || purchaseOrderId
-                  )
-                ) : payment.sourceType === 'PAYROLL' ||
-                  payment.sourceType === 'COMMISSION' ? (
-                  canReadSource && payment.sourceId != null ? (
+                <dd className="m-0 font-semibold">
+                  {canReadSource && payment.sourceId != null ? (
                     <Link
                       to={payoutDetailPath(
-                        payment.sourceType,
+                        payment.sourceType === 'PAYROLL'
+                          ? 'PAYROLL'
+                          : 'COMMISSION',
                         payment.sourceId,
                       )}
                     >
@@ -433,66 +608,49 @@ function PaymentDetailContent({
                     </Link>
                   ) : (
                     payment.sourceNumber || '—'
-                  )
-                ) : compensation ? (
-                  <>
-                    <div>
-                      {canProblemQuery && payment.sourceId != null ? (
-                        <Link to={problemDetailPath(payment.sourceId)}>
-                          {payment.problemNumber ||
-                            payment.sourceNumber ||
-                            String(payment.sourceId)}
-                        </Link>
-                      ) : (
-                        payment.problemNumber || payment.sourceNumber || '—'
-                      )}
-                    </div>
-                    {payment.orderNumber && (
-                      <span className={styles.muted}>
-                        {canOrderQuery && payment.orderId != null ? (
-                          <Link to={orderDetailPath(payment.orderId)}>
-                            {payment.orderNumber}
-                          </Link>
-                        ) : (
-                          payment.orderNumber
-                        )}
-                      </span>
-                    )}
-                  </>
-                ) : (
-                  payment.sourceNumber || '—'
-                )}
-                {purchaseNumber && (
-                  <span className={styles.muted}>
-                    {purchaseOrderId && canPurchaseQuery ? (
-                      <Link to={purchaseDetailPath(purchaseOrderId)}>
-                        {purchaseNumber}
-                      </Link>
-                    ) : (
-                      purchaseNumber
-                    )}
-                  </span>
-                )}
-              </dd>
-            </div>
+                  )}
+                </dd>
+              </div>
+            )}
           </dl>
-          {compensation && (
-            <div className="mt-2 text-xs text-[var(--ant-color-text-secondary)]">
-              {p('compScopeLabel')}
-            </div>
-          )}
 
-          <div className="mt-4 rounded border border-[var(--ant-color-primary-border)] bg-[var(--ant-color-primary-bg)] p-3">
-            <div className="mb-1 text-xs font-semibold text-[var(--ant-color-primary-text)]">
-              {p(compensation ? 'compFixedPayeeCard' : 'fixedPayeeCard')}
+          <div className="mt-4 grid gap-3 rounded-[10px] border border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] p-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-[13px] font-semibold">
+                {p('fixedPayeeCard')}
+              </span>
+              <small className={`${styles.muted} text-xs`}>
+                {p(
+                  compensation
+                    ? 'payRecipientLockNoteComp'
+                    : 'payRecipientLockNote',
+                )}
+              </small>
             </div>
-            <div className="font-medium">
-              {payment.accountName || payment.payeeName || '—'}
-            </div>
-            <div className="text-xs text-[var(--ant-color-text-secondary)]">
-              {payment.bankName || '—'} ·{' '}
-              <span className="font-mono">{payment.accountNo || '—'}</span>
-            </div>
+            <dl className="m-0 grid gap-3 sm:grid-cols-3">
+              <div>
+                <dt className={`${styles.muted} text-xs`}>
+                  {p('accountName')}
+                </dt>
+                <dd className="m-0 mt-1 font-medium">
+                  {payment.accountName || payment.payeeName || '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className={`${styles.muted} text-xs`}>
+                  {p('payRecipientBankLabel')}
+                </dt>
+                <dd className="m-0 mt-1 font-medium">
+                  {payment.bankName || '—'}
+                </dd>
+              </div>
+              <div>
+                <dt className={`${styles.muted} text-xs`}>{p('accountNo')}</dt>
+                <dd className="m-0 mt-1 font-mono font-semibold tracking-wide">
+                  {payment.accountNo || '—'}
+                </dd>
+              </div>
+            </dl>
           </div>
         </Panel>
 
@@ -512,7 +670,20 @@ function PaymentDetailContent({
                 <EmployeePayoutTable transactions={transactions} />
               )
             ) : (
-              <p className={styles.muted}>{p('empty')}</p>
+              <div className="grid justify-items-center gap-2 py-6 text-center">
+                <strong className="text-sm font-medium">
+                  {p('payNotPaidYet')}
+                </strong>
+                <span className={`${styles.muted} text-xs`}>
+                  {p(
+                    compensation
+                      ? 'payExecEmptyComp'
+                      : personnel
+                        ? 'payDisbursementRecordHint'
+                        : 'payExecEmptyPending',
+                  )}
+                </span>
+              </div>
             )}
           </div>
         </Panel>
@@ -528,7 +699,7 @@ function PaymentDetailContent({
                   : p('writeoffDetailCard')
             }
           >
-            <dl className="mt-3 grid gap-2 sm:grid-cols-2">
+            <dl className="mt-3 grid gap-3 rounded-[10px] border border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] p-4 sm:grid-cols-2">
               {payment.sourceType === 'REIMBURSEMENT' && reimbursementId ? (
                 <div>
                   <dt className="text-xs text-[var(--ant-color-text-secondary)]">
@@ -681,6 +852,11 @@ function PaymentDetailContent({
                 </>
               )}
             </dl>
+            {!compensation && !personnel && (
+              <p className={`${styles.muted} mt-2 text-xs`}>
+                {p('payWriteoffOffsetHint')}
+              </p>
+            )}
             {personnel && (
               <p className="mt-3 text-xs text-[var(--ant-color-text-secondary)]">
                 {p('payoutSourceCardHint')}

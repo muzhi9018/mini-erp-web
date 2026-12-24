@@ -17,5 +17,6 @@ export default {
     '工资独立授权维护，不进入订单快照；修改不重算已生成的工资单。',
   'team.salaryEmptyHint': '留空表示未配置，0 表示明确配置为零。',
   'team.salaryUnconfigured': '未配置',
-  'team.salaryInvalid': '基本工资须非负，整数最多 18 位、小数最多 2 位。',
+  'team.salaryInvalid':
+    '基本工资须为非负人民币金额，整数最多 14 位、小数最多 2 位；留空表示未配置。',
 };

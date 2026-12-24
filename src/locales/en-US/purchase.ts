@@ -40,7 +40,8 @@ export default {
 
   // Suppliers (C1.1)
   suppliersTitle: 'Suppliers',
-  suppliersSubtitle: 'Manage supplier contacts and payment bank details',
+  suppliersSubtitle:
+    'Maintain supplier contacts and bank details; historical payments keep the snapshot taken at the time.',
   newSupplier: 'New supplier',
   editSupplier: 'Edit supplier',
   supplierDisableBanner:
@@ -56,27 +57,45 @@ export default {
   supplierNamePlaceholder: 'Filter by supplier name',
   contactPlaceholder: 'Filter by contact',
   supplierEmpty: 'No matching suppliers',
+  supplierEmptyNoData: 'No suppliers yet',
   supplierNameRequired: 'Please enter supplier name',
   accountNameRequired: 'Please enter account holder name',
   bankNameRequired: 'Please enter bank name',
   accountNoRequired: 'Please enter account number',
+  supplierNewHint:
+    'Creating a supplier requires the supplier name, account holder, bank and account number. Account numbers are stored as text with leading zeros preserved; no duplicate-name or duplicate-account rule is added.',
   supplierEditHint:
-    'When bank details change, the system checks unpaid supplier payments and asks whether to sync their payout snapshot.',
+    'When the account holder, bank or account number changes, active generated payments without any actual payment are listed with the old and new details so you can choose whether to sync them. Changing only contact details does not trigger confirmation.',
+  supplierCurrentStatus: 'Current status',
+  supplierBankChangeLabel: 'Bank detail changes',
+  supplierBankChangeHint:
+    'If eligible unpaid supplier payments exist, you will be asked whether to sync before saving.',
   supplierStatusConfirmDisable: 'Disable supplier "{name}"?',
   supplierStatusConfirmEnable: 'Enable supplier "{name}"?',
   supplierStatusConfirmHint:
     'Disabling only affects future new purchases or supplier switches. Historical records and snapshots remain intact.',
+  supplierStatusConfirmEnableHint:
+    'Once enabled, this supplier can be selected in new purchases; historical purchases and payments remain unchanged.',
+  supplierConfirmDisableBtn: 'Confirm disable',
+  supplierConfirmEnableBtn: 'Confirm enable',
   supplierStatusUpdated: 'Supplier status updated',
   supplierSyncTitle: 'Sync unpaid payments?',
   supplierSyncSubtitle:
-    'Unpaid active supplier payments were found. Choose whether to sync the updated bank snapshot to them.',
+    'Bank details for {name} have changed. Before saving, choose whether to sync them to active supplier payments that have not been paid.',
   supplierSyncOld: 'Previous bank info',
   supplierSyncNew: 'New bank info',
   supplierSyncNotice:
     'Syncing only updates the payout snapshot on unpaid payments below without changing amounts, stages, or paid history. Paid, partial, pending-check, and voided payments are excluded.',
+  supplierSyncColPaymentNo: 'Payment no.',
+  supplierSyncColStage: 'Payment stage',
+  supplierSyncColStatus: 'Current status',
+  supplierSyncColBank: 'Current bank details',
+  supplierSyncStatusUnavailable: 'Status unavailable',
   supplierSyncOnlyProfile: 'Update supplier only',
   supplierSyncApply: 'Sync unpaid payments',
   supplierSyncDone: 'Supplier updated and synced {count} unpaid payments',
+  supplierSyncDoneSynced:
+    'Supplier updated and confirmed unpaid payments synced',
   supplierSyncDoneOnly:
     'Supplier updated only; unpaid payments kept original bank snapshots',
   supplierSyncPartial:
@@ -86,16 +105,21 @@ export default {
   // Purchase list & stats (C1.2)
   purchasesTitle: 'Purchase orders',
   purchasesSubtitle:
-    'Purchase creation, single business approval, receiving, invoicing, and changes',
+    'Business approval happens only on the purchase order; the split is locked after approval and payments are generated downstream.',
   newPurchase: 'New purchase order',
   statTotalPurchases: 'All purchases',
   statPendingReview: 'Pending approval',
   statPendingReceipt: 'Pending receiving',
   statPendingReimbursement: 'Pending reimbursement check',
   filterPurchaseNumber: 'Purchase no.',
+  filterPurchaseNumberPlaceholder: 'Enter purchase no.',
   filterExternalNumber: 'Third-party PO no.',
+  filterExternalNumberPlaceholder: 'Enter third-party PO no.',
   filterOrderNumber: 'Sales order no.',
+  filterOrderNumberPlaceholder: 'Enter sales order no.',
+  linkedOrderLabel: 'Linked order',
   filterSupplier: 'Supplier',
+  filterSupplierPlaceholder: 'Enter supplier name',
   colPurchaseOrder: 'Purchase / Order',
   colExternalNumber: 'Third-party PO no.',
   colSupplier: 'Supplier',
@@ -110,8 +134,35 @@ export default {
   sourceOrderCancelledTag: 'Order cancelled',
   unlinkedOrderLabel: 'Unlinked · Was {order}',
   editExternalNumber: 'Edit third-party PO no.',
+  editExternalFill: 'Fill',
+  editExternalEdit: 'Edit',
   externalNumberSaved: 'Third-party PO number updated',
   purchasesEmpty: 'No matching purchase orders',
+  purchasesEmptyNoData: 'No purchase orders yet',
+  purchasesEmptyNoMatch: 'No matching purchase orders',
+  removeItem: 'Remove item',
+  changeActionCreateDraft: 'Draft saved',
+  changeActionUpdateDraft: 'Draft updated',
+  changeActionSubmit: 'Submitted for approval',
+  changeActionApprove: 'Approved',
+  changeActionReject: 'Rejected',
+  changeActionSubmitChange: 'Change submitted',
+  changeActionApproveChange: 'Change approved',
+  changeActionRejectChange: 'Change rejected',
+  changeActionUpdateExternalNumber: 'Third-party PO no. updated',
+  changeActionRecordReceipt: 'Receipt recorded',
+  changeActionUpdateReceipt: 'Receipt updated',
+  changeActionRegisterInvoice: 'Invoice registered',
+  changeActionUpdateInvoice: 'Invoice updated',
+  changeActionCheckInvoice: 'Invoice checked',
+  changeActionCancel: 'Purchase cancelled',
+  changeActionUnlinkOrder: 'Order unlinked',
+  changeActionReconcileCost: 'Cost reconciled',
+  changeTargetPurchaseOrder: 'Purchase order',
+  changeTargetRevision: 'Revision',
+  changeTargetReceipt: 'Receipt',
+  changeTargetInvoice: 'Invoice',
+  changeTargetCost: 'Order cost',
 
   // Purchase status labels
   revDraft: 'Draft',
@@ -176,11 +227,26 @@ export default {
   changeSectionHint:
     'Downstream reimbursement checks, payments, receiving, and invoicing are paused during change approval; paid history is preserved.',
   changeReason: 'Change reason',
-  changeReasonPlaceholder: 'Explain why this purchase needs to be changed',
+  changeReasonPlaceholder:
+    'Explain the price, quantity, supplier or payment-term change',
   changeReasonRequired: 'Please enter change reason',
   basicInfoCard: 'Basic information',
   itemsCard: 'Purchase items',
   paymentPlanCard: 'Payment arrangement',
+  basicInfoSubtitleNew:
+    'Drafts do not take a formal number; the first successful approval submission assigns PO-YYYYMMDD-sequence',
+  basicInfoSubtitleEdit:
+    'No. {number} · items and payment terms can be maintained independently',
+  linkedOrderHint:
+    'Purchase independently without linking an order; linking is for traceability and imports items without writing back to the order.',
+  purchaserHint:
+    'The system records the actual creator; later edits do not change ownership.',
+  externalNumberPlaceholder:
+    'e.g. 1688 / Taobao / supplier platform PO no. (optional)',
+  itemsCardSubtitle:
+    'Goods, materials, freight and packaging settled with the same supplier are entered as items and totaled in CNY',
+  paymentPlanSubtitle:
+    'Confirm the employee advance first, then arrange company payment terms; the split locks after approval and downstream steps do not repeat business approval',
   linkedOrder: 'Linked sales order (optional)',
   selectOrderPlaceholder:
     'Select a sales order (leave blank for independent purchase)',
@@ -218,6 +284,9 @@ export default {
   advancePartialDesc: 'Employee advances part, company pays remainder',
   advanceFullDesc: 'Employee advances full amount for reimbursement',
   employeeAdvanceCard: 'Employee advance details',
+  employeeAdvanceSubtitle:
+    'Record the amount, time and proof the employee actually paid; a reimbursement is generated automatically after approval',
+  employeeAdvanceBadge: 'Reimbursement generated after approval',
   employeeAdvanceAmount: 'Employee advance amount (CNY)',
   advanceEmployee: 'Advancing employee',
   advanceTime: 'Advance time',
@@ -228,15 +297,24 @@ export default {
   directWaitingCalc: 'Pending',
   companyDirectCard: 'Company direct to supplier',
   companyDirectAmountLabel: 'Company direct amount',
+  companyDirectAmountLabelAuto: 'Company direct amount · auto-calculated',
+  companyDirectSubtitle:
+    'The remainder (purchase total − employee advance) is paid directly by the company to the supplier under the agreed terms',
   supplierPaymentTerm: 'Supplier payment term',
   depositAmount: 'Deposit amount (CNY)',
+  depositHint:
+    'Must be greater than 0 and less than the company direct amount; generated after approval',
   balanceAmountAuto: 'Balance (generated after acceptance)',
   directTotalLabel: 'Company direct total',
   invoiceRequiredLabel: 'Invoice required before payment',
   invoiceRequiredSplitLabel: 'Invoice required for balance (deposit exempt)',
   invoiceNotRequired: 'Invoice not required before payment',
   invoiceRequiredHint:
-    'When checked, supplier payment waits for invoice verification before generation',
+    'When unchecked, invoices can be added later without blocking payments whose conditions are met.',
+  splitSummaryTotal: 'Purchase total',
+  splitTotalHint: 'Locked after approval',
+  splitSummaryEmployeeHint: 'Reimbursement generated after approval',
+  splitSummaryDirectHint: 'Payable generated under supplier payment terms',
   splitSummaryEmployee: 'Employee advance',
   splitSummaryDirect: 'Company direct',
   saveDraft: 'Save draft',
@@ -267,10 +345,28 @@ export default {
     'Deposit must be > 0 and strictly < company direct amount',
 
   // Order picker modal (C1.3)
-  orderPickerTitle: 'Select linked sales order',
+  orderPickerTitle: 'Select linked order',
   orderPickerHint:
-    'Lists open, non-cancelled orders in your scope. Click to select; double-click or press Enter to confirm.',
-  orderPickerKeyword: 'Search order no. / customer / contact / item',
+    'Only open orders are listed. Selecting one imports its items as the starting point of this purchase (double-click a row to select quickly).',
+  orderPickerKeywordLabel: 'Keyword',
+  orderPickerKeyword: 'Enter order no., customer, contact or item name…',
+  orderPickerAllSales: 'All salespeople',
+  orderPickerAllStatuses: 'All open statuses',
+  orderPickerAllCurrencies: 'All currencies',
+  orderPickerMetaAll: '{count} open orders',
+  orderPickerMetaFiltered: '{count} open orders filtered',
+  orderPickerColOrder: 'Order no. / created at',
+  orderPickerColCustomer: 'Customer / contact',
+  orderPickerColGoods: 'Order items overview',
+  orderPickerColSales: 'Salesperson',
+  orderPickerColStatus: 'Status / purchases',
+  orderPickerColAmount: 'Order total',
+  orderPickerGoodsSummary: '{first} and {count} items in total',
+  orderPickerNoLinked: 'No linked purchase yet',
+  orderPickerTax: 'Tax {amount}',
+  orderPickerEmptyTitle: 'No matching open orders',
+  orderPickerEmptyHint:
+    'Adjust the keyword or filters; only open, non-cancelled orders can be linked.',
   orderPickerSalesperson: 'Salesperson',
   orderPickerStatus: 'Order status',
   orderPickerCurrency: 'Currency',
@@ -324,6 +420,12 @@ export default {
   kpiPaidEmployee: 'Company paid employee',
   kpiPaidSupplier: 'Company paid supplier',
   kpiRemainingUnpaid: 'Company unpaid',
+  kpiTotalHint: 'Locked after approval · {percent}% paid',
+  kpiPaidEmployeeHint: 'Net actually executed on employee payments',
+  kpiPaidSupplierHint: 'Net paid directly by the company to suppliers',
+  kpiRemainingUnpaidHint:
+    'Total still to be reimbursed and paid by the company',
+  kpiRemainingUnpaidSettled: 'All company payables have been settled',
   bannerCancelledTitle: 'Purchase order cancelled',
   bannerCancelledDesc: 'Reason: {reason} · Time: {time}',
   bannerOrderCancelledTitle: 'Linked sales order is cancelled',
@@ -338,7 +440,23 @@ export default {
   progressPayment: 'Company payment',
   progressReceipt: 'Receiving & acceptance',
   progressInvoice: 'Invoice check',
+  progressPaymentHint: 'Actual company reimbursements plus direct payments',
+  progressReceiptHint:
+    'Registered on actual receipt, independent of payment or invoices',
+  progressInvoiceHint:
+    'Invoices can be added anytime and are checked together per purchase',
+  progressPanelHint:
+    'The purchase closes once all records are complete; each progress advances independently.',
   lockedSplitTitle: 'Purchase & locked payment split',
+  splitApprovalTitle: 'Approval-locked split',
+  splitApprovalHint:
+    'Supplier received = employee advance actually paid + company direct paid (employee reimbursement is not double counted)',
+  noEmployeeAdvance: 'No employee advance',
+  editExternalNumberShort: 'Edit third-party PO no.',
+  externalNumberNotice:
+    'The third-party PO number is for traceability only; it does not change the amount, locked split, payment, receipt or invoice.',
+  itemSourceTitle: 'Source / Item',
+  itemsLockedFooter: 'Items and unit prices are locked after approval',
   supplierCumulativeReceived: 'Supplier cumulative received',
   supplierCumulativeHint:
     'Employee actual advance + company direct paid (reimbursement not double-counted)',
@@ -443,18 +561,30 @@ export default {
   unlinkSuccess: 'Unlinked from cancelled order',
 
   // Reimbursements (C2.1)
-  reimbursementsTitle: 'Purchase reimbursements',
+  reimbursementsTitle: 'Reimbursements',
   reimbursementsSubtitle:
-    'Auto-generated from approved purchases with employee advance; no manual creation',
+    'Review purchase reimbursements and supplement proof; approval generates an employee payment order automatically.',
+  reimbursementsSubtitleSelf:
+    'View your own purchase reimbursements, supplemented proof and actual payout receipts.',
+  reimbHint:
+    'Only purchase reimbursements are supported. They are generated automatically after purchase approval when an employee paid an advance; receipt or invoices are not required. Approval generates an employee payment order that can be executed here or under Payment management “Employee reimbursements” / “Payment summary”; the reimbursement remains and its paid amount is written back.',
   reimbStatTotal: 'Reimbursement total',
   reimbStatTotalSelf: 'My reimbursement total',
+  reimbStatTotalHint: 'Actual advances from approved purchases',
   reimbStatPaid: 'Paid out',
+  reimbStatPaidHint: 'Written back from actual employee payment execution',
   reimbStatPending: 'Pending check',
+  reimbStatPendingHint: 'Verify advance proof, amount and employee',
   reimbStatRejected: 'Rejected',
-  reimbFilterKeyword: 'Reimbursement / Purchase no.',
+  reimbStatRejectedHint:
+    'Returns to the original check step after supplementing proof',
+  reimbFilterKeyword: 'Purchase / Document no.',
+  reimbFilterKeywordPlaceholder: 'Enter purchase or reimbursement no.',
   reimbFilterEmployee: 'Advancing employee',
   reimbFilterEmployeeShort: 'Employee',
+  reimbFilterEmployeeSelf: 'Self only',
   reimbFilterStatus: 'Status',
+  reimbFilterStatusAll: 'All statuses',
   reimbColDoc: 'Reimbursement / Purchase',
   reimbColEmployee: 'Employee',
   reimbColAmount: 'Amount',
@@ -472,14 +602,35 @@ export default {
   reimbActionResolveUnknown: 'Resolve pending check',
   reimbActionInvoice: 'Supplement / correct invoice',
   reimbEmpty: 'No matching reimbursements',
+  reimbEmptyNoData: 'No reimbursements yet',
+  reimbStatusPartial: 'Partially paid',
+  reimbStatusPaid: 'Paid in full',
   reimbDetailTitle: 'Reimbursement details',
+  reimbDetailDesc:
+    'The employee has actually paid; reimbursement can proceed after purchase approval while receipt and invoices follow later.',
+  reimbPayBlocked: 'Payment execution conditions are not met yet',
+  reimbResolveFirst:
+    'Result pending verification; verify the original payment result first',
+  reimbSupplier: 'Supplier',
+  reimbPurchaseTotal: 'Purchase total',
   reimbInfoCard: 'Reimbursement details',
   reimbInvoiceCard: 'Post-invoice & fulfillment',
   reimbInvoiceNotice:
-    'Invoices belong to the source purchase; adding or correcting an invoice never re-reviews an approved reimbursement.',
+    'Invoices are kept on the purchase order; adding or correcting an invoice never re-approves a passed reimbursement and never creates duplicate payables or payments.',
   reimbPayoutCard: 'Payout records & receipts',
   reimbHistoryCard: 'Check history',
+  reimbHistoryCreated: 'Auto-created after purchase approval',
+  reimbHistoryApproved: 'Reimbursement approved; employee payment created',
+  reimbHistoryRejected: 'Reimbursement check rejected',
+  reimbHistoryVoided: 'Reimbursement voided',
+  reimbHistoryUpdated: 'Reimbursement updated',
+  reimbHistoryUnavailable: 'Check history is unavailable',
+  reimbReviewer: 'Reviewer',
+  reimbReviewedAt: 'Reviewed at',
   reimbReviewTitle: 'Finance reimbursement check',
+  reimbReviewNotice:
+    'Verify only the actual advance payment, locked amount and receiving employee. No need to wait for receipt or invoice; purchase approval is not repeated.',
+  reimbReviewComment: 'Check comment / Rejection reason',
   reimbCheck1: 'Voucher confirms employee actually paid',
   reimbCheck2: 'Voucher amount matches locked purchase advance amount',
   reimbCheck3: 'Payee is the advancing employee with matching bank details',
@@ -491,8 +642,9 @@ export default {
   reimbApprovedSuccess: 'Reimbursement approved and employee payment created',
   reimbRejectedSuccess: 'Reimbursement rejected',
   reimbSupplementTitle: 'Supplement employee advance voucher',
+  reimbSaveSupplement: 'Save supplemented voucher',
   reimbSupplementHint:
-    'Only replaces/adds advance vouchers; amount and employee remain locked. Submitting returns status to Pending check.',
+    'Only supplements the actual payment voucher; approved amount, split and advancing employee cannot be changed. Submitting returns the reimbursement to Pending check without repeating purchase approval.',
   reimbSupplementSuccess: 'Advance voucher supplemented and resubmitted',
   reimbInvoiceNoAccess:
     'Your role can only view your own reimbursement and cannot read full source invoice details.',
@@ -500,7 +652,7 @@ export default {
   // Payments (C2.2 & C2.3)
   paymentsTitle: 'Payments',
   paymentsSubtitle:
-    'Unified disbursement execution for employee reimbursements, supplier payables, and settlements',
+    'View all payments, handle pending items by business type and verify actual payment records.',
   payTabAll: 'All payments',
   payTabEmployee: 'Employee reimbursements',
   payTabSupplier: 'Purchase payables',
@@ -509,11 +661,43 @@ export default {
   payTabCommission: 'Agent commissions',
   payTypeLabel: 'Payment type',
   payTypeUnknown: 'Other payment',
+  payBusinessTypeSupplier: 'Supplier payment',
+  payBusinessTypeEmployee: 'Employee reimbursement payment',
+  payBusinessTypeCompensation: 'Problem compensation',
+  payBusinessTypePayroll: 'Sales payroll',
+  payBusinessTypeCommission: 'Agent commission',
   payStatPayableTotal: 'Supplier payable total',
   payStatWriteoff: 'Settled amount',
-  payStatPaymentCount: 'Total payment orders',
-  payStatExecutableCount: 'Executable payment orders',
+  payStatPaymentCount: 'Payment orders',
+  payStatExecutableCount: 'Payment orders to execute',
+  payStatPayableHint:
+    'Supplier payables only; no employee payables are created',
+  payStatWriteoffHint: 'Takes effect only after payment execution',
+  payStatPaymentCountHint:
+    'All types: purchase, reimbursement, compensation, payroll and commission',
+  payStatExecutableHint:
+    'Purchase/compensation allow partial payment; payroll/commission are paid in full',
+  payStatExecutableHintProblem:
+    'Includes {count} pending compensation · payroll and commission paid in full',
+  payGroupHintAll:
+    'Supplier payments, employee reimbursements and problem compensation may be paid in parts. Sales payroll and agent commission are paid in full after approval.',
+  payGroupHintEmployee:
+    'Employee reimbursement payment orders are generated after reimbursement approval and shared with Payment Summary and the reimbursement entry (never duplicated). Pending or rejected reimbursements stay on the Reimbursements page.',
+  payGroupHintSupplier:
+    'Each purchase creates one supplier payable for the full purchase amount. Execute payment links only executable supplier payment orders of this purchase (employee advances excluded); choose the order and stage first when several stages are payable.',
+  payGroupHintCompensation:
+    'Compensation payment orders appear after compensation is arranged on a problem order (shared with Payment Summary and the problem order). Partial payment is allowed and writes back to the problem order, account balance and ledger without counting the loss twice.',
+  payGroupHintPayroll:
+    "Shows sales payroll payout orders only (base salary + sales commission from last month's completed orders), shared with Payment Summary. Approved orders are paid in full as one order; payee details and status lock after payment.",
+  payGroupHintCommission:
+    'Shows agent commission payout orders only (independent monthly settlement), shared with Payment Summary. Approved orders are paid in full as one order; payee details and status lock after payment.',
+  payTabBadgeAria: '{count} pending',
   payFilterKeyword: 'Payment / Source no.',
+  payFilterKeywordPlaceholder:
+    'Payment, problem, reimbursement, purchase or payroll no.',
+  payFilterPayeePlaceholder: 'Supplier, employee, agent or payee',
+  payEmpFilterKeyword: 'Payment / Reimbursement / Purchase no.',
+  payEmpFilterPayee: 'Payee employee',
   payFilterPayee: 'Payee',
   payFilterType: 'Payment type',
   payFilterStatus: 'Execution status',
@@ -523,7 +707,25 @@ export default {
   payColLocked: 'Locked amount',
   payColPaid: 'Executed',
   payColRemaining: 'Remaining',
-  payEmpEmpty: 'No approved employee reimbursement payments yet',
+  payEmpEmpty: 'No reimbursement payment orders yet',
+  payEmpEmptyHint:
+    'Employee reimbursement payment orders are generated only after finance approval on the Reimbursements page; no manual creation here.',
+  payEmpNoMatch: 'No matching reimbursement payment orders',
+  payEmpNoMatchHint:
+    'Adjust the number, payee employee or payment status filters, or reset them to view all.',
+  payAllEmptyTitle: 'No payment orders yet',
+  payAllEmptyHint:
+    'Payment orders are collected here automatically after purchase approval, reimbursement review, problem compensation arrangement or payroll/commission settlement.',
+  payAllNoMatch: 'No matching payment orders',
+  payAllNoMatchHint:
+    'Adjust the number, payee, payment type or payment status filters, or reset them to view all.',
+  payableNoMatch: 'No matching supplier payables',
+  payableNoMatchHint:
+    'Adjust the payable number, supplier or writeoff status filters, or reset them to view all.',
+  payableEmptyTitle: 'No supplier payables yet',
+  payableEmptyHint:
+    'Adjust filters, or complete the upstream steps on a purchase order.',
+  payGoPurchases: 'View purchase orders',
   goReimbursements: 'Go to reimbursements',
   futureTabNotice:
     'This payment category will be enabled in upcoming finance phases.',
@@ -537,9 +739,10 @@ export default {
   payableColUnpaid: 'Unsettled',
   payableColPlanned: 'Planned writeoff',
   viewWriteoffDetail: 'Writeoff details',
-  selectSupplierPaymentTitle: 'Select supplier payment',
+  selectSupplierPaymentTitle: 'Select supplier payment order',
   selectSupplierPaymentHint:
-    'Multiple supplier stage payments are executable for this payable. Select one to proceed (merging is not allowed).',
+    'Supplier payable {payable} (purchase {purchase}) has {count} executable supplier payment orders. Select exactly one to pay; stages are never merged and employee advance reimbursements are not included.',
+  selectSupplierPaymentLegend: 'Executable supplier payment stage',
   continueExecutePay: 'Continue to execute payment',
   noExecutableSupplierPayment:
     'No executable supplier stage payment is currently available',
@@ -548,20 +751,58 @@ export default {
   payableLinkedPaymentsCard: 'Linked payments & writeoff',
   paymentDetailTitle: 'Payment details',
   paymentLockedInfoCard: 'Locked payment information',
-  fixedPayeeCard: 'Fixed payee bank details (locked upstream, read-only)',
+  fixedPayeeCard: 'Fixed payee bank details',
   actualExecutionCard: 'Execution ledger records',
   writeoffDetailCard: 'Writeoff breakdown',
   paymentAuditCard: 'Payment audit log',
   executePayModalTitle: 'Execute payment',
+  executePayModalDesc:
+    'Upstream steps are approved; this payment order has no separate approval. Register the confirmed actual payment result; write-off items take effect once actually paid.',
+  executePaySectionTitle: 'Record actual payment',
+  executePaySectionDesc:
+    'Record the real bank payment result; submitting writes back the ledger, payable write-offs and source documents',
+  executePayPartialPill: 'Partial payment allowed',
+  payExecutionLockedUpstream: 'Locked upstream',
+  payExecutionLockedComp: 'Problem compensation limit',
+  payExecutionRemainingLabel: 'Remaining payable',
+  payExecutionRemainingMax: 'Maximum payable this time',
   executePayConfirmBtn: 'Confirm payment execution',
   executePayAmount: 'Execution amount (CNY)',
   fillFullRemaining: 'Fill remaining',
-  executePayFullHint: 'Pays remaining balance in full',
-  executePayPartialHint: 'Partial payment; {remaining} will remain',
+  executePayFullHint: 'This payment settles the order (CNY 0.00 remaining)',
+  executePayPartialHint:
+    'Partial payment; {remaining} will remain and can be paid on the same order',
   executePayAccount: 'Company payout account',
   executePayAccountHint: 'Only enabled, opened CNY payout accounts are listed',
   executePayBalancePreview: 'Current {before} → Projected {after}',
   executePayBalanceInsufficient: 'Insufficient account balance',
+  payCardLockedTitle: 'Locked payment amount',
+  payCardLockedHint: '{percent}% executed',
+  payCardPaidTitle: 'Net executed',
+  payCardPaidCount: '{count} actual ledger entries',
+  payCardPaidWait: 'Waiting for actual payment',
+  payCardPaidNotDeducted: 'Pending execution does not reduce company balance',
+  payCardRemainingTitle: 'Current unexecuted amount',
+  payCardRemainingDone: 'This payment order is fully paid',
+  payCardRemainingHint: 'Remaining executable amount',
+  payableCardTotalHint: '{percent}% written off · supplier payable only',
+  payableCardPaidHint: 'Takes effect on actual payment',
+  payableCardUnpaidSettled: 'This payable is fully written off and settled',
+  payableCardUnpaidHint: 'Unpaid amounts are not written off in advance',
+  payableCardPlannedHint: 'Includes payment orders awaiting execution',
+  payableExecutableBanner: 'Executable payments: {list}',
+  payableNoExecutableBanner:
+    'Payment is not available; check the linked payment status and blocking reasons below.',
+  payableExecutableLabel: 'Executable payment',
+  payableExecutableDesc:
+    'Executable supplier payments ({count}): {list}. "Execute payment" links the matching supplier payment order only and excludes employee advances.',
+  payableSettledDesc:
+    'This supplier payable is fully written off and settled; invoices can still be supplemented and verified later.',
+  payableEmpSub: 'Employee reimbursement paid',
+  payableDirectSub: 'Supplier direct paid',
+  payableLinkedEmptyTitle: 'No linked payment orders yet',
+  payableLinkedEmptyHint:
+    'Pending payment orders are generated after reimbursement approval or when supplier payment terms are met.',
   executePayAccount403:
     'Unable to load company payout accounts (missing account query permission). Contact admin for finance-manager:company-account:query or balance-query.',
   executePayTime: 'Actual payment time',
@@ -648,10 +889,8 @@ export default {
   payColAgentCount: 'Commission items',
   payColReceiptAccount: 'Payee details',
   payColProgress: 'Progress / status',
-  payPayrollEmpty:
-    'No employee payroll payment orders yet. One is generated after the payroll order is approved.',
-  payCommissionEmpty:
-    'No agent commission payment orders yet. One is generated after the payout order is approved.',
+  payPayrollEmpty: 'No sales payroll payout orders yet',
+  payCommissionEmpty: 'No agent commission payout orders yet',
   payGoPayroll: 'Go to sales payroll',
   payGoAgentPayout: 'Go to agent payouts',
   paySourcePayout: 'Source payout order',
@@ -684,10 +923,142 @@ export default {
   payPayoutNoSourceDetail:
     'Missing source payout query permission; base salary / item count details are unavailable',
   paySourceUpdatedByType:
-    '{type} payment order was updated. Latest version reloaded; review before retrying',
+    '{type} was updated. Latest version reloaded; review before retrying',
   paySourceMismatchByType:
     'Payee, account or amount no longer matches {type}; review the latest order',
   payPaidNoRepayByType: '{type} is paid in full and cannot be paid again',
+
+  payColDocNo: 'Payment no.',
+  payColPaidShort: 'Paid',
+  payColRemainingShort: 'Unpaid',
+  payColPayeeAccount: 'Payee / Account snapshot',
+  payPayrollSourceLabel: 'Sales payroll',
+  payCommissionSourceLabel: 'Agent payouts',
+  payColSourceReimb: 'Source reimbursement no.',
+  payColSourcePurchase: 'Source purchase no.',
+  payPartySupplier: 'Supplier',
+  payPartyEmployee: 'Advancing employee',
+  payPartyCompensation: 'Compensation payee',
+  payPartyPayroll: 'Salesperson',
+  payPartyCommission: 'Agent',
+  paySourcePurchaseLabel: 'Purchase',
+  paySourceOrderLabel: 'Order',
+  paySourceProblemOrderLabel: 'Original order',
+  payNoLinkedOrder: 'No linked order',
+  payPayrollFilterQuery: 'Payroll no. / Source no.',
+  payPayrollFilterQueryPlaceholder: 'Enter payroll no. or source no.',
+  payCommissionFilterQuery: 'Commission no. / Source no.',
+  payCommissionFilterQueryPlaceholder: 'Enter commission no. or source no.',
+  payPayrollFilterParty: 'Salesperson',
+  payPayrollFilterPartyPlaceholder: 'Enter salesperson name',
+  payCommissionFilterParty: 'Agent',
+  payCommissionFilterPartyPlaceholder: 'Enter agent name',
+  payPayrollStatusPending: 'To pay',
+  payPayrollStatusPartial: 'Partially paid',
+  payPayrollStatusPaid: 'Paid',
+  payPayrollStatusPaidRefund: 'Paid (with refund)',
+  payPayrollStatusUnknown: 'Result to verify',
+  payPayrollStatusPaused: 'Payout paused',
+  payPayrollStatusVoided: 'Voided',
+  payColPayrollDoc: 'Payroll no.',
+  payColCommissionDoc: 'Commission no.',
+  payColPayrollParty: 'Salesperson',
+  payColCommissionParty: 'Agent',
+  payColAttribution: 'Period & source',
+  payColTotalDue: 'Full payable',
+  payPlannedPayout: 'Planned payout {date}',
+  payMonthMeta: '{month} settlement · {type}',
+  paySalarySplit: 'Base salary {base} + commission {commission}',
+  payCommissionItems: '{count} order commissions',
+  payPayrollEmptyHint:
+    'Sales payroll is generated per completion month on Sales Payroll. After base salary plus previous-month commission is approved, it is paid in full on the 15th of the next month; no manual creation here.',
+  payCommissionEmptyHint:
+    'Agent commission is collected per completion month on Agent Payouts. Approved settlements are paid in full on the 15th of the next month; no manual creation here.',
+  payPayrollNoMatch: 'No matching sales payroll payout orders',
+  payPayrollNoMatchHint:
+    'Adjust payroll no., settlement month, salesperson or payout status filters, or reset filters to view all.',
+  payCommissionNoMatch: 'No matching agent commission payout orders',
+  payCommissionNoMatchHint:
+    'Adjust commission no., settlement month, agent or payout status filters, or reset filters to view all.',
+  payActionFullPay: 'Pay in full',
+  payActionPaymentRecord: 'Payout record',
+  payPayrollStatusLabel: 'Payout status',
+  payableFilterKeywordPlaceholder: 'Enter payable or purchase no.',
+  payableFilterSupplierPlaceholder: 'Enter supplier name',
+  payableDetailSubtitle:
+    '{supplier} · Purchase {purchase} · one full supplier payable per purchase',
+  payableSplitHeadTitle: 'Payable write-off composition',
+  payableSplitHeadHint:
+    'The same supplier payable is written off by employee reimbursement payments and company direct payments without double payment',
+  payableSplitEmpTitle: 'Employee advance reimbursement',
+  payableSplitDirectTitle: 'Company direct payment to supplier',
+  payableInvoiceTerms: 'Invoice & invoice terms',
+  payableNoEmployeeAdvance: 'No employee advance',
+  payableNoDirectPay: 'No direct company payment needed',
+  payableInvoicePending: 'Invoice pending',
+  payableSplitEmpHint:
+    'Written off {paid} · remaining {remaining} (via reimbursement / Employee Reimbursement)',
+  payableSplitDirectHint:
+    'Written off {paid} · remaining {remaining} ({terms})',
+  payableInvoiceHint: 'Invoice total {amount} · {condition}',
+  payableInvoiceNoNeed: 'Invoice terms not applicable',
+  payableInvoiceDeposit: 'Balance payable after invoice',
+  payableInvoiceAgree: 'Invoice required before payment',
+  payableInvoiceNone: 'No invoice terms agreed',
+  payBannerBlocked: 'Payment unavailable',
+  payBannerUnknownDesc:
+    'The original transaction result is not verified yet; no ledger entry or write-off has been recorded. Do not pay again before verification.',
+  payBannerCompUnknownDesc:
+    'The original compensation transaction result is not verified yet; no company disbursement or problem write-back has been recorded. Do not pay again before verification.',
+  payBannerPausedDesc:
+    'Source purchase {purchase} has a pending change; payment execution is paused.',
+  payBannerCompPausedDesc:
+    'Source problem order {problem} has an amount change awaiting finance re-confirmation; payment execution is paused.',
+  payBannerVoidedDesc:
+    'This unpaid payment order was voided due to an upstream change and keeps its audit trail.',
+  payBannerCompVoidedDesc:
+    'This unpaid compensation payment order was voided due to a source problem order change or void and keeps its audit trail.',
+  payBannerPaidDesc:
+    'Paid in full; supplier payable write-off and source documents have been written back.',
+  payBannerCompPaidDesc:
+    'Paid in full; the source problem order, company account balance and ledger are updated without double-counting the loss or deducting profit twice.',
+  payDetailSubtitleSupplier:
+    'Supplier payment ({stage}) · Purchase {purchase} · {payee}',
+  payDetailSubtitleEmployee:
+    'Employee reimbursement payment · Source reimbursement {source} · {payee}',
+  payDetailSubtitleCompensation:
+    'Problem compensation · Source problem {source} · Original order {order} · {payee}',
+  payDetailSubtitlePersonnel:
+    'Personnel payment · Source payout {source} · {payee}',
+  payLockedTypeStage: 'Payment type / Stage',
+  payLockedSourcePurchase: 'Source purchase order',
+  payLockedSourceReimb: 'Source reimbursement',
+  payLockedSourcePurchaseReimb: 'Source purchase order',
+  payLockedRecipient: 'Payee',
+  payLockedRelatedOrder: 'Linked order',
+  payLockedRelatedSourceOrder: 'Original order',
+  payLockedEmployee: 'Payee employee',
+  payLockedBusinessScope: 'Business scope',
+  payScopeComp:
+    'Independent compensation · does not write off purchase payables or count as reimbursement/payroll',
+  payRecipientLockNote:
+    'Locked upstream · cannot be edited on the payment order',
+  payRecipientLockNoteComp:
+    'Manual snapshot from problem order · leading zeros kept; history cannot be rewritten on execution',
+  payExecEmptyPending:
+    'Pending payment orders do not reduce company balance or supplier payables.',
+  payExecEmptyComp:
+    'Pending compensation payment orders do not reduce company balance; actual payment updates the source problem order, company account balance and ledger without double-counting the loss.',
+  payWriteoffOffsetHint:
+    'Takes effect at net paid amount after finance executes payment; one payment order writes off only the unique supplier payable of its purchase.',
+  payDisbursementRecordHint:
+    'Receipts and vouchers become available in payment records after actual payment.',
+  payBackToPurchase: 'View purchase',
+  payViewSourceReimb: 'View source reimbursement',
+  payChangePausedLabel: 'Change pending',
+  payChangeConfirmLabel: 'Change to confirm',
+  payNotPaidYet: 'Not paid yet',
+  payRecipientBankLabel: 'Bank name',
 
   // Order Compensation (F5)
   compTabEmpty:
@@ -712,7 +1083,7 @@ export default {
   compPayeeSubLabel: 'Compensation payee',
   compPausedHint:
     'Paused due to a pending financial revision on the source problem order; resumes after reconfirmation',
-  compFilterPlaceholder: 'Payment no. / Problem no. / Order no.',
+  compFilterPlaceholder: 'Payment / Problem / Original order',
   compProblemConfirmedTotal: 'Problem confirmed compensation',
   compProblemPaidTotal: 'Problem cumulative paid',
   compProblemRemainingTotal: 'Problem remaining unpaid',

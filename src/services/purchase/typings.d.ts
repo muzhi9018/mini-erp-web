@@ -72,6 +72,7 @@ declare namespace Purchase {
     purchaseOrderId?: Id;
     purchaseNumber?: string;
     paymentStage?: Finance.PaymentStage | null;
+    status?: Finance.PaymentExecutionStatus | null;
     amount?: number;
     accountName?: string;
     bankName?: string;

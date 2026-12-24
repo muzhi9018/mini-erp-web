@@ -1,7 +1,7 @@
-import { PlusOutlined, ReloadOutlined } from '@ant-design/icons';
+import { PlusOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useAccess } from '@umijs/max';
-import { Alert, App, Button, Card, Input, Select, Statistic, Tag } from 'antd';
+import { Alert, App, Button, Input, Select, Tag } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { GridTable } from '@/components/GridTable';
 import { Paginator } from '@/components/Paginator';
@@ -11,10 +11,8 @@ import { useStyles } from '@/components/WorkspacePage/index.style';
 import {
   changeCompanyAccountStatus,
   getCompanyAccountBalanceSummary,
-  listAllCompanyAccounts,
   listCompanyAccounts,
 } from '@/services/finance/companyAccount';
-import { listAllCompanyAccountReconciliations } from '@/services/finance/companyAccountReconciliation';
 import { statFundTransactions } from '@/services/finance/fundTransaction';
 import { dateText } from '@/utils/date';
 import { errorMessage } from '@/utils/error';
@@ -24,7 +22,6 @@ import {
   accountStatusKey,
   cny,
   isVersionConflict,
-  toCents,
   useFinanceText,
 } from '../shared';
 import AccountFormModal from './AccountFormModal';
@@ -79,6 +76,14 @@ function CompanyAccounts() {
   const [draft, setDraft] = useState<Filters>(cached?.draft ?? emptyFilters);
   const [applied, setApplied] = useState<AppliedFilters>(cached?.applied ?? {});
   const [page, setPage] = useState(cached?.page ?? 1);
+  const [moreOpen, setMoreOpen] = useState(() =>
+    Boolean(
+      cached?.draft.bankName ||
+        cached?.draft.purpose ||
+        cached?.draft.status ||
+        cached?.draft.opened !== undefined,
+    ),
+  );
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<Finance.CompanyAccount>();
   const [opening, setOpening] = useState<Finance.CompanyAccount>();
@@ -126,7 +131,7 @@ function CompanyAccounts() {
     ...applied,
   };
   const query = useQuery({
-    queryKey: ['company-accounts', params],
+    queryKey: ['company-accounts', scopeKey, params],
     queryFn: () => listCompanyAccounts(params),
     enabled: canRead,
     retry: false,
@@ -137,33 +142,15 @@ function CompanyAccounts() {
     if (page > pageCount) setPage(pageCount);
   }, [query.isSuccess, page, pageCount]);
   const summary = useQuery({
-    queryKey: ['company-account-balance-summary'],
+    queryKey: ['company-account-balance-summary', scopeKey],
     queryFn: getCompanyAccountBalanceSummary,
     enabled: canBalance,
     retry: false,
   });
   const inflow = useQuery({
-    queryKey: ['fund-stat', {}],
+    queryKey: ['fund-stat', scopeKey, {}],
     queryFn: () => statFundTransactions({}),
     enabled: canLedgerQuery,
-    retry: false,
-  });
-  // 接口缺口：后端暂无全局非零差额数量统计，这里按现有分页接口汇总全部账户的全部核对记录。
-  const differences = useQuery({
-    queryKey: ['company-account-difference-count'],
-    queryFn: async () => {
-      const accounts = await listAllCompanyAccounts();
-      const lists = await Promise.all(
-        accounts.map((account) =>
-          listAllCompanyAccountReconciliations(account.id),
-        ),
-      );
-      return lists.flat().filter((item) => {
-        const cents = toCents(item.differenceAmount);
-        return cents != null && cents !== 0n;
-      }).length;
-    },
-    enabled: canComputeDifference,
     retry: false,
   });
   useEffect(() => {
@@ -220,16 +207,34 @@ function CompanyAccounts() {
     setPage(1);
   };
   const toggleStatus = (account: Finance.CompanyAccount) => {
+    const trigger =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    const restore = () => {
+      window.setTimeout(() => {
+        if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+      }, 0);
+    };
     const target = account.status === 'ENABLED' ? 'DISABLED' : 'ENABLED';
     modal.confirm({
       title: f(
         target === 'DISABLED' ? 'disableAccountTitle' : 'enableAccountTitle',
       ),
-      content: f(
-        target === 'DISABLED' ? 'accountStatusHint' : 'accountEnableHint',
+      content: (
+        <div className="space-y-1">
+          <div className="font-medium">{account.title}</div>
+          <div>
+            {f(
+              target === 'DISABLED' ? 'accountStatusHint' : 'accountEnableHint',
+            )}
+          </div>
+        </div>
       ),
       okText: f('confirm'),
       cancelText: f('cancel'),
+      okButtonProps: target === 'DISABLED' ? { danger: true } : undefined,
+      afterClose: restore,
       onOk: async () => {
         try {
           await changeCompanyAccountStatus({
@@ -308,19 +313,11 @@ function CompanyAccounts() {
       }
     >
       <div className={styles.stack}>
-        <nav
-          className="flex flex-wrap gap-3"
-          aria-label={f('financeFlowTitle')}
-        >
+        <nav className={styles.flowBar} aria-label={f('financeFlowTitle')}>
           {flowSteps.map((step, index) => (
-            <div
-              key={step.key}
-              className="flex min-w-40 items-center gap-2 rounded border border-current/10 px-3 py-2"
-            >
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs">
-                {index + 1}
-              </span>
-              <div>
+            <div key={step.key} className={styles.flowStep}>
+              <span className={styles.flowStepNumber}>{index + 1}</span>
+              <div className="min-w-0">
                 {step.to && step.enabled ? (
                   <Link to={step.to}>{step.label}</Link>
                 ) : (
@@ -345,7 +342,7 @@ function CompanyAccounts() {
             </div>
           ))}
         </nav>
-        {(summary.isError || inflow.isError || differences.isError) && (
+        {(summary.isError || inflow.isError) && (
           <Alert
             showIcon
             type="error"
@@ -362,58 +359,47 @@ function CompanyAccounts() {
                     {f('retryStat', { name: f('statInflow') })}
                   </Button>
                 )}
-                {differences.isError && (
-                  <Button size="small" onClick={() => differences.refetch()}>
-                    {f('retryStat', { name: f('statDifference') })}
-                  </Button>
-                )}
               </div>
             }
           />
         )}
         {(canBalance || canLedgerQuery || canComputeDifference) && (
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className={styles.stats} data-testid="company-account-stats">
             {canBalance && (
               <>
-                <Card size="small">
-                  <Statistic
-                    title={f('totalBookBalance')}
-                    value={summary.data ? cny(summary.data.totalBalance) : '—'}
-                  />
-                  <div className={styles.muted}>
-                    {f('totalBookBalanceHint')}
-                  </div>
-                </Card>
-                <Card size="small">
-                  <Statistic
-                    title={f('openedAccounts')}
-                    value={summary.data?.openedCount ?? '—'}
-                  />
-                  <div className={styles.muted}>{f('openedAccountsHint')}</div>
-                </Card>
+                <div className={styles.stat}>
+                  <span>{f('totalBookBalance')}</span>
+                  <strong>
+                    {summary.data ? cny(summary.data.totalBalance) : '—'}
+                  </strong>
+                  <small>{f('totalBookBalanceHint')}</small>
+                </div>
+                <div className={styles.stat}>
+                  <span>{f('openedAccounts')}</span>
+                  <strong>{summary.data?.openedCount ?? '—'}</strong>
+                  <small>{f('openedAccountsHint')}</small>
+                </div>
               </>
             )}
             {canLedgerQuery && (
-              <Card size="small">
-                <Statistic
-                  title={f('statInflow')}
-                  value={inflow.data ? cny(inflow.data.income) : '—'}
-                />
-                <div className={styles.muted}>{f('statInflowHint')}</div>
-              </Card>
+              <div className={styles.stat}>
+                <span>{f('statInflow')}</span>
+                <strong>{inflow.data ? cny(inflow.data.income) : '—'}</strong>
+                <small>{f('statInflowHint')}</small>
+              </div>
             )}
             {canComputeDifference && (
-              <Card size="small">
-                <Statistic
-                  title={f('statDifference')}
-                  value={differences.data ?? '—'}
-                />
-                <div className={styles.muted}>{f('statDifferenceHint')}</div>
-              </Card>
+              <div className={styles.stat}>
+                <span>{f('statDifference')}</span>
+                <strong>—</strong>
+                <small>{f('statDifferenceBlockedHint')}</small>
+              </div>
             )}
           </div>
         )}
-        <Alert showIcon type="info" title={f('companyAccountsHint')} />
+        <div className={`${styles.groupHint} !mb-0`} role="note">
+          {f('companyAccountsHint')}
+        </div>
         {canBalance && !canQuery && (
           <Alert showIcon type="warning" title={f('balanceQueryOnlyHint')} />
         )}
@@ -423,129 +409,158 @@ function CompanyAccounts() {
         {canQuery && canBalance && !canLedgerQuery && (
           <Alert showIcon type="warning" title={f('noLedgerQueryHint')} />
         )}
-        <section className={`${styles.panel} ${styles.listRows}`}>
-          <div className={styles.filters}>
-            <Input
-              className={styles.search}
-              aria-label={f('companyAccountName')}
-              placeholder={f('companyAccountName')}
-              maxLength={128}
-              allowClear
-              value={draft.title}
-              onPressEnter={submitQuery}
-              onChange={(event) =>
-                setDraft((current) => ({
-                  ...current,
-                  title: event.target.value,
-                }))
-              }
-            />
-            <Input
-              aria-label={f('accountNo')}
-              placeholder={f('accountNo')}
-              maxLength={64}
-              allowClear
-              style={{ width: 170 }}
-              value={draft.accountNo}
-              onPressEnter={submitQuery}
-              onChange={(event) =>
-                setDraft((current) => ({
-                  ...current,
-                  accountNo: event.target.value,
-                }))
-              }
-            />
-            <Input
-              aria-label={f('accountName')}
-              placeholder={f('accountName')}
-              maxLength={128}
-              allowClear
-              style={{ width: 170 }}
-              value={draft.accountName}
-              onPressEnter={submitQuery}
-              onChange={(event) =>
-                setDraft((current) => ({
-                  ...current,
-                  accountName: event.target.value,
-                }))
-              }
-            />
-            <Input
-              aria-label={f('bankName')}
-              placeholder={f('bankName')}
-              maxLength={128}
-              allowClear
-              style={{ width: 170 }}
-              value={draft.bankName}
-              onPressEnter={submitQuery}
-              onChange={(event) =>
-                setDraft((current) => ({
-                  ...current,
-                  bankName: event.target.value,
-                }))
-              }
-            />
-            <Select
-              aria-label={f('purpose')}
-              style={{ width: 130 }}
-              allowClear
-              placeholder={f('allPurposes')}
-              value={draft.purpose}
-              options={(
-                [
-                  ['RECEIPT', 'purposeReceipt'],
-                  ['PAYMENT', 'purposePayment'],
-                  ['BOTH', 'purposeBoth'],
-                ] as const
-              ).map(([value, key]) => ({ value, label: f(key) }))}
-              onChange={(value) =>
-                setDraft((current) => ({ ...current, purpose: value }))
-              }
-            />
-            <Select
-              aria-label={f('status')}
-              style={{ width: 120 }}
-              allowClear
-              placeholder={f('allStatuses')}
-              value={draft.status}
-              options={(['ENABLED', 'DISABLED'] as const).map((value) => ({
-                value,
-                label: f(accountStatusKey(value)),
-              }))}
-              onChange={(value) =>
-                setDraft((current) => ({ ...current, status: value }))
-              }
-            />
-            <Select
-              aria-label={f('opened')}
-              style={{ width: 140 }}
-              allowClear
-              placeholder={f('allOpeningStates')}
-              value={draft.opened}
-              options={[
-                { value: true, label: f('opened') },
-                { value: false, label: f('notOpened') },
-              ]}
-              onChange={(value) =>
-                setDraft((current) => ({ ...current, opened: value }))
-              }
-            />
-            <Button type="primary" onClick={submitQuery}>
-              {f('query')}
-            </Button>
-            <Button onClick={reset}>{f('reset')}</Button>
-            <Button
-              icon={<ReloadOutlined aria-hidden="true" />}
-              onClick={() => {
-                void query.refetch();
-                if (canBalance) void summary.refetch();
-                if (canLedgerQuery) void inflow.refetch();
-                if (canComputeDifference) void differences.refetch();
-              }}
-            >
-              {f('refresh')}
-            </Button>
-          </div>
+        <section
+          className={`${styles.panel} ${styles.listRows} ${styles.protoTableRows}`}
+        >
+          <form
+            className={styles.queryFilters}
+            onSubmit={(event) => {
+              event.preventDefault();
+              submitQuery();
+            }}
+          >
+            <div className="erp-query-field">
+              <span>{f('companyAccountName')}</span>
+              <Input
+                aria-label={f('companyAccountName')}
+                placeholder={f('companyAccountName')}
+                maxLength={128}
+                allowClear
+                value={draft.title}
+                onChange={(event) =>
+                  setDraft((current) => ({
+                    ...current,
+                    title: event.target.value,
+                  }))
+                }
+              />
+            </div>
+            <div className="erp-query-field">
+              <span>{f('accountNo')}</span>
+              <Input
+                aria-label={f('accountNo')}
+                placeholder={f('accountNo')}
+                maxLength={64}
+                allowClear
+                value={draft.accountNo}
+                onChange={(event) =>
+                  setDraft((current) => ({
+                    ...current,
+                    accountNo: event.target.value,
+                  }))
+                }
+              />
+            </div>
+            <div className="erp-query-field">
+              <span>{f('counterpartyContact')}</span>
+              <Input
+                aria-label={f('accountName')}
+                placeholder={f('accountName')}
+                maxLength={128}
+                allowClear
+                value={draft.accountName}
+                onChange={(event) =>
+                  setDraft((current) => ({
+                    ...current,
+                    accountName: event.target.value,
+                  }))
+                }
+              />
+            </div>
+            <div className="erp-query-actions">
+              <Button type="primary" htmlType="submit">
+                {f('query')}
+              </Button>
+              <Button htmlType="button" onClick={reset}>
+                {f('reset')}
+              </Button>
+              <Button
+                type="link"
+                htmlType="button"
+                aria-expanded={moreOpen}
+                onClick={() => setMoreOpen((open) => !open)}
+              >
+                {f(moreOpen ? 'collapseMoreFilters' : 'moreFiltersLabel')}
+              </Button>
+            </div>
+            {moreOpen && (
+              <div className="flex basis-full flex-wrap items-end gap-4 border-t border-[var(--ant-color-border-secondary)] pt-3">
+                <div className="erp-query-field !max-w-none">
+                  <span>{f('bankName')}</span>
+                  <Input
+                    aria-label={f('bankName')}
+                    placeholder={f('bankName')}
+                    maxLength={128}
+                    allowClear
+                    style={{ width: 170 }}
+                    value={draft.bankName}
+                    onChange={(event) =>
+                      setDraft((current) => ({
+                        ...current,
+                        bankName: event.target.value,
+                      }))
+                    }
+                  />
+                </div>
+                <div className="erp-query-field !max-w-none">
+                  <span>{f('purpose')}</span>
+                  <Select
+                    aria-label={f('purpose')}
+                    style={{ width: 130 }}
+                    allowClear
+                    placeholder={f('allPurposes')}
+                    value={draft.purpose}
+                    options={(
+                      [
+                        ['RECEIPT', 'purposeReceipt'],
+                        ['PAYMENT', 'purposePayment'],
+                        ['BOTH', 'purposeBoth'],
+                      ] as const
+                    ).map(([value, key]) => ({ value, label: f(key) }))}
+                    onChange={(value) =>
+                      setDraft((current) => ({ ...current, purpose: value }))
+                    }
+                  />
+                </div>
+                <div className="erp-query-field !max-w-none">
+                  <span>{f('status')}</span>
+                  <Select
+                    aria-label={f('status')}
+                    style={{ width: 120 }}
+                    allowClear
+                    placeholder={f('allStatuses')}
+                    value={draft.status}
+                    options={(['ENABLED', 'DISABLED'] as const).map(
+                      (value) => ({
+                        value,
+                        label: f(accountStatusKey(value)),
+                      }),
+                    )}
+                    onChange={(value) =>
+                      setDraft((current) => ({ ...current, status: value }))
+                    }
+                  />
+                </div>
+                <div className="erp-query-field !max-w-none">
+                  <span>{f('opened')}</span>
+                  <Select
+                    aria-label={f('opened')}
+                    style={{ width: 140 }}
+                    allowClear
+                    placeholder={f('allOpeningStates')}
+                    value={draft.opened}
+                    options={[
+                      { value: true, label: f('opened') },
+                      { value: false, label: f('notOpened') },
+                    ]}
+                    onChange={(value) =>
+                      setDraft((current) => ({ ...current, opened: value }))
+                    }
+                  />
+                </div>
+              </div>
+            )}
+          </form>
           {canRead && query.data?.records.length ? (
             <>
               <GridTable
@@ -574,10 +589,10 @@ function CompanyAccounts() {
                     </td>
                     {canBalance && (
                       <>
-                        <td className="quote-right">
+                        <td className="quote-right whitespace-nowrap">
                           {cny(account.openingBalance)}
                         </td>
-                        <td className="quote-right">
+                        <td className="quote-right whitespace-nowrap">
                           {cny(account.bookBalance)}
                         </td>
                       </>
@@ -668,7 +683,23 @@ function CompanyAccounts() {
               pending={query.isPending && canRead}
               error={query.error}
               retry={() => query.refetch()}
-              empty={query.isSuccess ? f('companyAccountsEmpty') : undefined}
+              empty={
+                query.isSuccess
+                  ? Object.values(applied).some(
+                      (value) => value !== undefined && value !== '',
+                    )
+                    ? f('companyAccountsNoMatch')
+                    : f('companyAccountsEmpty')
+                  : undefined
+              }
+              emptyAction={
+                query.isSuccess &&
+                Object.values(applied).some(
+                  (value) => value !== undefined && value !== '',
+                ) ? (
+                  <Button onClick={reset}>{f('reset')}</Button>
+                ) : undefined
+              }
             />
           )}
         </section>

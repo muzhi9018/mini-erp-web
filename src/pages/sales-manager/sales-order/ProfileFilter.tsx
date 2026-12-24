@@ -16,7 +16,7 @@ export default function ProfileFilter({
 }) {
   const t = useOrderText();
   const [keyword, setKeyword] = useState('');
-  const [selected, setSelected] = useState<{ value: string; label: string }>();
+  const [selected, setSelected] = useState<{ value: string; label?: string }>();
   const query = useInfiniteQuery({
     queryKey: ['order-filter-profiles', kind, keyword],
     initialPageParam: 1,
@@ -39,6 +39,21 @@ export default function ProfileFilter({
         value: String(profile.id),
         label: profile.name,
       })) ?? [];
+  const relationOptions =
+    kind === 'agent' && !keyword.trim()
+      ? [
+          {
+            value: '__agent-linked',
+            label: t('list.agentLinkedUnavailable'),
+            disabled: true,
+          },
+          {
+            value: '__agent-none',
+            label: t('list.agentNoneUnavailable'),
+            disabled: true,
+          },
+        ]
+      : [];
   const matched = value
     ? options.find((option) => option.value === value)
     : undefined;
@@ -49,13 +64,15 @@ export default function ProfileFilter({
     <div className="grid w-full gap-1 sm:w-[180px]">
       <Select
         aria-label={t(kind === 'agent' ? 'agentFilter' : 'salespersonFilter')}
-        placeholder={t(kind === 'agent' ? 'agentFilter' : 'salespersonFilter')}
+        placeholder={t(
+          kind === 'agent' ? 'list.allAgent' : 'list.allSalesperson',
+        )}
         showSearch={{ filterOption: false, onSearch: setKeyword }}
         allowClear
         labelInValue
         loading={query.isPending}
         value={value ? { value, label } : undefined}
-        options={options}
+        options={[...relationOptions, ...options]}
         onChange={(option) => {
           setSelected(option);
           onChange?.(option?.value);

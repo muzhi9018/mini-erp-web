@@ -8,6 +8,7 @@
 import Footer from './Footer';
 import { AvatarDropdown } from './RightContent/AvatarDropdown';
 import { LangDropdown } from './RightContent/LangDropdown';
+import ThemeSettingDrawer from './ThemeSettingDrawer';
 
 /**
  * 业务组件
@@ -20,4 +21,4 @@ export { default as OfflineBanner } from './OfflineBanner';
 export { default as StandardFormRow } from './StandardFormRow';
 export { default as TagSelect } from './TagSelect';
 
-export { AvatarDropdown, Footer, LangDropdown };
+export { AvatarDropdown, Footer, LangDropdown, ThemeSettingDrawer };

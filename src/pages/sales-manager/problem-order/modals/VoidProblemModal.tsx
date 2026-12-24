@@ -3,6 +3,7 @@ import { Alert, App, Input, Modal } from 'antd';
 import { useRef, useState } from 'react';
 import { Field } from '@/components/Field';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
   type IdempotentSubmission,
@@ -27,6 +28,7 @@ export function VoidProblemModal({
   const { styles } = useStyles();
   const { message } = App.useApp();
   const refreshFinance = useFinanceRefresh();
+  useRestoreFocus();
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string>();
   const submissionRef = useRef<IdempotentSubmission | undefined>(undefined);
@@ -79,6 +81,7 @@ export function VoidProblemModal({
       open
       destroyOnHidden
       width={600}
+      className={styles.problemModal}
       title={t('voidModalTitle')}
       onCancel={close}
       onOk={handleVoid}

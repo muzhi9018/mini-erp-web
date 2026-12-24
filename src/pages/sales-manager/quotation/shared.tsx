@@ -4,13 +4,39 @@ import { history, useAccess, useModel } from '@umijs/max';
 import type { TablePaginationConfig } from 'antd';
 import { App, Button, Modal, Radio } from 'antd';
 import { useEffect, useRef, useState } from 'react';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { deleteQuotation, getQuotation } from '@/services/sales/quotation';
+import { useStyles } from '../shared/style';
 import {
   quoteDetailPath,
   quotePath,
   quotePermission,
   useText,
 } from '../shared/ui';
+
+export type QuotationListSnapshot = {
+  search: string;
+  state?: 'open' | 'generated';
+  from?: string;
+  to?: string;
+  page: number;
+  pageSize: number;
+  scrollY: number;
+};
+
+let savedListSnapshot: QuotationListSnapshot | undefined;
+
+export function saveQuotationListSnapshot(snapshot: QuotationListSnapshot) {
+  savedListSnapshot = snapshot;
+}
+
+export function consumeQuotationListSnapshot():
+  | QuotationListSnapshot
+  | undefined {
+  const snapshot = savedListSnapshot;
+  savedListSnapshot = undefined;
+  return snapshot;
+}
 
 export function createQuotationPagination({
   current,
@@ -196,49 +222,81 @@ export function useQuotationActions(
     </>
   );
   const dialog = copy && (
-    <Modal
-      open
-      title={t('copy')}
-      width={520}
-      okText={t('copyDraft')}
+    <CopyQuotationModal
+      copy={copy}
+      clearCustomer={clearCustomer}
+      onChangeClear={setClearCustomer}
       onCancel={() => setCopy(undefined)}
-      onOk={() => {
+      onConfirm={() => {
         setCopy(undefined);
         history.push(
           `${quoteDetailPath(copy.id)}/copy?clearCustomer=${clearCustomer}${fromDetailPage ? '&from=detail' : ''}`,
         );
       }}
+    />
+  );
+  return { actions, dialog };
+}
+
+function CopyQuotationModal({
+  copy,
+  clearCustomer,
+  onChangeClear,
+  onCancel,
+  onConfirm,
+}: {
+  copy: ActionRecord;
+  clearCustomer: boolean;
+  onChangeClear: (clear: boolean) => void;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const t = useText();
+  const { styles } = useStyles();
+  useRestoreFocus();
+  return (
+    <Modal
+      open
+      title={t('copy')}
+      width={520}
+      okText={t('copyDraft')}
+      onCancel={onCancel}
+      onOk={onConfirm}
     >
       <div className="grid gap-3">
-        <div>
+        <div className={styles.muted}>
           {t('source')} · {copy.quoteNumber} · {copy.title}
         </div>
         <Radio.Group
           name="copy-customer"
           className="grid gap-3"
           value={clearCustomer}
-          onChange={(event) => setClearCustomer(event.target.value === true)}
+          onChange={(event) => onChangeClear(event.target.value === true)}
         >
-          {([false, true] as const).map((clear) => (
-            <Radio
-              key={String(clear)}
-              value={clear}
-              className="flex w-full items-start gap-3 rounded-lg border border-solid border-current/15 p-3"
-              styles={{
-                root: { marginInlineEnd: 0 },
-                label: { flex: 1, minWidth: 0 },
-              }}
-            >
-              <span>
-                <strong>{t(clear ? 'clearCustomer' : 'keepCustomer')}</strong>
-                <br />
-                {t(clear ? 'clearCustomerHint' : 'keepCustomerHint')}
-              </span>
-            </Radio>
-          ))}
+          {([false, true] as const).map((clear) => {
+            const active = clearCustomer === clear;
+            return (
+              <Radio
+                key={String(clear)}
+                value={clear}
+                className={`${styles.copyOption} ${active ? styles.copyOptionSelected : ''}`}
+                styles={{
+                  root: { marginInlineEnd: 0 },
+                  label: { flex: 1, minWidth: 0 },
+                }}
+              >
+                <span>
+                  <strong>{t(clear ? 'clearCustomer' : 'keepCustomer')}</strong>
+                  <br />
+                  <span className={styles.muted}>
+                    {t(clear ? 'clearCustomerHint' : 'keepCustomerHint')}
+                  </span>
+                </span>
+              </Radio>
+            );
+          })}
         </Radio.Group>
       </div>
     </Modal>
   );
-  return { actions, dialog };
 }

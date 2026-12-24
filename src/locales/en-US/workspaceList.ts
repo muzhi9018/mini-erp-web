@@ -1,0 +1,60 @@
+export default {
+  'list.orderNumber': 'Order number',
+  'list.customerName': 'Customer name',
+  'list.orderStatus': 'Order status',
+  'list.currency': 'Currency',
+  'list.salesperson': 'Salesperson',
+  'list.agent': 'Agent',
+  'list.paymentMethod': 'Payment method',
+  'list.createdAt': 'Created at',
+  'list.allStates': 'All statuses',
+  'list.resetFilters': 'Reset filters',
+  'list.allCurrencies': 'All currencies',
+  'list.allPaymentMethods': 'All payment methods',
+  'list.statAllOrders': 'All orders',
+  'list.statAllOrdersHint':
+    'Includes cancelled orders · within your visible scope',
+  'list.statProgress': 'Receiving / pending completion',
+  'list.statPendingPosting': 'Completed · pending posting',
+  'list.statPosted': 'Completed · posted',
+  'list.statUnavailable': 'Full-scope statistics are not provided by the API',
+  'list.review.pending': 'Pending review',
+  'list.review.effective': 'Approved',
+  'list.review.rejected': 'Rejected',
+  'list.review.voided': 'Voided (order cancelled)',
+  'list.review.pendingHint':
+    'Not counted toward receipts · review the latest version',
+  'list.review.effectiveHint': 'Each receipt takes effect once',
+  'list.review.rejectedHint': 'Reason and correction history retained',
+  'list.review.voidedHint': 'Removed from pending work, history retained',
+  'list.review.orderNumber': 'Order number',
+  'list.review.customerName': 'Customer name',
+  'list.review.recorder': 'Recorder',
+  'list.review.status': 'Review status',
+  'list.review.allStatuses': 'All statuses',
+  'list.purchase.totalHint':
+    'Within the scope visible to your current identity',
+  'list.purchase.reviewHint': 'Necessity, budget, supplier and price',
+  'list.purchase.receiptHint': 'Cost is collected once receipt is accepted',
+  'list.purchase.reimburseHint': 'Verify the actual advance, not invoices',
+  'list.statusPosting': 'Status / Posting',
+  'list.postingStatus': 'Posting status (pending integration)',
+  'list.unavailable': 'Pending integration',
+  'list.agentRelation': 'Agent relation (pending integration)',
+  'list.agentLinked': 'Agent linked',
+  'list.agentNone': 'No agent',
+  'list.unavailableFilterHint':
+    'The backend does not yet provide predicates for posting status or agent relation. Specific salesperson and agent filters remain available.',
+  'list.cancelledPayments': 'Cancelled · all voided',
+  'list.agentEmptyHint':
+    'The agent view is read-only and scoped to the agent frozen on each order at creation; creating, editing and reviewing are unavailable.',
+  'list.salesBindingHint':
+    'If this account is not bound to an enabled salesperson profile, ask an administrator to bind it before querying your orders.',
+  'list.agentReadonlyNotice':
+    'You are viewing orders as the agent, read-only. Visibility follows the agent frozen at order creation; editing, cancelling, recording receipts, reviewing and posting are unavailable.',
+  'list.noCreateRoleNotice':
+    'This role cannot create sales orders; finance and administrator roles can handle receipts, purchase approvals, completion, posting and payments.',
+  'list.paymentVersionShort': 'V{version}',
+  'list.reviewEmptyHint':
+    'Approved receipts can be found under effective. Receipts voided by order cancellation leave the pending queue automatically.',
+};

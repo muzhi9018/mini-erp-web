@@ -156,7 +156,7 @@ export function GoodsEditor({
                   {money(row.reference, row.referenceCurrency ?? undefined)}
                 </small>
               )}
-              {row.unitPrice === '' && (
+              {row.unitPrice === '' && row.priceEdited && (
                 <small className="order-error">{t('priceRequired')}</small>
               )}
             </div>
@@ -169,6 +169,11 @@ export function GoodsEditor({
                   currency,
                 )}
               </strong>
+              {row.discountText && (
+                <small>
+                  {t('lineDiscountLabel')} {row.discountText}
+                </small>
+              )}
             </div>
             <div className="order-remove">
               {!readOnly && (
@@ -219,7 +224,9 @@ function PriceInput({
         inputMode="decimal"
         prefix={symbol}
         value={row.unitPrice}
-        status={lineError(row) === 'price' ? 'error' : undefined}
+        status={
+          row.priceEdited && lineError(row) === 'price' ? 'error' : undefined
+        }
         onChange={(event) => onChange(event.target.value)}
         suffix={
           row.unitPrice !== '' ? (

@@ -47,7 +47,7 @@ export default function CombinationPicker({
           </p>
         </div>
         <span role="status">
-          <ProductCount>
+          <ProductCount accent>
             {t('selectedOf', { count: selected.length, total: rows.length })}
           </ProductCount>
         </span>

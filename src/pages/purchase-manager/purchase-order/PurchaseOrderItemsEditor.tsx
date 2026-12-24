@@ -3,7 +3,8 @@ import {
   PlusOutlined,
   ReloadOutlined,
 } from '@ant-design/icons';
-import { Button, Input, Tag } from 'antd';
+import { Button, Input, type InputRef, Tag } from 'antd';
+import { useEffect, useRef } from 'react';
 import { GridTable } from '@/components/GridTable';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { centsText, cny } from '@/pages/finance-manager/shared';
@@ -48,12 +49,40 @@ export function PurchaseOrderItemsEditor({
 }) {
   const p = usePurchaseText();
   const { styles } = useStyles();
+  const nameInputRefs = useRef(new Map<string, InputRef>());
+  const prevLenRef = useRef(lines.length);
+
+  useEffect(() => {
+    if (lines.length === prevLenRef.current + 1) {
+      const last = lines[lines.length - 1];
+      if (last && !last.orderItemId && !last.productName) {
+        requestAnimationFrame(() => {
+          nameInputRefs.current.get(last.key)?.focus();
+        });
+      }
+    }
+    prevLenRef.current = lines.length;
+  }, [lines]);
   return (
     <section className={`${styles.panel} ${styles.padded}`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <h3 className="m-0 text-base font-semibold">{p('itemsCard')}</h3>
-          <Tag>{p('itemsCount', { count: lines.length })}</Tag>
+        <div className="flex items-start gap-3">
+          <span
+            className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold text-[var(--ant-color-primary)]"
+            style={{ background: 'var(--ant-color-primary-bg)' }}
+            aria-hidden="true"
+          >
+            2
+          </span>
+          <div>
+            <div className="flex items-center gap-2">
+              <h3 className="m-0 text-base font-semibold">{p('itemsCard')}</h3>
+              <Tag>{p('itemsCount', { count: lines.length })}</Tag>
+            </div>
+            <div className={`${styles.muted} mt-1`}>
+              {p('itemsCardSubtitle')}
+            </div>
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -77,7 +106,7 @@ export function PurchaseOrderItemsEditor({
       {lines.length ? (
         <>
           <GridTable
-            minimum={980}
+            minimum={1040}
             alignRight={[5]}
             headers={[
               '#',
@@ -87,7 +116,7 @@ export function PurchaseOrderItemsEditor({
               `${p('itemUnitPrice')} *`,
               p('itemSubtotal'),
               p('itemRemark'),
-              '',
+              p('actions'),
             ]}
           >
             {lines.map((line, idx) => {
@@ -114,6 +143,10 @@ export function PurchaseOrderItemsEditor({
                   </td>
                   <td>
                     <Input
+                      ref={(node) => {
+                        if (node) nameInputRefs.current.set(line.key, node);
+                        else nameInputRefs.current.delete(line.key);
+                      }}
                       maxLength={256}
                       value={line.productName}
                       placeholder={p('itemName')}
@@ -178,7 +211,7 @@ export function PurchaseOrderItemsEditor({
                   </td>
                   <td className="quote-right whitespace-nowrap align-middle">
                     {line.unitPrice.trim() && lineCents != null ? (
-                      <strong>{cny(centsText(lineCents))}</strong>
+                      <strong>¥ {centsText(lineCents)}</strong>
                     ) : (
                       <span className={styles.muted}>
                         {p('waitingUnitPrice')}
@@ -198,7 +231,7 @@ export function PurchaseOrderItemsEditor({
                     <Button
                       type="text"
                       danger
-                      aria-label={p('cancel')}
+                      aria-label={p('removeItem')}
                       icon={<DeleteOutlined aria-hidden="true" />}
                       onClick={() => onRemoveLine(line.key)}
                     />

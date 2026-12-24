@@ -30,11 +30,7 @@ export const teamModalStyles: ModalProps['styles'] = {
 export const useStyles = createStyles(({ token, css }) => ({
   workspace: css`
     min-width: 0;
-    && .ant-pro-page-container .ant-pro-page-container-warp-page-header { padding: 22px 36px 18px; }
-    .ant-page-header-content > :first-child { min-height: 63px; }
-    .ant-pro-page-container-warp-page-header h1 { line-height: 38px; font-weight: 700; letter-spacing: -.025em; }
     h1:focus { outline: none; }
-    .ant-pro-page-container-children-container > main { padding: 22px 36px 28px; }
     .ant-btn { font-size: 13px; padding-inline: 14px; box-shadow: none; }
     .ant-btn-primary { font-weight: 600; }
     .ant-btn:not(.ant-btn-primary) { font-weight: 400; }
@@ -46,12 +42,10 @@ export const useStyles = createStyles(({ token, css }) => ({
     .ant-input[readonly], .ant-input-disabled { background: ${token.colorFillAlter}; color: ${token.colorTextSecondary}; }
     @media(max-width: 800px) {
       && .ant-pro-page-container .ant-pro-page-container-warp-page-header { padding-inline: 16px; }
-      .ant-page-header-content > :first-child { min-height: 59px; gap: 16px; }
-      .ant-pro-page-container-warp-page-header h1 { font-size: 26px; line-height: 34px; }
-      .ant-pro-page-container-children-container > main { padding: 16px 16px 24px; }
+      main { padding: 16px 16px 24px; }
     }
   `,
-  pageSubtitle: css`display: block; margin-top: 1px; font-size: 13px; line-height: 20px;`,
+  pageSubtitle: css`display: block; margin-top: 0; font-size: 13px; line-height: 20px;`,
   panel: css`
     min-width: 0; overflow: hidden; border: 1px solid ${token.colorBorderSecondary}; border-radius: 12px; background: ${token.colorBgContainer};
     > header { padding: 22px 24px 0; }
@@ -81,7 +75,7 @@ export const useStyles = createStyles(({ token, css }) => ({
   `,
   table: css`
     &&& .ant-table, &&& .ant-table-container, &&& .ant-table-content, &&& table { border-radius: 0; }
-    && .ant-table td [data-team-rate] { font-size: 15px; font-weight: 550; }
+    && .ant-table td [data-team-rate], && .ant-table td [data-team-salary] { font-size: 15px; font-weight: 550; }
     && .ant-table { font-size: 13px; line-height: 1.55; }
     && .ant-table-thead > tr > th { padding: 12px 16px; font-size: 12px; font-weight: 500; color: ${token.colorTextSecondary}; background: ${token.colorFillAlter}; border-block: 1px solid ${token.colorBorderSecondary}; white-space: nowrap; }
     && .ant-table-thead > tr > th::before { display: none; }
@@ -92,6 +86,8 @@ export const useStyles = createStyles(({ token, css }) => ({
     .ant-btn-link:hover { text-decoration: underline; }
   `,
   muted: css`color: ${token.colorTextSecondary}; font-size: 12px;`,
+  block: css`display: block;`,
+  footnote: css`margin: 0 0 16px; padding-left: 2px; color: ${token.colorTextSecondary}; font-size: 12px; line-height: 1.55;`,
   warning: css`color: ${token.colorWarningText};`,
   identity: css`display: flex; align-items: center; gap: 10px; small { display: block; color: ${token.colorTextSecondary}; font-size: 12px; line-height: 18px; font-weight: 400; }`,
   nameLink: css`&&& { color: ${token.colorText}; font-weight: 600; padding: 0; }`,

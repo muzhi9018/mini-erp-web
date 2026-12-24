@@ -32,10 +32,14 @@ export default {
   completionReconfirm:
     'Completion was not confirmed. Review the refreshed preview and confirm again. Your settlement inputs are preserved.',
   management: 'Orders',
-  subtitle: 'Follow every order from deal to payment, cost and settlement.',
+  subtitle:
+    'Follow every order from deal to receipts, costs, completion and independent posting.',
   newOrder: 'New order',
   newOrderIntro:
     'Choose stocked products, enter custom lines, or combine both in one order.',
+  noCreatePermission: 'This account cannot create sales orders',
+  noCreatePermissionHint:
+    'Only salespeople bound to an enabled salesperson profile can create orders. Ask an administrator to check your account and profile.',
   quotationIntro:
     'Quotation {number} · original snapshot, quantity, price and both discount levels are retained.',
   quoteTransfer: 'Convert quotation',
@@ -82,7 +86,9 @@ export default {
   invoiceAmount: 'Invoice · fixed tax',
   tax: 'Tax',
   totalSale: 'Total price',
+  totalSaleTax: 'Total price / Tax',
   receivable: 'Order receivable',
+  receivableTaxIncluded: 'Receivable incl. tax',
   noMatch: 'No matching orders',
   noMatchHint: 'Adjust the filters and search again.',
   noOrders: 'No orders yet',
@@ -90,6 +96,9 @@ export default {
     'Convert a quotation, or create one by choosing products or entering custom lines.',
   ownerNote:
     'The salesperson and agent are determined by the sales profile bound to the current account.',
+  draftNotice:
+    'Drafts are not numbered yet; order numbers expand naturally. Customer and shipping details are optional; creating the order freezes the current salesperson and valid agent snapshot.',
+  quickFill: 'Quick fill',
   currencyHint:
     'The whole order uses {currency}; products and payments follow it with no automatic conversion.',
   quotationInheritHint:
@@ -120,6 +129,14 @@ export default {
   unitPrice: 'Deal unit price',
   subtotal: 'Subtotal',
   lineRemark: 'Line remark',
+  lineDiscountLabel: 'Line discount',
+  detailSourceProduct: 'Source / Product',
+  detailSpecSnapshot: 'Specification / Snapshot',
+  detailUnitPrice: 'Unit price',
+  dealAmount: 'Deal amount',
+  manualFilled: 'Entered manually',
+  onlyForThisOrder: 'For this order only',
+  foldShort: '{value} off',
   remove: 'Remove',
   systemItem: 'Catalog item',
   manualItem: 'Manual entry',
@@ -177,6 +194,7 @@ export default {
   orderInfo: 'Order information',
   salesperson: 'Salesperson',
   agent: 'Agent at order time',
+  agentFrozen: 'Ordering agent (frozen)',
   creator: 'Created by',
   sourceQuote: 'Source quotation',
   goodsDetail: 'Products and customer',
@@ -311,6 +329,12 @@ export default {
   more: 'More',
   ownershipPreview: 'Ownership for this order',
   commissionRate: 'Sales commission rate',
+  ratesPreview: 'Commission rate preview',
+  orderSourceLabel: 'Order source',
+  ratesPreviewValue:
+    'Sales {sales}%; agent sales share {agentShare}%; agent profit share {agentProfit}%',
+  ratesPreviewNoAgent:
+    'Sales {sales}%; agent sales share {notApplicable}; agent profit share {notApplicable}',
   agentRates: 'Agent commission / profit shares',
   notApplicable: 'Not applicable',
   retrySubmission: 'Retry and check result',
@@ -328,6 +352,7 @@ export default {
   statusBeforeVoid:
     'Status before voiding: {status}. The payment history is retained; this does not record a refund.',
   reviewPayments: 'Review receipts',
+  reviewQueryFailed: 'Pending receipt lookup failed. Please retry.',
   maintainRemarks: 'Edit remarks',
   cancelOrder: 'Cancel order',
   orderNoLongerOpen:
@@ -393,7 +418,7 @@ export default {
   postingResultTitle: 'Posting result',
   viewCompletionResult: 'View completion result',
   manualPost: 'Post manually',
-  retryPosting: 'Retry posting',
+  retryPosting: 'Retry manual posting',
   manualPostTitle: 'Confirm manual posting',
   postingConfirmNotice:
     'Posting credits the company account, creates the single income transaction, and freezes net sales commission, agent commission, and final company profit. Financial data is permanently locked after posting.',
@@ -576,4 +601,71 @@ export default {
   revisionVersionLabel: 'Version V{version}',
   historyRevise: 'Pre-posting revision',
   historyCompletion: 'Completion record',
+
+  'list.statusPosting': 'Status / Posting',
+  'list.orderNumber': 'Order number',
+  'list.customerName': 'Customer name',
+  'list.orderStatus': 'Order status',
+  'list.postingStatus': 'Posting status',
+  'list.postingStatusUnavailable': 'Posting status (unavailable)',
+  'list.postingPlaceholder': 'All posting statuses',
+  'list.unavailable': 'Unavailable',
+  'list.currency': 'Currency',
+  'list.salesperson': 'Salesperson',
+  'list.agent': 'Agent',
+  'list.allSalesperson': 'All salespeople',
+  'list.allAgent': 'All ownership',
+  'list.agentRelation': 'Agent relation',
+  'list.agentLinked': 'Agent linked',
+  'list.agentLinkedUnavailable': 'Agent linked (unavailable)',
+  'list.agentNone': 'No agent',
+  'list.agentNoneUnavailable': 'No agent (unavailable)',
+  'list.paymentMethod': 'Payment method',
+  'list.createdAt': 'Created at',
+  'list.unavailableFilterHint':
+    'Posting status and agent relation filters are unavailable; locate orders by specific salesperson or agent.',
+  'list.statAllOrders': 'All orders',
+  'list.statAllOrdersHint': 'Includes cancelled orders · within your scope',
+  'list.statProgress': 'Collecting / Pending completion',
+  'list.statPendingPosting': 'Completed · Pending posting',
+  'list.statPosted': 'Completed · Posted',
+  'list.statUnavailable': 'Full-scope totals unavailable',
+  'list.noCreateRoleNotice':
+    'This role cannot create sales orders. Finance and administrators handle receipts, purchase approval, completion, posting and payments.',
+  'list.noCustomer': 'Customer not filled',
+  'list.onlyOwnOrders': 'Own orders only',
+  'list.agentScope': 'Scoped by agent ownership',
+  'list.notSelectable': 'Unavailable',
+  'list.resetFilters': 'Reset filters',
+  'list.cancelledPayments': 'Cancelled · all voided',
+  'list.agentEmptyHint':
+    'The agent view is read-only and scoped to the agent frozen on each order at creation; creating, editing and reviewing are unavailable.',
+  'list.salesBindingHint':
+    'If this account is not bound to an enabled salesperson profile, ask an administrator to bind it before querying your orders.',
+  'list.agentReadonlyNotice':
+    'You are viewing orders as the agent, read-only. Visibility follows the agent frozen at order creation; editing, cancelling, recording receipts, reviewing and posting are unavailable.',
+  settled: 'Fully collected',
+  statusBeforeCancelLabel: 'Status before cancellation',
+  cancelledReceiptBoundary:
+    'All sales receipts of this order are voided with history retained; no refund or company fund reversal is generated. The source quotation stays locked and linked purchases continue independently.',
+  postingPendingDescription:
+    'Current version V{version}; planned posting at {planAt}. It posts automatically after 10 calendar days or can be posted manually by finance. {error}',
+  postingPostedDescription:
+    '{source} · {time} · V{version}. Financial results and formal product fields are locked.',
+  purchaseTab: 'Linked purchases',
+  closingTab: 'Completion & posting',
+  otherCostHint: 'Manual cost items',
+  totalCostHint: 'Purchase cost is counted once',
+  profitCancelledHint: 'Cancelled orders add no cost or commission',
+  profitPendingHint: 'Preview after completion, locked after posting',
+  purchaseNoPermission: 'You do not have permission to view linked purchases.',
+  quantityScaleSnapshot: 'Snapshot locked · {scale} decimal places',
+  snapshotLocked: 'Snapshot locked',
+  editBoundaryLabel: 'Editing boundary',
+  editBoundaryValue:
+    'Products and deal fields are locked · remarks follow permissions',
+  orderStatusCancelled: 'Order cancelled',
+  orderCompletedReadonly: 'Order completed · read-only',
+  cancelledEffective: 'Current effective receipts',
+  allReceiptsVoidedNote: 'All voided after order cancellation',
 };

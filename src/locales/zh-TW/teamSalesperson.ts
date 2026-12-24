@@ -17,5 +17,6 @@ export default {
     '工資獨立授權維護，不進入訂單快照；修改不重算已產生的薪資單。',
   'team.salaryEmptyHint': '留空表示未配置，0 表示明確配置為零。',
   'team.salaryUnconfigured': '未配置',
-  'team.salaryInvalid': '基本工資須非負，整數最多 18 位、小數最多 2 位。',
+  'team.salaryInvalid':
+    '基本工資須為非負人民幣金額，整數最多 14 位、小數最多 2 位；留空表示未配置。',
 };

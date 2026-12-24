@@ -821,7 +821,7 @@ export function ProblemChangeTimeline({
         }
         return {
           key: String(item.id),
-          children: (
+          content: (
             <div className="grid gap-1 text-xs">
               <div className="flex flex-wrap items-center gap-2">
                 <strong>{t(changeActionKey(item.action))}</strong>

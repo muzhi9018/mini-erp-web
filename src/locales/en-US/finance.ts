@@ -51,7 +51,7 @@ export default {
   paidAt: 'Paid at',
 
   accountsHint:
-    'Account numbers and bank codes are stored as text and keep leading zeros. Disabled accounts cannot be used for new payments; snapshots stay unchanged.',
+    'Account and bank codes are stored as text with leading zeros preserved. This page shows no balance, fund ledger or automatic currency conversion; still confirm that a receipt account supports the order currency.',
   accountTitle: 'Account title',
   accountNoName: 'Account no. / holder',
   bank: 'Bank / branch',
@@ -85,7 +85,21 @@ export default {
   costItemsEmpty:
     'No cost items yet. Add and enable one to use it in order costs.',
   costItemsHint:
-    'Manual costs are CNY and only enabled items can be selected. The system Purchase cost item cannot be selected manually.',
+    'Manual costs are fixed in CNY and only enabled items can be selected. System Purchase cost cannot be selected manually, preventing duplicate deduction from the same source.',
+  titleFilter: 'Title',
+  orderCancelledReadonly:
+    'The order is cancelled; this receipt is read-only and cannot take effect through review.',
+  costItemSearchLabel: 'Cost item name / description',
+  descriptionSearchGap:
+    'Search currently matches cost item names only; description matching is not yet available.',
+  sourcePurchaseDescription:
+    'System cost item collected automatically when a purchase passes acceptance',
+  sourceInline: 'Source: {source}',
+  disabledReason:
+    'Disabled items cannot be chosen for new costs; historical records are kept.',
+  'list.paymentVersionShort': 'V{version}',
+  'list.reviewEmptyHint':
+    'Approved receipts can be found under effective. Receipts voided by order cancellation leave the pending queue automatically.',
   findCostItem: 'Search cost item name',
   source: 'Source',
   allSources: 'All sources',
@@ -151,8 +165,13 @@ export default {
   companyAccountDetailTitle: 'Account details',
   companyAccountsEmpty:
     'No company accounts. Create and open one for receipts and payments.',
+  companyAccountsNoMatch: 'No company accounts match the current filters.',
   companyAccountsHint:
-    'Company accounts are separate from provider payment accounts; account and bank codes are text with leading zeros; book balance is not a live bank balance.',
+    'Company accounts and provider receipt accounts are maintained separately. Book balance is not a live bank balance; pending review and pending payment amounts are not deducted in advance.',
+  moreFiltersLabel: 'More exact filters',
+  collapseMoreFilters: 'Hide exact filters',
+  openInLedger: 'Open in fund ledger',
+  backToAccount: 'Back to account',
   companyAccountsSubtitle:
     'Manage company CNY accounts and reconcile book balances from recorded entries.',
   companyAccountsTitle: 'Company accounts',
@@ -186,6 +205,7 @@ export default {
   correctionNoBankFlowHint:
     'Accounting corrections do not represent new bank movement; the original and correction chain are preserved.',
   counterparty: 'Counterparty',
+  counterpartyContact: 'Counterparty / person',
   create: 'Create account',
   createAndOpen: 'Create and open',
   createResultUncertain:
@@ -213,6 +233,32 @@ export default {
   ledgerHiddenHint: 'No ledger query access; transaction details are hidden.',
   ledgerNumber: 'Ledger number',
   ledgerNumberAndType: 'Ledger / type',
+  ledgerKeywordLabel: 'Business no. / name',
+  ledgerKeywordBlockedPlaceholder:
+    'Unavailable (use more exact conditions below)',
+  ledgerKeywordBlockedHint:
+    'Search by counterparty/person, company account, transaction type, actual date, posted date, or more exact conditions.',
+  ledgerExactLabel: 'Exact conditions',
+  accountingDetails: 'Accounting & voucher details',
+  actualExpense: 'Actual expense',
+  actualIncome: 'Actual income',
+  amountCny: 'Transaction amount (CNY)',
+  correctionNoRefundHint:
+    'No real refund/return has been recorded for the effective transaction; accounting corrections do not count as real refunds.',
+  ledgerReadonlyHint:
+    'Read-only query access: you can view transactions, refund progress and source vouchers, but cannot correct accounts or register refunds.',
+  noRemark: 'No remark',
+  proofLabel: 'Receipt / voucher',
+  refundEmptyHint:
+    'To register a real refund, use “Actual CNY refund / return” at the bottom.',
+  refundEmptyReadonlyHint:
+    'Read-only access: only recorded real refunds are shown.',
+  refundEmptyTitle: 'No real refund / return yet',
+  refundExhausted: 'Fully refunded',
+  refundProgressHint:
+    'Accounting corrections do not count as real refunds; cumulative refunds cannot exceed the original actual payment.',
+  refundedBadge: '{count} refund(s) · {amount}',
+  remarkNote: 'Remark',
   lookupSource: 'Look up source',
   noBalanceQueryHint: 'Only profile query access; balances are hidden.',
   noChangeHistory: 'No profile changes.',
@@ -376,6 +422,8 @@ export default {
   statInflowHint: 'Includes refunds and corrections, excludes opening balances',
   statDifference: 'Unreconciled differences',
   statDifferenceHint: 'Return to the source to backfill or correct',
+  statDifferenceBlockedHint:
+    'Unavailable · Return to the source to backfill or correct',
   statIncomeHint: 'CNY · includes corrections, excludes opening balances',
   statExpenseHint: 'CNY · includes refunds and accounting corrections',
   statNetHint: 'Income − expense',
@@ -457,15 +505,20 @@ export default {
 
   salesCommissionTitle: 'Sales commissions',
   salesCommissionSubtitle:
-    'Query formally posted net sales commissions and calculation basis by completion month and frozen order rates.',
+    'Accrued from frozen order rates; check each order’s net sales commission and read-only payroll link. Problem-order losses never reduce or claw back the amount here.',
   agentCommissionTitle: 'Agent commissions',
   agentCommissionSubtitle:
-    'Query formally posted agent commissions and calculation basis by completion month and frozen order rates.',
+    'Accrued from frozen order rates; check each order’s A1 transfer and A2 company share, settled independently every month. Problem-order losses never trigger recalculation.',
   commissionOrderNumber: 'Order number',
   commissionCustomerName: 'Customer',
   commissionSalespersonName: 'Salesperson',
   commissionAgentName: 'Agent',
-  commissionCompletionMonth: 'Completion month',
+  commissionKeyword: 'Order / customer keyword',
+  commissionParty: 'Counterparty / person',
+  commissionKeywordUnavailable: 'Unavailable (use more precise filters)',
+  commissionKeywordGap:
+    'Order number and customer name cannot be combined in one search yet; expand More precise filters and enter them separately.',
+  commissionCompletionMonth: 'Order completion month',
   commissionPayoutMonth: 'Scheduled payout month',
   commissionStatus: 'Business status',
   commissionAllStatuses: 'All statuses',
@@ -482,21 +535,30 @@ export default {
   commissionAgentTotal: 'Total agent commission',
   commissionStatError: 'Failed to load summary. Please retry.',
   commissionListError: 'Failed to load commission details. Please retry.',
-  commissionEmpty: 'No accrued records match the filters.',
-  commissionNoRecords: 'No formally posted commission records yet.',
+  commissionSalesEmptyTitle: 'No sales commission matches the filters',
+  commissionAgentEmptyTitle: 'No agent commission matches the filters',
+  commissionSalesNoRecordsTitle: 'No sales commission generated yet',
+  commissionAgentNoRecordsTitle: 'No agent commission generated yet',
+  commissionEmptyDesc:
+    'Adjust the number, party, month, or status and search again.',
+  commissionNoRecordsDesc:
+    'Commission is accrued automatically after financial completion and paid in full on the 15th of the following month.',
+  commissionResetFilters: 'Reset filters',
+  commissionGoOrderList: 'Go to order list',
   commissionOrder: 'Order / customer',
-  commissionSalesperson: 'Salesperson',
+  commissionOrderAgent: 'Order / salesperson',
+  commissionSalesperson: 'Sales employee',
   commissionAgent: 'Agent',
   commissionCompletionAndPayoutMonth:
     'Completion month / scheduled payout month',
   commissionPostedAt: 'Actual posting time',
-  commissionSalesAmount: 'Net sales commission',
-  commissionA1: 'Agent share from sales A1',
-  commissionA2: 'Agent share from profit A2',
+  commissionSalesAmount: 'Sales commission amount',
+  commissionA1: 'Sales commission transfer A1 (6 decimals)',
+  commissionA2: 'Company share A2 (6 decimals)',
   commissionAgentAmount: 'Total agent commission',
   commissionStatusLabel: 'Status',
   commissionActions: 'Actions',
-  commissionViewDetail: 'View calculation basis',
+  commissionViewDetail: 'View details',
   commissionOpenOrder: 'View order',
   commissionDetailTitle: 'Commission calculation · {order}',
   commissionDetailSubtitle:
@@ -540,7 +602,7 @@ export default {
   commissionClose: 'Close',
   commissionLoadFailed: 'Failed to load. Please retry.',
   commissionSixPrecisionNote:
-    'S, A1, and A2 display the backend six-decimal intermediate values; final amounts display two decimals. Displayed values are never recalculated.',
+    'S, A1, and A2 display six-decimal intermediate values; final amounts display two decimals. Displayed values are never recalculated.',
   commissionF4Notice:
     'Commissions link back to generated monthly payout orders; generation, review and payment are handled in Sales payroll, Agent payouts and Payments.',
   commissionRetry: 'Retry',
@@ -549,24 +611,139 @@ export default {
   commissionSourceManual: 'Manual posting',
   commissionSourceAuto: 'Automatic posting',
 
-  commissionPayoutStatus: 'Payout stage',
+  commissionPayoutStatus: 'Payout status',
   commissionPayoutPending: 'Pending inclusion',
   commissionPayoutIncluded: 'Included, pending payment',
   commissionPayoutPendingAgent: 'Pending settlement',
   commissionPayoutIncludedAgent: 'Pending full payment',
   commissionPayoutPaid: 'Paid',
   commissionPayrollNumber: 'Payroll',
-  commissionPayoutNumber: 'Payout order',
+  commissionPayoutNumber: 'Commission settlement',
   commissionPaidAmount: 'Paid commission',
   commissionNotIncluded: 'Not included',
   commissionPayoutDetailLabel: 'Payout link',
+  commissionPreciseFilters: 'More precise filters',
+  commissionPayoutDate: 'Planned payout date',
+  commissionPayoutStatusUnavailable: 'Filter unavailable',
+  commissionPayoutStatusGap:
+    'Filtering by payout status is currently unavailable; check actual payouts in the linked payroll.',
+  commissionStatTotalSales: 'Total sales commission',
+  commissionStatTotalAgent: 'Total agent commission',
+  commissionStatTotalHint: 'Accrued from original order rate snapshots',
+  commissionListStatTotalHint: 'Accrued from frozen order completion snapshots',
+  commissionStatCountHint:
+    '{count} records · accrued from original order rate snapshots',
+  commissionStatPaidSales: 'Paid via payroll',
+  commissionStatPaidAgent: 'Commission paid',
+  commissionStatPendingSales: 'Pending payroll payment',
+  commissionStatPendingAgent: 'Commission pending',
+  commissionStatExceptionSales: 'Related exception deductions (pending)',
+  commissionStatRecoveryAgent: 'Historical recovery balance',
+  commissionStatPayoutUnavailable: 'Payout summary unavailable.',
+  commissionStatPayoutHint:
+    'Payout totals for the current filters are currently unavailable',
+  commissionStatExceptionUnavailable:
+    'Company-borne losses apply; exception deductions are unavailable.',
+  commissionStatRecoveryUnavailable: 'Recovery unavailable.',
+  commissionGuideSalesTitle:
+    'All sales commission from November completions → December 15 payroll (base salary + commission) → paid in full',
+  commissionGuideAgentTitle:
+    'All agent commission from November completions → December 15 settlement → paid in full',
+  commissionGuideSalesHint:
+    'Problem-order losses are borne by the company by default and never rewrite the amount earned here; exception deductions are recorded only in the separate Problem Orders page.',
+  commissionGuideAgentHint:
+    'Problem-order losses are borne by the company by default; agent commission settles independently from the original rate snapshot.',
+  commissionNavPayroll: 'Sales payroll',
+  commissionNavAgentPayout: 'Agent payouts',
+  commissionDetailTitleSales: 'Sales commission calculation · {order}',
+  commissionDetailTitleAgent: 'Agent commission calculation · {order}',
+  commissionFormulaTitle: 'Calculation and rate snapshot',
+  commissionFormulaSubtitle: 'Order {order} · completion version V{version}',
+  commissionFormulaTag: 'Six decimals intermediate · two decimals final',
+  commissionStepProfit: 'Profit before commission',
+  commissionStepProfitPositiveExpr:
+    'Provider CNY settlement − all costs · commission basis',
+  commissionStepProfitNonPositiveExpr:
+    'Provider CNY settlement − all costs (profit ≤ 0, no commission)',
+  commissionStepGross: 'Original sales commission S',
+  commissionStepGrossExpr:
+    'Profit before commission × sales rate {rate}% (six decimals intermediate)',
+  commissionStepA1: 'Agent transfer A1',
+  commissionStepA1Expr:
+    'Original sales commission S × agent sales share {rate}% (internal transfer · six decimals)',
+  commissionStepA2: 'Company-borne A2',
+  commissionStepA2Expr:
+    'Profit before commission × agent profit share {rate}% (additional company cost · six decimals)',
+  commissionStepNoAgentExpr: 'No agent · not applicable',
+  commissionOutcomeSales: 'Sales round2(S − A1)',
+  commissionOutcomeAgent: 'Agent round2(A1 + A2)',
+  commissionOutcomeProfit: 'Final company profit',
+  commissionOutcomeSalesHintAgent: 'Sales rate {rate}% · less transfer A1',
+  commissionOutcomeSalesHintNoAgent: 'Sales rate {rate}%',
+  commissionOutcomeAgentHintAgent:
+    'Sales share {sales}% / company share {company}%',
+  commissionOutcomeAgentHintNoAgent: 'No agent',
+  commissionOutcomeProfitHint:
+    'Profit before commission − sales entitlement − agent entitlement',
+  commissionEntriesTitle: 'Original accrual and history',
+  commissionEntriesSubtitle:
+    'Original accrual and real history are kept; problem orders never trigger recalculation',
+  commissionEntriesCount: '{count} records',
+  commissionEntriesSource: 'Source',
+  commissionEntriesDesc: 'Description',
+  commissionEntriesAmount: 'Amount',
+  commissionEntriesOriginal: 'Original accrual',
+  commissionEntriesConfirmed: 'Confirmed at completion',
+  commissionEntriesHistoryGap:
+    'Historical adjustments are currently unavailable; only this confirmed original accrual is shown.',
+  commissionPayHistoryTitle: 'Actual payout records',
+  commissionPayHistorySubtitle:
+    'Actual payments and historical ledger entries are kept read-only for this commission',
+  commissionPayHistoryUnpaidTitle: 'Not yet paid',
+  commissionPayHistoryUnpaidDesc:
+    'Inclusion and review do not mean the company has paid. Payout ledger entries and receipts appear here after actual payment.',
+  commissionPayHistoryGap:
+    'Check the linked payroll or settlement document for per-payment ledger entries and receipts.',
+  commissionPayHistoryPaidHint: 'Paid amount: {amount}',
+  commissionExceptionsTitle:
+    'Related problem-order exception deductions (pending)',
+  commissionExceptionsGap:
+    'Related problem-order exception details are currently unavailable; company-borne losses never rewrite the amount on this page.',
+  commissionBasisSubtitle:
+    'Settlement, costs and commission basis (from the order completion snapshot)',
+  commissionAmountLabel: 'Commission amount',
+  commissionSummaryLabel: 'Commission result summary',
+  commissionPaidLabel: 'Net paid',
+  commissionPaidAgentNet: 'Paid commission (net)',
+  commissionPaidHintPaid: 'Net amount actually paid',
+  commissionRemainingLabel: 'Pending payout',
+  commissionPaidNone: 'Not yet paid',
+  commissionPaidUnknown: 'Paid amount was not returned',
+  commissionRemainingHintSales:
+    'Paid in full with next month’s payroll on the 15th',
+  commissionRemainingHintAgent:
+    'Agent commission settles independently on the 15th of next month',
+  commissionRemainingZero: 'No payout required',
+  commissionDetailLoadingLabel: 'Loading commission details…',
+  commissionDetailPersonLabel: 'Person',
+  commissionDetailBookedLabel: 'Actual posting',
+  commissionDetailPlanLabel: 'Planned payout date',
+  commissionDetailRelatedLabel: 'Linked payroll',
+  commissionDetailRelatedAgentLabel: 'Commission settlement',
+  commissionDetailAgentAmount: 'Agent commission amount',
+  commissionDetailCompletionLabel: 'Completion month',
+  commissionViewCompletionRecord: 'View order completion record',
+  commissionOrderLabel: 'Order',
 
   payoutsTitle: 'Sales payroll',
+  payoutsTitleSelf: 'Sales payroll (read-only)',
   payoutsSubtitle:
-    'Summarize prior-month completed and posted sales commissions plus base salary by payout month; pay the whole order after review.',
+    'Review sales payroll orders (base salary plus prior-month completed order commission) and pay the whole order in full after review on the 15th of the following month.',
+  payoutSelfSubtitle:
+    'Only your own payroll composition, order commission sources and payout receipts are shown; other payroll and finance actions are excluded.',
   payoutAgentTitle: 'Agent payouts',
   payoutAgentSubtitle:
-    'Independently summarize prior-month completed and posted agent commission A1/A2 by payout month; pay the whole order after review.',
+    'Prior-month completed order commissions are grouped by agent and paid in full on the 15th of the following month.',
   payoutNoAccess: 'You do not have permission to view this payout order.',
   payoutMonth: 'Payout month',
   payoutCompletionMonth: 'Completion month',
@@ -577,11 +754,14 @@ export default {
   payoutReset: 'Reset',
   payoutFilterMonth: 'Payout month',
   payoutFilterPerson: 'Person',
+  payoutFilterParty: 'Counterparty / person',
+  payoutFilterStatusLabel: 'Document status',
   payoutFilterNumber: 'Payout number',
   payoutFilterOrderNumber: 'Related order number',
   payoutFilterStatus: 'Review status',
   payoutFilterPaymentState: 'Payment progress',
   payoutAllStatuses: 'All review statuses',
+  payoutStatusAll: 'All',
   payoutAllPaymentStates: 'All payment progress',
   payoutColDoc: 'Payout number',
   payoutColPerson: 'Person',
@@ -591,6 +771,17 @@ export default {
   payoutColStatus: 'Review status',
   payoutColPaymentState: 'Payment progress',
   payoutColActions: 'Actions',
+  payoutColDocPayroll: 'Payslip',
+  payoutColDocAgent: 'Commission settlement',
+  payoutColSalesperson: 'Salesperson',
+  payoutColAgentName: 'Agent',
+  payoutColBelongMonth: 'Attribution month',
+  payoutColPlanDate: 'Planned payout date',
+  payoutColOrderCommission: 'Order commission',
+  payoutColTotal: 'Total payable',
+  payoutColState: 'Status',
+  payoutCompletionShort: 'Completed {month}',
+  payoutKindMonthlyFull: 'Monthly full payout',
   payoutStatusDraft: 'Pending verification',
   payoutStatusPending: 'Pending review',
   payoutStatusRejected: 'Rejected',
@@ -601,7 +792,7 @@ export default {
   payoutPaymentNoPayment: 'No payment required',
   payoutStatusLabel: 'Review status',
   payoutPaymentStateLabel: 'Payment progress',
-  payoutDetail: 'Details',
+  payoutDetail: 'View details',
   payoutBack: 'Back to list',
   payoutViewPayment: 'View payment order',
   payoutPayNow: 'Go to payment',
@@ -895,6 +1086,30 @@ export default {
     'Operation succeeded but refreshing latest data failed; refresh manually later and do not resubmit',
   payoutSelfScopeHint:
     'Read-only self scope: only your own payout orders, composition, sources, progress and receipts are shown.',
+  payoutRuleNotice:
+    'Assigned to the completion month and paid in full on the 15th of the following month: November completions are paid on December 15; December completions are paid on January 15 of the next year. Generated documents remain for review and payment; ordinary cancellation, source release and rebuilding are not offered.',
+  payoutRuleSelfNotice:
+    'Read-only self view: only your own payroll composition, order commission sources and payout receipts are shown; other employees’ payroll and finance actions are excluded.',
+  payoutViewSalesCommission: 'View sales commissions',
+  payoutViewAgentCommission: 'View agent commissions',
+  payoutProfileEnabled: 'Enabled',
+  payoutProfileDisabled: 'Disabled',
+  payoutMonthResultTitle: 'Monthly generation result',
+  payoutMonthResultMonth:
+    'Payroll generation result for {month} (completions in {completionMonth})',
+  payoutMonthPlanDate: 'Planned payout date {date}',
+  payoutFailureExpand: 'Expand failure records ({count})',
+  payoutMissingExpand: 'Expand missing people and reasons ({count})',
+  payoutAgentGenerateTitle: 'Generate monthly commission settlement',
+  payoutAgentGenerateSubtitle:
+    'Choose the payout month to collect all completed order commissions for the agent (A1 and A2), then pay in full after review.',
+  payoutAgentGenerateMonth: 'Planned payout month',
+  payoutAgentGenerateInherit:
+    'Inherited payout-month filter from the current list: {month}',
+  payoutAgentGenerateNoSource:
+    'There are no posted agent commission sources for this payout month.',
+  payoutAgentGenerateDoneHint:
+    'After generation, review and approve the settlement, then pay in full from Payment Management; this flow does not pay automatically.',
   payoutSupplementReverseTitle: 'Related supplement orders',
   payoutSupplementReverseEmpty: 'No related supplement orders',
   payoutSourceItemsTitle: 'Sources and receipts',
@@ -909,7 +1124,21 @@ export default {
   payoutNoMissing: 'No missing people for this month',
   payoutNoFailures: 'No failure records',
   payoutNoGenerated: 'No payroll generated yet',
+  payoutNoGeneratedSelf: 'No personal payroll records yet',
   payoutNoGeneratedAgent: 'No agent commission payouts generated yet',
+  payoutNoGeneratedAgentSelf: 'No personal commission payouts yet',
+  payoutResetFilters: 'Reset filters',
+  payoutRoleSuperAdmin: 'Administrator',
+  payoutRoleAdmin: 'Administrator',
+  payoutRoleFinance: 'Finance',
+  payoutRoleSales: 'Salesperson',
+  payoutRoleAgent: 'Agent',
+  payoutRoleSystem: 'System job',
+  payoutTxnStatusPosted: 'Posted',
+  payoutTxnStatusReversed: 'Reversed',
+  payoutTxnStatusUnknown: 'Result pending check',
+  payoutTxnStatusVoided: 'Voided',
+  payoutTxnStatusCorrected: 'Corrected',
   payoutMonthZeroHint: '0 is a valid base salary; empty means not configured.',
   payoutBaseSalaryShort: 'Base salary',
   payoutCommissionShort: 'Commission',

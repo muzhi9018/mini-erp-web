@@ -1,15 +1,37 @@
 export default {
   'product.unit.empty': '找不到符合的單位',
+  'product.unit.emptyList': '暫無計量單位',
   'product.unit.total': '共 {total} 個單位',
   'product.unit.title': '計量單位',
   'product.unit.subtitle': '維護 SKU 和數值規格使用的單位。',
   'product.unit.create': '新增單位',
-  'product.unit.edit': '編輯單位',
+  'product.unit.createModal': '新增計量單位',
+  'product.unit.edit': '編輯計量單位',
   'product.unit.name': '單位名稱',
   'product.unit.code': '單位編碼',
+  'product.unit.codeColumn': '編碼',
   'product.unit.search': '搜尋單位名稱或編碼',
+  'product.unit.usage': '使用情況',
+  'product.unit.usageCount': '{sku} 筆 SKU · {spec} 個規格',
+  'product.unit.usageUnavailable': '暫不可用',
+  'product.unit.usageHint':
+    '暫未同步使用統計，刪除時仍會校驗是否已被 SKU 或規格引用。',
   'product.unit.hint':
     '單位只維護計量含義。數量小數位在各 SKU 中獨立設定；被 SKU 或規格引用的單位無法刪除。',
-  'product.unit.deleteConfirm':
-    '確認刪除單位「{name}」？已被 SKU 或規格引用時無法刪除。',
+  'product.unit.nameMaxLength': '單位名稱最多 32 個字元',
+  'product.unit.codeMaxLength': '單位編碼最多 32 個字元',
+  'product.unit.duplicateName': '單位名稱「{name}」已存在',
+  'product.unit.duplicateCode': '單位編碼「{code}」已存在',
+  'product.unit.sortOrderInvalid': '排序須為 0 至 2147483647 之間的整數',
+  'product.unit.editActionLabel': '編輯單位 {name}',
+  'product.unit.deleteActionLabel': '刪除單位 {name}',
+  'product.unit.deleteTitle': '刪除計量單位？',
+  'product.unit.deleteConfirm': '確認刪除「{name}」？',
+  'product.unit.deleteConfirmUnknown':
+    '確認刪除「{name}」？若已被 SKU 或規格引用，系統將拒絕刪除。',
+  'product.unit.confirmDelete': '確認刪除',
+  'product.unit.inUseTitle': '此單位仍在使用',
+  'product.unit.inUseDetail':
+    '「{name}」被 {sku} 筆 SKU 和 {spec} 個規格引用。',
+  'product.unit.gotIt': '知道了',
 };

@@ -2,6 +2,7 @@ import { Alert, App, Button, Form, Input, Modal, type UploadFile } from 'antd';
 import { useRef, useState } from 'react';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { adjustCompanyAccountOpening } from '@/services/finance/companyAccountOpening';
 import { listFundTransactions } from '@/services/finance/fundTransaction';
 import { errorMessage } from '@/utils/error';
@@ -43,6 +44,7 @@ export function AdjustOpeningModal({
   const inFlight = useRef(false);
   const accountRef = useRef(account);
   accountRef.current = account;
+  useRestoreFocus();
   const { allowNavigation, close } = useDirtyClose(
     dirty || uncertain,
     submitting,
@@ -158,9 +160,14 @@ export function AdjustOpeningModal({
       confirmLoading={submitting}
       okButtonProps={{ disabled: uncertain }}
       cancelButtonProps={{ disabled: submitting }}
+      styles={{
+        body: { maxHeight: 'calc(100dvh - 180px)', overflowY: 'auto' },
+      }}
     >
       <div className={styles.stack}>
-        <Alert showIcon type="info" title={f('openingAdjustHint')} />
+        <div className={`${styles.groupHint} !mb-0`} role="note">
+          {f('openingAdjustHint')}
+        </div>
         {uncertain && (
           <Alert
             showIcon

@@ -1,5 +1,5 @@
 import { DeleteOutlined } from '@ant-design/icons';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
 import { App, Button } from 'antd';
 import {
@@ -15,10 +15,72 @@ import {
 } from '../shared/ui';
 
 export const scopePath = (scope: Sales.Scope) => `${templatePath}/${scope}`;
-export const applyPath = (scope: Sales.Scope, id: Sales.Id) =>
-  `${quotePath}/create?scope=${scope}&template=${encodeURIComponent(id)}`;
+export const applyPath = (
+  scope: Sales.Scope,
+  id: Sales.Id,
+  from?: 'list' | 'detail',
+) =>
+  `${quotePath}/create?scope=${scope}&template=${encodeURIComponent(id)}${
+    from ? `&from=${from}` : ''
+  }`;
 export const editPath = (scope: Sales.Scope, id: Sales.Id) =>
   `${templateDetailPath(scope, id)}/edit`;
+
+export type TemplateListSnapshot = {
+  value: string;
+  keyword: string;
+  page: number;
+  pageSize: number;
+  scrollY: number;
+};
+
+const templateListSnapshots = new Map<Sales.Scope, TemplateListSnapshot>();
+
+export const getTemplateListSnapshot = (scope: Sales.Scope) =>
+  templateListSnapshots.get(scope);
+
+export const saveTemplateListSnapshot = (
+  scope: Sales.Scope,
+  snapshot: TemplateListSnapshot,
+) => {
+  templateListSnapshots.set(scope, snapshot);
+};
+
+export const resetTemplateListSnapshots = () => {
+  templateListSnapshots.clear();
+};
+
+let focusTabAfterScopeSwitch = false;
+
+export const requestTemplateTabFocus = () => {
+  focusTabAfterScopeSwitch = true;
+};
+
+export const consumeTemplateTabFocus = () => {
+  const focus = focusTabAfterScopeSwitch;
+  focusTabAfterScopeSwitch = false;
+  return focus;
+};
+
+export function useTemplateLineCounts(
+  scope: Sales.Scope,
+  records: Sales.TemplateSummary[],
+) {
+  return useQueries({
+    queries: records.map((row) => ({
+      queryKey: ['quotation-template-line-count', scope, row.id, row.version],
+      queryFn: async ({ signal }: { signal: AbortSignal }) => {
+        const detail = await getTemplate(scope, String(row.id), {
+          signal,
+          skipErrorHandler: true,
+        });
+        return detail.items.length;
+      },
+      staleTime: Number.POSITIVE_INFINITY,
+      retry: false,
+    })),
+  });
+}
 
 export function useTemplateDetail(
   scope: Sales.Scope,

@@ -90,6 +90,7 @@ export default {
   'product.pageSizeOption': '{count} per page',
   'product.previousPage': 'Previous page',
   'product.nextPage': 'Next page',
+  'product.currentPage': 'Current page',
   'product.close': 'Close',
   'product.moreProductActions': 'More product actions',
   'product.productActions': 'Product actions',
@@ -302,4 +303,14 @@ export default {
   'product.applyFilters': 'Search',
   'product.priceHint':
     'Reference prices follow your agreed currency and tax treatment.',
+  'product.targetStockPlaceholder': 'Enter target quantity',
+  'product.requiredPlaceholder': 'Required',
+  'product.chooseUnit': 'Choose a unit',
+  'product.chooseCurrency': 'Choose currency',
+  'product.defaultZero': 'Default 0',
+  'product.quantityScaleZero': '0 (integer only)',
+  'product.quantityScaleOption': '{scale} decimal places',
+  'product.quantityScaleStockHint':
+    'Current stock: {stock} {unit}. Stock must fit the target precision before reducing decimal places.',
+  'product.manageSkuImages': 'Manage SKU images',
 };

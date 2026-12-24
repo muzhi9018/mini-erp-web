@@ -4,6 +4,7 @@ import { useStyles } from './index.style';
 import { profileSnapshot, rateFields, visibleChanges } from './model';
 import {
   dateText,
+  formatSalary,
   Pager,
   Panel,
   type Profile,
@@ -46,8 +47,14 @@ export function SnapshotDiff({
     source: Team.Snapshot | null | undefined,
   ) => {
     const value = source?.[key];
-    if (key === 'base_salary')
-      return value == null ? t('salaryUnconfigured') : `${value} CNY`;
+    if (key === 'base_salary') {
+      const text = formatSalary(value);
+      return text === null
+        ? t('salaryUnconfigured')
+        : text === undefined
+          ? t('salaryInvalidValue')
+          : text;
+    }
     if (key === 'status' && value)
       return t(value === 'ENABLED' ? 'enabled' : 'disabled');
     if (rateFields.some((field) => field === key)) {

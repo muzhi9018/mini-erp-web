@@ -2,6 +2,7 @@ import { Alert, App, Modal, type UploadFile } from 'antd';
 import { useRef, useState } from 'react';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { linkFundTransactionAttachments } from '@/services/finance/fundTransactionAttachment';
 import { errorMessage } from '@/utils/error';
 import { useFinanceRefresh } from '../refresh';
@@ -28,6 +29,7 @@ export function AppendVoucherModal({
   const [error, setError] = useState<string>();
   const inFlight = useRef(false);
   const { close } = useDirtyClose(dirty, submitting, onClose);
+  useRestoreFocus();
   const existing = recordsAttachments(record);
   const submit = async () => {
     if (inFlight.current || submitting) return;
@@ -57,7 +59,13 @@ export function AppendVoucherModal({
   return (
     <Modal
       open
-      width={560}
+      width="min(560px, calc(100vw - 32px))"
+      styles={{
+        body: {
+          maxHeight: 'min(760px, calc(100dvh - 150px))',
+          overflowY: 'auto',
+        },
+      }}
       title={f('appendVoucherTitle')}
       onCancel={close}
       onOk={() => void submit()}

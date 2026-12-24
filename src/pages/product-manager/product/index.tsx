@@ -1,24 +1,14 @@
 import {
   PictureOutlined,
   PlusOutlined,
-  ReloadOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { history, useAccess, useLocation } from '@umijs/max';
-import {
-  Button,
-  Empty,
-  Image,
-  Input,
-  Pagination,
-  Table,
-  TreeSelect,
-} from 'antd';
+import { Button, Empty, Image, Input, Select, Table, TreeSelect } from 'antd';
 import dayjs from 'dayjs';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type Key, useEffect, useRef, useState } from 'react';
-import { paginationItemRender } from '@/components/Paginator';
 import WorkspacePage from '@/components/WorkspacePage';
 import { listProducts } from '@/services/product/product';
 import { useStyles } from '../index.style';
@@ -34,6 +24,17 @@ import { InlineSkuTable } from './SkuTable';
 const expandColumnWidth = 45;
 const statuses = [undefined, 'ENABLED', 'DISABLED'] as const;
 
+type CatalogViewSnapshot = {
+  keyword: string;
+  search: string;
+  status?: Product.Status;
+  categoryId?: string;
+  page: { pageNum: number; pageSize: number };
+  expandedRows: readonly Key[];
+};
+
+let savedCatalogView: CatalogViewSnapshot | undefined;
+
 export default function ProductCatalog() {
   const t = useProductText();
   const { styles } = useStyles();
@@ -41,18 +42,31 @@ export default function ProductCatalog() {
   const { hasPermission } = useAccess();
   const canQuery = hasPermission('product-manager:product:query');
   const categories = useProductCategories();
-  const [keyword, setKeyword] = useState('');
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState<Product.Status>();
-  const [categoryId, setCategoryId] = useState<string | undefined>(
-    new URLSearchParams(location.search).get('categoryId') || undefined,
+  const urlCategoryId =
+    new URLSearchParams(location.search).get('categoryId') || undefined;
+  const restoredRef = useRef<CatalogViewSnapshot | undefined>(
+    urlCategoryId ? undefined : savedCatalogView,
   );
-  const [page, setPage] = useState({
-    pageNum: 1,
-    pageSize: 6,
-  });
-  const [expandedRows, setExpandedRows] = useState<readonly Key[]>([]);
-  const searchRef = useRef('');
+  if (savedCatalogView) savedCatalogView = undefined;
+  const restored = restoredRef.current;
+  const [keyword, setKeyword] = useState(restored?.keyword ?? '');
+  const [search, setSearch] = useState(restored?.search ?? '');
+  const [status, setStatus] = useState<Product.Status | undefined>(
+    restored?.status,
+  );
+  const [categoryId, setCategoryId] = useState<string | undefined>(
+    urlCategoryId ?? restored?.categoryId,
+  );
+  const [page, setPage] = useState(
+    restored?.page ?? {
+      pageNum: 1,
+      pageSize: 6,
+    },
+  );
+  const [expandedRows, setExpandedRows] = useState<readonly Key[]>(
+    restored?.expandedRows ?? [],
+  );
+  const searchRef = useRef(restored?.search ?? '');
   const commitSearch = (value: string) => {
     const nextSearch = value.trim();
     if (nextSearch === searchRef.current) return;
@@ -95,10 +109,24 @@ export default function ProductCatalog() {
     enabled: canQuery,
   });
   const flat = flattenCategories(categories.data ?? []);
-  const open = (id: Product.Id) =>
+  const total = query.data?.total ?? 0;
+  const pageCount = Math.max(1, Math.ceil(total / page.pageSize));
+  const from = total ? (page.pageNum - 1) * page.pageSize + 1 : 0;
+  const to = Math.min(total, page.pageNum * page.pageSize);
+  const open = (id: Product.Id) => {
+    savedCatalogView = {
+      keyword,
+      search,
+      status,
+      categoryId,
+      page,
+      expandedRows,
+    };
     history.push(`/product-manager/product/${encodeURIComponent(String(id))}`);
+  };
   return (
     <WorkspacePage
+      className={styles.productWorkspace}
       title={t('title')}
       subtitle={t('subtitle')}
       actions={
@@ -157,7 +185,7 @@ export default function ProductCatalog() {
             />
             {hasPermission('product-manager:product-category:query') && (
               <TreeSelect
-                className="w-full sm:w-[235px]"
+                className="min-w-[160px] flex-1 sm:flex-none sm:w-[235px]"
                 placeholder={t('allCategories')}
                 aria-label={t('category')}
                 allowClear
@@ -176,7 +204,7 @@ export default function ProductCatalog() {
                 }}
               />
             )}
-            <Button type="text" icon={<ReloadOutlined />} onClick={reset}>
+            <Button type="link" className={styles.recordAction} onClick={reset}>
               {t('reset')}
             </Button>
           </div>
@@ -196,7 +224,7 @@ export default function ProductCatalog() {
             loading={query.isFetching}
             dataSource={query.data?.records}
             scroll={{
-              x: 900,
+              x: 720,
             }}
             expandable={{
               columnWidth: expandColumnWidth,
@@ -210,13 +238,7 @@ export default function ProductCatalog() {
                     type="text"
                     size="small"
                     className={styles.catalogExpand}
-                    icon={
-                      expanded ? (
-                        <ChevronDown size={16} aria-hidden="true" />
-                      ) : (
-                        <ChevronRight size={16} aria-hidden="true" />
-                      )
-                    }
+                    icon={<ChevronRight size={16} aria-hidden="true" />}
                     aria-expanded={expanded}
                     aria-label={t(expanded ? 'collapseSkus' : 'expandSkus', {
                       name: record.name,
@@ -226,7 +248,7 @@ export default function ProductCatalog() {
                 ),
               expandedRowRender: (product, _index, _indent, expanded) =>
                 expanded && (
-                  <div style={{ marginInlineStart: expandColumnWidth }}>
+                  <div className={styles.inlineSkuWrap}>
                     <InlineSkuTable product={product} />
                   </div>
                 ),
@@ -238,7 +260,11 @@ export default function ProductCatalog() {
                   image={Empty.PRESENTED_IMAGE_SIMPLE}
                   description={t('emptyCatalog')}
                 >
-                  <Button type="text" onClick={reset}>
+                  <Button
+                    type="link"
+                    className={styles.recordAction}
+                    onClick={reset}
+                  >
                     {t('reset')}
                   </Button>
                 </Empty>
@@ -249,10 +275,12 @@ export default function ProductCatalog() {
               {
                 title: t('productIdentity'),
                 key: 'product',
-                width: '24%',
+                width: '26%',
                 render: (_, product) => (
-                  <div className="flex items-center gap-[11px]">
-                    <div className={styles.thumbnail}>
+                  <div className={styles.productIdentity}>
+                    <div
+                      className={`${styles.thumbnail} ${styles.catalogThumb}`}
+                    >
                       {product.coverImageUrl ? (
                         <Image
                           src={product.coverImageUrl}
@@ -264,7 +292,7 @@ export default function ProductCatalog() {
                         <PictureOutlined />
                       )}
                     </div>
-                    <div className="min-w-0 wrap-anywhere">
+                    <div className="min-w-0 flex-1">
                       <Button
                         type="link"
                         className={styles.productName}
@@ -279,7 +307,9 @@ export default function ProductCatalog() {
                       >
                         {product.name}
                       </Button>
-                      <div className={styles.mono}>{product.code}</div>
+                      <div className={`${styles.mono} wrap-anywhere`}>
+                        {product.code}
+                      </div>
                     </div>
                   </div>
                 ),
@@ -287,34 +317,44 @@ export default function ProductCatalog() {
               {
                 title: t('category'),
                 dataIndex: 'categoryName',
-                width: '26%',
-                render: (name, product) =>
-                  flat.find((item) =>
-                    sameId(item.category.id, product.categoryId),
-                  )?.path ??
-                  name ??
-                  '—',
+                width: '25%',
+                render: (name, product) => (
+                  <div className={styles.catalogCategory}>
+                    {flat.find((item) =>
+                      sameId(item.category.id, product.categoryId),
+                    )?.path ??
+                      name ??
+                      '—'}
+                  </div>
+                ),
               },
               {
                 title: t('skuCount'),
                 dataIndex: 'skuCount',
                 width: '8%',
+                render: (count) => (
+                  <span className="tabular-nums whitespace-nowrap">
+                    {count}
+                  </span>
+                ),
               },
               {
                 title: t('status'),
                 dataIndex: 'status',
                 render: (value) => <StatusTag status={value} />,
-                width: '9.5%',
+                width: '10%',
               },
               {
                 title: t('updatedAt'),
                 dataIndex: 'gmtModified',
                 render: (value) => (
-                  <span className={styles.muted}>
+                  <span
+                    className={`${styles.muted} whitespace-nowrap tabular-nums text-xs`}
+                  >
                     {value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '—'}
                   </span>
                 ),
-                width: '18%',
+                width: '17%',
               },
               {
                 title: t('actions'),
@@ -322,47 +362,71 @@ export default function ProductCatalog() {
                 align: 'right',
 
                 render: (_, product) => (
-                  <Button
-                    type="link"
-                    className={styles.recordAction}
-                    size="small"
-                    onClick={() => open(product.id)}
-                  >
-                    {t('view')}
-                  </Button>
+                  <div className={styles.recordActions}>
+                    <Button
+                      type="link"
+                      className={styles.recordAction}
+                      size="small"
+                      onClick={() => open(product.id)}
+                    >
+                      {t('view')}
+                    </Button>
+                  </div>
                 ),
               },
             ]}
           />
         )}
-        <div className="px-4 py-3 text-xs">
-          <Pagination
-            current={page.pageNum}
-            pageSize={page.pageSize}
-            total={query.data?.total ?? 0}
-            showSizeChanger={{
-              'aria-label': t('pageSize'),
-              options: [6, 10, 20].map((value) => ({
+        <div className={styles.catalogPager}>
+          <span role="status">
+            {t('total', { total })}
+            {total ? ` · ${from}–${to}` : ''}
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Select
+              aria-label={t('pageSize')}
+              className="w-[112px]"
+              value={page.pageSize}
+              options={[6, 10, 20].map((value) => ({
                 value,
                 label: t('pageSizeOption', { count: value }),
-              })),
-            }}
-            showTotal={(total, [from, to]) => (
-              <span role="status">
-                {t('total', { total })}
-                {total ? ` · ${from}–${to}` : ''}
-              </span>
-            )}
-            itemRender={paginationItemRender({
-              previous: t('previousPage'),
-              next: t('nextPage'),
-            })}
-            onChange={(nextPage, nextSize) => {
-              if (nextSize !== page.pageSize)
-                setPage({ pageNum: 1, pageSize: nextSize });
-              else setPage((previous) => ({ ...previous, pageNum: nextPage }));
-            }}
-          />
+              }))}
+              onChange={(nextSize) =>
+                setPage({ pageNum: 1, pageSize: nextSize })
+              }
+            />
+            <Button
+              aria-label={t('previousPage')}
+              className={styles.catalogPagerButton}
+              icon={<ChevronLeft size={16} aria-hidden="true" />}
+              disabled={page.pageNum <= 1}
+              onClick={() =>
+                setPage((previous) => ({
+                  ...previous,
+                  pageNum: Math.max(1, previous.pageNum - 1),
+                }))
+              }
+            />
+            <span
+              role="status"
+              aria-label={t('currentPage')}
+              className="tabular-nums text-xs"
+            >
+              {page.pageNum} / {pageCount}
+            </span>
+            <Button
+              aria-label={t('nextPage')}
+              className={styles.catalogPagerButton}
+              icon={<ChevronRight size={16} aria-hidden="true" />}
+              disabled={page.pageNum >= pageCount}
+              onClick={() =>
+                setPage((previous) => ({
+                  ...previous,
+                  pageNum: Math.min(pageCount, previous.pageNum + 1),
+                }))
+              }
+            />
+          </div>
         </div>
       </div>
     </WorkspacePage>

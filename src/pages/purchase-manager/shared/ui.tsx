@@ -357,6 +357,37 @@ export function VoucherPreviewTrigger({
   );
 }
 
+const CHANGE_ACTION_KEYS: Record<string, PurchaseTextKey> = {
+  CREATE_DRAFT: 'changeActionCreateDraft',
+  UPDATE_DRAFT: 'changeActionUpdateDraft',
+  SUBMIT: 'changeActionSubmit',
+  APPROVE: 'changeActionApprove',
+  REJECT: 'changeActionReject',
+  SUBMIT_CHANGE: 'changeActionSubmitChange',
+  APPROVE_CHANGE: 'changeActionApproveChange',
+  REJECT_CHANGE: 'changeActionRejectChange',
+  UPDATE_EXTERNAL_NUMBER: 'changeActionUpdateExternalNumber',
+  RECORD_RECEIPT: 'changeActionRecordReceipt',
+  UPDATE_RECEIPT: 'changeActionUpdateReceipt',
+  REGISTER_INVOICE: 'changeActionRegisterInvoice',
+  UPDATE_INVOICE: 'changeActionUpdateInvoice',
+  CHECK_INVOICE: 'changeActionCheckInvoice',
+  CANCEL: 'changeActionCancel',
+  UNLINK_ORDER: 'changeActionUnlinkOrder',
+  RECONCILE_COST: 'changeActionReconcileCost',
+};
+
+const CHANGE_TARGET_KEYS: Record<string, PurchaseTextKey> = {
+  PURCHASE_ORDER: 'changeTargetPurchaseOrder',
+  PURCHASE_ORDER_REVISION: 'changeTargetRevision',
+  REVISION: 'changeTargetRevision',
+  PURCHASE_ORDER_RECEIPT: 'changeTargetReceipt',
+  RECEIPT: 'changeTargetReceipt',
+  PURCHASE_ORDER_INVOICE: 'changeTargetInvoice',
+  INVOICE: 'changeTargetInvoice',
+  ORDER_COST: 'changeTargetCost',
+};
+
 export function ChangeTimeline({
   changes,
 }: {
@@ -380,13 +411,15 @@ export function ChangeTimeline({
           (entry.afterData?.cancelReason as string | undefined) ||
           (entry.afterData?.remark as string | undefined) ||
           (entry.afterData?.differenceReason as string | undefined);
+        const actionKey = CHANGE_ACTION_KEYS[entry.action];
+        const targetKey = CHANGE_TARGET_KEYS[entry.targetType];
         return {
           key: String(entry.id),
           content: (
             <div className="grid gap-0.5 text-[13px]">
               <div className="flex flex-wrap items-center gap-2">
-                <strong>{entry.action}</strong>
-                <Tag>{entry.targetType}</Tag>
+                <strong>{actionKey ? p(actionKey) : entry.action}</strong>
+                <Tag>{targetKey ? p(targetKey) : entry.targetType}</Tag>
                 <span className="text-xs text-[var(--ant-color-text-tertiary)]">
                   {entry.operatorName || '—'}
                   {entry.operatorRoleCode ? ` · ${entry.operatorRoleCode}` : ''}

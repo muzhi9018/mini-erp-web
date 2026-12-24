@@ -142,6 +142,7 @@ export default {
   'team.DISABLE': 'Disabled profile',
   'team.emptyChanges': 'No visible changes',
   'team.related': 'Currently linked salespeople',
+  'team.relatedCount': 'Currently linked salespeople · {count}',
   'team.relatedHint':
     'Includes enabled and disabled salespeople. Individual rates are maintained in salesperson profiles.',
   'team.noRelatedPermission':
@@ -189,4 +190,11 @@ export default {
   'team.total': '{total} records',
   'team.editCommission': 'Edit own commission',
   'team.editBinding': 'Manage account link',
+  'team.salaryInvalidValue': 'Invalid data',
+  'team.salaryDetailNote':
+    'Fixed CNY · Changes only affect payroll not yet generated; historical payroll and order snapshots are never overwritten',
+  'team.commissionSalaryHint':
+    'Commission is configured on profit, with fixed CNY base salary in the same section; 0 and unconfigured are distinct.',
+  'team.commissionSalaryEditHint':
+    'Maintained separately from agent allocations; fixed CNY base salary is in the same section.',
 };

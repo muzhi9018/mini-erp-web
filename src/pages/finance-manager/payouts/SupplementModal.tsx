@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Field } from '@/components/Field';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import { useFinanceScopeKey } from '@/pages/finance-manager/role';
 import {
@@ -66,6 +67,7 @@ export default function SupplementModal({
   const { hasPermission } = useAccess();
   const scopeKey = useFinanceScopeKey();
   const refreshFinance = useFinanceRefresh();
+  useRestoreFocus();
 
   const originalId = String(payout.id);
   const payeeId =

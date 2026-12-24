@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess, useParams } from '@umijs/max';
-import { Alert, Button, Progress, Tooltip } from 'antd';
+import { Button, Progress, Tooltip } from 'antd';
 import { useState } from 'react';
 import { GridTable } from '@/components/GridTable';
 import { Panel } from '@/components/Panel';
@@ -17,15 +17,17 @@ import {
   InvoiceStatusTag,
   PaymentExecutionStatusTag,
   paymentDetailPath,
-  paymentKindLabelKey,
   paymentPath,
   purchaseDetailPath,
+  stageLabelKey,
   termLabelKey,
   usePurchaseText,
   WriteoffStatusTag,
 } from '@/pages/purchase-manager/shared/ui';
 import { getPurchasePayable } from '@/services/finance/paymentOrder';
+import { PaymentBanner } from '../components/PaymentBanner';
 import ExecutePaymentModal from '../ExecutePaymentModal';
+import { paymentBusinessTypeKey } from '../paymentOrderFilters';
 import SelectSupplierPaymentModal from '../SelectSupplierPaymentModal';
 import UnknownResolveModal from '../UnknownResolveModal';
 
@@ -101,6 +103,11 @@ function PayableDetailContent({ id }: { id: string }) {
       ? Math.min(100, Number((paidCents * 100n) / totalCents))
       : 0;
   const advCents = toCents(payable.advanceAmount) ?? 0n;
+  const empRemainingCents =
+    advCents - (toCents(payable.companyReimbursedAmount) ?? 0n);
+  const directRemainingCents =
+    (toCents(payable.directAmount) ?? 0n) -
+    (toCents(payable.companyDirectPaidAmount) ?? 0n);
   const advPercent =
     totalCents > 0n ? Math.min(100, Number((advCents * 100n) / totalCents)) : 0;
   const dirPercent = totalCents > 0n ? Math.max(0, 100 - advPercent) : 0;
@@ -108,7 +115,10 @@ function PayableDetailContent({ id }: { id: string }) {
   return (
     <WorkspacePage
       title={payable.payableNumber}
-      subtitle={`${payable.supplierName || '—'} · ${payable.purchaseNumber || ''}`}
+      subtitle={p('payableDetailSubtitle', {
+        supplier: payable.supplierName || '—',
+        purchase: payable.purchaseNumber || '—',
+      })}
       badge={
         <WriteoffStatusTag status={payable.writeoffStatus} mode="payable" />
       }
@@ -170,11 +180,17 @@ function PayableDetailContent({ id }: { id: string }) {
             <div className="mt-2">
               <Progress percent={percent} size="small" />
             </div>
+            <div className={`${styles.muted} mt-2`}>
+              {p('payableCardTotalHint', { percent })}
+            </div>
           </div>
           <div className={`${styles.panel} p-4`}>
             <div className={styles.muted}>{p('payableColPaid')}</div>
             <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-success)]">
               {cny(payable.paidAmount)}
+            </div>
+            <div className={`${styles.muted} mt-2`}>
+              {p('payableCardPaidHint')}
             </div>
           </div>
           <div className={`${styles.panel} p-4`}>
@@ -182,24 +198,66 @@ function PayableDetailContent({ id }: { id: string }) {
             <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-primary-text)]">
               {cny(payable.unpaidAmount)}
             </div>
+            <div className={`${styles.muted} mt-2`}>
+              {p(
+                payable.writeoffStatus === 'SETTLED'
+                  ? 'payableCardUnpaidSettled'
+                  : 'payableCardUnpaidHint',
+              )}
+            </div>
           </div>
           <div className={`${styles.panel} p-4`}>
             <div className={styles.muted}>{p('payableColPlanned')}</div>
             <div className="mt-1 text-xl font-bold tabular-nums">
               {cny(payable.plannedWriteoffAmount)}
             </div>
+            <div className={`${styles.muted} mt-2`}>
+              {p('payableCardPlannedHint')}
+            </div>
           </div>
         </div>
 
         {payable.hasPendingChange && (
-          <Alert showIcon type="warning" title={p('payPaused')} />
+          <PaymentBanner tone="warn" label={p('payPaused')}>
+            {p('payBannerPausedDesc', {
+              purchase: payable.purchaseNumber || '',
+            })}
+          </PaymentBanner>
         )}
         {payable.hasUnknownPayment && (
-          <Alert showIcon type="warning" title={p('unknownBlockPayHint')} />
+          <PaymentBanner tone="warn" label={p('payUnknown')}>
+            {p('payBannerUnknownDesc')}
+          </PaymentBanner>
         )}
         {payable.writeoffStatus === 'SETTLED' && (
-          <Alert showIcon type="success" title={p('writeoffPayableSettled')} />
+          <PaymentBanner tone="ok" label={p('writeoffPayableSettled')}>
+            {p('payableSettledDesc')}
+          </PaymentBanner>
         )}
+        {executableSupplier.length > 0 && (
+          <PaymentBanner tone="info" label={p('payableExecutableLabel')}>
+            {p('payableExecutableDesc', {
+              count: executableSupplier.length,
+              list: executableSupplier
+                .map(
+                  (item) =>
+                    `${item.paymentNumber}（${p(stageLabelKey(item.paymentStage))}，剩余 ${cny(item.remainingAmount)}）`,
+                )
+                .join('；'),
+            })}
+          </PaymentBanner>
+        )}
+        {executableSupplier.length === 0 &&
+          !payable.hasPendingChange &&
+          !payable.hasUnknownPayment &&
+          payable.writeoffStatus !== 'SETTLED' && (
+            <PaymentBanner tone="warn" label={p('payBannerBlocked')}>
+              {payable.status === 'VOIDED' ||
+              payable.writeoffStatus === 'VOIDED'
+                ? p('writeoffVoided')
+                : p('noExecutableSupplierPayment')}
+            </PaymentBanner>
+          )}
 
         <Panel title={p('payableCompositionCard')}>
           <dl className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -243,8 +301,22 @@ function PayableDetailContent({ id }: { id: string }) {
             </div>
           </dl>
 
-          <div className="mt-4 border-t border-[var(--ant-color-border-secondary)] pt-3">
-            <div className="mb-2 flex h-2.5 overflow-hidden rounded-full bg-black/5">
+          <div
+            className="mt-4 grid gap-3 rounded-[10px] border border-[color-mix(in_srgb,var(--ant-color-primary)_18%,var(--ant-color-border-secondary))] p-4"
+            style={{
+              background:
+                'color-mix(in srgb, var(--ant-color-primary) 2.5%, var(--ant-color-fill-alter))',
+            }}
+          >
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <span className="text-[13px] font-semibold">
+                {p('payableSplitHeadTitle')}
+              </span>
+              <small className={`${styles.muted} m-0 text-xs`}>
+                {p('payableSplitHeadHint')}
+              </small>
+            </div>
+            <div className="mb-1 flex h-2.5 overflow-hidden rounded-full bg-black/5">
               {advPercent > 0 && (
                 <div
                   className="bg-emerald-500"
@@ -258,19 +330,79 @@ function PayableDetailContent({ id }: { id: string }) {
                 />
               )}
             </div>
-            <div className="flex flex-wrap justify-between gap-2 text-xs">
-              <span>
-                {p('splitSummaryEmployee')}：{cny(payable.advanceAmount)}（
-                {p('kpiPaidEmployee')} {cny(payable.companyReimbursedAmount)}）
-              </span>
-              <span>
-                {p('splitSummaryDirect')}：{cny(payable.directAmount)}（
-                {p('kpiPaidSupplier')} {cny(payable.companyDirectPaidAmount)}）
-              </span>
-              <span>
-                {p('supplierCumulativeReceived')}：
-                <strong>{cny(payable.supplierCumulativeReceived)}</strong>
-              </span>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="grid content-start gap-1">
+                <span
+                  className={`${styles.muted} inline-flex items-center gap-1.5 text-xs`}
+                >
+                  <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
+                  {p('payableSplitEmpTitle')}
+                </span>
+                <strong className="text-lg font-semibold tabular-nums">
+                  {cny(payable.advanceAmount)}
+                </strong>
+                <small className={`${styles.muted} text-xs`}>
+                  {advCents > 0n
+                    ? p('payableSplitEmpHint', {
+                        paid: cny(payable.companyReimbursedAmount),
+                        remaining: cny(
+                          Number(
+                            empRemainingCents > 0n ? empRemainingCents : 0n,
+                          ) / 100,
+                        ),
+                      })
+                    : p('payableNoEmployeeAdvance')}
+                </small>
+              </div>
+              <div className="grid content-start gap-1">
+                <span
+                  className={`${styles.muted} inline-flex items-center gap-1.5 text-xs`}
+                >
+                  <span className="inline-block h-2 w-2 rounded-full bg-blue-500" />
+                  {p('payableSplitDirectTitle')}
+                </span>
+                <strong className="text-lg font-semibold tabular-nums">
+                  {cny(payable.directAmount)}
+                </strong>
+                <small className={`${styles.muted} text-xs`}>
+                  {payable.directAmount > 0
+                    ? p('payableSplitDirectHint', {
+                        paid: cny(payable.companyDirectPaidAmount),
+                        remaining: cny(
+                          Number(
+                            directRemainingCents > 0n
+                              ? directRemainingCents
+                              : 0n,
+                          ) / 100,
+                        ),
+                        terms: p(termLabelKey(payable.paymentTerm)),
+                      })
+                    : p('payableNoDirectPay')}
+                </small>
+              </div>
+              <div className="grid content-start gap-1">
+                <span className={`${styles.muted} text-xs`}>
+                  {p('payableInvoiceTerms')}
+                </span>
+                <strong className="text-lg font-semibold">
+                  {payable.invoiceStatus ? (
+                    <InvoiceStatusTag status={payable.invoiceStatus} />
+                  ) : (
+                    p('payableInvoicePending')
+                  )}
+                </strong>
+                <small className={`${styles.muted} text-xs`}>
+                  {payable.directAmount <= 0
+                    ? p('payableInvoiceNoNeed')
+                    : payable.invoiceRequired
+                      ? p(
+                          payable.paymentTerm === 'SPLIT'
+                            ? 'payableInvoiceDeposit'
+                            : 'payableInvoiceAgree',
+                        )
+                      : p('payableInvoiceNone')}
+                </small>
+              </div>
             </div>
           </div>
         </Panel>
@@ -282,8 +414,8 @@ function PayableDetailContent({ id }: { id: string }) {
                 minimum={880}
                 alignRight={[3, 4, 5]}
                 headers={[
-                  p('payColDoc'),
-                  p('scheduleStage'),
+                  p('payColDocNo'),
+                  p('payLockedTypeStage'),
                   p('payColPayee'),
                   p('plannedWriteoff'),
                   p('actualWriteoff'),
@@ -308,10 +440,22 @@ function PayableDetailContent({ id }: { id: string }) {
                               : 'bg-blue-500'
                           }`}
                         />
-                        {p(paymentKindLabelKey(pay))}
+                        {p(paymentBusinessTypeKey(pay.sourceType))}
+                        {pay.paymentStage
+                          ? ` · ${p(stageLabelKey(pay.paymentStage))}`
+                          : ''}
                       </span>
                     </td>
-                    <td>{pay.payeeName}</td>
+                    <td>
+                      <div>{pay.payeeName}</div>
+                      <div className={`${styles.muted} text-xs`}>
+                        {p(
+                          pay.sourceType === 'REIMBURSEMENT'
+                            ? 'payableEmpSub'
+                            : 'payableDirectSub',
+                        )}
+                      </div>
+                    </td>
                     <td className="quote-right">{cny(pay.amount)}</td>
                     <td className="quote-right">{cny(pay.netPaidAmount)}</td>
                     <td className="quote-right">{cny(pay.remainingAmount)}</td>
@@ -344,7 +488,6 @@ function PayableDetailContent({ id }: { id: string }) {
                           )}
                         {canExecutePay &&
                           pay.sourceType === 'PURCHASE' &&
-                          !pay.hasUnknownTransaction &&
                           pay.executable && (
                             <Button
                               type="link"
@@ -360,7 +503,14 @@ function PayableDetailContent({ id }: { id: string }) {
                 ))}
               </GridTable>
             ) : (
-              <p className={styles.muted}>{p('empty')}</p>
+              <div className="grid justify-items-center gap-2 py-8 text-center">
+                <p className={`${styles.muted} m-0`}>
+                  {p('payableLinkedEmptyTitle')}
+                </p>
+                <span className={`${styles.muted} text-xs`}>
+                  {p('payableLinkedEmptyHint')}
+                </span>
+              </div>
             )}
           </div>
         </Panel>

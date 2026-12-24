@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess, useModel, useParams } from '@umijs/max';
-import { Alert, Button } from 'antd';
+import { Alert, Button, Timeline, Tooltip } from 'antd';
 import { useState } from 'react';
 import { Panel } from '@/components/Panel';
 import { QueryStatus } from '@/components/QueryStatus';
@@ -22,17 +22,20 @@ import { useCompanyAccountOptions } from '@/pages/finance-manager/useCompanyAcco
 import { PurchaseOrderInvoiceModal } from '@/pages/purchase-manager/purchase-order/PurchaseOrderInvoiceModal';
 import {
   InvoiceStatusTag,
-  PaymentExecutionStatusTag,
   paymentDetailPath,
   purchaseDetailPath,
-  ReimbursementStatusTag,
+  ReceiptStatusTag,
   reimbursementPath,
   usePurchaseText,
   VoucherPreviewTrigger,
 } from '@/pages/purchase-manager/shared/ui';
 import { getReimbursementOrder } from '@/services/finance/reimbursementOrder';
-import { getPurchaseOrder } from '@/services/purchase/purchaseOrder';
+import {
+  getPurchaseOrder,
+  listPurchaseChanges,
+} from '@/services/purchase/purchaseOrder';
 import { dateText } from '@/utils/date';
+import { ReimbursementLifecycleTag } from '../ReimbursementLifecycleTag';
 import ReimbursementOrderReviewModal from '../ReimbursementOrderReviewModal';
 import ReimbursementOrderSupplementModal from '../ReimbursementOrderSupplementModal';
 
@@ -85,6 +88,26 @@ function ReimbursementDetailContent({ id }: { id: string }) {
     enabled: Boolean(sourcePurchaseId) && canPurchaseQuery,
     retry: false,
   });
+
+  const changesQuery = useQuery({
+    queryKey: ['reimbursement-order-changes', sourcePurchaseId, reimb?.id],
+    queryFn: () => listPurchaseChanges(sourcePurchaseId ?? '', 1, 50),
+    enabled: Boolean(sourcePurchaseId && reimb?.id) && canPurchaseQuery,
+    retry: false,
+  });
+  const reimbursementChanges = (changesQuery.data?.records ?? []).filter(
+    (entry) =>
+      entry.targetType === 'REIMBURSEMENT' &&
+      String(entry.targetId) === String(reimb?.id),
+  );
+  const changeLabel = (action: string) => {
+    if (action === 'CREATE') return p('reimbHistoryCreated');
+    if (action === 'SUPPLEMENT') return p('reimbActionSupplement');
+    if (action === 'APPROVE') return p('reimbHistoryApproved');
+    if (action === 'REJECT') return p('reimbHistoryRejected');
+    if (action === 'VOID') return p('reimbHistoryVoided');
+    return p('reimbHistoryUpdated');
+  };
 
   const accountsQuery = useCompanyAccountOptions('PAYMENT', {
     enabled: canAccountOptions,
@@ -150,14 +173,12 @@ function ReimbursementDetailContent({ id }: { id: string }) {
   return (
     <WorkspacePage
       title={reimb.reimbursementNumber}
-      subtitle={`${reimb.purchaseNumber || ''} · ${reimb.employeeName || '—'}`}
+      subtitle={p('reimbDetailDesc')}
       badge={
-        <span className="inline-flex gap-1.5">
-          <ReimbursementStatusTag status={reimb.status} />
-          {reimb.status === 'APPROVED' && reimb.executionStatus && (
-            <PaymentExecutionStatusTag status={reimb.executionStatus} />
-          )}
-        </span>
+        <ReimbursementLifecycleTag
+          status={reimb.status}
+          executionStatus={reimb.executionStatus}
+        />
       }
       actions={
         <div className="flex flex-wrap gap-2">
@@ -165,7 +186,10 @@ function ReimbursementDetailContent({ id }: { id: string }) {
             {p('back')}
           </Button>
           {canReview && (
-            <Button type="primary" onClick={() => setReviewing(true)}>
+            <Button
+              type={canPay && !reimb.hasUnknownPayment ? 'default' : 'primary'}
+              onClick={() => setReviewing(true)}
+            >
               {p('reimbActionReview')}
             </Button>
           )}
@@ -175,13 +199,27 @@ function ReimbursementDetailContent({ id }: { id: string }) {
             </Button>
           )}
           {canPay && !reimb.hasUnknownPayment && (
-            <Button
-              type="primary"
-              disabled={!reimb.executable}
-              onClick={() => setPaying(true)}
+            <Tooltip
+              title={
+                !reimb.executable
+                  ? reimb.hasPendingChange
+                    ? p('payPaused')
+                    : reimb.executionStatus === 'PAID'
+                      ? p('payPaid')
+                      : p('reimbPayBlocked')
+                  : undefined
+              }
             >
-              {p('reimbActionPay')}
-            </Button>
+              <span>
+                <Button
+                  type="primary"
+                  disabled={!reimb.executable}
+                  onClick={() => setPaying(true)}
+                >
+                  {p('reimbActionPay')}
+                </Button>
+              </span>
+            </Tooltip>
           )}
         </div>
       }
@@ -193,6 +231,16 @@ function ReimbursementDetailContent({ id }: { id: string }) {
         {reimb.hasUnknownPayment && (
           <Alert showIcon type="warning" title={p('unknownBlockPayHint')} />
         )}
+        {reimb.status === 'APPROVED' &&
+          reimb.paymentId &&
+          !reimb.executable &&
+          !reimb.hasUnknownPayment &&
+          !reimb.hasPendingChange &&
+          reimb.executionStatus !== 'PAID' && (
+            <div className={`${styles.groupHint} !mb-0`} role="note">
+              {p('reimbPayBlocked')}
+            </div>
+          )}
         {reimb.status === 'REJECTED' && reimb.rejectReason && (
           <Alert
             showIcon
@@ -212,12 +260,12 @@ function ReimbursementDetailContent({ id }: { id: string }) {
             ) : undefined
           }
         >
-          <dl className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-4 lg:gap-[22px]">
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
                 {p('filterPurchaseNumber')}
               </dt>
-              <dd className="m-0">
+              <dd className="m-0 break-words">
                 {canPurchaseQuery ? (
                   <Link to={purchaseDetailPath(sourcePurchaseId ?? '')}>
                     {reimb.purchaseNumber || sourcePurchaseId}
@@ -229,9 +277,21 @@ function ReimbursementDetailContent({ id }: { id: string }) {
             </div>
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('advanceEmployee')}
+                {p('reimbSupplier')}
               </dt>
-              <dd className="m-0 font-medium">{reimb.employeeName || '—'}</dd>
+              <dd className="m-0 break-words">
+                {poQuery.data?.currentRevision?.supplierName || '—'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+                {p('reimbPurchaseTotal')}
+              </dt>
+              <dd className="m-0">
+                {poQuery.data?.currentRevision?.totalAmount != null
+                  ? cny(poQuery.data.currentRevision.totalAmount)
+                  : '—'}
+              </dd>
             </div>
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
@@ -240,6 +300,40 @@ function ReimbursementDetailContent({ id }: { id: string }) {
               <dd className="m-0 font-semibold text-[var(--ant-color-success)]">
                 {cny(reimb.amount)}
               </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+                {p('advanceEmployee')}
+              </dt>
+              <dd className="m-0 break-words font-medium">
+                {reimb.employeeName || '—'}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+                {p('advanceVoucher')}
+              </dt>
+              <dd className="m-0 flex flex-wrap gap-2">
+                <VoucherPreviewTrigger attachments={reimb.advanceAttachments} />
+                {reimb.supplementAttachments?.length ? (
+                  <VoucherPreviewTrigger
+                    attachments={reimb.supplementAttachments}
+                    label={`${p('reimbActionSupplement')} (${reimb.supplementAttachments.length})`}
+                  />
+                ) : null}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+                {p('reimbColPaid')}
+              </dt>
+              <dd className="m-0">{cny(reimb.paidAmount)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+                {p('reimbColUnpaid')}
+              </dt>
+              <dd className="m-0">{cny(reimb.unpaidAmount)}</dd>
             </div>
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
@@ -260,45 +354,21 @@ function ReimbursementDetailContent({ id }: { id: string }) {
               <dd className="m-0">{reimb.expenseDate || '—'}</dd>
             </div>
             {reimb.description && (
-              <div className="sm:col-span-2 lg:col-span-3">
+              <div className="col-span-2 lg:col-span-4">
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
                   {p('reimbDescription')}
                 </dt>
-                <dd className="m-0 whitespace-pre-wrap">{reimb.description}</dd>
+                <dd className="m-0 whitespace-pre-wrap break-words">
+                  {reimb.description}
+                </dd>
               </div>
             )}
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('reimbColPaid')}
-              </dt>
-              <dd className="m-0">{cny(reimb.paidAmount)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('reimbColUnpaid')}
-              </dt>
-              <dd className="m-0">{cny(reimb.unpaidAmount)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('advanceVoucher')}
-              </dt>
-              <dd className="m-0 flex flex-wrap gap-2">
-                <VoucherPreviewTrigger attachments={reimb.advanceAttachments} />
-                {reimb.supplementAttachments?.length ? (
-                  <VoucherPreviewTrigger
-                    attachments={reimb.supplementAttachments}
-                    label={`${p('reimbActionSupplement')} (${reimb.supplementAttachments.length})`}
-                  />
-                ) : null}
-              </dd>
-            </div>
             {(reimb.accountName || reimb.bankName || reimb.accountNo) && (
-              <div className="sm:col-span-2 lg:col-span-3">
+              <div className="col-span-2 lg:col-span-4">
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
                   {p('fixedPayeeCard')}
                 </dt>
-                <dd className="m-0">
+                <dd className="m-0 break-words">
                   {reimb.accountName || '—'} · {reimb.bankName || '—'} ·{' '}
                   <span className="font-mono">{reimb.accountNo || '—'}</span>
                 </dd>
@@ -322,7 +392,17 @@ function ReimbursementDetailContent({ id }: { id: string }) {
           }
         >
           <div className="mt-3 grid gap-3">
-            <dl className="grid gap-3 sm:grid-cols-3">
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-4 lg:gap-[22px]">
+              {canPurchaseQuery && poQuery.data && (
+                <div>
+                  <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+                    {p('progressReceipt')}
+                  </dt>
+                  <dd className="m-0">
+                    <ReceiptStatusTag status={poQuery.data.receiptStatus} />
+                  </dd>
+                </div>
+              )}
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
                   {p('progressInvoice')}
@@ -348,7 +428,9 @@ function ReimbursementDetailContent({ id }: { id: string }) {
                 </dd>
               </div>
             </dl>
-            <Alert showIcon type="info" title={p('reimbInvoiceNotice')} />
+            <div className={`${styles.groupHint} !mb-0`} role="note">
+              {p('reimbInvoiceNotice')}
+            </div>
             {poQuery.error && (
               <Alert
                 showIcon
@@ -392,12 +474,15 @@ function ReimbursementDetailContent({ id }: { id: string }) {
                   {p('status')}
                 </dt>
                 <dd className="m-0">
-                  <ReimbursementStatusTag status={reimb.status} />
+                  <ReimbursementLifecycleTag
+                    status={reimb.status}
+                    executionStatus={reimb.executionStatus}
+                  />
                 </dd>
               </div>
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('reviewPurchase')}
+                  {p('reimbReviewer')}
                 </dt>
                 <dd className="m-0">
                   {reimb.reviewerName || '—'}
@@ -406,13 +491,55 @@ function ReimbursementDetailContent({ id }: { id: string }) {
               </div>
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('colOccurredAt')}
+                  {p('reimbReviewedAt')}
                 </dt>
                 <dd className="m-0">
                   {reimb.reviewedAt ? dateText(reimb.reviewedAt) : '—'}
                 </dd>
               </div>
             </dl>
+            {canPurchaseQuery && !changesQuery.isPending && (
+              <div>
+                {changesQuery.error ? (
+                  <p className={`${styles.muted} m-0`}>
+                    {p('reimbHistoryUnavailable')}
+                  </p>
+                ) : reimbursementChanges.length ? (
+                  <Timeline
+                    items={reimbursementChanges.map((entry) => {
+                      const after = entry.afterData ?? {};
+                      const reason = (after.rejectReason ?? after.reason) as
+                        | string
+                        | undefined;
+                      return {
+                        key: String(entry.id),
+                        content: (
+                          <div className="grid gap-0.5 text-[13px]">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <strong>{changeLabel(entry.action)}</strong>
+                              <span className="text-xs text-[var(--ant-color-text-tertiary)]">
+                                {entry.operatorName || '—'}
+                                {entry.operatorRoleCode
+                                  ? ` · ${entry.operatorRoleCode}`
+                                  : ''}{' '}
+                                · {dateText(entry.gmtCreate)}
+                              </span>
+                            </div>
+                            {reason && (
+                              <div className="whitespace-pre-wrap text-xs text-[var(--ant-color-text-secondary)]">
+                                {reason}
+                              </div>
+                            )}
+                          </div>
+                        ),
+                      };
+                    })}
+                  />
+                ) : (
+                  <p className={`${styles.muted} m-0`}>{p('empty')}</p>
+                )}
+              </div>
+            )}
             <div className="flex flex-wrap gap-2">
               {canPurchaseQuery && (
                 <Button

@@ -1,15 +1,37 @@
 export default {
   'product.unit.empty': '没有匹配单位',
+  'product.unit.emptyList': '暂无计量单位',
   'product.unit.total': '共 {total} 个单位',
   'product.unit.title': '计量单位',
   'product.unit.subtitle': '维护 SKU 和数值规格使用的单位。',
   'product.unit.create': '新增单位',
-  'product.unit.edit': '编辑单位',
+  'product.unit.createModal': '新增计量单位',
+  'product.unit.edit': '编辑计量单位',
   'product.unit.name': '单位名称',
   'product.unit.code': '单位编码',
+  'product.unit.codeColumn': '编码',
   'product.unit.search': '搜索单位名称或编码',
+  'product.unit.usage': '使用情况',
+  'product.unit.usageCount': '{sku} 条 SKU · {spec} 个规格',
+  'product.unit.usageUnavailable': '暂不可用',
+  'product.unit.usageHint':
+    '暂未同步使用统计，删除时仍会校验是否已被 SKU 或规格引用。',
   'product.unit.hint':
     '单位只维护计量含义。数量小数位在各 SKU 中独立设置；被 SKU 或规格引用的单位不可删除。',
-  'product.unit.deleteConfirm':
-    '确认删除单位“{name}”？已被 SKU 或规格引用时无法删除。',
+  'product.unit.nameMaxLength': '单位名称最多 32 个字符',
+  'product.unit.codeMaxLength': '单位编码最多 32 个字符',
+  'product.unit.duplicateName': '单位名称「{name}」已存在',
+  'product.unit.duplicateCode': '单位编码「{code}」已存在',
+  'product.unit.sortOrderInvalid': '排序须为 0 至 2147483647 之间的整数',
+  'product.unit.editActionLabel': '编辑单位 {name}',
+  'product.unit.deleteActionLabel': '删除单位 {name}',
+  'product.unit.deleteTitle': '删除计量单位？',
+  'product.unit.deleteConfirm': '确认删除「{name}」？',
+  'product.unit.deleteConfirmUnknown':
+    '确认删除「{name}」？若已被 SKU 或规格引用，系统将拒绝删除。',
+  'product.unit.confirmDelete': '确认删除',
+  'product.unit.inUseTitle': '此单位仍在使用',
+  'product.unit.inUseDetail':
+    '「{name}」被 {sku} 条 SKU 和 {spec} 个规格引用。',
+  'product.unit.gotIt': '知道了',
 };

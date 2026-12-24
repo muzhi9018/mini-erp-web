@@ -2,9 +2,8 @@ import { PlusOutlined } from '@ant-design/icons';
 import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess } from '@umijs/max';
-import { Alert, Button, DatePicker, Select } from 'antd';
-import dayjs from 'dayjs';
-import { useState } from 'react';
+import { Alert, Button, Select } from 'antd';
+import { useEffect, useRef, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import { listQuotations } from '@/services/sales/quotation';
 import { useStyles } from '../shared/style';
@@ -21,8 +20,11 @@ import {
   useSearch,
   useText,
 } from '../shared/ui';
+import DateRangeFilter from './DateRangeFilter';
 import {
+  consumeQuotationListSnapshot,
   createQuotationPagination,
+  saveQuotationListSnapshot,
   useDeletePageFallback,
   useQuotationActions,
 } from './shared';
@@ -32,13 +34,45 @@ export default function QuotationList() {
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const canQuery = hasPermission(quotePermission('query'));
+  const initialSnapshot = useRef(consumeQuotationListSnapshot());
   const search = useSearch();
   const { page, setPage } = search;
-  const [pageSize, setPageSize] = useState(10);
-  const [state, setState] = useState<'open' | 'generated'>();
-  const [from, setFrom] = useState<string>();
-  const [to, setTo] = useState<string>();
-  const validDates = !from || !to || from <= to;
+  const [pageSize, setPageSize] = useState(
+    () => initialSnapshot.current?.pageSize ?? 10,
+  );
+  const [state, setState] = useState<'open' | 'generated' | undefined>(
+    () => initialSnapshot.current?.state,
+  );
+  const [from, setFrom] = useState<string | undefined>(
+    () => initialSnapshot.current?.from,
+  );
+  const [to, setTo] = useState<string | undefined>(
+    () => initialSnapshot.current?.to,
+  );
+  useEffect(() => {
+    const snap = initialSnapshot.current;
+    if (!snap) return;
+    if (snap.search) search.setValue(snap.search);
+    if (snap.page > 1) setPage(snap.page);
+    if (snap.scrollY > 0) {
+      window.requestAnimationFrame(() => window.scrollTo(0, snap.scrollY));
+    }
+    initialSnapshot.current = undefined;
+  }, []);
+  const rememberListState = () => {
+    saveQuotationListSnapshot({
+      search: search.value,
+      state,
+      from,
+      to,
+      page,
+      pageSize,
+      scrollY: typeof window !== 'undefined' ? window.scrollY : 0,
+    });
+  };
+  const filtering = Boolean(
+    search.keyword || search.value || state || from || to,
+  );
   const params: Sales.QuotationQuery = {
     pageNum: page,
     pageSize,
@@ -50,9 +84,15 @@ export default function QuotationList() {
   const query = useQuery({
     queryKey: ['quotations', params],
     queryFn: () => listQuotations(params),
-    enabled: canQuery && validDates,
+    enabled: canQuery,
     retry: false,
   });
+  const resetFilters = () => {
+    search.reset();
+    setState(undefined);
+    setFrom(undefined);
+    setTo(undefined);
+  };
   const records = query.data?.records ?? [];
   const deletePageFallback = useDeletePageFallback(
     page,
@@ -66,7 +106,12 @@ export default function QuotationList() {
       key: 'title',
       render: (_, row) => (
         <div className={styles.listTitle}>
-          <Link to={quoteDetailPath(String(row.id))}>{row.title}</Link>
+          <Link
+            to={quoteDetailPath(String(row.id))}
+            onClick={rememberListState}
+          >
+            {row.title}
+          </Link>
           <span className={`${styles.muted} font-mono`}>{row.quoteNumber}</span>
         </div>
       ),
@@ -104,13 +149,17 @@ export default function QuotationList() {
     {
       title: t('actions'),
       key: 'actions',
+      align: 'right',
       valueType: 'option',
       render: (_, row) => (
         <div className={styles.rowActions}>
           <Button
             type="link"
             size="small"
-            onClick={() => history.push(quoteDetailPath(String(row.id)))}
+            onClick={() => {
+              rememberListState();
+              history.push(quoteDetailPath(String(row.id)));
+            }}
           >
             {t('view')}
           </Button>
@@ -138,7 +187,7 @@ export default function QuotationList() {
       <section className={`${styles.panel} ${styles.listRows}`}>
         {canQuery ? (
           <>
-            <div className={styles.filters}>
+            <div className={styles.quoteFilters}>
               <Search
                 label={t('findQuote')}
                 value={search.value}
@@ -146,7 +195,7 @@ export default function QuotationList() {
               />
               <Select
                 aria-label={t('state')}
-                className="w-[118px]"
+                className="min-w-[144px]"
                 value={state}
                 allowClear
                 placeholder={t('allStates')}
@@ -159,82 +208,68 @@ export default function QuotationList() {
                   setPage(1);
                 }}
               />
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={styles.muted}>{t('quoteDates')}</span>
-                <DatePicker
-                  aria-label={t('dateStart')}
-                  className="w-[148px]"
-                  value={from ? dayjs(from) : null}
-                  onChange={(value) => {
-                    setFrom(value?.format('YYYY-MM-DD'));
-                    setPage(1);
-                  }}
-                />
-                <span className={styles.muted}>{t('to')}</span>
-                <DatePicker
-                  aria-label={t('dateEnd')}
-                  className="w-[148px]"
-                  value={to ? dayjs(to) : null}
-                  onChange={(value) => {
-                    setTo(value?.format('YYYY-MM-DD'));
-                    setPage(1);
-                  }}
-                />
-              </div>
-              <Button
-                type="link"
-                onClick={() => {
-                  search.reset();
-                  setState(undefined);
-                  setFrom(undefined);
-                  setTo(undefined);
+              <DateRangeFilter
+                from={from}
+                to={to}
+                t={t}
+                onChange={(nextFrom, nextTo) => {
+                  setFrom(nextFrom);
+                  setTo(nextTo);
+                  setPage(1);
                 }}
-              >
+              />
+              <Button type="link" onClick={resetFilters}>
                 {t('reset')}
               </Button>
             </div>
-            {!validDates ? (
-              <Alert showIcon type="error" title={t('dateInvalid')} />
-            ) : (
-              <ProTable<Sales.QuotationSummary>
-                rowKey={(row) => String(row.id)}
-                columns={columns}
-                dataSource={records}
-                loading={query.isFetching}
-                options={false}
-                dateFormatter="string"
-                search={false}
-                pagination={
-                  query.data
-                    ? createQuotationPagination({
-                        current: page,
-                        pageSize,
-                        total: query.data.total,
-                        t,
-                        onPageChange: setPage,
-                        onPageSizeChange: setPageSize,
-                      })
-                    : false
-                }
-                locale={{
-                  emptyText: query.error ? (
-                    <QueryStatus
-                      pending={false}
-                      error={query.error}
-                      retry={() => query.refetch()}
-                    />
-                  ) : query.data ? (
+            <ProTable<Sales.QuotationSummary>
+              className={styles.quoteTable}
+              rowKey={(row) => String(row.id)}
+              columns={columns}
+              dataSource={records}
+              loading={query.isFetching}
+              options={false}
+              dateFormatter="string"
+              search={false}
+              pagination={
+                query.data
+                  ? createQuotationPagination({
+                      current: page,
+                      pageSize,
+                      total: query.data.total,
+                      t,
+                      onPageChange: setPage,
+                      onPageSizeChange: setPageSize,
+                    })
+                  : false
+              }
+              locale={{
+                emptyText: query.error ? (
+                  <QueryStatus
+                    pending={false}
+                    error={query.error}
+                    retry={() => query.refetch()}
+                  />
+                ) : query.data ? (
+                  <div className="grid justify-items-center gap-1">
                     <TemplateEmpty
-                      title={t('noQuotes')}
-                      hint={t('quoteSearchHint')}
+                      title={t(filtering ? 'noQuotes' : 'noQuotesFirst')}
+                      hint={t(
+                        filtering ? 'quoteSearchHint' : 'noQuotesFirstHint',
+                      )}
                     />
-                  ) : (
-                    <QueryStatus pending />
-                  ),
-                }}
-                scroll={{ x: 830 }}
-              />
-            )}
+                    {filtering && (
+                      <Button type="link" onClick={resetFilters}>
+                        {t('reset')}
+                      </Button>
+                    )}
+                  </div>
+                ) : (
+                  <QueryStatus pending />
+                ),
+              }}
+              scroll={{ x: 830 }}
+            />
           </>
         ) : (
           <Alert showIcon type="info" title={t('noQuotationQuery')} />

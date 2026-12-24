@@ -2,6 +2,7 @@ import { useAccess, useIntl, useModel } from '@umijs/max';
 import { Alert, Button, Pagination, Spin } from 'antd';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { paginationItemRender } from '@/components/Paginator';
+import WorkspaceBreadcrumb from '@/components/WorkspaceBreadcrumb';
 import WorkspacePage from '@/components/WorkspacePage';
 import zh from '@/locales/zh-CN/team';
 import agentText from '@/locales/zh-CN/teamAgent';
@@ -153,25 +154,17 @@ export function TeamPage({
         }
         actions={actions}
         breadcrumb={
-          <nav className={styles.crumbs} aria-label={t('breadcrumb')}>
-            <ol>
-              <li>{t('module')}</li>
-              <li>
-                {mode ? (
-                  <button type="button" onClick={onList}>
-                    {list}
-                  </button>
-                ) : (
-                  <span aria-current="page">{list}</span>
-                )}
-              </li>
-              {mode && (
-                <li>
-                  <span aria-current="page">{current}</span>
-                </li>
-              )}
-            </ol>
-          </nav>
+          <WorkspaceBreadcrumb
+            items={[
+              { key: 'module', label: t('module') },
+              mode
+                ? { key: 'list', label: list, onClick: onList }
+                : { key: 'list', label: list, current: true },
+              ...(mode
+                ? [{ key: 'current', label: current, current: true }]
+                : []),
+            ]}
+          />
         }
       >
         {children}
@@ -264,6 +257,37 @@ export function Rate({
   ) : (
     <span role="alert" title={t('missingHint')}>
       {t('missing')}
+    </span>
+  );
+}
+export function formatSalary(value?: Team.Rate | null) {
+  const text = String(value ?? '').trim();
+  if (!text) return null;
+  if (!/^\d{1,14}(\.\d{1,2})?$/.test(text)) return undefined;
+  const [whole, fraction = ''] = text.split('.');
+  const cents = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
+  return `CNY ${(cents / 100n).toLocaleString('en-US')}.${String(cents % 100n).padStart(2, '0')}`;
+}
+export function Salary({
+  value,
+  large = false,
+}: {
+  value?: Team.Rate | null;
+  large?: boolean;
+}) {
+  const t = useTeamText();
+  const { styles } = useStyles();
+  const text = formatSalary(value);
+  if (text === null)
+    return <span className={styles.warning}>{t('salaryUnconfigured')}</span>;
+  if (text === undefined)
+    return <span className={styles.warning}>{t('salaryInvalidValue')}</span>;
+  return (
+    <span
+      data-team-salary
+      className={`${styles.number} ${large ? styles.largeRate : ''}`}
+    >
+      {text}
     </span>
   );
 }

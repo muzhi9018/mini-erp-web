@@ -11,4 +11,12 @@ export default {
   'team.mine.empty': '暂无绑定销售员',
   'team.mine.unavailable':
     '当前代理身份不可访问。如尚未绑定代理档案，请联系管理员绑定；账号或代理停用时请联系管理员处理。',
+  'team.mine.scope':
+    '当前代理：{name} · {id}。仅展示当前绑定关系，包含停用销售员。',
+  'team.mine.scopeGeneric': '仅展示当前登录账号绑定的销售员，包含停用销售员。',
+  'team.mine.unboundTitle': '代理身份未绑定',
+  'team.mine.unboundHint': '当前登录账号尚未关联代理档案。',
+  'team.mine.unboundEmpty': '尚未绑定代理档案',
+  'team.mine.unboundEmptyHint':
+    '请联系管理员绑定账号后再查看，不会展示其他代理的销售员。',
 };

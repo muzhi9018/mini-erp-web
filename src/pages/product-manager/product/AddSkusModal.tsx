@@ -6,7 +6,7 @@ import {
   previewSkus,
 } from '@/services/product/product';
 import { useStyles } from '../index.style';
-import { useProductText } from '../shared';
+import { useProductText, useRestoreFocus } from '../shared';
 import { combinationKey, normalizeSku, sameId } from '../utils';
 import SkuDraftRows from './SkuDraftRows';
 export default function AddSkusModal({
@@ -20,6 +20,7 @@ export default function AddSkusModal({
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
+  useRestoreFocus();
   const t = useProductText();
   const { styles } = useStyles();
   const [previewed, setPreviewed] = useState(false);

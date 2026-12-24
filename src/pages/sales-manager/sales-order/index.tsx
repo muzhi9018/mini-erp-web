@@ -3,25 +3,26 @@ import {
   ProFormDateRangePicker,
   ProFormSelect,
   ProFormText,
-  QueryFilter,
 } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
-import { history, Link, useAccess, useModel } from '@umijs/max';
+import { history, Link, useAccess, useIntl, useModel } from '@umijs/max';
 import {
   Alert,
   Button,
   Form,
   Modal,
-  Progress,
+  Select,
   Table,
   type TableColumnsType,
   Tag,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
-import { cny } from '@/pages/finance-manager/shared';
-import { useProblemText } from '@/pages/sales-manager/problem-order/shared';
+import {
+  getOrderListScroll,
+  rememberOrderListScroll,
+} from '@/models/orderFilters';
 import { listQuotations } from '@/services/sales/quotation';
 import { listOrders } from '@/services/sales/salesOrder';
 import { useStyles } from '../shared/style';
@@ -36,13 +37,13 @@ import { PostingStatusTag } from './completionShared';
 import ProfileFilter from './ProfileFilter';
 import SalesOrderActions from './SalesOrderActions';
 import {
-  invoiceKey,
   OrderStatusTag,
   orderDetailPath,
   orderPath,
   paymentMethodKey,
   useOrderText,
 } from './shared';
+import { useOrderStyles } from './style';
 
 type OrderFilterForm = {
   orderNumber?: string;
@@ -57,8 +58,11 @@ type OrderFilterForm = {
 
 export default function OrderList() {
   const t = useOrderText();
-  const pt = useProblemText();
+  const intl = useIntl();
+  const tl = (id: string, defaultMessage: string) =>
+    intl.formatMessage({ id: `order.${id}`, defaultMessage });
   const { styles } = useStyles();
+  const { styles: orderStyles } = useOrderStyles();
   const { hasPermission } = useAccess();
   const { initialState } = useModel('@@initialState');
   const user = initialState?.currentUser;
@@ -94,6 +98,7 @@ export default function OrderList() {
   const canSalespeople =
     canAll && hasPermission('team-manager:salesperson:query');
   const canAgents = canAll && hasPermission('team-manager:agent:query');
+  const isAgent = user?.roleCode?.toUpperCase() === 'AGENT';
   const [applied, setApplied] =
     useState<Omit<Sales.OrderQuery, 'pageNum' | 'pageSize'>>(remembered);
   const [page, setPage] = useState(remembered.pageNum);
@@ -138,6 +143,43 @@ export default function OrderList() {
     queryFn: () => listOrders(params),
     retry: false,
   });
+  // 列表在内容区滚动，滚动时按账号记录位置，返回时在数据渲染后恢复。
+  const ready = useRef(false);
+  const restoredFor = useRef('');
+  useEffect(() => {
+    ready.current = false;
+    const scroller = document.querySelector('.ant-layout-content');
+    if (!scroller) return;
+    const record = () => {
+      // 路由切换时布局可能先重置滚动，只在订单列表仍处于当前地址时记录。
+      if (ready.current && window.location.pathname === orderPath)
+        rememberOrderListScroll(identity, scroller.scrollTop);
+    };
+    scroller.addEventListener('scroll', record, { passive: true });
+    return () => {
+      record();
+      scroller.removeEventListener('scroll', record);
+    };
+  }, [identity]);
+  useEffect(() => {
+    if (!query.data || restoredFor.current === identity) return;
+    const scroller = document.querySelector('.ant-layout-content');
+    if (!scroller) return;
+    restoredFor.current = identity;
+    const rememberedY = getOrderListScroll(identity);
+    scroller.scrollTop = rememberedY;
+    let done = false;
+    const timer = window.setTimeout(() => {
+      scroller.scrollTop = rememberedY;
+      ready.current = true;
+      done = true;
+      rememberOrderListScroll(identity, scroller.scrollTop);
+    }, 120);
+    return () => {
+      window.clearTimeout(timer);
+      if (!done) restoredFor.current = '';
+    };
+  }, [identity, query.data]);
   const resetFilters = () => {
     form.setFieldsValue({
       orderNumber: undefined,
@@ -176,115 +218,241 @@ export default function OrderList() {
         </>
       }
     >
-      <section className={`${styles.panel} ${styles.listRows}`}>
-        <div className={styles.filters}>
-          <div className="w-full min-w-0">
-            <QueryFilter<OrderFilterForm>
-              form={form}
-              initialValues={initialValues}
-              defaultCollapsed={false}
-              isKeyPressSubmit={false}
-              labelWidth="auto"
-              dateFormatter={false}
-              searchText={t('search')}
-              resetText={t('reset')}
-              submitter={{ submitButtonProps: { disabled: !validDates } }}
-              onFinish={applyFilters}
-              onReset={resetFilters}
-            >
-              <ProFormText
-                name="orderNumber"
-                fieldProps={{
-                  'aria-label': t('findOrderNumber'),
-                  placeholder: t('findOrderNumber'),
-                  allowClear: true,
-                  maxLength: 64,
-                }}
-              />
-              <ProFormText
-                name="customerName"
-                fieldProps={{
-                  'aria-label': t('findCustomer'),
-                  placeholder: t('findCustomer'),
-                  allowClear: true,
-                  maxLength: 256,
-                }}
-              />
-              <ProFormSelect
-                name="status"
-                fieldProps={{
-                  'aria-label': t('state'),
-                  allowClear: true,
-                  placeholder: t('allStates'),
-                  options: (
-                    [
-                      'RECEIVING',
-                      'PENDING_COMPLETION',
-                      'COMPLETED',
-                      'CANCELLED',
-                    ] as const
-                  ).map((value) => ({
-                    value,
-                    label: t(
-                      value === 'CANCELLED'
-                        ? 'cancelled'
-                        : value === 'COMPLETED'
-                          ? 'completed'
-                          : value === 'PENDING_COMPLETION'
-                            ? 'pendingCompletion'
-                            : 'receiving',
-                    ),
-                  })),
-                }}
-              />
-              <ProFormSelect
-                name="currency"
-                fieldProps={{
-                  'aria-label': t('currency'),
-                  allowClear: true,
-                  placeholder: t('allCurrencies'),
-                  options: (['CNY', 'TWD'] as const).map((value) => ({
-                    value,
-                    label: value,
-                  })),
-                }}
-              />
-              <ProFormSelect
-                name="paymentMethod"
-                fieldProps={{
-                  'aria-label': t('paymentMethodLabel'),
-                  allowClear: true,
-                  placeholder: t('allPaymentMethods'),
-                  options: (
-                    ['DEPOSIT_BALANCE', 'FULL', 'CASH_ON_DELIVERY'] as const
-                  ).map((value) => ({
-                    value,
-                    label: t(paymentMethodKey(value)),
-                  })),
-                }}
-              />
-              {canSalespeople && (
-                <Form.Item name="salespersonId">
-                  <ProfileFilter kind="salesperson" />
-                </Form.Item>
-              )}
-              {canAgents && (
-                <Form.Item name="agentId">
-                  <ProfileFilter kind="agent" />
-                </Form.Item>
-              )}
-              <ProFormDateRangePicker
-                name="createdRange"
-                label={t('created')}
-                fieldProps={{
-                  'aria-label': t('created'),
-                  format: 'YYYY-MM-DD',
-                  allowEmpty: [true, true],
-                }}
-              />
-            </QueryFilter>
-          </div>
+      {isAgent && (
+        <div className={`${styles.groupHint} !mb-0`} role="note">
+          {tl(
+            'list.agentReadonlyNotice',
+            '当前以代理本人只读查看订单。可见范围按订单创建时冻结的代理归属判断；不可修改、取消、录收款、审核或入账。',
+          )}
         </div>
+      )}
+      {!isAgent &&
+        user?.roleCode &&
+        user.roleCode.toUpperCase() !== 'SALES' && (
+          <div className={`${styles.groupHint} !mb-0`} role="note">
+            {tl(
+              'list.noCreateRoleNotice',
+              '当前角色没有销售建单能力；兼任销售需切换为销售角色建单，财务／管理员角色可处理收款、采购审批、完结、入账与付款。',
+            )}
+          </div>
+        )}
+      <section className={styles.stats} aria-label={t('management')}>
+        {[
+          {
+            key: 'all',
+            label: tl('list.statAllOrders', '全部订单'),
+            value: hasFilters ? '—' : (query.data?.total ?? '—'),
+            hint: hasFilters
+              ? tl('list.statUnavailable', '全量统计暂不可用')
+              : tl(
+                  'list.statAllOrdersHint',
+                  '含已取消订单 · 按当前身份可见范围统计',
+                ),
+          },
+          {
+            key: 'progress',
+            label: tl('list.statProgress', '收款中 / 待完结'),
+            value: '—',
+            hint: tl('list.statUnavailable', '全量统计暂不可用'),
+          },
+          {
+            key: 'pending',
+            label: tl('list.statPendingPosting', '已完结 · 待入账'),
+            value: '—',
+            hint: tl('list.statUnavailable', '全量统计暂不可用'),
+          },
+          {
+            key: 'posted',
+            label: tl('list.statPosted', '已完结 · 已入账'),
+            value: '—',
+            hint: tl('list.statUnavailable', '全量统计暂不可用'),
+          },
+        ].map((item) => (
+          <div key={item.key} className={styles.stat}>
+            <span>{item.label}</span>
+            <strong>{item.value}</strong>
+            <small>{item.hint}</small>
+          </div>
+        ))}
+      </section>
+      <section
+        className={`${styles.panel} ${styles.listRows} ${styles.protoTableRows} ${orderStyles.orderListTable}`}
+      >
+        <Form<OrderFilterForm>
+          form={form}
+          layout="vertical"
+          initialValues={initialValues}
+          className={`${styles.queryFilters} ${styles.evenFirst}`}
+          onFinish={applyFilters}
+        >
+          <ProFormText
+            name="orderNumber"
+            label={tl('list.orderNumber', '订单号')}
+            fieldProps={{
+              'aria-label': t('findOrderNumber'),
+              placeholder: t('findOrderNumber'),
+              allowClear: true,
+              maxLength: 64,
+            }}
+          />
+          <ProFormText
+            name="customerName"
+            label={tl('list.customerName', '客户名称')}
+            fieldProps={{
+              'aria-label': t('findCustomer'),
+              placeholder: t('findCustomer'),
+              allowClear: true,
+              maxLength: 256,
+            }}
+          />
+          <ProFormSelect
+            name="status"
+            label={tl('list.orderStatus', '订单状态')}
+            fieldProps={{
+              'aria-label': t('state'),
+              allowClear: true,
+              placeholder: t('allStates'),
+              options: (
+                [
+                  'RECEIVING',
+                  'PENDING_COMPLETION',
+                  'COMPLETED',
+                  'CANCELLED',
+                ] as const
+              ).map((value) => ({
+                value,
+                label: t(
+                  value === 'CANCELLED'
+                    ? 'cancelled'
+                    : value === 'COMPLETED'
+                      ? 'completed'
+                      : value === 'PENDING_COMPLETION'
+                        ? 'pendingCompletion'
+                        : 'receiving',
+                ),
+              })),
+            }}
+          />
+          <ProFormSelect
+            name="postingStatusFilter"
+            label={tl('list.postingStatusUnavailable', '入账状态（暂不可用）')}
+            fieldProps={{
+              disabled: true,
+              placeholder: tl('list.postingPlaceholder', '全部入账状态'),
+              allowClear: true,
+              options: [
+                { value: 'PENDING_POSTING', label: t('postingPending') },
+                { value: 'FAILED', label: t('postingFailed') },
+                { value: 'POSTED', label: t('postingPosted') },
+              ],
+            }}
+          />
+          <ProFormSelect
+            name="currency"
+            label={tl('list.currency', '币种')}
+            fieldProps={{
+              'aria-label': t('currency'),
+              allowClear: true,
+              placeholder: t('allCurrencies'),
+              options: (['CNY', 'TWD'] as const).map((value) => ({
+                value,
+                label: value,
+              })),
+            }}
+          />
+          <Form.Item
+            name={canSalespeople ? 'salespersonId' : undefined}
+            label={tl('list.salesperson', '销售员')}
+          >
+            {canSalespeople ? (
+              <ProfileFilter kind="salesperson" />
+            ) : (
+              <Select
+                disabled
+                aria-label={tl('list.salesperson', '销售员')}
+                placeholder={
+                  user?.roleCode?.toUpperCase() === 'SALES'
+                    ? tl('list.onlyOwnOrders', '仅本人订单')
+                    : user?.roleCode?.toUpperCase() === 'AGENT'
+                      ? tl('list.agentScope', '按代理归属限定')
+                      : tl('list.notSelectable', '暂不可选')
+                }
+              />
+            )}
+          </Form.Item>
+          <Form.Item
+            name={canAgents ? 'agentId' : undefined}
+            label={tl('list.agent', '所属代理')}
+          >
+            {canAgents ? (
+              <ProfileFilter kind="agent" />
+            ) : (
+              <Select
+                disabled
+                aria-label={tl('list.agent', '所属代理')}
+                placeholder={tl('list.allAgent', '全部归属')}
+                options={[
+                  {
+                    value: 'linked',
+                    label: tl(
+                      'list.agentLinkedUnavailable',
+                      '已关联代理（暂不可用）',
+                    ),
+                    disabled: true,
+                  },
+                  {
+                    value: 'none',
+                    label: tl(
+                      'list.agentNoneUnavailable',
+                      '无代理（暂不可用）',
+                    ),
+                    disabled: true,
+                  },
+                ]}
+              />
+            )}
+          </Form.Item>
+          <ProFormSelect
+            name="paymentMethod"
+            label={tl('list.paymentMethod', '付款方式')}
+            fieldProps={{
+              'aria-label': t('paymentMethodLabel'),
+              allowClear: true,
+              placeholder: t('allPaymentMethods'),
+              options: (
+                ['DEPOSIT_BALANCE', 'FULL', 'CASH_ON_DELIVERY'] as const
+              ).map((value) => ({
+                value,
+                label: t(paymentMethodKey(value)),
+              })),
+            }}
+          />
+          <ProFormDateRangePicker
+            name="createdRange"
+            label={tl('list.createdAt', '创建时间')}
+            fieldProps={{
+              'aria-label': t('created'),
+              format: 'YYYY-MM-DD',
+              allowEmpty: [true, true],
+            }}
+          />
+          <div className="erp-query-actions">
+            <Button
+              type="primary"
+              htmlType="submit"
+              disabled={!validDates}
+              onClick={(event) => {
+                event.preventDefault();
+                form.submit();
+              }}
+            >
+              {t('search')}
+            </Button>
+            <Button htmlType="button" onClick={resetFilters}>
+              {t('reset')}
+            </Button>
+          </div>
+        </Form>
         {!validDates && (
           <div className="p-4">
             <Alert showIcon type="error" title={t('dateInvalid')} />
@@ -293,16 +461,15 @@ export default function OrderList() {
         {query.data?.records.length ? (
           <>
             <GridTable
-              minimum={1320}
+              minimum={1240}
               alignRight={[3, 4]}
               headers={[
                 t('orderNumber'),
                 t('customer'),
                 t('salespersonAgent'),
-                t('amount'),
+                t('totalSaleTax'),
                 t('progress'),
-                t('state'),
-                t('postingStatusLabel'),
+                tl('list.statusPosting', '状态 / 入账'),
                 t('createdAt'),
                 t('actions'),
               ]}
@@ -318,7 +485,10 @@ export default function OrderList() {
                 return (
                   <tr key={String(row.id)}>
                     <td className={styles.listTitle}>
-                      <Link to={orderDetailPath(row.id)}>
+                      <Link
+                        className="whitespace-nowrap font-mono"
+                        to={orderDetailPath(row.id)}
+                      >
                         {row.orderNumber}
                       </Link>
                       <span className={`${styles.muted} font-mono`}>
@@ -330,7 +500,10 @@ export default function OrderList() {
                       </span>
                     </td>
                     <td>
-                      <strong>{row.customerName || '—'}</strong>
+                      <strong>
+                        {row.customerName ||
+                          tl('list.noCustomer', '未填写客户')}
+                      </strong>
                       <div className={styles.muted}>
                         {row.contactName || t('notFilled')}
                       </div>
@@ -348,45 +521,54 @@ export default function OrderList() {
                       </div>
                     </td>
                     <td className="min-w-[170px]">
-                      <div className={`${styles.money}`}>
-                        {money(effective, row.currency)} /{' '}
-                        {money(receivable, row.currency)}
-                      </div>
-                      <Progress
-                        percent={percent}
-                        showInfo={false}
-                        size="small"
-                        strokeColor={
-                          row.status === 'COMPLETED' ? 'green' : undefined
-                        }
-                      />
-                      <div className={styles.muted}>
-                        {t(
-                          row.status === 'CANCELLED'
-                            ? 'confirmedBeforeCancel'
-                            : 'pendingPaid',
-                        )}{' '}
-                        {money(
-                          row.status === 'CANCELLED'
-                            ? (row.confirmedBeforeCancel ?? 0)
-                            : (row.pendingPaymentAmount ?? 0),
-                          row.currency,
-                        )}
-                      </div>
+                      {row.status === 'CANCELLED' ? (
+                        <>
+                          <span>
+                            {tl('list.cancelledPayments', '已取消 · 全部作废')}
+                          </span>
+                          <div className={styles.muted}>
+                            {t('confirmedBeforeCancel')}{' '}
+                            {money(
+                              row.confirmedBeforeCancel ?? 0,
+                              row.currency,
+                            )}
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className={styles.money}>
+                            {money(effective, row.currency)} /{' '}
+                            {money(receivable, row.currency)}
+                          </div>
+                          <span
+                            className={styles.progress}
+                            role="progressbar"
+                            aria-label={t('progress')}
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={Math.round(percent)}
+                          >
+                            <i style={{ width: `${percent}%` }} />
+                          </span>
+                          <div className={styles.muted}>
+                            {t('pendingPaid')}{' '}
+                            {money(row.pendingPaymentAmount ?? 0, row.currency)}
+                          </div>
+                        </>
+                      )}
                     </td>
-                    <td>
-                      <OrderStatusTag status={row.status} />
-                      <div className={styles.muted}>
-                        {t(invoiceKey(row.invoiceType))}
-                      </div>
-                    </td>
-                    <td className="min-w-[210px]">
-                      {row.postingStatus ? (
-                        <div className="grid gap-1">
+                    <td className="min-w-[210px] whitespace-normal">
+                      <div className="flex flex-wrap items-center gap-1">
+                        <OrderStatusTag status={row.status} />
+                        {row.postingStatus && (
                           <PostingStatusTag
                             status={row.postingStatus}
                             failure={row.hasPostingFailure}
                           />
+                        )}
+                      </div>
+                      {row.postingStatus && (
+                        <div className="mt-1 grid gap-1">
                           {row.postingStatus === 'PENDING_POSTING' &&
                             row.hasPostingFailure && (
                               <span className={styles.muted}>
@@ -409,42 +591,7 @@ export default function OrderList() {
                                   : ''}
                             </span>
                           )}
-                          {row.finalProfitAmount != null && (
-                            <span className={styles.money}>
-                              {t('finalProfit')}: {cny(row.finalProfitAmount)}
-                            </span>
-                          )}
-                          {(row.salespersonAmount != null ||
-                            row.agentAmount != null) && (
-                            <span className={styles.muted}>
-                              {t('salesNetCommission')}:{' '}
-                              {cny(row.salespersonAmount)} ·{' '}
-                              {t('agentCommission')}: {cny(row.agentAmount)}
-                            </span>
-                          )}
-                          {(row.problemCount ?? 0) > 0 && (
-                            <span className={styles.muted}>
-                              {pt('pickerLinkedProblems', {
-                                count: row.problemCount ?? 0,
-                              })}
-                              {(row.effectiveProblemNewLossAmount ?? 0) > 0
-                                ? ` · ${pt('newLossInline', {
-                                    amount: cny(
-                                      row.effectiveProblemNewLossAmount ?? 0,
-                                    ),
-                                  })}`
-                                : ''}
-                              {row.postingStatus === 'POSTED' &&
-                              row.adjustedOperatingResult != null
-                                ? ` · ${pt('orderPanelAdjustedResult')} ${cny(
-                                    row.adjustedOperatingResult,
-                                  )}`
-                                : ''}
-                            </span>
-                          )}
                         </div>
-                      ) : (
-                        <span className={styles.muted}>—</span>
                       )}
                     </td>
                     <td className={`${styles.muted} whitespace-nowrap`}>
@@ -483,8 +630,25 @@ export default function OrderList() {
               {hasFilters ? t('noMatch') : t('noOrders')}
             </h2>
             <p className={styles.muted}>
-              {hasFilters ? t('noMatchHint') : t('noOrdersHint')}
+              {hasFilters
+                ? t('noMatchHint')
+                : isAgent
+                  ? tl(
+                      'list.agentEmptyHint',
+                      '当前代理身份仅只读查看按建单时冻结归属的订单，不可新建、修改或审核。',
+                    )
+                  : user?.roleCode?.toUpperCase() === 'SALES'
+                    ? tl(
+                        'list.salesBindingHint',
+                        '如当前账号未绑定启用销售档案，请联系管理员绑定后再查询本人订单。',
+                      )
+                    : t('noOrdersHint')}
             </p>
+            {hasFilters && (
+              <Button onClick={resetFilters}>
+                {tl('list.resetFilters', '重置筛选')}
+              </Button>
+            )}
             {canCreate && (
               <Button
                 type="primary"

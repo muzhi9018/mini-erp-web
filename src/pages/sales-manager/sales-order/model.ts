@@ -21,6 +21,7 @@ export type OrderRow = {
   quantity: string;
   unitPrice: string;
   remark: string;
+  discountText?: string | null;
 };
 
 const decimal = /^\d+(\.\d+)?$/;

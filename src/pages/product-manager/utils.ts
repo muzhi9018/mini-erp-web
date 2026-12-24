@@ -41,6 +41,15 @@ export function flattenCategoryOptions(categories: Product.Category[]) {
   }));
 }
 
+export function unitOptions(units: Product.Unit[] = []) {
+  return [...units]
+    .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+    .map((unit) => ({
+      value: String(unit.id),
+      label: `${unit.name} · ${unit.code}`,
+    }));
+}
+
 export function validDecimal(
   value: unknown,
   scale = 6,

@@ -28,8 +28,15 @@ import {
   ProductFields,
   SkuFields,
   useProductText,
+  useRestoreFocus,
 } from '../shared';
-import { normalizeDecimal, sameId, skuPrices, validDecimal } from '../utils';
+import {
+  normalizeDecimal,
+  sameId,
+  skuPrices,
+  unitOptions,
+  validDecimal,
+} from '../utils';
 import ImageEditor from './ImageEditor';
 export type ProductEdit =
   | {
@@ -72,6 +79,7 @@ export default function EditModal({
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
+  useRestoreFocus();
   const t = useProductText();
   const { styles } = useStyles();
   const { message, modal } = App.useApp();
@@ -335,8 +343,15 @@ export default function EditModal({
         )}
         {editor.type === 'skuImages' && (
           <div className="mb-4">
-            <strong>{editor.sku.code}</strong> · V{editor.sku.version}
-            <p>{t('skuImageFallback')}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <strong>{editor.sku.code}</strong>
+              <span className={`${styles.badge} ${styles.mono}`}>
+                SKU V{editor.sku.version}
+              </span>
+            </div>
+            <p className={`mt-1 text-xs ${styles.muted}`}>
+              {t('skuImageFallback')}
+            </p>
           </div>
         )}
         {editingImages && (
@@ -350,17 +365,17 @@ export default function EditModal({
         )}
         {editor.type === 'sku' && (
           <>
-            <Alert
-              className="mb-4"
-              type="info"
-              title={`${t('currentStock')}: ${normalizeDecimal(editor.sku.stockQuantity)} ${editor.sku.unitName}`}
-              description={t('stockHint')}
-            />
+            {editor.sku.specificationText && (
+              <p className={`mb-3 text-xs ${styles.muted}`}>
+                {editor.sku.specificationText}
+              </p>
+            )}
             <SkuFields
               units={units}
               creating={false}
               unitLocked={normalizeDecimal(editor.sku.stockQuantity) !== '0'}
               currentStock={editor.sku.stockQuantity}
+              currentUnitName={editor.sku.unitName}
             />
           </>
         )}
@@ -430,10 +445,8 @@ export default function EditModal({
                     <Select
                       allowClear
                       placeholder={t('noUnit')}
-                      options={units.map((unit) => ({
-                        value: String(unit.id),
-                        label: unit.name,
-                      }))}
+                      showSearch={{ optionFilterProp: 'label' }}
+                      options={unitOptions(units)}
                     />
                   </Form.Item>
                 )}

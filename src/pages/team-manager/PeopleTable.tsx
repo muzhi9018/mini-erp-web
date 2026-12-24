@@ -7,6 +7,7 @@ import {
   Identity,
   type Profile,
   Rate,
+  Salary,
   Status,
   useTeamPermissions,
   useTeamText,
@@ -26,12 +27,17 @@ export default function PeopleTable({
   related?: boolean;
   onView: (profile: Profile) => void;
   onEdit: (profile: Profile) => void;
-  onStatus?: (profile: Profile) => void;
+  onStatus?: (profile: Profile, trigger?: HTMLElement) => void;
   onRelated?: (profile: Profile) => void;
 }) {
   const t = useTeamText();
   const { styles } = useStyles();
   const permissions = useTeamPermissions(kind);
+  const hasSalary =
+    kind === 'salesperson' &&
+    !related &&
+    permissions.salaryRead &&
+    records.some((profile) => Object.hasOwn(profile, 'baseSalary'));
   const rates: TableColumnsType<Profile> = [
     {
       key: 'commission',
@@ -80,6 +86,18 @@ export default function PeopleTable({
     ...(kind === 'salesperson'
       ? [
           ...(permissions.ratesRead ? rates.slice(0, 1) : []),
+          ...(hasSalary
+            ? [
+                {
+                  key: 'baseSalary',
+                  title: t('baseSalary'),
+                  align: 'right' as const,
+                  render: (_: unknown, p: Profile) => (
+                    <Salary value={(p as Team.Salesperson).baseSalary} />
+                  ),
+                },
+              ]
+            : []),
           ...(!related
             ? [
                 {
@@ -153,7 +171,7 @@ export default function PeopleTable({
             <Button
               type="link"
               danger={p.status === 'ENABLED'}
-              onClick={() => onStatus(p)}
+              onClick={(event) => onStatus(p, event.currentTarget)}
             >
               {t(p.status === 'ENABLED' ? 'disabled' : 'enabled')}
             </Button>
@@ -175,7 +193,7 @@ export default function PeopleTable({
         columns={columns}
         dataSource={records}
         pagination={false}
-        style={{ minWidth: kind === 'agent' ? 880 : related ? 980 : 1360 }}
+        style={{ minWidth: kind === 'agent' ? 880 : related ? 980 : 1480 }}
         column={{ onHeaderCell: () => ({ scope: 'col' }) }}
       />
     </section>

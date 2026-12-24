@@ -4,7 +4,7 @@ import {
   DeleteOutlined,
   PictureOutlined,
 } from '@ant-design/icons';
-import { App, Button, Image, Tag } from 'antd';
+import { App, Button, Image } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { uploadProductImage } from '@/services/product/product';
 import { useStyles } from '../index.style';
@@ -151,12 +151,7 @@ export default function ImageEditor({
                 </div>
               )}
               {image.isCover && (
-                <Tag
-                  color="processing"
-                  className="pointer-events-none absolute top-1.5 start-1.5"
-                >
-                  {t('cover')}
-                </Tag>
+                <span className={styles.coverBadge}>{t('cover')}</span>
               )}
               <div
                 className={styles.recordActions}

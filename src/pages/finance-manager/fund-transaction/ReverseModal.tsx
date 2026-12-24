@@ -2,6 +2,7 @@ import { Alert, App, Button, Form, Input, Modal } from 'antd';
 import { useRef, useState } from 'react';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { reverseFundTransaction } from '@/services/finance/fundTransaction';
 import { errorMessage } from '@/utils/error';
 import { useFinanceRefresh } from '../refresh';
@@ -39,6 +40,7 @@ export function ReverseModal({
     submitting,
     onClose,
   );
+  useRestoreFocus();
   const finish = (ledger: string) => {
     message.success(f('reverseSuccess', { ledger }));
     allowNavigation();
@@ -104,7 +106,13 @@ export function ReverseModal({
   return (
     <Modal
       open
-      width={600}
+      width="min(600px, calc(100vw - 32px))"
+      styles={{
+        body: {
+          maxHeight: 'min(760px, calc(100dvh - 150px))',
+          overflowY: 'auto',
+        },
+      }}
       title={f('reverseTitle')}
       onCancel={close}
       onOk={() => void submit()}

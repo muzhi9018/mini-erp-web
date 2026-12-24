@@ -1,7 +1,7 @@
 import { DownOutlined, LockOutlined, PictureOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { history, useAccess, useParams } from '@umijs/max';
-import { Alert, App, Button, Collapse, Empty, Image, Spin, Tag } from 'antd';
+import { App, Button, Collapse, Empty, Image, Spin } from 'antd';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
@@ -56,6 +56,87 @@ export default function ProductDetail() {
         sameId(selection.specValueId, value.id),
       ),
     );
+  const productActions = product && (
+    <>
+      {canEdit && hasPermission('product-manager:product-category:query') && (
+        <Button
+          type="link"
+          className={styles.recordAction}
+          disabled={!categories.data}
+          onClick={() => setEditor({ type: 'info' })}
+        >
+          {t('editInfo')}
+        </Button>
+      )}
+      {hasPermission('product-manager:product:change-status') && (
+        <Button
+          type="link"
+          className={styles.recordAction}
+          onClick={() => {
+            const status =
+              product.status === 'ENABLED' ? 'DISABLED' : 'ENABLED';
+            modal.confirm({
+              title: t('statusConfirm', {
+                name: product.name,
+                status: t(status === 'ENABLED' ? 'enabled' : 'disabled'),
+              }),
+              onOk: async () => {
+                await changeProductStatus({
+                  id: product.id,
+                  expectedVersion: product.version,
+                  status,
+                });
+                message.success(t('saved'));
+                await refresh();
+              },
+            });
+          }}
+        >
+          {t(product.status === 'ENABLED' ? 'disableProduct' : 'enableProduct')}
+        </Button>
+      )}
+      {hasPermission('product-manager:product:delete') && (
+        <Button
+          danger
+          type="link"
+          className={styles.recordAction}
+          disabled={product.skus.some(
+            (sku) => normalizeDecimal(sku.stockQuantity) !== '0',
+          )}
+          onClick={() => {
+            modal.confirm({
+              title: t('deleteConfirm', {
+                name: product.name,
+              }),
+              okButtonProps: { danger: true },
+              onOk: async () => {
+                await deleteProduct({
+                  id: product.id,
+                  expectedVersion: product.version,
+                });
+                message.success(t('deleted'));
+                await client.invalidateQueries({
+                  queryKey: ['products'],
+                });
+                history.replace('/product-manager/product');
+              },
+            });
+          }}
+        >
+          {t('deleteProduct')}
+        </Button>
+      )}
+      <Button
+        type="link"
+        className={styles.recordAction}
+        onClick={() => {
+          void refresh();
+        }}
+      >
+        {t('refresh')}
+      </Button>
+    </>
+  );
   return (
     <WorkspacePage
       title={product?.name ?? t('detail')}
@@ -68,94 +149,7 @@ export default function ProductDetail() {
           </>
         )
       }
-      actions={
-        product && (
-          <>
-            {canEdit &&
-              hasPermission('product-manager:product-category:query') && (
-                <Button
-                  type="link"
-                  className={styles.recordAction}
-                  disabled={!categories.data}
-                  onClick={() => setEditor({ type: 'info' })}
-                >
-                  {t('editInfo')}
-                </Button>
-              )}
-            {hasPermission('product-manager:product:change-status') && (
-              <Button
-                type="link"
-                className={styles.recordAction}
-                onClick={() => {
-                  const status =
-                    product.status === 'ENABLED' ? 'DISABLED' : 'ENABLED';
-                  modal.confirm({
-                    title: t('statusConfirm', {
-                      name: product.name,
-                      status: t(status === 'ENABLED' ? 'enabled' : 'disabled'),
-                    }),
-                    onOk: async () => {
-                      await changeProductStatus({
-                        id: product.id,
-                        expectedVersion: product.version,
-                        status,
-                      });
-                      message.success(t('saved'));
-                      await refresh();
-                    },
-                  });
-                }}
-              >
-                {t(
-                  product.status === 'ENABLED'
-                    ? 'disableProduct'
-                    : 'enableProduct',
-                )}
-              </Button>
-            )}
-            {hasPermission('product-manager:product:delete') && (
-              <Button
-                danger
-                type="link"
-                className={styles.recordAction}
-                disabled={product.skus.some(
-                  (sku) => normalizeDecimal(sku.stockQuantity) !== '0',
-                )}
-                onClick={() => {
-                  modal.confirm({
-                    title: t('deleteConfirm', {
-                      name: product.name,
-                    }),
-                    okButtonProps: { danger: true },
-                    onOk: async () => {
-                      await deleteProduct({
-                        id: product.id,
-                        expectedVersion: product.version,
-                      });
-                      message.success(t('deleted'));
-                      await client.invalidateQueries({
-                        queryKey: ['products'],
-                      });
-                      history.replace('/product-manager/product');
-                    },
-                  });
-                }}
-              >
-                {t('deleteProduct')}
-              </Button>
-            )}
-            <Button
-              type="link"
-              className={styles.recordAction}
-              onClick={() => {
-                void refresh();
-              }}
-            >
-              {t('refresh')}
-            </Button>
-          </>
-        )
-      }
+      compact
     >
       {query.isError && !product ? (
         <LoadError retry={() => void query.refetch()} />
@@ -176,9 +170,22 @@ export default function ProductDetail() {
               className={`${styles.panel} ${styles.content}`}
               aria-label={t('overview')}
             >
-              <div className="grid items-start gap-6 md:grid-cols-[minmax(0,min(37%,410px))_minmax(0,1fr)]">
-                <section className="min-w-0">
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={styles.mono}>{product.code}</span>
+                    <StatusTag status={product.status} />
+                    <ProductCount>V{product.version}</ProductCount>
+                  </div>
+                  <h1 className={styles.archiveTitle}>{product.name}</h1>
+                </div>
+                <div className="flex flex-wrap items-start justify-end gap-1">
+                  {productActions}
+                </div>
+              </header>
+              <div className={styles.archiveBody}>
+                <section className="grid min-w-0 content-start gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="m-0 text-[15px] font-semibold">
                       {t('images')}{' '}
                       {!!product.images.length && (
@@ -199,7 +206,7 @@ export default function ProductDetail() {
                     <Image.PreviewGroup>
                       <div className="flex flex-wrap items-start gap-[9px]">
                         <div
-                          className={`${styles.archivePhoto} ${styles.archiveCover} relative aspect-square w-[clamp(168px,13cqw,232px)] max-w-full`}
+                          className={`${styles.archivePhoto} ${styles.archiveCover} relative aspect-square`}
                         >
                           <Image
                             src={cover.url}
@@ -207,27 +214,24 @@ export default function ProductDetail() {
                             width="100%"
                             height="100%"
                           />
-                          <Tag
-                            color="processing"
-                            className="pointer-events-none absolute start-2 top-2"
-                          >
+                          <span className={styles.coverBadge}>
                             {t('cover')}
-                          </Tag>
+                          </span>
                         </div>
                         {product.images.length > 1 && (
-                          <div className="flex min-w-12 flex-1 flex-wrap gap-[6px]">
+                          <div className="flex flex-wrap gap-[6px]">
                             {product.images
                               .filter((image) => image !== cover)
                               .map((image) => (
                                 <div
                                   key={image.attachmentId}
-                                  className={`${styles.archivePhoto} size-12`}
+                                  className={`${styles.archivePhoto} size-[42px]`}
                                 >
                                   <Image
                                     src={image.url}
                                     alt={t('images')}
-                                    width="100%"
-                                    height="100%"
+                                    width={42}
+                                    height={42}
                                   />
                                 </div>
                               ))}
@@ -242,11 +246,11 @@ export default function ProductDetail() {
                     </div>
                   )}
                 </section>
-                <section className={`${styles.archiveInfo} min-w-0`}>
-                  <h2 className="mb-3 text-[15px] font-semibold">
+                <section className={styles.archiveInfo}>
+                  <h2 className="m-0 text-[15px] font-semibold">
                     {t('archiveInfo')}
                   </h2>
-                  <dl className="grid max-w-[730px] grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-x-4 gap-y-3">
+                  <dl className="m-0 grid max-w-[730px] grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-x-4 gap-y-3">
                     {[
                       [
                         t('category'),
@@ -278,12 +282,14 @@ export default function ProductDetail() {
                       </div>
                     ))}
                   </dl>
-                  <h3 className="mb-1 text-[15px] font-semibold">
-                    {t('description')}
-                  </h3>
-                  <p className="max-w-[72ch] whitespace-pre-wrap wrap-anywhere">
-                    {product.description || '—'}
-                  </p>
+                  <div>
+                    <h3 className="mb-1 text-[15px] font-semibold">
+                      {t('description')}
+                    </h3>
+                    <p className="m-0 max-w-[72ch] whitespace-pre-wrap wrap-anywhere">
+                      {product.description || '—'}
+                    </p>
+                  </div>
                 </section>
               </div>
             </section>
@@ -314,12 +320,9 @@ export default function ProductDetail() {
                 }
                 notice={
                   product.status === 'DISABLED' && (
-                    <Alert
-                      className="mx-4 mb-3"
-                      type="warning"
-                      showIcon
-                      title={t('productDisabled')}
-                    />
+                    <div className={`mx-4 mb-3 ${styles.warn}`}>
+                      {t('productDisabled')}
+                    </div>
                   )
                 }
               />
@@ -355,7 +358,7 @@ export default function ProductDetail() {
                         )}
                       </div>
                       {!!product.skus.length && (
-                        <Alert type="info" title={t('specLocked')} />
+                        <div className={styles.note}>{t('specLocked')}</div>
                       )}
                       {!product.specs.length && (
                         <Empty

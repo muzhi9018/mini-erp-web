@@ -1,7 +1,7 @@
 export default {
   title: 'Problem orders',
   subtitle:
-    'Record order issues, confirm CNY losses independently, and coordinate compensation payments without altering original orders or commissions',
+    'Record order issues, causes, dual-currency losses, and CNY compensation independently; company-borne by default without altering original commissions or payroll.',
   createTitle: 'New problem order',
   editTitle: 'Edit problem order',
   detailTitle: 'Problem order details',
@@ -41,11 +41,10 @@ export default {
   statConfirmedCompensation: 'Confirmed compensation',
   statPaidCompensation: 'Effective paid',
   statRemainingCompensation: 'Remaining unpaid',
-  statOriginalLossTitle:
-    'Original currency loss (by currency, traceability only)',
+  statOriginalLossTitle: 'Original currency loss (trace only)',
   statOriginalLossCount: '{count} orders',
   dualCurrencyBanner:
-    'Original sales currency loss is for traceability only (no FX conversion or cross-currency totaling). Confirmed CNY loss affects operating result without reducing company cash balance; actual compensation payments reduce cash balance without deducting operating result again.',
+    'Sales-currency loss is for trace only—no FX conversion or addition with CNY loss. Confirmed new CNY loss impacts operating result once; actual payout deducts company CNY balance without double-counting profit.',
 
   filterProblemNumber: 'Problem no.',
   filterOrderNumber: 'Order no.',
@@ -60,14 +59,14 @@ export default {
   endDate: 'End date',
 
   colProblem: 'Problem no. / Title',
-  colOrderCustomer: 'Original order / Customer',
+  colOrderCustomer: 'Linked order / Customer',
   colSalesperson: 'Salesperson',
   colDiscoveredDate: 'Discovered date',
-  colProcessConfirm: 'Handling / Finance',
-  colOriginalLoss: 'Original loss (trace)',
-  colCnyLoss: 'CNY loss',
+  colProcessConfirm: 'Process / Confirm',
+  colOriginalLoss: 'Sales currency loss',
+  colCnyLoss: 'CNY loss (CNY)',
   colCompensation: 'Compensation / Progress',
-  colDeduction: 'Exception deduction',
+  colDeduction: 'Commission deduction',
   colActions: 'Actions',
   sourceTraceTag: 'Trace only',
   newLossInline: 'New loss {amount}',
@@ -546,4 +545,37 @@ export default {
   detailRefundTotal: 'Cumulative refunds',
   detailRefundRemainingLiability: 'Remaining liability',
   detailTxnViewOrigin: 'View original txn',
+
+  statAllProblems: 'All problem orders',
+  statConfirmedLossCny: 'Confirmed CNY loss',
+  statEffectiveNewLoss: 'Effective new loss',
+  statOriginalOnlyNote: 'excludes original-currency conversion',
+  statConfirmedCompCny: 'Confirmed compensation (CNY)',
+  statEffectivePaid: 'Effective paid',
+  statRemainingDueCny: 'Remaining compensation (CNY)',
+  statExceptionGap:
+    'Company-borne by default · pending deduction count unavailable',
+  filterProblemTitle: 'Problem no. / title',
+  filterProblemTitlePlaceholder: 'Enter problem number',
+  filterProblemTitleGap: 'Matches problem number',
+  filterOrderNumberPlaceholder: 'Enter linked order number',
+  filterStatusLabel: 'Processing status',
+  allStatuses: 'All statuses',
+  allCompensations: 'All compensation states',
+  d4FilterHint:
+    'Matches problem number, order number, customer, and salesperson separately.',
+  colCompensationStatus: 'Compensation status',
+  card1Title: 'Linked order & issue details',
+  card1Subtitle:
+    'One problem order links to one original order; multiple problems per order are allowed without modifying the original order.',
+  card2Title: 'Dual-currency loss & loss sources',
+  card2Subtitle:
+    'Sales currency is trace-only while CNY enters accounting; both amounts are independent with no FX conversion.',
+  card3Title: 'Compensation & exception deduction',
+  card3Subtitle:
+    'Company-borne by default without altering original sales commission, agent commission, or salary.',
+  noCreatePermission:
+    'Current account has no permission to create or edit problem orders',
+  orderCurrencyChangedNotice:
+    'Original order currency changed; original-currency loss has been cleared for re-entry.',
 };

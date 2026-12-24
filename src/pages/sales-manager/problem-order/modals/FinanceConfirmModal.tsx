@@ -3,6 +3,7 @@ import { Alert, App, Button, Input, Modal } from 'antd';
 import { useMemo, useRef, useState } from 'react';
 import { Field } from '@/components/Field';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
   centsText,
@@ -65,6 +66,7 @@ export function FinanceConfirmModal({
   const { styles } = useStyles();
   const { message } = App.useApp();
   const refreshFinance = useFinanceRefresh();
+  useRestoreFocus();
 
   const sourceRev =
     mode === 'change'
@@ -224,6 +226,7 @@ export function FinanceConfirmModal({
       open
       destroyOnHidden
       width={920}
+      className={styles.problemModal}
       title={t(mode === 'change' ? 'changeModalTitle' : 'confirmModalTitle')}
       onCancel={close}
       footer={

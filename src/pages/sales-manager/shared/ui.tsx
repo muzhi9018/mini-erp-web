@@ -151,11 +151,17 @@ export function Search({
   );
 }
 
-export function useSearch() {
-  const [value, setValue] = useState('');
-  const [keyword, setKeyword] = useState('');
-  const [page, setPage] = useState(1);
-  const keywordRef = useRef('');
+export function useSearch(initial?: {
+  value?: string;
+  keyword?: string;
+  page?: number;
+}) {
+  const [value, setValue] = useState(initial?.value ?? '');
+  const [keyword, setKeyword] = useState(
+    initial?.keyword ?? initial?.value?.trim() ?? '',
+  );
+  const [page, setPage] = useState(initial?.page ?? 1);
+  const keywordRef = useRef(initial?.keyword ?? initial?.value?.trim() ?? '');
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const nextKeyword = value.trim();

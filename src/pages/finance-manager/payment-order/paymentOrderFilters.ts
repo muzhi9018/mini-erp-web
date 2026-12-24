@@ -1,3 +1,16 @@
+import type { PurchaseTextKey } from '@/pages/purchase-manager/shared/ui';
+
+export function paymentBusinessTypeKey(
+  sourceType?: Finance.PaymentSourceType | null,
+): PurchaseTextKey {
+  if (sourceType === 'REIMBURSEMENT') return 'payBusinessTypeEmployee';
+  if (sourceType === 'PURCHASE') return 'payBusinessTypeSupplier';
+  if (sourceType === 'COMPENSATION') return 'payBusinessTypeCompensation';
+  if (sourceType === 'PAYROLL') return 'payBusinessTypePayroll';
+  if (sourceType === 'COMMISSION') return 'payBusinessTypeCommission';
+  return 'payTypeUnknown';
+}
+
 export type PaymentTabKey =
   | 'ALL'
   | 'EMPLOYEE'

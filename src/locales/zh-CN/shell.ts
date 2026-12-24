@@ -1,0 +1,16 @@
+export default {
+  'shell.workspace': '工作区',
+  'shell.breadcrumb': '面包屑',
+  'shell.primaryNav': '主导航',
+  'shell.moduleNav': '业务模块',
+  'shell.moduleSubnav': '模块子菜单',
+  'shell.expandMenu': '展开菜单',
+  'shell.collapseMenu': '收起菜单',
+  'shell.closeMenu': '关闭菜单',
+  'shell.skip': '跳到主要内容',
+  'shell.switchToLight': '切换到浅色模式',
+  'shell.switchToDark': '切换到深色模式',
+  'shell.lightMode': '浅色模式',
+  'shell.darkMode': '深色模式',
+  'shell.userMenu': '当前用户菜单',
+};

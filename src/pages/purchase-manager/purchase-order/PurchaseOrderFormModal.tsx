@@ -16,6 +16,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Field } from '@/components/Field';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
+import { useUserScopeKey } from '@/hooks/useUserScopeKey';
 import {
   centsText,
   cny,
@@ -114,6 +116,8 @@ export default function PurchaseOrderFormModal({
   const { message, modal } = App.useApp();
   const { initialState } = useModel('@@initialState');
   const currentUser = initialState?.currentUser;
+  const scopeKey = useUserScopeKey();
+  useRestoreFocus();
 
   const baseRev =
     mode === 'edit'
@@ -186,6 +190,7 @@ export default function PurchaseOrderFormModal({
   const submissionRef = useRef<IdempotentSubmission | undefined>(undefined);
   const orderTriggerRef = useRef<HTMLButtonElement>(null);
   const presetLoadedRef = useRef(false);
+  const importSeqRef = useRef(0);
 
   // 输入变化后旧校验错误立即失效，提交时再按最新值重新校验。
   useEffect(() => {
@@ -207,13 +212,13 @@ export default function PurchaseOrderFormModal({
   ]);
 
   const suppliersQuery = useQuery({
-    queryKey: ['supplier-options'],
+    queryKey: ['supplier-options', scopeKey],
     queryFn: listSupplierOptions,
     retry: false,
   });
 
   const usersQuery = useQuery({
-    queryKey: ['purchase-employee-options'],
+    queryKey: ['purchase-employee-options', scopeKey],
     queryFn: () => findUsersByPage({ status: 1, pageNum: 1, pageSize: 200 }),
     retry: false,
   });
@@ -332,26 +337,29 @@ export default function PurchaseOrderFormModal({
   ]);
 
   const runImportFromOrder = async (orderId: Purchase.Id, label?: string) => {
+    const seq = ++importSeqRef.current;
     setImportingItems(true);
     try {
       const sourceItems = await listPurchaseOrderSourceItems(orderId);
+      if (seq !== importSeqRef.current) return;
       setLinkedOrderId(orderId);
       if (label !== undefined) setLinkedOrderLabel(label);
       setLines(fromOrderSourceItems(sourceItems));
       setDirty(true);
     } catch (cause) {
+      if (seq !== importSeqRef.current) return;
       message.error(errorMessage(cause, p('actionFailed')));
     } finally {
-      setImportingItems(false);
+      if (seq === importSeqRef.current) {
+        setImportingItems(false);
+      }
     }
   };
 
   const confirmAndImportOrder = (orderId: Purchase.Id, label?: string) => {
     const hasContent = lines.some(
       (line) =>
-        line.productName.trim() ||
-        line.quantity.trim() ||
-        line.unitPrice.trim(),
+        line.productName.trim() || line.unitPrice.trim() || line.remark.trim(),
     );
     if (!hasContent) {
       void runImportFromOrder(orderId, label);
@@ -671,14 +679,15 @@ export default function PurchaseOrderFormModal({
       <Modal
         open
         destroyOnHidden
-        width={1140}
+        keyboard={!pickingOrder}
+        width="min(1280px, calc(100vw - 48px))"
         title={modalTitle}
         onCancel={close}
         styles={{
           body: {
             background: 'var(--ant-color-bg-layout)',
-            padding: 16,
-            maxHeight: '72vh',
+            padding: '20px 24px 24px',
+            maxHeight: 'calc(min(900px, 100dvh - 40px) - 128px)',
             overflowY: 'auto',
           },
         }}
@@ -793,6 +802,8 @@ export default function PurchaseOrderFormModal({
             orderTriggerRef={orderTriggerRef}
             onPickOrder={() => setPickingOrder(true)}
             onClearOrder={() => {
+              importSeqRef.current += 1;
+              setImportingItems(false);
               setLinkedOrderId(null);
               setLinkedOrderLabel('');
               setDirty(true);
@@ -839,9 +850,23 @@ export default function PurchaseOrderFormModal({
 
           {/* 卡片 3：付款安排 */}
           <section className={`${styles.panel} ${styles.padded}`}>
-            <h3 className="m-0 mb-3 text-base font-semibold">
-              {p('paymentPlanCard')}
-            </h3>
+            <div className="mb-3 flex items-start gap-3">
+              <span
+                className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold text-[var(--ant-color-primary)]"
+                style={{ background: 'var(--ant-color-primary-bg)' }}
+                aria-hidden="true"
+              >
+                3
+              </span>
+              <div>
+                <h3 className="m-0 text-base font-semibold">
+                  {p('paymentPlanCard')}
+                </h3>
+                <div className={`${styles.muted} mt-1`}>
+                  {p('paymentPlanSubtitle')}
+                </div>
+              </div>
+            </div>
 
             {/* 1. 员工垫付方式三态卡片 */}
             <div className="mb-2 text-xs font-medium text-[var(--ant-color-text)]">
@@ -894,9 +919,17 @@ export default function PurchaseOrderFormModal({
             {/* 2. 员工垫付子卡（部分/全额显示，保留草稿） */}
             {advanceMode !== 'NONE' && (
               <div className="mb-4 rounded-lg border border-[var(--ant-color-success-border)] bg-[var(--ant-color-success-bg)] p-4">
-                <div className="mb-3 font-semibold text-[var(--ant-color-success-text-active)]">
-                  {p('employeeAdvanceCard')}
+                <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-[var(--ant-color-success-text-active)]">
+                    {p('employeeAdvanceCard')}
+                  </span>
+                  <span className="text-xs font-medium text-[var(--ant-color-success-text-active)]">
+                    {p('employeeAdvanceBadge')}
+                  </span>
                 </div>
+                <p className={`${styles.muted} mb-3`}>
+                  {p('employeeAdvanceSubtitle')}
+                </p>
                 <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
                   <Field label={p('employeeAdvanceAmount')} required>
                     {(id) => (
@@ -979,11 +1012,16 @@ export default function PurchaseOrderFormModal({
             {advanceMode !== 'FULL' && (
               <div className="mb-4 rounded-lg border border-[var(--ant-color-primary-border)] bg-[var(--ant-color-primary-bg)] p-4">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-[var(--ant-color-primary-text)]">
-                    {p('companyDirectCard')}
-                  </span>
+                  <div>
+                    <span className="font-semibold text-[var(--ant-color-primary-text)]">
+                      {p('companyDirectCard')}
+                    </span>
+                    <p className={`${styles.muted} mt-1`}>
+                      {p('companyDirectSubtitle')}
+                    </p>
+                  </div>
                   <span className="text-sm font-semibold text-[var(--ant-color-primary-text)]">
-                    {p('companyDirectAmountLabel')}：
+                    {p('companyDirectAmountLabelAuto')}：
                     {split.directCents != null
                       ? cny(centsText(split.directCents))
                       : p('directWaitingCalc')}
@@ -1039,20 +1077,25 @@ export default function PurchaseOrderFormModal({
 
                 {paymentTerm === 'SPLIT' && (
                   <div className="mb-3 grid items-end gap-3 lg:grid-cols-[1fr_auto_1fr_auto_1fr]">
-                    <Field label={p('depositAmount')} required>
-                      {(id) => (
-                        <Input
-                          id={id}
-                          prefix="¥"
-                          inputMode="decimal"
-                          value={depositRaw}
-                          onChange={(e) => {
-                            setDepositRaw(e.target.value);
-                            setDirty(true);
-                          }}
-                        />
-                      )}
-                    </Field>
+                    <div>
+                      <Field label={p('depositAmount')} required>
+                        {(id) => (
+                          <Input
+                            id={id}
+                            prefix="¥"
+                            inputMode="decimal"
+                            value={depositRaw}
+                            onChange={(e) => {
+                              setDepositRaw(e.target.value);
+                              setDirty(true);
+                            }}
+                          />
+                        )}
+                      </Field>
+                      <div className={`${styles.muted} mt-1`}>
+                        {p('depositHint')}
+                      </div>
+                    </div>
                     <span className="hidden pb-2 text-center font-semibold text-[var(--ant-color-text-tertiary)] lg:block">
                       +
                     </span>
@@ -1119,25 +1162,47 @@ export default function PurchaseOrderFormModal({
                   />
                 )}
               </div>
-              <div className="flex flex-wrap justify-between gap-2 text-xs">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
-                  {p('splitSummaryEmployee')}：
-                  <strong>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div>
+                  <div className="text-xs text-[var(--ant-color-text-secondary)]">
+                    {p('splitSummaryTotal')}
+                  </div>
+                  <div className="font-semibold tabular-nums">
+                    {cny(centsText(totalCents))}
+                  </div>
+                  <div className="text-xs text-[var(--ant-color-text-secondary)]">
+                    {p('splitTotalHint')} · {split.advancePercent}% /{' '}
+                    {split.directPercent}%
+                  </div>
+                </div>
+                <div>
+                  <div className="inline-flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
+                    <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
+                    {p('splitSummaryEmployee')}
+                  </div>
+                  <div className="font-semibold tabular-nums text-[var(--ant-color-success)]">
                     {split.advanceCents != null
                       ? cny(centsText(split.advanceCents))
                       : p('directWaitingCalc')}
-                  </strong>
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-2 w-2 rounded-full bg-blue-500" />
-                  {p('splitSummaryDirect')}：
-                  <strong>
+                  </div>
+                  <div className="text-xs text-[var(--ant-color-text-secondary)]">
+                    {p('splitSummaryEmployeeHint')}
+                  </div>
+                </div>
+                <div>
+                  <div className="inline-flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
+                    <span className="inline-block h-2 w-2 rounded-full bg-blue-500" />
+                    {p('splitSummaryDirect')}
+                  </div>
+                  <div className="font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
                     {split.directCents != null
                       ? cny(centsText(split.directCents))
                       : p('directWaitingCalc')}
-                  </strong>
-                </span>
+                  </div>
+                  <div className="text-xs text-[var(--ant-color-text-secondary)]">
+                    {p('splitSummaryDirectHint')}
+                  </div>
+                </div>
               </div>
             </div>
           </section>

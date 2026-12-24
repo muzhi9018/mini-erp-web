@@ -2,7 +2,12 @@ import { Alert, App, Button, Form, Modal, Spin } from 'antd';
 import { useEffect, useState } from 'react';
 import { getProduct, setStock } from '@/services/product/product';
 import { useStyles } from '../index.style';
-import { DecimalField, LoadError, useProductText } from '../shared';
+import {
+  DecimalField,
+  LoadError,
+  useProductText,
+  useRestoreFocus,
+} from '../shared';
 import { normalizeDecimal, sameId } from '../utils';
 export default function StockModal({
   productId,
@@ -15,6 +20,7 @@ export default function StockModal({
   onClose: () => void;
   onSaved: () => Promise<void>;
 }) {
+  useRestoreFocus();
   const t = useProductText();
   const { styles } = useStyles();
   const { message } = App.useApp();
@@ -55,6 +61,7 @@ export default function StockModal({
   return (
     <Modal
       open
+      width={520}
       title={t('setStock')}
       okText={t('saveStock')}
       cancelText={t('cancel')}
@@ -76,32 +83,29 @@ export default function StockModal({
         ) : missing ? (
           <Alert type="warning" showIcon title={t('skuMissing')} />
         ) : (
-          <>
-            <div className="mb-4">
+          <div className="grid gap-3">
+            <div>
               <strong>{sku?.code ?? '—'}</strong>
               {sku?.specificationText && (
-                <p className={styles.muted}>{sku.specificationText}</p>
+                <p className={`m-0 text-xs ${styles.muted}`}>
+                  {sku.specificationText}
+                </p>
               )}
             </div>
             {conflict && (
-              <Alert
-                className="mb-4"
-                type="warning"
-                showIcon
-                title={t('stockConflict')}
-                action={
-                  <Button
-                    type="link"
-                    className={styles.recordAction}
-                    onClick={() => void load(false)}
-                  >
-                    {t('reloadStock')}
-                  </Button>
-                }
-              />
+              <div className={styles.warn} role="alert">
+                <div>{t('stockConflict')}</div>
+                <Button
+                  type="link"
+                  className={styles.recordAction}
+                  onClick={() => void load(false)}
+                >
+                  {t('reloadStock')}
+                </Button>
+              </div>
             )}
             {reviewed && (
-              <Alert className="mb-4" type="info" title={t('stockReviewed')} />
+              <div className={styles.note}>{t('stockReviewed')}</div>
             )}
             <Form
               className={styles.form}
@@ -139,7 +143,7 @@ export default function StockModal({
               }}
             >
               <div className="grid items-start gap-3 sm:grid-cols-2">
-                <div className={`${styles.panel} p-3`}>
+                <div className={`${styles.panel} ${styles.content}`}>
                   <div className={`mb-1 text-xs ${styles.muted}`}>
                     {t('currentStock')}
                     {sku && ` · SKU V${sku.version}`}
@@ -152,7 +156,12 @@ export default function StockModal({
                 </div>
                 <DecimalField
                   name="stockQuantity"
-                  label={`${t('targetStock')} (${sku?.unitName ?? ''})`}
+                  label={
+                    sku?.unitName
+                      ? `${t('targetStock')} (${sku.unitName})`
+                      : t('targetStock')
+                  }
+                  placeholder={t('targetStockPlaceholder')}
                   scale={sku?.quantityScale ?? 0}
                   extra={t('quantityHint', { scale: sku?.quantityScale ?? 0 })}
                   required
@@ -160,9 +169,9 @@ export default function StockModal({
               </div>
             </Form>
             {!conflict && !reviewed && (
-              <Alert type="info" title={t('stockAbsolute')} />
+              <div className={styles.note}>{t('stockAbsolute')}</div>
             )}
-          </>
+          </div>
         )}
       </Spin>
     </Modal>

@@ -1,0 +1,164 @@
+/* ProLayout chrome overrides for authorized business routes only. */
+/* ProLayout-owned chrome styling for authorized business routes only. */
+.erp-workspace-layout {
+  height: 100vh;
+  overflow: hidden;
+  background: var(--erp-background);
+  color: var(--erp-text);
+  font-family:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+    "PingFang TC", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.erp-workspace-layout > .ant-layout {
+  height: 100vh;
+  overflow: hidden;
+}
+
+.erp-workspace-layout .ant-pro-layout-bg-list {
+  display: none !important;
+}
+
+.erp-workspace-layout .ant-pro-layout-header {
+  height: 64px !important;
+  min-height: 64px !important;
+  padding: 0 !important;
+  border-bottom: 1px solid var(--erp-border);
+  background: var(--erp-surface) !important;
+  box-shadow: none !important;
+  line-height: normal !important;
+  z-index: 19 !important;
+}
+
+.erp-workspace-layout .ant-pro-layout-content {
+  margin: 0 !important;
+  padding: 0 !important;
+  height: calc(100vh - 64px);
+  overflow: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  background: var(--erp-background);
+}
+
+.erp-action-primary .ant-btn-primary {
+  height: 36px;
+  padding: 7px 14px;
+  border-color: var(--erp-action) !important;
+  border-radius: 8px;
+  background: var(--erp-action) !important;
+  color: var(--erp-surface) !important;
+  box-shadow: none !important;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+
+.erp-action-primary .ant-btn-primary:hover:not(:disabled) {
+  filter: brightness(0.95);
+}
+
+.erp-action-primary .ant-btn-default {
+  height: 36px;
+  padding: 7px 14px;
+  border-color: var(--erp-border);
+  border-radius: 8px;
+  background: var(--erp-surface);
+  color: var(--erp-text);
+  box-shadow: none;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+}
+
+.erp-workspace-layout .ant-pro-layout-container {
+  height: 100vh;
+  overflow: hidden;
+}
+
+.erp-workspace-layout .ant-pro-sider {
+  background: var(--erp-background) !important;
+  border-right: 1px solid var(--erp-border);
+  overflow: visible !important;
+  z-index: 21 !important;
+}
+
+.erp-workspace-layout .ant-pro-sider > div:first-child {
+  height: 100%;
+}
+
+.erp-workspace-layout .ant-pro-sider-links,
+.erp-workspace-layout .ant-pro-sider-footer {
+  display: none !important;
+}
+
+.erp-workspace-layout .erp-docked-settings-handle {
+  position: static !important;
+  display: grid !important;
+  place-items: center;
+  width: 36px !important;
+  height: 36px !important;
+  flex: none;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 8px;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--erp-text-secondary) !important;
+  cursor: pointer;
+}
+
+.erp-workspace-layout .erp-docked-settings-handle:hover {
+  background: var(--erp-surface-muted) !important;
+}
+
+.erp-workspace-layout .erp-docked-settings-handle svg {
+  color: var(--erp-text-secondary) !important;
+  font-size: 18px !important;
+}
+
+.erp-workspace-layout .erp-docked-settings-handle:hover svg {
+  color: var(--erp-action) !important;
+}
+
+.erp-workspace-layout .app-footer {
+  padding: 28px 16px 20px;
+  color: var(--erp-text-secondary);
+  font-size: 12px;
+  text-align: center;
+}
+
+@media (max-width: 800px) {
+  .erp-workspace-layout .ant-pro-layout-without-sider .ant-layout-header,
+  .erp-workspace-layout .ant-pro-layout-header.ant-pro-layout-header-mix {
+    padding-inline: 0 !important;
+  }
+
+  .erp-workspace-layout
+    .ant-layout-has-sider
+    > div:not(.ant-pro-layout-container):not(.ant-pro-sider) {
+    display: none !important;
+  }
+
+  .erp-workspace-layout .ant-pro-sider {
+    position: fixed !important;
+    inset: 64px auto 0 0 !important;
+    display: none !important;
+    width: min(260px, calc(100vw - 48px)) !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    height: auto !important;
+    flex: 0 0 auto !important;
+    box-shadow: 8px 0 32px rgb(0 0 0 / 15%);
+  }
+
+  html[data-erp-mobile-open="true"] .erp-workspace-layout .ant-pro-sider {
+    display: flex !important;
+  }
+
+  .erp-workspace-layout .ant-pro-layout-container {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+}

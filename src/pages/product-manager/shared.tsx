@@ -14,12 +14,13 @@ import {
 } from 'antd';
 import type { NamePath } from 'antd/es/form/interface';
 import type { ReactNode } from 'react';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import productCatalog from '@/locales/zh-CN/productCatalog';
 import productCategory from '@/locales/zh-CN/productCategory';
 import productUnit from '@/locales/zh-CN/productUnit';
 import { listUnits } from '@/services/product/unit';
 import { useStyles } from './index.style';
-import { categoryOptions, validDecimal } from './utils';
+import { categoryOptions, unitOptions, validDecimal } from './utils';
 
 const messages = {
   ...productCatalog,
@@ -58,6 +59,7 @@ export function ProductRecordModal<T extends Record<string, unknown>>({
   children: ReactNode;
 }) {
   const t = useProductText();
+  useRestoreFocus();
   return (
     <ModalForm<T>
       open
@@ -137,10 +139,23 @@ export function useRefreshProduct(id: Product.Id) {
     ]);
   };
 }
+
+export { useRestoreFocus } from '@/hooks/useRestoreFocus';
 export { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
-export function ProductCount({ children }: { children: ReactNode }) {
+
+export function ProductCount({
+  children,
+  accent = false,
+}: {
+  children: ReactNode;
+  accent?: boolean;
+}) {
   const { styles } = useStyles();
-  return <span className={styles.badge}>{children}</span>;
+  return (
+    <span className={`${styles.badge} ${accent ? styles.countBadge : ''}`}>
+      {children}
+    </span>
+  );
 }
 export function StatusTag({ status }: { status: Product.Status }) {
   const t = useProductText();
@@ -281,6 +296,7 @@ export function DecimalField({
   disabled = false,
   dependencies,
   extra,
+  placeholder,
   onChange,
 }: {
   name: NamePath;
@@ -291,6 +307,7 @@ export function DecimalField({
   disabled?: boolean;
   dependencies?: NamePath[];
   extra?: ReactNode;
+  placeholder?: string;
   onChange?: (value: string) => void;
 }) {
   const t = useProductText();
@@ -322,6 +339,7 @@ export function DecimalField({
         inputMode={scale === 0 ? 'numeric' : 'decimal'}
         disabled={disabled}
         autoComplete="off"
+        placeholder={placeholder}
         onChange={(event) => onChange?.(event.target.value)}
       />
     </Form.Item>
@@ -350,6 +368,7 @@ export function SkuPriceFields({
         <DecimalField
           name={price}
           label={t(kind === 'Purchase' ? 'purchaseAmount' : 'saleAmount')}
+          placeholder={t('optional')}
           onChange={(value) => {
             if (!value.trim()) form.setFieldValue(currency, undefined);
           }}
@@ -371,6 +390,7 @@ export function SkuPriceFields({
         >
           <Select
             allowClear
+            placeholder={t('chooseCurrency')}
             options={[
               { value: 'CNY', label: t('currencyCny') },
               { value: 'TWD', label: t('currencyTwd') },
@@ -399,6 +419,7 @@ export function SkuFields({
   creating = true,
   unitLocked = false,
   currentStock,
+  currentUnitName,
   inline = false,
 }: {
   prefix?: (string | number)[];
@@ -406,11 +427,19 @@ export function SkuFields({
   creating?: boolean;
   unitLocked?: boolean;
   currentStock?: Product.Decimal;
+  currentUnitName?: string;
   inline?: boolean;
 }) {
   const t = useProductText();
   const scalePath = [...prefix, 'quantityScale'];
   const quantityScale = Form.useWatch(scalePath) ?? 0;
+  const scaleOptions = Array.from({ length: 7 }, (_, value) => ({
+    value,
+    label:
+      value === 0
+        ? t('quantityScaleZero')
+        : t('quantityScaleOption', { scale: value }),
+  }));
   return (
     <div
       className={
@@ -435,7 +464,11 @@ export function SkuFields({
             : []
         }
       >
-        <Input maxLength={64} disabled={!creating} />
+        <Input
+          maxLength={64}
+          disabled={!creating}
+          placeholder={creating ? t('requiredPlaceholder') : undefined}
+        />
       </Form.Item>
       <Form.Item
         name={[...prefix, 'unitId']}
@@ -449,20 +482,25 @@ export function SkuFields({
       >
         <Select
           disabled={unitLocked}
+          placeholder={t('chooseUnit')}
           showSearch={{
             optionFilterProp: 'label',
           }}
-          options={units.map((item) => ({
-            value: String(item.id),
-            label: item.name,
-          }))}
+          options={unitOptions(units)}
         />
       </Form.Item>
       <Form.Item
         name={scalePath}
         label={t('quantityScale')}
         initialValue={0}
-        extra={t('quantityHint', { scale: quantityScale })}
+        extra={
+          !creating && currentStock != null
+            ? t('quantityScaleStockHint', {
+                stock: String(currentStock),
+                unit: currentUnitName ?? '',
+              })
+            : t('quantityHint', { scale: quantityScale })
+        }
         rules={[
           {
             validator: async (_, scale) => {
@@ -474,24 +512,20 @@ export function SkuFields({
           },
         ]}
       >
-        <Select
-          options={Array.from({ length: 7 }, (_, value) => ({
-            value,
-            label: value,
-          }))}
-        />
+        <Select options={scaleOptions} />
       </Form.Item>
       {creating && (
         <DecimalField
           name={[...prefix, 'stockQuantity']}
           label={t('initialStock')}
           scale={(form) => form.getFieldValue(scalePath) ?? 0}
+          placeholder={t('defaultZero')}
           extra={t('initialStockDefault')}
           dependencies={[scalePath]}
         />
       )}
       <Form.Item name={[...prefix, 'model']} label={t('model')}>
-        <Input maxLength={128} />
+        <Input maxLength={128} placeholder={t('optional')} />
       </Form.Item>
       {creating && (
         <Form.Item

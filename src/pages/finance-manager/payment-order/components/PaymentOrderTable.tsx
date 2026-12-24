@@ -8,9 +8,7 @@ import { useStyles } from '@/components/WorkspacePage/index.style';
 import { cny } from '@/pages/finance-manager/shared';
 import {
   PaymentExecutionStatusTag,
-  payableDetailPath,
   paymentDetailPath,
-  paymentTypeLabelKey,
   purchaseDetailPath,
   reimbursementDetailPath,
   reimbursementPath,
@@ -23,6 +21,7 @@ import { payoutDetailPath } from '../../payouts/path';
 import {
   emptyPaymentFilter,
   type PaymentTabFilter,
+  paymentBusinessTypeKey,
   paymentSourceTypes,
   uniquePaymentOrders,
 } from '../paymentOrderFilters';
@@ -72,7 +71,6 @@ export function PaymentOrderTable({
     canExecutePay,
     canReimbQuery,
     canPurchaseQuery,
-    canPayableQuery,
     canReadPayrollSource,
     canReadCommissionSource,
     canProblemQuery,
@@ -80,43 +78,95 @@ export function PaymentOrderTable({
   } = permissions;
   const sourceTypeOptions = paymentSourceTypes.map((value) => ({
     value,
-    label: p(paymentTypeLabelKey(value)),
+    label: p(paymentBusinessTypeKey(value)),
   }));
+  const hasFilter = Boolean(
+    applied.keyword ||
+      applied.payeeName ||
+      applied.sourceType ||
+      applied.executionStatus,
+  );
+  const partyRoleKey = (sourceType: Finance.PaymentSourceType) => {
+    if (sourceType === 'PURCHASE') return p('payPartySupplier');
+    if (sourceType === 'REIMBURSEMENT') return p('payPartyEmployee');
+    if (sourceType === 'COMPENSATION') return p('payPartyCompensation');
+    if (sourceType === 'PAYROLL') return p('payPartyPayroll');
+    return p('payPartyCommission');
+  };
   return (
-    <div className={styles.listRows}>
+    <div
+      className={`${styles.listRows} ${styles.protoTableRows} ${styles.paymentRows}`}
+    >
       <div className={styles.filters}>
-        <Input
-          className="w-[210px] max-w-full"
-          allowClear
-          placeholder={p('payFilterKeyword')}
-          value={draft.keyword}
-          onChange={(e) => onDraftChange({ ...draft, keyword: e.target.value })}
-          onPressEnter={() => onAppliedChange({ ...draft, page: 1 })}
-        />
-        <Input
-          className="w-[170px] max-w-full"
-          allowClear
-          placeholder={p('payFilterPayee')}
-          value={draft.payeeName}
-          onChange={(e) =>
-            onDraftChange({ ...draft, payeeName: e.target.value })
-          }
-          onPressEnter={() => onAppliedChange({ ...draft, page: 1 })}
-        />
-        {tabKey === 'ALL' && (
-          <Select
-            className="w-[160px]"
+        <div className="grid gap-1.5">
+          <span className="text-xs text-[var(--ant-color-text-secondary)]">
+            {p(
+              tabKey === 'EMPLOYEE'
+                ? 'payEmpFilterKeyword'
+                : 'payFilterKeyword',
+            )}
+          </span>
+          <Input
+            style={{ width: 210, maxWidth: '100%' }}
             allowClear
-            placeholder={p('payFilterType')}
-            value={draft.sourceType}
-            options={sourceTypeOptions}
-            onChange={(val) => onDraftChange({ ...draft, sourceType: val })}
+            placeholder={p(
+              tabKey === 'EMPLOYEE'
+                ? 'payEmpFilterKeyword'
+                : 'payFilterKeywordPlaceholder',
+            )}
+            value={draft.keyword}
+            onChange={(e) =>
+              onDraftChange({ ...draft, keyword: e.target.value })
+            }
+            onPressEnter={() => onAppliedChange({ ...draft, page: 1 })}
           />
+        </div>
+        <div className="grid gap-1.5">
+          <span className="text-xs text-[var(--ant-color-text-secondary)]">
+            {p(tabKey === 'EMPLOYEE' ? 'payEmpFilterPayee' : 'payFilterPayee')}
+          </span>
+          <Input
+            style={{ width: 170, maxWidth: '100%' }}
+            allowClear
+            placeholder={p(
+              tabKey === 'EMPLOYEE'
+                ? 'payEmpFilterPayee'
+                : 'payFilterPayeePlaceholder',
+            )}
+            value={draft.payeeName}
+            onChange={(e) =>
+              onDraftChange({ ...draft, payeeName: e.target.value })
+            }
+            onPressEnter={() => onAppliedChange({ ...draft, page: 1 })}
+          />
+        </div>
+        {tabKey === 'ALL' && (
+          <div className="grid gap-1.5">
+            <span className="text-xs text-[var(--ant-color-text-secondary)]">
+              {p('payFilterType')}
+            </span>
+            <Select
+              style={{ width: 160 }}
+              allowClear
+              aria-label={p('payFilterType')}
+              placeholder={p('payFilterType')}
+              value={draft.sourceType}
+              options={sourceTypeOptions}
+              onChange={(val) => onDraftChange({ ...draft, sourceType: val })}
+            />
+          </div>
         )}
-        <PaymentStatusSelect
-          value={draft.executionStatus}
-          onChange={(val) => onDraftChange({ ...draft, executionStatus: val })}
-        />
+        <div className="grid gap-1.5">
+          <span className="text-xs text-[var(--ant-color-text-secondary)]">
+            {p('payFilterStatus')}
+          </span>
+          <PaymentStatusSelect
+            value={draft.executionStatus}
+            onChange={(val) =>
+              onDraftChange({ ...draft, executionStatus: val })
+            }
+          />
+        </div>
         <PaymentFilterButtons
           onQuery={() => onAppliedChange({ ...draft, page: 1 })}
           onReset={() => {
@@ -134,19 +184,24 @@ export function PaymentOrderTable({
       ) : query.data?.records.length ? (
         <>
           <GridTable
-            minimum={1020}
+            minimum={tabKey === 'EMPLOYEE' ? 1239 : 1328}
+            widths={
+              tabKey === 'EMPLOYEE'
+                ? [211, 192, 157, 80, 115, 115, 115, 132, 122]
+                : [212, 196, 192, 128, 128, 128, 132, 212]
+            }
             alignRight={tabKey === 'EMPLOYEE' ? [4, 5, 6] : [3, 4, 5]}
             headers={
               tabKey === 'EMPLOYEE'
                 ? [
-                    p('payColDoc'),
-                    p('reimbColDoc'),
-                    p('filterPurchaseNumber'),
-                    p('payColPayee'),
+                    p('payColDocNo'),
+                    p('payColSourceReimb'),
+                    p('payColSourcePurchase'),
+                    p('payEmpFilterPayee'),
                     p('payColLocked'),
-                    p('payColPaid'),
-                    p('payColRemaining'),
-                    p('status'),
+                    p('payColPaidShort'),
+                    p('payColRemainingShort'),
+                    p('payFilterStatus'),
                     p('actions'),
                   ]
                 : [
@@ -182,19 +237,28 @@ export function PaymentOrderTable({
                     <Link to={`${paymentDetailPath(row.id)}?from=${tabKey}`}>
                       {row.paymentNumber}
                     </Link>
-                    <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
-                      <span
-                        className={`inline-block h-2 w-2 rounded-full ${
-                          row.sourceType === 'REIMBURSEMENT'
-                            ? 'bg-emerald-500'
-                            : row.sourceType === 'COMPENSATION'
-                              ? 'bg-amber-500'
-                              : 'bg-blue-500'
-                        }`}
-                      />
-                      {p(paymentTypeLabelKey(row.sourceType))}
-                      {stage ? ` · ${p(stageLabelKey(stage))}` : ''}
-                    </span>
+                    {tabKey === 'ALL' && (
+                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-[var(--ant-color-text-secondary)]">
+                        <span
+                          className={`inline-block h-2 w-2 rounded-full ${
+                            row.sourceType === 'REIMBURSEMENT'
+                              ? 'bg-emerald-500'
+                              : row.sourceType === 'COMPENSATION'
+                                ? 'bg-amber-500'
+                                : row.sourceType === 'PURCHASE'
+                                  ? 'bg-blue-500'
+                                  : 'bg-violet-500'
+                          }`}
+                        />
+                        {p(paymentBusinessTypeKey(row.sourceType))}
+                        {stage
+                          ? ` · ${p(stageLabelKey(stage))}`
+                          : row.sourceType === 'PAYROLL' ||
+                              row.sourceType === 'COMMISSION'
+                            ? ` · ${p('payActionFullPay')}`
+                            : ''}
+                      </span>
+                    )}
                   </td>
 
                   {tabKey === 'EMPLOYEE' ? (
@@ -217,57 +281,109 @@ export function PaymentOrderTable({
                           purchaseNumber || '—'
                         )}
                       </td>
-                      <td>{row.payeeName}</td>
+                      <td className="whitespace-nowrap">{row.payeeName}</td>
                     </>
                   ) : (
                     <>
-                      <td>{row.payeeName}</td>
                       <td>
-                        <div className="grid gap-0.5">
+                        <div className="break-words">{row.payeeName}</div>
+                        <div className={`${styles.muted} text-xs`}>
+                          {partyRoleKey(row.sourceType)}
+                        </div>
+                      </td>
+                      <td>
+                        <div className="grid gap-0.5 whitespace-nowrap">
                           {row.sourceType === 'REIMBURSEMENT' ? (
-                            <div>
-                              {reimbursementId && canReimbQuery ? (
-                                <Link
-                                  to={reimbursementDetailPath(reimbursementId)}
-                                >
-                                  {reimbursementNumber || reimbursementId}
-                                </Link>
-                              ) : (
-                                reimbursementNumber || '—'
+                            <>
+                              <div>
+                                {reimbursementId && canReimbQuery ? (
+                                  <Link
+                                    to={reimbursementDetailPath(
+                                      reimbursementId,
+                                    )}
+                                  >
+                                    {reimbursementNumber || reimbursementId}
+                                  </Link>
+                                ) : (
+                                  reimbursementNumber || '—'
+                                )}
+                              </div>
+                              {purchaseNumber && (
+                                <div className={styles.muted}>
+                                  {p('paySourcePurchaseLabel')}{' '}
+                                  {purchaseOrderId && canPurchaseQuery ? (
+                                    <Link
+                                      to={purchaseDetailPath(purchaseOrderId)}
+                                    >
+                                      {purchaseNumber}
+                                    </Link>
+                                  ) : (
+                                    purchaseNumber
+                                  )}
+                                </div>
                               )}
-                            </div>
+                            </>
                           ) : row.sourceType === 'PURCHASE' ? (
-                            <div>
-                              {purchaseOrderId && canPayableQuery ? (
-                                <Link to={payableDetailPath(purchaseOrderId)}>
-                                  {payableNumber ||
-                                    purchaseNumber ||
-                                    purchaseOrderId}
-                                </Link>
-                              ) : (
-                                payableNumber || '—'
-                              )}
-                            </div>
+                            <>
+                              <div>
+                                {purchaseOrderId && canPurchaseQuery ? (
+                                  <Link
+                                    to={purchaseDetailPath(purchaseOrderId)}
+                                  >
+                                    {purchaseNumber ||
+                                      payableNumber ||
+                                      purchaseOrderId}
+                                  </Link>
+                                ) : (
+                                  purchaseNumber || payableNumber || '—'
+                                )}
+                              </div>
+                              <div className={styles.muted}>
+                                {row.orderNumber ? (
+                                  <>
+                                    {p('paySourceOrderLabel')}{' '}
+                                    {row.orderId && canOrderQuery ? (
+                                      <Link to={orderDetailPath(row.orderId)}>
+                                        {row.orderNumber}
+                                      </Link>
+                                    ) : (
+                                      row.orderNumber
+                                    )}
+                                  </>
+                                ) : (
+                                  p('payNoLinkedOrder')
+                                )}
+                              </div>
+                            </>
                           ) : row.sourceType === 'PAYROLL' ||
                             row.sourceType === 'COMMISSION' ? (
-                            <div>
-                              {row.sourceId != null &&
-                              ((row.sourceType === 'PAYROLL' &&
-                                canReadPayrollSource) ||
-                                (row.sourceType === 'COMMISSION' &&
-                                  canReadCommissionSource)) ? (
-                                <Link
-                                  to={payoutDetailPath(
-                                    row.sourceType,
-                                    row.sourceId,
-                                  )}
-                                >
-                                  {row.sourceNumber || String(row.sourceId)}
-                                </Link>
-                              ) : (
-                                row.sourceNumber || '—'
-                              )}
-                            </div>
+                            <>
+                              <div>
+                                {row.sourceId != null &&
+                                ((row.sourceType === 'PAYROLL' &&
+                                  canReadPayrollSource) ||
+                                  (row.sourceType === 'COMMISSION' &&
+                                    canReadCommissionSource)) ? (
+                                  <Link
+                                    to={payoutDetailPath(
+                                      row.sourceType,
+                                      row.sourceId,
+                                    )}
+                                  >
+                                    {row.sourceNumber || String(row.sourceId)}
+                                  </Link>
+                                ) : (
+                                  row.sourceNumber || '—'
+                                )}
+                              </div>
+                              <div className={styles.muted}>
+                                {p(
+                                  row.sourceType === 'PAYROLL'
+                                    ? 'payTabPayroll'
+                                    : 'payTabCommission',
+                                )}
+                              </div>
+                            </>
                           ) : row.sourceType === 'COMPENSATION' ? (
                             <>
                               <div>
@@ -283,6 +399,7 @@ export function PaymentOrderTable({
                               </div>
                               {row.orderNumber && (
                                 <div className={styles.muted}>
+                                  {p('paySourceProblemOrderLabel')}{' '}
                                   {row.orderId && canOrderQuery ? (
                                     <Link to={orderDetailPath(row.orderId)}>
                                       {row.orderNumber}
@@ -296,27 +413,20 @@ export function PaymentOrderTable({
                           ) : (
                             <div>{row.sourceNumber || '—'}</div>
                           )}
-                          {purchaseNumber && (
-                            <div className={styles.muted}>
-                              {purchaseOrderId && canPurchaseQuery ? (
-                                <Link to={purchaseDetailPath(purchaseOrderId)}>
-                                  {purchaseNumber}
-                                </Link>
-                              ) : (
-                                purchaseNumber
-                              )}
-                            </div>
-                          )}
                         </div>
                       </td>
                     </>
                   )}
 
-                  <td className="quote-right">
+                  <td className="quote-right whitespace-nowrap">
                     <strong>{cny(row.amount)}</strong>
                   </td>
-                  <td className="quote-right">{cny(row.netPaidAmount)}</td>
-                  <td className="quote-right">{cny(row.remainingAmount)}</td>
+                  <td className="quote-right whitespace-nowrap">
+                    {cny(row.netPaidAmount)}
+                  </td>
+                  <td className="quote-right whitespace-nowrap">
+                    {cny(row.remainingAmount)}
+                  </td>
                   <td>
                     <PaymentExecutionStatusTag status={row.executionStatus} />
                   </td>
@@ -352,12 +462,41 @@ export function PaymentOrderTable({
         <div className="grid justify-items-center gap-3 py-10">
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={tabKey === 'EMPLOYEE' ? p('payEmpEmpty') : p('empty')}
+            description={p(
+              tabKey === 'EMPLOYEE'
+                ? hasFilter
+                  ? 'payEmpNoMatch'
+                  : 'payEmpEmpty'
+                : hasFilter
+                  ? 'payAllNoMatch'
+                  : 'payAllEmptyTitle',
+            )}
           />
-          {tabKey === 'EMPLOYEE' && canReimbQuery && (
-            <Button onClick={() => history.push(reimbursementPath)}>
-              {p('goReimbursements')}
+          {hasFilter ? (
+            <Button
+              onClick={() => {
+                const clean = emptyPaymentFilter();
+                onDraftChange(clean);
+                onAppliedChange(clean);
+              }}
+            >
+              {p('reset')}
             </Button>
+          ) : tabKey === 'EMPLOYEE' ? (
+            <>
+              <span className={`${styles.muted} text-center`}>
+                {p('payEmpEmptyHint')}
+              </span>
+              {canReimbQuery && (
+                <Button onClick={() => history.push(reimbursementPath)}>
+                  {p('goReimbursements')}
+                </Button>
+              )}
+            </>
+          ) : (
+            <span className={`${styles.muted} text-center`}>
+              {p('payAllEmptyHint')}
+            </span>
           )}
         </div>
       ) : (

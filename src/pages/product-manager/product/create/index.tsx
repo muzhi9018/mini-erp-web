@@ -35,6 +35,7 @@ import {
   draftCombinations,
   normalizeDecimal,
   normalizeSku,
+  unitOptions,
   validDecimal,
 } from '../../utils';
 import BatchFillModal from '../BatchFillModal';
@@ -79,6 +80,12 @@ export default function CreateProduct() {
   const [selected, setSelected] = useState<React.Key[]>([]);
   const [batchOpen, setBatchOpen] = useState(false);
   const [adjustedSelection, setAdjustedSelection] = useState<React.Key[]>();
+  const [rowError, setRowError] = useState<{
+    key: string;
+    message: string;
+    nonce: number;
+  }>();
+  const adjustTriggerRef = useRef<HTMLElement | null>(null);
   const [dialogTop, setDialogTop] = useState(16);
   const positionDialog = (trigger: HTMLElement) => {
     const space = Math.min(640, window.innerHeight * 0.84);
@@ -180,9 +187,13 @@ export default function CreateProduct() {
             true,
           )[0];
           if (error) {
-            message.error(
-              `${combinations[index].label || t('defaultSpec')}: ${t(error.key, error.values)}`,
-            );
+            const text = `${combinations[index].label || t('defaultSpec')}: ${t(error.key, error.values)}`;
+            setRowError({
+              key: combinations[index].key,
+              message: text,
+              nonce: Date.now(),
+            });
+            message.error(text);
             return;
           }
         }
@@ -190,10 +201,28 @@ export default function CreateProduct() {
           ...normalizeSku(values.skus[index]),
           selections: combinations[index].selections,
         }));
-        if (new Set(skus.map((sku) => sku.code)).size !== skus.length) {
-          message.error(t('duplicateCodes'));
-          return;
+        const seenCodes = new Map<string, number>();
+        for (let i = 0; i < skus.length; i++) {
+          const code = skus[i].code;
+          const prev = seenCodes.get(code);
+          if (prev != null) {
+            const targetRow = combinations[indexes[i]];
+            const conflictRow = combinations[indexes[prev]];
+            const text = t('batchCodeConflict', {
+              code,
+              row: conflictRow.label || t('defaultSpec'),
+            });
+            setRowError({
+              key: targetRow.key,
+              message: text,
+              nonce: Date.now(),
+            });
+            message.error(t('duplicateCodes'));
+            return;
+          }
+          seenCodes.set(code, i);
         }
+        setRowError(undefined);
         setSaving(true);
         const result = await createProduct({
           name: values.name.trim(),
@@ -312,7 +341,10 @@ export default function CreateProduct() {
               skus: [],
             }}
             disabled={saving}
-            onValuesChange={() => setDirty(true)}
+            onValuesChange={() => {
+              setDirty(true);
+              if (rowError) setRowError(undefined);
+            }}
           >
             <div
               hidden={step !== 0}
@@ -360,7 +392,7 @@ export default function CreateProduct() {
                 </Radio.Group>
               </Form.Item>
               {mode === 'single' ? (
-                <Alert type="info" title={t('singleHint')} />
+                <div className={styles.note}>{t('singleHint')}</div>
               ) : (
                 <Form.List
                   name="specs"
@@ -460,10 +492,8 @@ export default function CreateProduct() {
                                 <Select
                                   allowClear
                                   placeholder={t('noUnit')}
-                                  options={units.data?.map((unit) => ({
-                                    value: String(unit.id),
-                                    label: unit.name,
-                                  }))}
+                                  showSearch={{ optionFilterProp: 'label' }}
+                                  options={unitOptions(units.data)}
                                 />
                               </Form.Item>
                             )}
@@ -532,11 +562,9 @@ export default function CreateProduct() {
                         </section>
                       ))}
                       <Form.ErrorList errors={errors} />
-                      <Alert
-                        className="mt-3"
-                        type="info"
-                        title={t('previewHint')}
-                      />
+                      <div className={`mt-3 ${styles.note}`}>
+                        {t('previewHint')}
+                      </div>
                     </>
                   )}
                 </Form.List>
@@ -590,6 +618,7 @@ export default function CreateProduct() {
                       className={styles.recordAction}
                       disabled={saving || uploading}
                       onClick={(event) => {
+                        adjustTriggerRef.current = event.currentTarget;
                         positionDialog(event.currentTarget);
                         setAdjustedSelection([...selected]);
                       }}
@@ -619,6 +648,7 @@ export default function CreateProduct() {
                 disabled={saving || uploading}
                 onSelect={changeSelection}
                 onUploadingChange={setUploading}
+                rowError={rowError}
               />
             </section>
           </Form>
@@ -632,10 +662,22 @@ export default function CreateProduct() {
               okText={t('confirmCombinations')}
               cancelText={t('cancel')}
               mask={{ closable: false }}
-              onCancel={() => setAdjustedSelection(undefined)}
+              onCancel={() => {
+                setAdjustedSelection(undefined);
+                window.setTimeout(
+                  () =>
+                    adjustTriggerRef.current?.focus({ preventScroll: true }),
+                  0,
+                );
+              }}
               onOk={() => {
                 changeSelection(adjustedSelection);
                 setAdjustedSelection(undefined);
+                window.setTimeout(
+                  () =>
+                    adjustTriggerRef.current?.focus({ preventScroll: true }),
+                  0,
+                );
               }}
             >
               <CombinationPicker

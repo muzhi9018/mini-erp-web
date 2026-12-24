@@ -129,6 +129,7 @@ export default {
   'team.DISABLE': '停用档案',
   'team.emptyChanges': '暂无可见变化记录',
   'team.related': '当前关联销售员',
+  'team.relatedCount': '当前关联销售员 · {count} 位',
   'team.relatedHint': '包含启用与停用销售员；逐人配置在销售档案中维护。',
   'team.noRelatedPermission':
     '共 {count} 位关联销售员。当前无销售员查询权限，无法展开名单。',
@@ -170,4 +171,11 @@ export default {
   'team.total': '共 {total} 条',
   'team.editCommission': '修改自身提成',
   'team.editBinding': '维护账号关联',
+  'team.salaryInvalidValue': '数据异常',
+  'team.salaryDetailNote':
+    '固定人民币 CNY · 修改仅影响尚未生成的工资单，不覆盖历史工资或订单快照',
+  'team.commissionSalaryHint':
+    '统一按利润配置提成，同区维护固定人民币基本工资；0 与未配置明确区分。',
+  'team.commissionSalaryEditHint':
+    '与代理分配比例分别维护；同区维护固定人民币基本工资。',
 };

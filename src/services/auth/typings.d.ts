@@ -55,6 +55,14 @@ declare namespace Auth {
     enabled?: boolean;
     tokenType?: string;
     roles?: Role.Role[];
+    salespersonIdentity?: {
+      id?: string | number | null;
+      name?: string | null;
+    } | null;
+    agentIdentity?: {
+      id?: string | number | null;
+      name?: string | null;
+    } | null;
   };
 
   type Consent = {
@@ -103,4 +111,3 @@ declare namespace Role {
   type RoleQuery = Common.Pagination & Role;
 
 }
-

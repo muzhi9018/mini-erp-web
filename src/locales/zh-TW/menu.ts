@@ -5,7 +5,7 @@ export default {
   'menu.team-manager.my-salespeople': '我的銷售',
 
   'menu.sales-manager': '銷售管理',
-  'menu.sales-manager.quotation': '報價管理',
+  'menu.sales-manager.quotation': '報價單列表',
   'menu.sales-manager.quotation-template': '報價範本',
   'menu.sales-manager.quotation-create': '新增報價單',
   'menu.sales-manager.quotation-detail': '報價詳情',

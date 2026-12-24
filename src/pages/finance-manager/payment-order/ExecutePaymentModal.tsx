@@ -16,6 +16,7 @@ import { Field } from '@/components/Field';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import { useFinanceScopeKey } from '@/pages/finance-manager/role';
 import {
@@ -34,11 +35,7 @@ import VoucherUpload, {
   uploadedIds,
   uploadsReady,
 } from '@/pages/finance-manager/VoucherUpload';
-import {
-  paymentTypeLabelKey,
-  stageLabelKey,
-  usePurchaseText,
-} from '@/pages/purchase-manager/shared/ui';
+import { usePurchaseText } from '@/pages/purchase-manager/shared/ui';
 import { getCompanyAccountBalance } from '@/services/finance/companyAccount';
 import {
   executePaymentOrder,
@@ -50,6 +47,7 @@ import { FUND_TRANSACTION_VOUCHER_MODEL } from '@/services/system/attachment';
 import { errorMessage } from '@/utils/error';
 import { PaymentExecutionSummary } from './components/PaymentExecutionSummary';
 import { PendingExecutionAlert } from './components/PendingExecutionAlert';
+import { paymentBusinessTypeKey } from './paymentOrderFilters';
 import {
   clearPendingExecution,
   type PendingExecution,
@@ -71,6 +69,18 @@ export default function ExecutePaymentModal({
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const { message } = App.useApp();
+  useRestoreFocus(
+    () =>
+      document.querySelector<HTMLElement>(
+        '.erp-workspace-page main [role="tabpanel"][aria-hidden="false"] button.ant-btn:not(:disabled)',
+      ) ??
+      document.querySelector<HTMLElement>(
+        '.erp-workspace-page main button.ant-btn:not(:disabled)',
+      ) ??
+      document.querySelector<HTMLElement>(
+        '.erp-workspace-page main input:not(:disabled)',
+      ),
+  );
   const refreshFinance = useFinanceRefresh();
   const scopeKey = useFinanceScopeKey();
 
@@ -132,10 +142,7 @@ export default function ExecutePaymentModal({
   const personnel =
     payment?.sourceType === 'PAYROLL' || payment?.sourceType === 'COMMISSION';
   const compensation = payment?.sourceType === 'COMPENSATION';
-  const paymentKindKey =
-    payment?.sourceType === 'PURCHASE' && payment.paymentStage
-      ? stageLabelKey(payment.paymentStage)
-      : paymentTypeLabelKey(payment?.sourceType);
+  const paymentKindKey = paymentBusinessTypeKey(payment?.sourceType);
   const paymentErrorText = (kind: 'conflict' | 'mismatch' | 'paid') => {
     if (personnel) {
       return p(
@@ -606,7 +613,14 @@ export default function ExecutePaymentModal({
       <Modal
         open
         destroyOnHidden
-        width={760}
+        focusTriggerAfterClose={false}
+        width="min(900px, calc(100vw - 40px))"
+        styles={{
+          body: {
+            maxHeight: 'min(860px, calc(100dvh - 150px))',
+            overflowY: 'auto',
+          },
+        }}
         title={p('executePayModalTitle')}
         onCancel={close}
         footer={
@@ -726,6 +740,11 @@ export default function ExecutePaymentModal({
           />
         ) : (
           <div className={styles.stack} inert={busy}>
+            {payment && (
+              <p className="-mt-1 text-xs text-[var(--ant-color-text-secondary)]">
+                {p('executePayModalDesc')}
+              </p>
+            )}
             {payment.hasUnknownTransaction && (
               <Alert
                 showIcon
@@ -756,6 +775,19 @@ export default function ExecutePaymentModal({
 
             {/* 卡片 2：本次实付登记 */}
             <section className="grid gap-3 rounded-lg border border-[var(--ant-color-border-secondary)] p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--ant-color-border-secondary)] pb-3">
+                <div className="grid gap-0.5">
+                  <strong className="text-sm font-semibold">
+                    {p('executePaySectionTitle')}
+                  </strong>
+                  <span className={`text-xs ${styles.muted}`}>
+                    {p('executePaySectionDesc')}
+                  </span>
+                </div>
+                <span className="inline-flex whitespace-nowrap rounded-full border border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-2.5 py-0.5 text-xs text-[var(--ant-color-text-secondary)]">
+                  {p(personnel ? 'payActionFullPay' : 'executePayPartialPill')}
+                </span>
+              </div>
               {accountError403 && (
                 <Alert
                   showIcon

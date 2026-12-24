@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { history, useIntl, useParams } from '@umijs/max';
-import { Alert, Button, Descriptions } from 'antd';
+import { history, useAccess, useIntl, useParams } from '@umijs/max';
+import { Alert, Button, Descriptions, Tag } from 'antd';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import { ReviewModal } from '@/pages/finance-manager/sales-order-payment';
@@ -37,23 +37,36 @@ import {
   orderPath,
   PaymentStatusTag,
   paymentCategoryKey,
-  paymentMethodKey,
   statusKey,
   Thumbnail,
   useOrderText,
 } from '../shared';
 import { SalesOrderBasicInfo } from './SalesOrderBasicInfo';
 
+const legacyTabs: Record<string, string> = {
+  completion: 'closing',
+  problems: 'closing',
+  history: 'closing',
+  receipts: 'payments',
+};
+const mainTabs = ['goods', 'payments', 'costs', 'purchases', 'closing'];
+function normalizeTab(raw: string | null) {
+  if (!raw) return 'goods';
+  if (legacyTabs[raw]) return legacyTabs[raw];
+  return mainTabs.includes(raw) ? raw : 'goods';
+}
+
 export default function OrderDetail() {
   const t = useOrderText();
   const f = useFinanceText();
   const intl = useIntl();
   const permissions = useOrderPermissions();
+  const { hasPermission } = useAccess();
   const { styles } = useStyles();
   const client = useQueryClient();
   const { id = '' } = useParams<{ id: string }>();
-  const [tab, setTab] = useState(
-    () => new URLSearchParams(window.location.search).get('tab') ?? 'goods',
+  const [tab, setTab] = useState(() =>
+    normalizeTab(new URLSearchParams(window.location.search).get('tab')),
   );
   const [paymentPage, setPaymentPage] = useState(1);
   const [paying, setPaying] = useState(false);
@@ -64,6 +77,10 @@ export default function OrderDetail() {
   const canPay = permissions.pay;
   const canCost = permissions.costRead;
   const canCostCreate = permissions.cost;
+  const canPurchaseQuery =
+    hasPermission('sales-manager:sales-order:query') ||
+    hasPermission('sales-manager:sales-order:query-all') ||
+    hasPermission('purchase-manager:purchase-order:query');
   const orderQuery = useQuery({
     queryKey: ['order', id],
     queryFn: () => getOrder(id),
@@ -159,6 +176,19 @@ export default function OrderDetail() {
   const difference = receivable - effective;
   const cancelled = order.status === 'CANCELLED';
   const closed = order.status === 'COMPLETED' || cancelled;
+  const differenceLabel = cancelled
+    ? t('confirmedBeforeCancel')
+    : effective > receivable
+      ? t('overpaid')
+      : t('uncollected');
+  const differenceValue = cancelled
+    ? (order.confirmedBeforeCancel ?? 0)
+    : Math.round(Math.abs(difference) * 100) / 100;
+  const differenceNote = cancelled
+    ? t('cancelled')
+    : effective === receivable
+      ? t('settled')
+      : t(statusKey(order.status));
   const cents = (
     costs: Finance.SalesOrderCost[] | undefined,
     purchase: boolean,
@@ -171,7 +201,9 @@ export default function OrderDetail() {
   return (
     <WorkspacePage
       title={order.orderNumber}
-      subtitle={`${order.customerName || '—'} · ${t(paymentMethodKey(order.paymentMethod))}`}
+      subtitle={`${order.customerName || '—'} · ${t(
+        order.source === 'QUOTATION' ? 'sourceQuotation' : 'sourceDirect',
+      )} · ${t(statusKey(order.status))}`}
       badge={<OrderStatusTag status={order.status} />}
       actions={
         <>
@@ -179,6 +211,7 @@ export default function OrderDetail() {
           <SalesOrderActions
             order={order}
             detail
+            onShowPayments={() => setTab('payments')}
             onSaved={() => refresh(true)}
           />
         </>
@@ -187,10 +220,40 @@ export default function OrderDetail() {
       <div className={styles.stack}>
         {order.status === 'COMPLETED' &&
           order.postingStatus === 'PENDING_POSTING' && (
-            <Alert showIcon type="info" title={t('postingPendingAlert')} />
+            <Alert
+              showIcon
+              type="info"
+              title={t('postingPendingAlert')}
+              description={
+                completion.data
+                  ? t('postingPendingDescription', {
+                      version: completion.data.version,
+                      planAt: completion.data.autoPostAt
+                        ? dateText(completion.data.autoPostAt)
+                        : '—',
+                      error:
+                        completion.data.lastPostingFailure?.failureReason ?? '',
+                    })
+                  : undefined
+              }
+            />
           )}
         {order.status === 'COMPLETED' && order.postingStatus === 'POSTED' && (
-          <Alert showIcon type="success" title={t('postingPostedAlert')} />
+          <Alert
+            showIcon
+            type="success"
+            title={t('postingPostedAlert')}
+            description={t('postingPostedDescription', {
+              source: t(
+                order.postingSource === 'AUTO'
+                  ? 'postingSourceAuto'
+                  : 'postingSourceManual',
+              ),
+              time: order.postedAt ? dateText(order.postedAt) : '—',
+              version:
+                completion.data?.version ?? order.completionVersion ?? '—',
+            })}
+          />
         )}
         {order.status === 'COMPLETED' && order.postingStatus === 'LEGACY' && (
           <Alert showIcon type="info" title={t('postingLegacyAlert')} />
@@ -213,67 +276,76 @@ export default function OrderDetail() {
                   {t('confirmedBeforeCancel')}:{' '}
                   {money(order.confirmedBeforeCancel ?? 0, order.currency)}
                 </p>
+                {order.statusBeforeCancel && (
+                  <p>
+                    {t('statusBeforeCancelLabel')}:{' '}
+                    {t(statusKey(order.statusBeforeCancel))}
+                  </p>
+                )}
+                <p>{t('cancelledReceiptBoundary')}</p>
               </div>
             }
           />
         )}
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Stat
-            label={t('totalSale')}
-            value={money(order.totalAmount, order.currency)}
-            note={`${t('tax')} ${money(order.taxAmount, order.currency)}`}
-          />
-          <Stat
-            label={t('receivable')}
-            value={money(receivable, order.currency)}
-            note={`${t('totalSale')} + ${t('tax')}`}
-          />
-          <Stat
-            label={t('effectivePaid')}
-            value={money(effective, order.currency)}
-            note={`${t('pendingPaid')} ${money(pending, order.currency)}`}
-          />
-          <Stat
-            label={t(
-              cancelled
-                ? 'confirmedBeforeCancel'
-                : difference > 0
-                  ? 'uncollected'
-                  : 'overpaid',
-            )}
-            value={money(
-              cancelled
-                ? (order.confirmedBeforeCancel ?? 0)
-                : Math.abs(difference),
-              order.currency,
-            )}
-            note={t(statusKey(order.status))}
-          />
-        </div>
+        <section className={styles.stats}>
+          {[
+            {
+              label: t('totalSale'),
+              value: money(order.totalAmount, order.currency),
+              note: `${t('tax')} ${money(order.taxAmount, order.currency)}`,
+            },
+            {
+              label: t('receivableTaxIncluded'),
+              value: money(receivable, order.currency),
+              note: `${t('totalSale')} + ${t('tax')}`,
+            },
+            {
+              label: cancelled ? t('cancelledEffective') : t('effectivePaid'),
+              value: money(effective, order.currency),
+              note: cancelled
+                ? t('allReceiptsVoidedNote')
+                : `${t('pendingPaid')} ${money(pending, order.currency)}`,
+            },
+            {
+              label: differenceLabel,
+              value: money(differenceValue, order.currency),
+              note: differenceNote,
+            },
+          ].map((item) => (
+            <div key={item.label} className={styles.stat}>
+              <span>{item.label}</span>
+              <strong>{item.value}</strong>
+              <small>{item.note}</small>
+            </div>
+          ))}
+        </section>
         <SalesOrderBasicInfo order={order} />
-        <nav className="flex flex-wrap gap-1" aria-label={t('sections')}>
+        <nav className={styles.orderTabs} aria-label={t('sections')}>
           {[
             ['goods', t('goodsDetail')],
             ...(permissions.receipt
               ? [
                   [
                     'payments',
-                    `${t('paymentRecords')} (${payments.data?.total ?? 0})`,
+                    payments.data
+                      ? `${t('paymentRecords')} (${payments.data.total})`
+                      : t('paymentRecords'),
                   ],
                 ]
               : []),
             ['costs', t('costRecords')],
-            ['completion', t('completionRecord')],
-            ['problems', `${t('problemRecords')} (${order.problemCount ?? 0})`],
-            ['history', t('changeHistory')],
+            ['purchases', t('purchaseTab')],
+            ['closing', t('closingTab')],
           ].map(([value, label]) => (
-            <Button
+            <button
               key={value}
-              type={tab === value ? 'primary' : 'text'}
+              type="button"
+              role="tab"
+              aria-selected={tab === value}
               onClick={() => setTab(value)}
             >
               {label}
-            </Button>
+            </button>
           ))}
         </nav>
         {tab === 'goods' && (
@@ -384,6 +456,11 @@ export default function OrderDetail() {
                       </td>
                       <td>
                         <PaymentStatusTag status={payment.status} />
+                        <div className={styles.muted}>
+                          {payment.status === 'VOIDED'
+                            ? t('orderStatusCancelled')
+                            : `V${payment.version}`}
+                        </div>
                         {payment.status === 'EFFECTIVE' &&
                           (toCents(payment.providerRefundedAmount ?? 0) ?? 0n) >
                             0n && (
@@ -541,25 +618,42 @@ export default function OrderDetail() {
           ) : (
             <>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <Stat
-                  label={t('purchaseCost')}
-                  value={money(purchaseCost, 'CNY')}
-                  note={t('purchaseCostHint')}
-                />
-                <Stat label={t('otherCost')} value={money(otherCost, 'CNY')} />
-                <Stat
-                  label={t('totalCost')}
-                  value={money(purchaseCost + otherCost, 'CNY')}
-                />
-                <Stat
-                  label={t('profit')}
-                  value={
-                    closed
-                      ? money(completion.data?.profitAmount ?? 0, 'CNY')
-                      : '—'
-                  }
-                  note={t('profitHint')}
-                />
+                {[
+                  {
+                    label: t('purchaseCost'),
+                    value: money(purchaseCost, 'CNY'),
+                    note: t('purchaseCostHint'),
+                  },
+                  {
+                    label: t('otherCost'),
+                    value: money(otherCost, 'CNY'),
+                    note: t('otherCostHint'),
+                  },
+                  {
+                    label: t('totalCost'),
+                    value: money(purchaseCost + otherCost, 'CNY'),
+                    note: t('totalCostHint'),
+                  },
+                  {
+                    label: t('profit'),
+                    value: cancelled
+                      ? '—'
+                      : closed
+                        ? money(completion.data?.profitAmount ?? 0, 'CNY')
+                        : '—',
+                    note: cancelled
+                      ? t('profitCancelledHint')
+                      : closed
+                        ? t('profitHint')
+                        : t('profitPendingHint'),
+                  },
+                ].map((item) => (
+                  <div key={item.label} className={styles.stat}>
+                    <span>{item.label}</span>
+                    <strong>{item.value}</strong>
+                    <small>{item.note}</small>
+                  </div>
+                ))}
               </div>
               <Panel
                 title={t('costRecords')}
@@ -620,12 +714,27 @@ export default function OrderDetail() {
                   />
                 )}
               </Panel>
-              <SalesOrderPurchasePanel order={order} onSaved={refresh} />
             </>
           ))}
-        {tab === 'completion' &&
+        {tab === 'purchases' &&
+          (canPurchaseQuery ? (
+            <SalesOrderPurchasePanel order={order} onSaved={refresh} />
+          ) : (
+            <Panel title={t('purchaseTab')}>
+              <Alert
+                showIcon
+                type="warning"
+                title={t('purchaseNoPermission')}
+              />
+            </Panel>
+          ))}
+        {tab === 'closing' &&
           (!canCost ? (
-            <Alert showIcon type="warning" title={t('noCostPermission')} />
+            <>
+              <Alert showIcon type="warning" title={t('noCostPermission')} />
+              <SalesOrderProblemPanel order={order} />
+              <SalesOrderHistory order={order} />
+            </>
           ) : (
             <>
               <SalesOrderCompletionPanel
@@ -641,12 +750,10 @@ export default function OrderDetail() {
                 refresh={refresh}
                 onShowPayments={() => setTab('payments')}
               />
-              <SalesOrderPurchasePanel order={order} onSaved={refresh} />
               <SalesOrderProblemPanel order={order} />
+              <SalesOrderHistory order={order} />
             </>
           ))}
-        {tab === 'problems' && <SalesOrderProblemPanel order={order} />}
-        {tab === 'history' && <SalesOrderHistory order={order} />}
       </div>
       {(paying || correcting) && (
         <SalesOrderPaymentModal
@@ -690,83 +797,94 @@ export default function OrderDetail() {
   );
 }
 
-function Stat({
-  label,
-  value,
-  note,
-}: {
-  label: string;
-  value: string;
-  note?: string;
-}) {
-  return (
-    <div className="rounded-xl border border-solid border-current/10 bg-white/[0.02] px-4 py-3">
-      <span className="text-[12px] opacity-65">{label}</span>
-      <strong className="mt-1 block text-[19px]">{value}</strong>
-      {note && (
-        <small className="mt-1 block text-[12px] opacity-65">{note}</small>
-      )}
-    </div>
-  );
-}
-
 function GoodsTable({ order }: { order: Sales.Order }) {
   const t = useOrderText();
   const { styles } = useStyles();
   return (
     <GridTable
-      minimum={900}
-      alignRight={[3, 4]}
+      minimum={980}
+      alignRight={[3, 4, 5]}
       headers={[
-        t('productInfo'),
-        t('source'),
+        t('productImage'),
+        t('detailSourceProduct'),
+        t('detailSpecSnapshot'),
+        t('detailUnitPrice'),
         t('quantity'),
-        t('unitPrice'),
-        t('subtotal'),
+        t('dealAmount'),
         t('lineRemark'),
       ]}
     >
       {(order.items ?? []).map((line, index) => (
         <tr key={String(line.id ?? `${line.productName}-${index}`)}>
           <td>
-            <div className="flex gap-3">
-              <Thumbnail
-                images={
-                  line.itemSource === 'SKU' ? line.snapshot?.images : undefined
-                }
-                label={t('noImage')}
-                size={48}
-              />
-              <div className="min-w-0">
-                <strong>
-                  {line.itemSource === 'SKU'
-                    ? line.snapshot?.productName
-                    : line.productName}
-                </strong>
-                <div className={`${styles.muted} font-mono`}>
-                  {line.itemSource === 'SKU'
-                    ? [line.snapshot?.skuCode, line.snapshot?.specificationText]
-                        .filter(Boolean)
-                        .join(' · ')
-                    : [line.specification].filter(Boolean).join(' · ')}
-                </div>
-              </div>
+            <Thumbnail
+              images={
+                line.itemSource === 'SKU' ? line.snapshot?.images : undefined
+              }
+              label={t('noImage')}
+              size={48}
+            />
+          </td>
+          <td>
+            <Tag className="!me-0 mb-1">
+              {t(line.itemSource === 'SKU' ? 'systemItem' : 'manualItem')}
+            </Tag>
+            <strong className="block">
+              {line.itemSource === 'SKU'
+                ? line.snapshot?.productName
+                : line.productName}
+            </strong>
+            <div className={`${styles.muted} font-mono`}>
+              {line.itemSource === 'SKU'
+                ? line.snapshot?.skuCode || '—'
+                : t('onlyForThisOrder')}
             </div>
           </td>
-          <td>{t(line.itemSource === 'SKU' ? 'systemItem' : 'manualItem')}</td>
           <td>
+            {line.itemSource === 'SKU'
+              ? line.snapshot?.specificationText || '—'
+              : line.specification || '—'}
+            <div className={styles.muted}>
+              {line.itemSource === 'SKU'
+                ? [
+                    line.snapshot?.version != null
+                      ? t('snapshotVersion', {
+                          product: line.snapshot.version,
+                          sku: line.snapshot.sourceSkuVersion ?? '—',
+                        })
+                      : null,
+                    line.snapshot?.quantityScale != null
+                      ? t('quantityScaleSnapshot', {
+                          scale: line.snapshot.quantityScale,
+                        })
+                      : t('snapshotLocked'),
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')
+                : t('manualFilled')}
+            </div>
+          </td>
+          <td className="quote-right whitespace-nowrap">
+            {money(line.unitPrice, order.currency)}
+          </td>
+          <td className="whitespace-nowrap">
             {line.quantity}{' '}
             {line.itemSource === 'SKU'
               ? line.snapshot?.unitName
               : line.unitName}
           </td>
           <td className="quote-right">
-            {money(line.unitPrice, order.currency)}
-          </td>
-          <td className="quote-right">
             {money(line.lineAmount ?? line.originalAmount, order.currency)}
+            {(line.discountRate != null || line.discountedAmount != null) && (
+              <div className={styles.muted}>
+                {t('lineDiscountLabel')}{' '}
+                {line.discountRate != null
+                  ? line.discountRate / 10
+                  : money(line.discountedAmount, order.currency)}
+              </div>
+            )}
           </td>
-          <td>{line.remark || '—'}</td>
+          <td className="whitespace-normal">{line.remark || '—'}</td>
         </tr>
       ))}
     </GridTable>

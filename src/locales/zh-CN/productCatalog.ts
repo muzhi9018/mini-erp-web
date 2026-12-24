@@ -84,6 +84,7 @@ export default {
   'product.pageSizeOption': '{count} 条 / 页',
   'product.previousPage': '上一页',
   'product.nextPage': '下一页',
+  'product.currentPage': '当前页',
   'product.close': '关闭',
   'product.moreProductActions': '更多商品操作',
   'product.productActions': '商品操作',
@@ -278,4 +279,14 @@ export default {
   'product.max': '最大值',
   'product.applyFilters': '查询',
   'product.priceHint': '参考价格不预设币种和税价口径，请按业务约定填写。',
+  'product.targetStockPlaceholder': '输入设置后的数量',
+  'product.requiredPlaceholder': '必填',
+  'product.chooseUnit': '请选择单位',
+  'product.chooseCurrency': '请选择币种',
+  'product.defaultZero': '默认 0',
+  'product.quantityScaleZero': '0 位（仅整数）',
+  'product.quantityScaleOption': '{scale} 位小数',
+  'product.quantityScaleStockHint':
+    '当前库存 {stock} {unit}。减少小数位前需符合目标精度。',
+  'product.manageSkuImages': '管理 SKU 图片',
 };

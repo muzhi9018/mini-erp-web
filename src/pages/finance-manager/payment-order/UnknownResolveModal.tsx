@@ -6,6 +6,7 @@ import { Field } from '@/components/Field';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import { useFinanceScopeKey } from '@/pages/finance-manager/role';
 import {
@@ -43,6 +44,18 @@ export default function UnknownResolveModal({
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const { message } = App.useApp();
+  useRestoreFocus(
+    () =>
+      document.querySelector<HTMLElement>(
+        '.erp-workspace-page main [role="tabpanel"][aria-hidden="false"] button.ant-btn:not(:disabled)',
+      ) ??
+      document.querySelector<HTMLElement>(
+        '.erp-workspace-page main button.ant-btn:not(:disabled)',
+      ) ??
+      document.querySelector<HTMLElement>(
+        '.erp-workspace-page main input:not(:disabled)',
+      ),
+  );
   const refreshFinance = useFinanceRefresh();
   const scopeKey = useFinanceScopeKey();
 
@@ -210,7 +223,14 @@ export default function UnknownResolveModal({
     <Modal
       open
       destroyOnHidden
-      width={680}
+      focusTriggerAfterClose={false}
+      width="min(880px, calc(100vw - 32px))"
+      styles={{
+        body: {
+          maxHeight: 'min(720px, calc(100dvh - 200px))',
+          overflowY: 'auto',
+        },
+      }}
       title={p('resolveUnknownTitle')}
       onCancel={close}
       footer={

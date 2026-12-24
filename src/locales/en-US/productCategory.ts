@@ -8,6 +8,18 @@ export default {
   'product.category.inUse': 'This category is still in use',
   'product.category.inUseHint':
     'First resolve its subcategories and associated products.',
+  'product.category.inUseDetail':
+    '“{name}” still has subcategories or products. Resolve those records first.',
+  'product.category.gotIt': 'Got it',
+  'product.category.codeMaxLength':
+    'Category code must be at most 64 characters',
+  'product.category.nameMaxLength':
+    'Category name must be at most 128 characters',
+  'product.category.duplicateName':
+    'A sibling category already uses this name.',
+  'product.category.sortOrderInvalid':
+    'Sort order must be a non-negative integer',
+  'product.category.remarkMaxLength': 'Notes must be at most 1000 characters',
   'product.category.codeFixed': 'Fixed after creation.',
   'product.category.title': 'Product categories',
   'product.category.subtitle':

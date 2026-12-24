@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Link } from '@umijs/max';
 import { Alert, App, Button, Modal } from 'antd';
 import { useRef, useState } from 'react';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
   centsText,
@@ -40,6 +41,7 @@ export function ReconfirmModal({
   const { styles } = useStyles();
   const { message } = App.useApp();
   const refreshFinance = useFinanceRefresh();
+  useRestoreFocus();
   const [error, setError] = useState<string>();
   const [reloadableError, setReloadableError] = useState(false);
   const submissionRef = useRef<IdempotentSubmission | undefined>(undefined);
@@ -111,6 +113,7 @@ export function ReconfirmModal({
       open
       destroyOnHidden
       width={720}
+      className={styles.problemModal}
       title={t('reconfirmModalTitle')}
       onCancel={onCancel}
       footer={

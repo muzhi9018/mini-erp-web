@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Field } from '@/components/Field';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import {
   cny,
   type IdempotentSubmission,
@@ -25,14 +26,26 @@ export default function ReimbursementOrderReviewModal({
   reimbursement,
   onCancel,
   onSaved,
+  restoreFocusTrigger,
 }: {
   reimbursement: Finance.ReimbursementOrder;
   onCancel: () => void;
   onSaved: (updated: Finance.ReimbursementOrder) => void;
+  restoreFocusTrigger?: HTMLElement | null;
 }) {
   const p = usePurchaseText();
   const { styles } = useStyles();
   const { message } = App.useApp();
+  useRestoreFocus(
+    () =>
+      document.querySelector<HTMLElement>(
+        '.erp-workspace-page main button:not(:disabled)',
+      ) ??
+      document.querySelector<HTMLElement>(
+        '.erp-workspace-page main input:not(:disabled)',
+      ),
+    restoreFocusTrigger,
+  );
 
   const [check1, setCheck1] = useState(false);
   const [check2, setCheck2] = useState(false);
@@ -127,8 +140,8 @@ export default function ReimbursementOrderReviewModal({
     <Modal
       open
       destroyOnHidden
-      width={680}
-      title={p('reimbReviewTitle')}
+      width="min(880px, calc(100vw - 32px))"
+      title={`${p('reimbReviewTitle')} · ${reimbursement.reimbursementNumber || reimbursement.id}`}
       onCancel={close}
       footer={
         <div className="flex flex-wrap justify-end gap-2">
@@ -216,6 +229,10 @@ export default function ReimbursementOrderReviewModal({
           </div>
         </dl>
 
+        <div className={`${styles.groupHint} !mb-0`} role="note">
+          {p('reimbReviewNotice')}
+        </div>
+
         <div className="grid gap-2 rounded border border-[var(--ant-color-border-secondary)] p-3">
           <Checkbox
             checked={check1}
@@ -276,7 +293,7 @@ export default function ReimbursementOrderReviewModal({
           </div>
         </div>
 
-        <Field label={p('reviewComment')}>
+        <Field label={p('reimbReviewComment')}>
           {(id) => (
             <Input.TextArea
               id={id}

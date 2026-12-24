@@ -459,50 +459,55 @@ function ProblemDetailContent({
           )}
 
         {/* 顶部 4 张核心财务指标卡 */}
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{t('statConfirmedLoss')}</div>
-            <div className="mt-1 text-xl font-bold tabular-nums">
+        <section className={styles.stats} aria-label={t('detailTitle')}>
+          <div className={styles.stat}>
+            <span>{t('statConfirmedLoss')}</span>
+            <strong>
               {problem.confirmedLossAmount != null
                 ? cny(problem.confirmedLossAmount)
                 : t('unconfirmedLossInline')}
-            </div>
-            <div className={`mt-1 ${styles.muted}`}>
+            </strong>
+            <small>
               {problem.confirmedNewLossAmount != null
                 ? t('newLossInline', {
                     amount: cny(problem.confirmedNewLossAmount),
                   })
                 : t('confirmUnconfirmed')}
-            </div>
+            </small>
           </div>
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{t('statConfirmedCompensation')}</div>
-            <div className="mt-1 text-xl font-bold tabular-nums">
-              {cny(problem.confirmedCompensationAmount ?? 0)}
-            </div>
-            {compTotalCents > 0n && (
-              <div className="mt-2">
+          <div className={styles.stat}>
+            <span>{t('statConfirmedCompensation')}</span>
+            <strong>{cny(problem.confirmedCompensationAmount ?? 0)}</strong>
+            {compTotalCents > 0n ? (
+              <div className="mt-1">
                 <Progress percent={compPercent} size="small" />
               </div>
+            ) : (
+              <small>{t('compNoCompensation')}</small>
             )}
           </div>
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{t('detailCompSixPaid')}</div>
-            <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-success)]">
+          <div className={styles.stat}>
+            <span>{t('detailCompSixPaid')}</span>
+            <strong className="text-[var(--ant-color-success)]">
               {cny(problem.paidCompensationAmount ?? 0)}
-            </div>
+            </strong>
+            <small>
+              {transactions.length > 0
+                ? t('recordCount', { count: transactions.length })
+                : t('detailNoTransactions')}
+            </small>
           </div>
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{t('detailCompSixRemaining')}</div>
-            <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-primary-text)]">
+          <div className={styles.stat}>
+            <span>{t('detailCompSixRemaining')}</span>
+            <strong className="text-[var(--ant-color-primary-text)]">
               {cny(problem.remainingCompensationAmount ?? 0)}
-            </div>
-            <div className={`mt-1 ${styles.muted}`}>
+            </strong>
+            <small>
               {t('detailCompSixSchedulable')}{' '}
               {cny(problem.schedulableCompensationAmount ?? 0)}
-            </div>
+            </small>
           </div>
-        </div>
+        </section>
 
         {/* 待确认变更对比（清楚区分当前有效结果与待确认变更） */}
         {pendingDiffs.length > 0 && (

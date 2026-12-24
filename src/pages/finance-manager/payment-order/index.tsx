@@ -1,7 +1,7 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { history, useAccess } from '@umijs/max';
-import { Badge, Tabs } from 'antd';
-import { useEffect, useState } from 'react';
+import { Tabs } from 'antd';
+import { type ReactNode, useEffect, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
@@ -9,7 +9,10 @@ import {
   useFinanceScopeKey,
   useFinanceWriter,
 } from '@/pages/finance-manager/role';
-import { usePurchaseText } from '@/pages/purchase-manager/shared/ui';
+import {
+  type PurchaseTextKey,
+  usePurchaseText,
+} from '@/pages/purchase-manager/shared/ui';
 import {
   listPaymentOrders,
   listPurchasePayables,
@@ -421,9 +424,22 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
     <span className="inline-flex items-center gap-1.5">
       <span>{text}</span>
       {count != null && count > 0 && (
-        <Badge count={count} size="small" color="blue" />
+        <span
+          data-pay-badge
+          role="status"
+          aria-label={p('payTabBadgeAria', { count })}
+        >
+          {count}
+        </span>
       )}
     </span>
+  );
+
+  const withGroupHint = (hintKey: PurchaseTextKey, node: ReactNode) => (
+    <>
+      <div className={styles.groupHint}>{p(hintKey)}</div>
+      <section className={styles.panel}>{node}</section>
+    </>
   );
 
   const allStat = allStatQuery.data;
@@ -442,19 +458,23 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
           allStat={allStat}
           canPayableQuery={canPayableQuery}
           canPaymentList={canPaymentList}
+          compensationCount={
+            compStat?.compensationExecutableCount ?? compStat?.executableCount
+          }
         />
 
-        {/* 固定 6 个同级页签（顺序严格固定，无数据仍保留显示） */}
-        <section className={styles.panel}>
-          <Tabs
-            className={`${styles.tabs} ${styles.wrapTabs}`}
-            activeKey={activeTab}
-            onChange={(key) => setActiveTab(key as TabKey)}
-            items={[
-              {
-                key: 'ALL',
-                label: tabLabel(p('payTabAll'), allStat?.executableCount),
-                children: renderPaymentTable(
+        {/* 固定 6 个同级独立页签（顺序严格固定，无数据仍保留显示） */}
+        <Tabs
+          className={styles.paymentTabs}
+          activeKey={activeTab}
+          onChange={(key) => setActiveTab(key as TabKey)}
+          items={[
+            {
+              key: 'ALL',
+              label: tabLabel(p('payTabAll'), allStat?.executableCount),
+              children: withGroupHint(
+                'payGroupHintAll',
+                renderPaymentTable(
                   allQuery,
                   'ALL',
                   allDraft,
@@ -462,14 +482,17 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
                   allApplied,
                   setAllApplied,
                 ),
-              },
-              {
-                key: 'EMPLOYEE',
-                label: tabLabel(
-                  p('payTabEmployee'),
-                  empStat?.employeeExecutableCount ?? empStat?.executableCount,
-                ),
-                children: renderPaymentTable(
+              ),
+            },
+            {
+              key: 'EMPLOYEE',
+              label: tabLabel(
+                p('payTabEmployee'),
+                empStat?.employeeExecutableCount ?? empStat?.executableCount,
+              ),
+              children: withGroupHint(
+                'payGroupHintEmployee',
+                renderPaymentTable(
                   empQuery,
                   'EMPLOYEE',
                   empDraft,
@@ -477,97 +500,101 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
                   empApplied,
                   setEmpApplied,
                 ),
-              },
-              {
-                key: 'SUPPLIER',
-                label: tabLabel(p('payTabSupplier'), payableStat?.openCount),
-                children: (
-                  <SupplierPayablesTab
-                    query={payableQuery}
-                    draft={supDraft}
-                    applied={supApplied}
-                    onDraftChange={setSupDraft}
-                    onAppliedChange={setSupApplied}
-                    canPayableQuery={canPayableQuery}
-                    canPurchaseQuery={canPurchaseQuery}
-                    canExecutePay={canExecutePay}
-                    onExecute={setExecPaymentId}
-                    onPickPayments={setPickingSupplierPayments}
-                    onResolve={setResolvePaymentId}
-                  />
-                ),
-              },
-              {
-                key: 'COMPENSATION',
-                label: tabLabel(
-                  p('payTabCompensation'),
-                  compStat?.compensationExecutableCount,
-                ),
-                children: (
-                  <CompensationTab
-                    query={compQuery}
-                    draft={compDraft}
-                    applied={compApplied}
-                    onDraftChange={setCompDraft}
-                    onAppliedChange={setCompApplied}
-                    canCompensationPayment={canCompensationPayment}
-                    canProblemQuery={canProblemQuery}
-                    canOrderQuery={canOrderQuery}
-                    canExecutePay={canExecutePay}
-                    onExecute={setExecPaymentId}
-                    onResolve={setResolvePaymentId}
-                  />
-                ),
-              },
-              {
-                key: 'PAYROLL',
-                label: tabLabel(
-                  p('payTabPayroll'),
-                  payrollStat?.payrollExecutableCount ??
-                    payrollStat?.executableCount,
-                ),
-                children: (
-                  <PersonnelPaymentsTab
-                    tabKey="PAYROLL"
-                    query={payrollQuery}
-                    rows={payrollRows}
-                    draft={payrollDraft}
-                    applied={payrollApplied}
-                    onDraftChange={setPayrollDraft}
-                    onAppliedChange={setPayrollApplied}
-                    sourceQueries={payrollSourceById}
-                    permissions={personnelPermissions}
-                    onExecute={setExecPaymentId}
-                    onResolve={setResolvePaymentId}
-                  />
-                ),
-              },
-              {
-                key: 'COMMISSION',
-                label: tabLabel(
-                  p('payTabCommission'),
-                  commissionStat?.commissionExecutableCount ??
-                    commissionStat?.executableCount,
-                ),
-                children: (
-                  <PersonnelPaymentsTab
-                    tabKey="COMMISSION"
-                    query={commissionQuery}
-                    rows={commissionRows}
-                    draft={commissionDraft}
-                    applied={commissionApplied}
-                    onDraftChange={setCommissionDraft}
-                    onAppliedChange={setCommissionApplied}
-                    sourceQueries={commissionSourceById}
-                    permissions={personnelPermissions}
-                    onExecute={setExecPaymentId}
-                    onResolve={setResolvePaymentId}
-                  />
-                ),
-              },
-            ]}
-          />
-        </section>
+              ),
+            },
+            {
+              key: 'SUPPLIER',
+              label: tabLabel(p('payTabSupplier'), payableStat?.openCount),
+              children: withGroupHint(
+                'payGroupHintSupplier',
+                <SupplierPayablesTab
+                  query={payableQuery}
+                  draft={supDraft}
+                  applied={supApplied}
+                  onDraftChange={setSupDraft}
+                  onAppliedChange={setSupApplied}
+                  canPayableQuery={canPayableQuery}
+                  canPurchaseQuery={canPurchaseQuery}
+                  canExecutePay={canExecutePay}
+                  onExecute={setExecPaymentId}
+                  onPickPayments={setPickingSupplierPayments}
+                  onResolve={setResolvePaymentId}
+                />,
+              ),
+            },
+            {
+              key: 'COMPENSATION',
+              label: tabLabel(
+                p('payTabCompensation'),
+                compStat?.compensationExecutableCount,
+              ),
+              children: withGroupHint(
+                'payGroupHintCompensation',
+                <CompensationTab
+                  query={compQuery}
+                  draft={compDraft}
+                  applied={compApplied}
+                  onDraftChange={setCompDraft}
+                  onAppliedChange={setCompApplied}
+                  canCompensationPayment={canCompensationPayment}
+                  canProblemQuery={canProblemQuery}
+                  canOrderQuery={canOrderQuery}
+                  canExecutePay={canExecutePay}
+                  onExecute={setExecPaymentId}
+                  onResolve={setResolvePaymentId}
+                />,
+              ),
+            },
+            {
+              key: 'PAYROLL',
+              label: tabLabel(
+                p('payTabPayroll'),
+                payrollStat?.payrollExecutableCount ??
+                  payrollStat?.executableCount,
+              ),
+              children: withGroupHint(
+                'payGroupHintPayroll',
+                <PersonnelPaymentsTab
+                  tabKey="PAYROLL"
+                  query={payrollQuery}
+                  rows={payrollRows}
+                  draft={payrollDraft}
+                  applied={payrollApplied}
+                  onDraftChange={setPayrollDraft}
+                  onAppliedChange={setPayrollApplied}
+                  sourceQueries={payrollSourceById}
+                  permissions={personnelPermissions}
+                  onExecute={setExecPaymentId}
+                  onResolve={setResolvePaymentId}
+                />,
+              ),
+            },
+            {
+              key: 'COMMISSION',
+              label: tabLabel(
+                p('payTabCommission'),
+                commissionStat?.commissionExecutableCount ??
+                  commissionStat?.executableCount,
+              ),
+              children: withGroupHint(
+                'payGroupHintCommission',
+                <PersonnelPaymentsTab
+                  tabKey="COMMISSION"
+                  query={commissionQuery}
+                  rows={commissionRows}
+                  draft={commissionDraft}
+                  applied={commissionApplied}
+                  onDraftChange={setCommissionDraft}
+                  onAppliedChange={setCommissionApplied}
+                  sourceQueries={commissionSourceById}
+                  permissions={personnelPermissions}
+                  onExecute={setExecPaymentId}
+                  onResolve={setResolvePaymentId}
+                />,
+              ),
+            },
+          ]}
+        />
       </div>
 
       {pickingSupplierPayments && (

@@ -1,5 +1,5 @@
 import { DownOutlined, RightOutlined } from '@ant-design/icons';
-import { Button, Checkbox, Empty, Form, Table } from 'antd';
+import { Alert, Button, Checkbox, Empty, Form, Table } from 'antd';
 import { type Key, useEffect, useState } from 'react';
 import { useStyles } from '../index.style';
 import {
@@ -21,6 +21,7 @@ export default function SkuDraftRows({
   onSelect,
   onUploadingChange,
   compact = false,
+  rowError,
 }: {
   rows: { key: string; label: string }[];
   selected: Key[];
@@ -30,6 +31,7 @@ export default function SkuDraftRows({
   onSelect: (selected: Key[]) => void;
   onUploadingChange: (key: string, uploading: boolean) => void;
   compact?: boolean;
+  rowError?: { key: string; message: string; nonce: number };
 }) {
   const t = useProductText();
   const { styles } = useStyles();
@@ -42,6 +44,7 @@ export default function SkuDraftRows({
         units={units}
         disabled={disabled}
         onUploadingChange={onUploadingChange}
+        rowError={rowError}
       />
     );
   return rows.map((row, index) => {
@@ -91,12 +94,14 @@ function DraftTable({
   units,
   disabled,
   onUploadingChange,
+  rowError,
 }: {
   rows: { key: string; label: string }[];
   selected: Key[];
   units: Product.Unit[];
   disabled: boolean;
   onUploadingChange: (key: string, busy: boolean) => void;
+  rowError?: { key: string; message: string; nonce: number };
 }) {
   const t = useProductText();
   const pagination = useDraftPagination();
@@ -105,6 +110,7 @@ function DraftTable({
   const drafts: Product.SkuValues[] =
     Form.useWatch('skus', { form, preserve: true }) ?? [];
   const [expanded, setExpanded] = useState<readonly Key[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
   useEffect(() => {
     setExpanded((previous) => previous.filter((key) => selected.includes(key)));
   }, [selected]);
@@ -117,6 +123,15 @@ function DraftTable({
   const activeRows = rows.flatMap((row, index) =>
     selected.includes(row.key) ? [{ ...row, index, sku: drafts[index] }] : [],
   );
+  useEffect(() => {
+    if (!rowError) return;
+    const position = activeRows.findIndex((row) => row.key === rowError.key);
+    if (position < 0) return;
+    setCurrentPage(Math.floor(position / 12) + 1);
+    setExpanded((previous) =>
+      previous.includes(rowError.key) ? previous : [...previous, rowError.key],
+    );
+  }, [rowError]);
   return (
     <Table
       className={`${styles.table} ${styles.draftGrid} ${styles.draftSkuGrid}`}
@@ -138,8 +153,10 @@ function DraftTable({
       }}
       pagination={{
         ...pagination,
+        current: currentPage,
         pageSize: 12,
         disabled,
+        onChange: (pageNum) => setCurrentPage(pageNum),
         showTotal: (total, [from, to]) =>
           t('draftSkuRange', { from, to, total }),
       }}
@@ -198,6 +215,11 @@ function DraftTable({
             className={styles.draftEditor}
             aria-label={t('draftEditorRegion', { name: row.label })}
           >
+            {rowError?.key === row.key && (
+              <div className="col-span-full">
+                <Alert type="error" showIcon title={rowError.message} />
+              </div>
+            )}
             <SkuFields prefix={['skus', row.index]} units={units} inline />
             <div className={styles.draftImages}>
               <h3 className="mb-2 font-semibold">{t('skuImages')}</h3>

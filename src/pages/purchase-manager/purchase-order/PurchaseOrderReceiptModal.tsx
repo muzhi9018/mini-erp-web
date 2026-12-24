@@ -14,6 +14,7 @@ import { Field } from '@/components/Field';
 import { GridTable } from '@/components/GridTable';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import {
   type IdempotentSubmission,
   isVersionConflict,
@@ -56,6 +57,7 @@ export default function PurchaseOrderReceiptModal({
   const p = usePurchaseText();
   const { styles } = useStyles();
   const { message } = App.useApp();
+  useRestoreFocus();
 
   const existing = order.receipt;
   const approvedItems = order.currentRevision?.items ?? [];
@@ -168,7 +170,10 @@ export default function PurchaseOrderReceiptModal({
     <Modal
       open
       destroyOnHidden
-      width={820}
+      width="min(820px, calc(100vw - 32px))"
+      styles={{
+        body: { maxHeight: 'calc(100dvh - 200px)', overflowY: 'auto' },
+      }}
       title={existing ? p('updateReceipt') : p('recordReceipt')}
       onCancel={close}
       onOk={() => {

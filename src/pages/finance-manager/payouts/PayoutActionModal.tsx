@@ -3,6 +3,7 @@ import { Alert, App, Input, Modal } from 'antd';
 import { useRef, useState } from 'react';
 import { Field } from '@/components/Field';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
   type IdempotentSubmission,
@@ -46,6 +47,7 @@ export default function PayoutActionModal({
   const f = useFinanceText();
   const { message } = App.useApp();
   const refreshFinance = useFinanceRefresh();
+  useRestoreFocus();
 
   const [accountName, setAccountName] = useState(payout.accountName ?? '');
   const [bankName, setBankName] = useState(payout.bankName ?? '');

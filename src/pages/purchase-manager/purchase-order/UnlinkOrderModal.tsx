@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Field } from '@/components/Field';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { cny, isVersionConflict } from '@/pages/finance-manager/shared';
 import { unlinkPurchaseOrder } from '@/services/purchase/purchaseOrder';
 import { errorMessage } from '@/utils/error';
@@ -21,6 +22,7 @@ export default function UnlinkOrderModal({
   const p = usePurchaseText();
   const { styles } = useStyles();
   const { message } = App.useApp();
+  useRestoreFocus();
   const [remark, setRemark] = useState('');
   const [error, setError] = useState<string>();
 
@@ -54,7 +56,10 @@ export default function UnlinkOrderModal({
     <Modal
       open
       destroyOnHidden
-      width={600}
+      width="min(600px, calc(100vw - 32px))"
+      styles={{
+        body: { maxHeight: 'calc(100dvh - 200px)', overflowY: 'auto' },
+      }}
       title={p('unlinkModalTitle')}
       onCancel={close}
       onOk={() => {

@@ -15,6 +15,7 @@ import { Field } from '@/components/Field';
 import { GridTable } from '@/components/GridTable';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import {
   centsText,
   cny,
@@ -64,6 +65,7 @@ export function PurchaseOrderInvoiceModal({
   const p = usePurchaseText();
   const { styles } = useStyles();
   const { message } = App.useApp();
+  useRestoreFocus();
 
   const existing = order.invoice;
   const rev = order.currentRevision;
@@ -211,7 +213,10 @@ export function PurchaseOrderInvoiceModal({
     <Modal
       open
       destroyOnHidden
-      width={880}
+      width="min(880px, calc(100vw - 32px))"
+      styles={{
+        body: { maxHeight: 'calc(100dvh - 200px)', overflowY: 'auto' },
+      }}
       title={existing ? p('updateInvoice') : p('registerInvoice')}
       onCancel={close}
       footer={
@@ -432,6 +437,7 @@ export function PurchaseOrderInvoiceCheckModal({
   const p = usePurchaseText();
   const { styles } = useStyles();
   const { message } = App.useApp();
+  useRestoreFocus();
   const [headerMatched, setHeaderMatched] = useState(true);
   const [reason, setReason] = useState(invoice.differenceReason ?? '');
   const [error, setError] = useState<string>();
@@ -473,7 +479,10 @@ export function PurchaseOrderInvoiceCheckModal({
     <Modal
       open
       destroyOnHidden
-      width={620}
+      width="min(620px, calc(100vw - 32px))"
+      styles={{
+        body: { maxHeight: 'calc(100dvh - 200px)', overflowY: 'auto' },
+      }}
       title={p('checkInvoice')}
       onCancel={close}
       onOk={() => {

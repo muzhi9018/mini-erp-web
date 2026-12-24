@@ -102,7 +102,9 @@ function TemplateDetail({
               type="primary"
               icon={<Layers size={16} aria-hidden="true" />}
               disabled={!data.usable}
-              onClick={() => history.push(applyPath(scope, String(data.id)))}
+              onClick={() =>
+                history.push(applyPath(scope, String(data.id), 'detail'))
+              }
             >
               {t('apply')}
             </Button>
@@ -133,15 +135,15 @@ function TemplateDetail({
               {currentCurrencies.size === 1 ? [...currentCurrencies][0] : '—'}
             </dd>
           </div>
-          <div className={styles.templateFactNotes}>
-            <dt className={styles.muted}>{t('orderRemark')}</dt>
-            <dd className={styles.prose}>{data.remark || '—'}</dd>
-          </div>
-          <div>
-            <dt className={styles.muted}>{t('templateScope')}</dt>
-            <dd>{t(scope)}</dd>
-          </div>
         </dl>
+        {data.remark && (
+          <dl className={styles.templateOrderRemark}>
+            <div>
+              <dt>{t('orderRemark')}</dt>
+              <dd>{data.remark}</dd>
+            </div>
+          </dl>
+        )}
       </Panel>
       <section className={styles.panel}>
         <div className={styles.section}>
@@ -160,7 +162,6 @@ function TemplateDetail({
             t('templateCurrency'),
             t('lineFold'),
             t('templateStatus'),
-            t('remark'),
           ]}
         >
           {data.items.map((item) => (
@@ -170,18 +171,30 @@ function TemplateDetail({
               </td>
               <td>
                 {item.product ? (
-                  <ProductLabel
-                    name={item.product.productName}
-                    code={item.product.code}
-                    model={item.product.model}
-                    specification={item.product.specificationText}
-                  />
+                  <>
+                    <ProductLabel
+                      name={item.product.productName}
+                      code={item.product.code}
+                      model={item.product.model}
+                      specification={item.product.specificationText}
+                    />
+                    {item.remark && (
+                      <div className={styles.templateLineRemark}>
+                        {t('templateLineRemark', { remark: item.remark })}
+                      </div>
+                    )}
+                  </>
                 ) : (
                   <>
                     <strong>{item.skuId}</strong>
                     <div className={styles.muted}>
                       {t('templateLinePosition', { line: item.sortOrder + 1 })}
                     </div>
+                    {item.remark && (
+                      <div className={styles.templateLineRemark}>
+                        {t('templateLineRemark', { remark: item.remark })}
+                      </div>
+                    )}
                   </>
                 )}
               </td>
@@ -194,7 +207,6 @@ function TemplateDetail({
               <td>
                 <TemplateLineStatus issues={item.issues} />
               </td>
-              <td className={styles.prose}>{item.remark || '—'}</td>
             </tr>
           ))}
         </GridTable>

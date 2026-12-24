@@ -8,6 +8,7 @@ import { Panel } from '@/components/Panel';
 import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { useUserScopeKey } from '@/hooks/useUserScopeKey';
 import ExecutePaymentModal from '@/pages/finance-manager/payment-order/ExecutePaymentModal';
 import UnknownResolveModal from '@/pages/finance-manager/payment-order/UnknownResolveModal';
@@ -69,10 +70,71 @@ import { PurchaseOrderKpiCards } from './PurchaseOrderKpiCards';
 export default function PurchaseDetailPage() {
   const scopeKey = useUserScopeKey();
   const { id = '' } = useParams<{ id: string }>();
-  return <PurchaseDetailContent key={`${scopeKey}-${id}`} id={id} />;
+  return (
+    <PurchaseDetailContent
+      key={`${scopeKey}-${id}`}
+      id={id}
+      scopeKey={scopeKey}
+    />
+  );
 }
 
-function PurchaseDetailContent({ id }: { id: string }) {
+function ExternalNumberEditModal({
+  value,
+  pending,
+  onChange,
+  onCancel,
+  onSave,
+}: {
+  value: string;
+  pending: boolean;
+  onChange: (value: string) => void;
+  onCancel: () => void;
+  onSave: () => void;
+}) {
+  const p = usePurchaseText();
+  const { styles } = useStyles();
+  useRestoreFocus();
+  return (
+    <Modal
+      open
+      destroyOnHidden
+      width="min(880px, calc(100vw - 32px))"
+      title={p('editExternalNumberShort')}
+      onCancel={() => !pending && onCancel()}
+      onOk={onSave}
+      okText={p('save')}
+      cancelText={p('cancel')}
+      confirmLoading={pending}
+      cancelButtonProps={{ disabled: pending }}
+    >
+      <div className={`${styles.groupHint} !mb-3`} role="note">
+        {p('externalNumberNotice')}
+      </div>
+      <Field label={p('externalNumber')}>
+        {(fieldId) => (
+          <Input
+            id={fieldId}
+            autoFocus
+            maxLength={128}
+            className="font-mono"
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            onPressEnter={onSave}
+          />
+        )}
+      </Field>
+    </Modal>
+  );
+}
+
+function PurchaseDetailContent({
+  id,
+  scopeKey,
+}: {
+  id: string;
+  scopeKey: string;
+}) {
   const p = usePurchaseText();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
@@ -99,14 +161,14 @@ function PurchaseDetailContent({ id }: { id: string }) {
   const [resolvePaymentId, setResolvePaymentId] = useState<Finance.Id>();
 
   const detailQuery = useQuery({
-    queryKey: ['purchase-order', id],
+    queryKey: ['purchase-order', scopeKey, id],
     queryFn: () => getPurchaseOrder(id),
     enabled: Boolean(id),
     retry: false,
   });
 
   const changesQuery = useQuery({
-    queryKey: ['purchase-changes', id],
+    queryKey: ['purchase-changes', scopeKey, id],
     queryFn: () => listPurchaseChanges(id, 1, 50),
     enabled: Boolean(id),
     retry: false,
@@ -333,7 +395,7 @@ function PurchaseDetailContent({ id }: { id: string }) {
   return (
     <WorkspacePage
       title={order.purchaseNumber || p('unnumberedDraft')}
-      subtitle={`${order.orderNumber ? `${p('filterOrderNumber')} ${order.orderNumber}` : p('independentShort')} · ${rev?.supplierName || '—'}`}
+      subtitle={`${order.orderNumber ? `${order.orderNumber}${order.orderStatus === 'CANCELLED' ? `（${p('sourceOrderCancelledTag')}）` : ''}` : p('independentShort')} · ${rev?.supplierName || '—'}`}
       badge={<PurchaseBusinessTag order={order} />}
       actions={
         <div className="flex flex-wrap gap-2">
@@ -343,7 +405,10 @@ function PurchaseDetailContent({ id }: { id: string }) {
           {order.orderId && (
             <Button
               onClick={() => {
-                if (order.orderId) history.push(orderDetailPath(order.orderId));
+                if (order.orderId)
+                  history.push(
+                    `${orderDetailPath(order.orderId)}?tab=purchases`,
+                  );
               }}
             >
               {order.orderStatus === 'CANCELLED'
@@ -483,7 +548,7 @@ function PurchaseDetailContent({ id }: { id: string }) {
 
         {/* 4. 采购进度三卡独立展示 */}
         {!order.cancelled && (
-          <Panel title={p('progressTitle')}>
+          <Panel title={p('progressTitle')} hint={p('progressPanelHint')}>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
               <div className="rounded-lg border border-[var(--ant-color-border-secondary)] p-3">
                 <div className="mb-1 text-xs text-[var(--ant-color-text-secondary)]">
@@ -499,18 +564,27 @@ function PurchaseDetailContent({ id }: { id: string }) {
                     {cny(centsText(totalPaidCents))} / {cny(rev?.totalAmount)}
                   </span>
                 </div>
+                <div className={`${styles.muted} mt-2`}>
+                  {p('progressPaymentHint')}
+                </div>
               </div>
               <div className="rounded-lg border border-[var(--ant-color-border-secondary)] p-3">
                 <div className="mb-1 text-xs text-[var(--ant-color-text-secondary)]">
                   {p('progressReceipt')}
                 </div>
                 <ReceiptStatusTag status={order.receiptStatus} />
+                <div className={`${styles.muted} mt-2`}>
+                  {p('progressReceiptHint')}
+                </div>
               </div>
               <div className="rounded-lg border border-[var(--ant-color-border-secondary)] p-3">
                 <div className="mb-1 text-xs text-[var(--ant-color-text-secondary)]">
                   {p('progressInvoice')}
                 </div>
                 <InvoiceStatusTag status={order.invoiceStatus} />
+                <div className={`${styles.muted} mt-2`}>
+                  {p('progressInvoiceHint')}
+                </div>
               </div>
             </div>
           </Panel>
@@ -540,10 +614,10 @@ function PurchaseDetailContent({ id }: { id: string }) {
         >
           <div className="mt-3">
             <GridTable
-              minimum={780}
+              minimum={940}
               alignRight={[2, 4]}
               headers={[
-                p('itemName'),
+                p('itemSourceTitle'),
                 p('itemSpec'),
                 p('itemUnitPrice'),
                 p('orderedQty'),
@@ -579,7 +653,8 @@ function PurchaseDetailContent({ id }: { id: string }) {
             </GridTable>
             <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
               <span className={styles.muted}>
-                {p('itemsCount', { count: rev?.items?.length ?? 0 })}
+                {p('itemsCount', { count: rev?.items?.length ?? 0 })} ·{' '}
+                {p('itemsLockedFooter')}
               </span>
               <strong>
                 {p('itemsTotalLabel')}：{cny(rev?.totalAmount)}
@@ -647,7 +722,7 @@ function PurchaseDetailContent({ id }: { id: string }) {
         )}
 
         {/* 9. 双栏区 2：下游单据与付款 + 审批及变更记录 */}
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className={styles.dualAt1100}>
           <Panel
             title={p('downstreamTitle')}
             action={
@@ -864,31 +939,13 @@ function PurchaseDetailContent({ id }: { id: string }) {
         />
       )}
       {modalMode === 'ext-number' && (
-        <Modal
-          open
-          destroyOnHidden
-          width={480}
-          title={p('editExternalNumber')}
-          onCancel={() => !extMutation.isPending && setModalMode(undefined)}
-          onOk={() => extMutation.mutate()}
-          okText={p('save')}
-          cancelText={p('cancel')}
-          confirmLoading={extMutation.isPending}
-          cancelButtonProps={{ disabled: extMutation.isPending }}
-        >
-          <Field label={p('externalNumber')}>
-            {(fieldId) => (
-              <Input
-                id={fieldId}
-                maxLength={128}
-                className="font-mono"
-                value={extValue}
-                onChange={(e) => setExtValue(e.target.value)}
-                onPressEnter={() => extMutation.mutate()}
-              />
-            )}
-          </Field>
-        </Modal>
+        <ExternalNumberEditModal
+          value={extValue}
+          pending={extMutation.isPending}
+          onChange={setExtValue}
+          onCancel={() => setModalMode(undefined)}
+          onSave={() => extMutation.mutate()}
+        />
       )}
 
       {execPaymentId && (

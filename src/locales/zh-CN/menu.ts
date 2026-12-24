@@ -5,7 +5,7 @@ export default {
   'menu.team-manager.my-salespeople': '我的销售',
 
   'menu.sales-manager': '销售管理',
-  'menu.sales-manager.quotation': '报价管理',
+  'menu.sales-manager.quotation': '报价单列表',
   'menu.sales-manager.quotation-template': '报价模板',
   'menu.sales-manager.quotation-create': '新建报价单',
   'menu.sales-manager.quotation-detail': '报价详情',

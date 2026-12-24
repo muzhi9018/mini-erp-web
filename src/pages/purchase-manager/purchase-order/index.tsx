@@ -1,13 +1,7 @@
-import {
-  CheckOutlined,
-  CloseOutlined,
-  EditOutlined,
-  PlusOutlined,
-} from '@ant-design/icons';
-import { ProFormText, QueryFilter } from '@ant-design/pro-components';
+import { EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { history, Link, useAccess, useModel } from '@umijs/max';
-import { App, Button, Input, Modal, Tag } from 'antd';
+import { history, Link, useAccess, useIntl, useModel } from '@umijs/max';
+import { App, Button, Form, Input, Modal, Tag } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { GridTable } from '@/components/GridTable';
 import { Paginator } from '@/components/Paginator';
@@ -18,6 +12,7 @@ import { useUserScopeKey } from '@/hooks/useUserScopeKey';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import { useFinanceWriter } from '@/pages/finance-manager/role';
 import { cny, isVersionConflict } from '@/pages/finance-manager/shared';
+import { orderDetailPath } from '@/pages/sales-manager/sales-order/shared';
 import { statReimbursementOrders } from '@/services/finance/reimbursementOrder';
 import {
   getPurchaseOrder,
@@ -63,13 +58,23 @@ type PurchaseFilterForm = {
   supplierName?: string;
 };
 
+type PurchaseListSnapshot = {
+  applied: PurchaseFilterForm;
+  page: number;
+  scrollTop: number;
+};
+
+const listSnapshots = new Map<string, PurchaseListSnapshot>();
+
 export default function PurchaseListPage() {
   const scopeKey = useUserScopeKey();
-  return <PurchaseListContent key={scopeKey} />;
+  return <PurchaseListContent key={scopeKey} scopeKey={scopeKey} />;
 }
 
-function PurchaseListContent() {
+function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
   const p = usePurchaseText();
+  const intl = useIntl();
+  const [filterForm] = Form.useForm<PurchaseFilterForm>();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const financeWriter = useFinanceWriter();
@@ -79,13 +84,12 @@ function PurchaseListContent() {
   const client = useQueryClient();
   const refreshFinance = useFinanceRefresh();
 
-  const [applied, setApplied] = useState<{
-    purchaseNumber?: string;
-    externalNumber?: string;
-    orderNumber?: string;
-    supplierName?: string;
-  }>({});
-  const [page, setPage] = useState(1);
+  const initialSnap = listSnapshots.get(scopeKey);
+  const [applied, setApplied] = useState<PurchaseFilterForm>(
+    () => initialSnap?.applied ?? {},
+  );
+  const [page, setPage] = useState(() => initialSnap?.page ?? 1);
+  const scrollRestoredRef = useRef(false);
 
   const [creating, setCreating] = useState(false);
   const [activeAction, setActiveAction] = useState<{
@@ -110,6 +114,13 @@ function PurchaseListContent() {
   const canReimbQuery = hasPermission(
     'finance-manager:reimbursement-order:query',
   );
+  const canOrderQuery =
+    hasPermission('sales-manager:sales-order:query') ||
+    hasPermission('sales-manager:sales-order:query-all');
+
+  useEffect(() => {
+    filterForm.setFieldsValue(applied);
+  }, [applied, filterForm]);
 
   const queryParams: Purchase.PurchaseOrderQuery = {
     keyword: applied.purchaseNumber || applied.externalNumber,
@@ -123,20 +134,20 @@ function PurchaseListContent() {
   };
 
   const listQuery = useQuery({
-    queryKey: ['purchase-orders', queryParams],
+    queryKey: ['purchase-orders', scopeKey, queryParams],
     queryFn: () => listPurchaseOrders(queryParams),
     retry: false,
   });
 
-  // 顶部 4 张统计卡（按当前可见范围真实查询，不伪造数据）
+  // 顶部 4 张统计卡（按当前可见范围真实查询，不伪造数据；待收货含验收异常）
   const statAllQuery = useQuery({
-    queryKey: ['purchase-order-counts', 'all'],
+    queryKey: ['purchase-order-counts', scopeKey, 'all'],
     queryFn: () =>
       listPurchaseOrders({ includeCancelled: true, pageNum: 1, pageSize: 1 }),
     retry: false,
   });
   const statPendingQuery = useQuery({
-    queryKey: ['purchase-order-counts', 'pending'],
+    queryKey: ['purchase-order-counts', scopeKey, 'pending'],
     queryFn: () =>
       listPurchaseOrders({
         revisionStatus: 'PENDING',
@@ -146,8 +157,8 @@ function PurchaseListContent() {
       }),
     retry: false,
   });
-  const statReceiptQuery = useQuery({
-    queryKey: ['purchase-order-counts', 'receipt'],
+  const statReceiptPendingQuery = useQuery({
+    queryKey: ['purchase-order-counts', scopeKey, 'receipt-pending'],
     queryFn: () =>
       listPurchaseOrders({
         revisionStatus: 'APPROVED',
@@ -158,12 +169,69 @@ function PurchaseListContent() {
       }),
     retry: false,
   });
+  const statReceiptExceptionQuery = useQuery({
+    queryKey: ['purchase-order-counts', scopeKey, 'receipt-exception'],
+    queryFn: () =>
+      listPurchaseOrders({
+        revisionStatus: 'APPROVED',
+        receiptStatus: 'EXCEPTION',
+        includeCancelled: false,
+        pageNum: 1,
+        pageSize: 1,
+      }),
+    retry: false,
+  });
   const statReimbQuery = useQuery({
-    queryKey: ['reimbursement-order-stat', 'list-card'],
+    queryKey: ['reimbursement-order-stat', scopeKey, 'list-card'],
     queryFn: () => statReimbursementOrders({}),
     enabled: canReimbQuery,
     retry: false,
   });
+
+  const pendingReceiptTotal =
+    statReceiptPendingQuery.data != null &&
+    statReceiptExceptionQuery.data != null
+      ? statReceiptPendingQuery.data.total +
+        statReceiptExceptionQuery.data.total
+      : '—';
+
+  // 列表返回保态：进入详情/关联订单前保存筛选、页码与滚动位置，按用户作用域隔离。
+  const saveSnapshot = () => {
+    const scroller =
+      document.querySelector<HTMLElement>('.ant-pro-layout-content') ||
+      document.documentElement;
+    listSnapshots.set(scopeKey, {
+      applied,
+      page,
+      scrollTop: scroller.scrollTop || window.scrollY || 0,
+    });
+  };
+
+  useEffect(() => {
+    if (scrollRestoredRef.current || !listQuery.data) return;
+    scrollRestoredRef.current = true;
+    const targetTop = initialSnap?.scrollTop ?? 0;
+    if (targetTop > 0) {
+      requestAnimationFrame(() => {
+        const scroller = document.querySelector<HTMLElement>(
+          '.ant-pro-layout-content',
+        );
+        if (scroller && scroller.scrollHeight > scroller.clientHeight) {
+          scroller.scrollTop = targetTop;
+        } else {
+          window.scrollTo(0, targetTop);
+        }
+      });
+    }
+  }, [initialSnap?.scrollTop, listQuery.data]);
+
+  // 末页唯一记录变化后自动回退到有效页。
+  useEffect(() => {
+    const data = listQuery.data;
+    if (data && page > 1 && data.records.length === 0 && data.total > 0) {
+      setPage(Math.max(1, Math.ceil(data.total / 15)));
+    }
+  }, [listQuery.data, page]);
 
   const actionDetailQuery = useQuery({
     queryKey: ['purchase-order-modal-detail', activeAction?.id],
@@ -217,6 +285,7 @@ function PurchaseListContent() {
   const handleReset = () => {
     setPage(1);
     setApplied({});
+    listSnapshots.delete(scopeKey);
   };
 
   const onActionDone = () => {
@@ -229,7 +298,17 @@ function PurchaseListContent() {
     if (row.orderId && row.orderNumber) {
       return (
         <div className="flex flex-wrap items-center gap-1 text-xs text-[var(--ant-color-text-secondary)]">
-          <span>{row.orderNumber}</span>
+          {canOrderQuery ? (
+            <Link
+              to={`${orderDetailPath(row.orderId)}?tab=purchases`}
+              className="font-mono text-[var(--ant-color-text-secondary)] hover:text-[var(--ant-color-primary)]"
+              onClick={saveSnapshot}
+            >
+              {row.orderNumber}
+            </Link>
+          ) : (
+            <span className="font-mono">{row.orderNumber}</span>
+          )}
           {row.orderStatus === 'CANCELLED' && (
             <Tag color="red" className="!m-0 !text-[11px]">
               {p('sourceOrderCancelledTag')}
@@ -241,6 +320,13 @@ function PurchaseListContent() {
     return <div className={styles.muted}>{p('independentPurchase')}</div>;
   };
 
+  const hasActiveFilters = Boolean(
+    applied.purchaseNumber ||
+      applied.externalNumber ||
+      applied.orderNumber ||
+      applied.supplierName,
+  );
+
   const buildRowActions = (row: Purchase.PurchaseOrder): RowActionItem[] => {
     const rev = row.currentRevision;
     const revStatus = rev?.status;
@@ -249,7 +335,10 @@ function PurchaseListContent() {
       {
         key: 'detail',
         label: p('detail'),
-        onClick: () => history.push(purchaseDetailPath(row.id)),
+        onClick: () => {
+          saveSnapshot();
+          history.push(purchaseDetailPath(row.id));
+        },
       },
     ];
 
@@ -381,85 +470,101 @@ function PurchaseListContent() {
       }
     >
       <div className={styles.stack}>
-        {/* 顶部 4 张统计卡 */}
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{p('statTotalPurchases')}</div>
-            <div className="mt-1 text-2xl font-bold tabular-nums">
-              {statAllQuery.data?.total ?? '—'}
+        <div className={styles.stats}>
+          {[
+            {
+              key: 'total',
+              label: p('statTotalPurchases'),
+              value: statAllQuery.data?.total ?? '—',
+              hint: 'list.purchase.totalHint',
+            },
+            {
+              key: 'review',
+              label: p('statPendingReview'),
+              value: statPendingQuery.data?.total ?? '—',
+              hint: 'list.purchase.reviewHint',
+            },
+            {
+              key: 'receipt',
+              label: p('statPendingReceipt'),
+              value: pendingReceiptTotal,
+              hint: 'list.purchase.receiptHint',
+            },
+            {
+              key: 'reimburse',
+              label: p('statPendingReimbursement'),
+              value: canReimbQuery
+                ? (statReimbQuery.data?.pendingCount ?? '—')
+                : '—',
+              hint: 'list.purchase.reimburseHint',
+            },
+          ].map((item) => (
+            <div key={item.key} className={styles.stat}>
+              <span>{item.label}</span>
+              <strong>{item.value}</strong>
+              <small>
+                {intl.formatMessage({
+                  id: item.hint,
+                  defaultMessage: item.hint,
+                })}
+              </small>
             </div>
-          </div>
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{p('statPendingReview')}</div>
-            <div className="mt-1 text-2xl font-bold tabular-nums text-[var(--ant-color-warning-text-active)]">
-              {statPendingQuery.data?.total ?? '—'}
-            </div>
-          </div>
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{p('statPendingReceipt')}</div>
-            <div className="mt-1 text-2xl font-bold tabular-nums text-[var(--ant-color-primary)]">
-              {statReceiptQuery.data?.total ?? '—'}
-            </div>
-          </div>
-          <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{p('statPendingReimbursement')}</div>
-            <div className="mt-1 text-2xl font-bold tabular-nums text-[var(--ant-color-success)]">
-              {canReimbQuery ? (statReimbQuery.data?.pendingCount ?? '—') : '—'}
-            </div>
-          </div>
+          ))}
         </div>
 
-        <section className={`${styles.panel} ${styles.listRows}`}>
-          <div className={styles.filters}>
-            <div className="w-full min-w-0">
-              <QueryFilter<PurchaseFilterForm>
-                defaultCollapsed={false}
-                labelWidth="auto"
-                searchText={p('query')}
-                resetText={p('reset')}
-                onFinish={handleSearch}
-                onReset={handleReset}
-              >
-                <ProFormText
-                  name="purchaseNumber"
-                  fieldProps={{
-                    allowClear: true,
-                    'aria-label': p('filterPurchaseNumber'),
-                    placeholder: p('filterPurchaseNumber'),
-                  }}
+        <section
+          className={`${styles.panel} ${styles.listRows} ${styles.protoTableRows}`}
+        >
+          <Form<PurchaseFilterForm>
+            form={filterForm}
+            layout="vertical"
+            className={`${styles.queryFilters} [&_.ant-form-item]:!min-w-[160px] [&_.ant-form-item]:!max-w-[240px] [&_.ant-form-item]:!flex-1`}
+            onFinish={handleSearch}
+            onReset={handleReset}
+          >
+            {[
+              {
+                name: 'purchaseNumber',
+                label: p('filterPurchaseNumber'),
+                placeholder: p('filterPurchaseNumberPlaceholder'),
+              },
+              {
+                name: 'externalNumber',
+                label: p('filterExternalNumber'),
+                placeholder: p('filterExternalNumberPlaceholder'),
+              },
+              {
+                name: 'orderNumber',
+                label: p('filterOrderNumber'),
+                placeholder: p('filterOrderNumberPlaceholder'),
+              },
+              {
+                name: 'supplierName',
+                label: p('filterSupplier'),
+                placeholder: p('filterSupplierPlaceholder'),
+              },
+            ].map((field) => (
+              <Form.Item key={field.name} name={field.name} label={field.label}>
+                <Input
+                  allowClear
+                  aria-label={field.label}
+                  placeholder={field.placeholder}
+                  onPressEnter={() => filterForm.submit()}
                 />
-                <ProFormText
-                  name="externalNumber"
-                  fieldProps={{
-                    allowClear: true,
-                    'aria-label': p('filterExternalNumber'),
-                    placeholder: p('filterExternalNumber'),
-                  }}
-                />
-                <ProFormText
-                  name="orderNumber"
-                  fieldProps={{
-                    allowClear: true,
-                    'aria-label': p('filterOrderNumber'),
-                    placeholder: p('filterOrderNumber'),
-                  }}
-                />
-                <ProFormText
-                  name="supplierName"
-                  fieldProps={{
-                    allowClear: true,
-                    'aria-label': p('filterSupplier'),
-                    placeholder: p('filterSupplier'),
-                  }}
-                />
-              </QueryFilter>
+              </Form.Item>
+            ))}
+            <div className="erp-query-actions">
+              <Button type="primary" htmlType="submit">
+                {p('query')}
+              </Button>
+              <Button htmlType="reset">{p('reset')}</Button>
             </div>
-          </div>
+          </Form>
 
           {listQuery.data?.records.length ? (
             <>
               <GridTable
-                minimum={1140}
+                minimum={1240}
                 alignRight={[4, 6, 7]}
                 headers={[
                   p('colPurchaseOrder'),
@@ -488,7 +593,11 @@ function PurchaseListContent() {
                   return (
                     <tr key={String(row.id)}>
                       <td className={styles.listTitle}>
-                        <Link to={purchaseDetailPath(row.id)}>
+                        <Link
+                          to={purchaseDetailPath(row.id)}
+                          className="whitespace-nowrap font-mono"
+                          onClick={saveSnapshot}
+                        >
                           {row.purchaseNumber || p('unnumberedDraft')}
                         </Link>
                         {renderOrderSubtext(row)}
@@ -498,14 +607,16 @@ function PurchaseListContent() {
                           <div className="flex items-center gap-1">
                             <Input
                               size="small"
-                              className="w-[140px] font-mono"
+                              className="w-[168px] font-mono"
                               maxLength={128}
                               autoFocus
                               value={editingExtVal}
+                              onFocus={(e) => e.currentTarget.select()}
                               onChange={(e) => setEditingExtVal(e.target.value)}
                               onKeyDown={(e) => {
                                 if (e.key === 'Enter') {
                                   e.preventDefault();
+                                  if (extMutation.isPending) return;
                                   extMutation.mutate({
                                     id: row.id,
                                     version: row.version,
@@ -513,37 +624,42 @@ function PurchaseListContent() {
                                       editingExtVal.trim() || null,
                                   });
                                 } else if (e.key === 'Escape') {
+                                  e.preventDefault();
                                   pendingExtFocusRef.current = String(row.id);
                                   setEditingExtId(undefined);
                                 }
                               }}
                             />
                             <Button
+                              type="link"
                               size="small"
-                              type="primary"
                               loading={extMutation.isPending}
-                              icon={<CheckOutlined aria-hidden="true" />}
-                              aria-label={p('save')}
-                              onClick={() =>
+                              disabled={extMutation.isPending}
+                              onClick={() => {
+                                if (extMutation.isPending) return;
                                 extMutation.mutate({
                                   id: row.id,
                                   version: row.version,
                                   externalNumber: editingExtVal.trim() || null,
-                                })
-                              }
-                            />
+                                });
+                              }}
+                            >
+                              {p('save')}
+                            </Button>
                             <Button
+                              type="link"
                               size="small"
-                              icon={<CloseOutlined aria-hidden="true" />}
-                              aria-label={p('cancel')}
+                              disabled={extMutation.isPending}
                               onClick={() => {
                                 pendingExtFocusRef.current = String(row.id);
                                 setEditingExtId(undefined);
                               }}
-                            />
+                            >
+                              {p('cancel')}
+                            </Button>
                           </div>
                         ) : (
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1 whitespace-nowrap">
                             <span
                               className={
                                 row.externalNumber
@@ -555,10 +671,10 @@ function PurchaseListContent() {
                             </span>
                             {canQuickEditExt && (
                               <Button
-                                type="text"
+                                type="link"
                                 size="small"
+                                className="!px-1"
                                 aria-label={p('editExternalNumber')}
-                                icon={<EditOutlined aria-hidden="true" />}
                                 ref={(node) => {
                                   if (node) {
                                     extTriggerRefs.current.set(
@@ -571,19 +687,28 @@ function PurchaseListContent() {
                                   setEditingExtId(row.id);
                                   setEditingExtVal(row.externalNumber ?? '');
                                 }}
-                              />
+                              >
+                                <EditOutlined aria-hidden="true" />
+                                {p(
+                                  row.externalNumber
+                                    ? 'editExternalEdit'
+                                    : 'editExternalFill',
+                                )}
+                              </Button>
                             )}
                           </div>
                         )}
                       </td>
-                      <td>{rev?.supplierName || '—'}</td>
-                      <td>
+                      <td className="min-w-[160px]">
+                        {rev?.supplierName || '—'}
+                      </td>
+                      <td className="whitespace-nowrap">
                         <PurchaseBusinessTag order={row} />
                       </td>
-                      <td className="quote-right">
+                      <td className="quote-right whitespace-nowrap tabular-nums">
                         <strong>{cny(rev?.totalAmount)}</strong>
                       </td>
-                      <td>
+                      <td className="whitespace-nowrap">
                         {p(
                           advMode === 'FULL'
                             ? 'advanceFull'
@@ -592,8 +717,12 @@ function PurchaseListContent() {
                               : 'advanceNone',
                         )}
                       </td>
-                      <td className="quote-right">{cny(rev?.advanceAmount)}</td>
-                      <td className="quote-right">{cny(rev?.directAmount)}</td>
+                      <td className="quote-right whitespace-nowrap tabular-nums">
+                        {cny(rev?.advanceAmount)}
+                      </td>
+                      <td className="quote-right whitespace-nowrap tabular-nums">
+                        {cny(rev?.directAmount)}
+                      </td>
                       <td>
                         <ActionCell actions={buildRowActions(row)} />
                       </td>
@@ -613,9 +742,26 @@ function PurchaseListContent() {
               </footer>
             </>
           ) : listQuery.data ? (
-            <p className={`${styles.muted} px-4 py-10 text-center`}>
-              {p('purchasesEmpty')}
-            </p>
+            <div className="grid justify-items-center gap-2 px-4 py-10 text-center">
+              <p className={`${styles.muted} m-0`}>
+                {p(
+                  hasActiveFilters
+                    ? 'purchasesEmptyNoMatch'
+                    : 'purchasesEmptyNoData',
+                )}
+              </p>
+              {hasActiveFilters && (
+                <Button
+                  size="small"
+                  onClick={() => {
+                    filterForm.resetFields();
+                    handleReset();
+                  }}
+                >
+                  {p('reset')}
+                </Button>
+              )}
+            </div>
           ) : (
             <QueryStatus
               pending={listQuery.isPending}

@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Alert, App, Form, type UploadFile } from 'antd';
 import { useRef, useState } from 'react';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
   type IdempotentSubmission,
@@ -36,6 +37,7 @@ export function SupplementModal({
   const { styles } = useStyles();
   const { message } = App.useApp();
   const refreshFinance = useFinanceRefresh();
+  useRestoreFocus();
   const [files, setFiles] = useState<UploadFile[]>(() =>
     toUploadFiles(problem.attachments),
   );
@@ -108,6 +110,7 @@ export function SupplementModal({
       onFinish={handleSave}
       modalProps={{
         destroyOnHidden: true,
+        className: styles.problemModal,
         onCancel: close,
         okText: t('saveChanges'),
         cancelText: t('cancel'),

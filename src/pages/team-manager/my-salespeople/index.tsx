@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAccess, useModel } from '@umijs/max';
 import { Alert, Button, Table } from 'antd';
 import { listMySalespeople } from '@/services/team/agent';
+import { errorMessage } from '@/utils/error';
 import Filters from '../Filters';
 import { useStyles } from '../index.style';
 import { responseCode, sameQuery } from '../model';
@@ -22,22 +23,48 @@ function OwnSalespeople({ identity }: { identity: string }) {
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const allowed = hasPermission('team-manager:agent:my-salespeople:query');
+  const { initialState } = useModel('@@initialState');
+  const user = initialState?.currentUser;
+  const agentIdentity = user?.agentIdentity;
+  const agentRole = user?.roleCode === 'AGENT';
+  const unboundByRole = agentRole && !agentIdentity;
   const { queryFor, setQuery } = useModel('teamFilters');
   const query = queryFor(identity, 'mine');
   const list = useQuery({
     queryKey: ['team', identity, 'mine', query],
     queryFn: ({ signal }) => listMySalespeople(query, signal),
-    enabled: allowed,
+    enabled: allowed && !unboundByRole,
     retry: false,
     gcTime: 0,
   });
   const denied = responseCode(list.error) === 403;
+  const unboundByError =
+    list.isError &&
+    /未关联代理|未绑定|未關聯代理|not linked|not bound/i.test(
+      errorMessage(list.error, ''),
+    );
+  const unbound = unboundByRole || unboundByError;
   return (
     <TeamPage kind="mine">
       {!allowed ? (
         <QueryFeedback denied />
+      ) : unbound ? (
+        <Panel title={t('mine.unboundTitle')} hint={t('mine.unboundHint')}>
+          <QueryFeedback
+            empty={t('mine.unboundEmpty')}
+            hint={t('mine.unboundEmptyHint')}
+          />
+        </Panel>
       ) : (
         <>
+          <p className={styles.footnote}>
+            {agentIdentity
+              ? t('mine.scope', {
+                  name: agentIdentity.name ?? '—',
+                  id: agentIdentity.id == null ? '—' : String(agentIdentity.id),
+                })
+              : t('mine.scopeGeneric')}
+          </p>
           <Filters
             kind="mine"
             query={query}

@@ -1,6 +1,11 @@
 import { createStyles } from 'antd-style';
 
 export const useStyles = createStyles(({ token, css }) => ({
+  productWorkspace: css`
+    @media (max-width: 480px) {
+      > main { padding-inline: 14px; }
+    }
+  `,
   searchBox: css`
     &&&.ant-input-affix-wrapper {
       padding-inline-start: 10px;
@@ -28,7 +33,7 @@ export const useStyles = createStyles(({ token, css }) => ({
     flex-wrap: wrap;
     gap: 8px;
     margin: 0;
-    padding: 13px 0 4px;
+    padding: 0;
     list-style: none;
   `,
   step: css`
@@ -130,9 +135,105 @@ export const useStyles = createStyles(({ token, css }) => ({
   filters: css`
     padding: 14px 17px;
     border-bottom: 1px solid ${token.colorBorderSecondary};
+    @media (max-width: 490px) {
+      padding: 12px 10px;
+    }
+  `,
+  unitFilters: css`
+    padding: 14px 17px;
+    border-bottom: 1px solid ${token.colorBorderSecondary};
+    @container workspace (max-width: 490px) {
+      padding: 14px 10px;
+    }
+  `,
+  unitTable: css`
+    && .ant-table-content { overflow-x: auto; }
+    && table { width: 100%; table-layout: auto; }
+    .unit-name-cell { overflow-wrap: anywhere; }
+    .unit-code-cell {
+      color: ${token.colorText};
+      overflow-wrap: anywhere;
+    }
+    .unit-sort-cell,
+    .unit-usage-cell { white-space: nowrap; }
+    @container workspace (max-width: 650px) {
+      .unit-usage-col { display: none; }
+    }
+    @container workspace (max-width: 490px) {
+      &&&& .ant-table-thead > tr > th,
+      &&&& .ant-table-tbody > .ant-table-row > td {
+        padding-inline: 7px;
+      }
+      &&&& .ant-table-thead > tr > th:first-child,
+      &&&& .ant-table-tbody > .ant-table-row > td:first-child {
+        padding-inline-start: 9px;
+      }
+      &&&& .ant-table-thead > tr > th:last-child,
+      &&&& .ant-table-tbody > .ant-table-row > td:last-child {
+        padding-inline-end: 9px;
+      }
+    }
+  `,
+  unitEmpty: css`
+    padding: 40px 13px;
+    border-bottom: 1px solid ${token.colorBorderSecondary};
+  `,
+  unitFooter: css`
+    padding: 11px 15px;
+    font-size: 12px;
+    line-height: 1.55;
+    color: ${token.colorTextSecondary};
   `,
   muted: css`color: ${token.colorTextSecondary};`,
   mono: css`font-family: ${token.fontFamilyCode}; font-size: 12px; line-height: normal; letter-spacing: .015em; color: ${token.colorTextSecondary};`,
+  skuCode: css`
+    font-family: ${token.fontFamilyCode};
+    font-size: 12px;
+    line-height: 1.45;
+    letter-spacing: .015em;
+    font-weight: 650;
+    color: ${token.colorText};
+    overflow-wrap: anywhere;
+  `,
+  note: css`
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: ${token.colorPrimaryBg};
+    color: ${token.colorPrimaryText};
+    font-size: 13px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  `,
+  warn: css`
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: ${token.colorWarningBg};
+    color: ${token.colorWarningText};
+    font-size: 13px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  `,
+  countBadge: css`
+    background: ${token.colorPrimaryBg};
+    color: ${token.colorPrimaryText};
+    font-weight: 600;
+  `,
+  coverBadge: css`
+    position: absolute;
+    top: 6px;
+    inset-inline-start: 6px;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 5px;
+    background: ${token.colorPrimaryBg};
+    color: ${token.colorPrimaryText};
+    font-size: 12px;
+    line-height: 1.45;
+    white-space: nowrap;
+    pointer-events: none;
+  `,
   thumbnail: css`
     display: grid;
     width: 42px;
@@ -161,6 +262,68 @@ export const useStyles = createStyles(({ token, css }) => ({
     .ant-table-tbody > .ant-table-row > td:last-child { padding-inline-end: 16px; }
     .ant-table-row-expand-icon-cell,
     .ant-table-row-expand-icon-cell + td { white-space: normal; }
+    @media (max-width: 860px) {
+      &&&& .ant-table-thead > tr > th,
+      &&&& .ant-table-tbody > .ant-table-row > td {
+        padding-inline: 8px;
+      }
+      &&&& .ant-table-thead > tr > th:last-child,
+      &&&& .ant-table-tbody > .ant-table-row > td:last-child {
+        padding-inline-end: 12px;
+      }
+    }
+    @media (max-width: 490px) {
+      && .ant-table-tbody > .ant-table-row > td.ant-table-row-expand-icon-cell:first-child,
+      && .ant-table-thead > tr > th.ant-table-row-expand-icon-cell:first-child {
+        width: 36px;
+        padding-inline: 2px;
+      }
+      &&&& .ant-table-thead > tr > th,
+      &&&& .ant-table-tbody > .ant-table-row > td {
+        padding-inline: 7px;
+      }
+      &&&& .ant-table-thead > tr > th:last-child,
+      &&&& .ant-table-tbody > .ant-table-row > td:last-child {
+        padding-inline-end: 9px;
+      }
+    }
+  `,
+  productIdentity: css`
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 175px;
+    @media (max-width: 860px) {
+      gap: 9px;
+      min-width: 150px;
+    }
+    @media (max-width: 490px) {
+      gap: 7px;
+      min-width: 176px;
+    }
+  `,
+  catalogThumb: css`
+    @media (max-width: 490px) {
+      width: 32px;
+      height: 32px;
+      img {
+        width: 32px !important;
+        height: 32px !important;
+      }
+    }
+  `,
+  catalogCategory: css`
+    min-width: 140px;
+    max-width: 280px;
+    overflow-wrap: break-word;
+    @media (max-width: 860px) {
+      min-width: 115px;
+      max-width: 175px;
+    }
+    @media (max-width: 490px) {
+      min-width: 140px;
+      max-width: 200px;
+    }
   `,
   catalogExpand: css`
     &&&.ant-btn {
@@ -176,6 +339,15 @@ export const useStyles = createStyles(({ token, css }) => ({
     &&&.ant-btn[aria-expanded='true'], &&&.ant-btn:hover {
       color: ${token.colorPrimaryText};
       background: ${token.colorPrimaryBg};
+    }
+    svg {
+      transition: transform 0.16s ease;
+    }
+    &&&.ant-btn[aria-expanded='true'] svg {
+      transform: rotate(90deg);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      svg { transition: none; }
     }
   `,
   expandedProduct: css`
@@ -228,29 +400,176 @@ export const useStyles = createStyles(({ token, css }) => ({
       padding: 0 !important;
       background: ${token.colorFillAlter};
     }
+    &.ant-table-expanded-row > td .ant-table-expanded-row-fixed {
+      margin: 0 !important;
+      padding: 0 !important;
+    }
     &.ant-table-expanded-row > td .ant-table-wrapper:only-child .ant-table {
       /* The expansion column already provides the nested table's indent. */
       margin: 0 !important;
       border-radius: 0;
     }
+    &&&& .ant-table-thead > tr > th {
+      background: ${token.colorBgLayout};
+    }
     &&&& .ant-table-thead > tr > th:first-child,
     &&&& .ant-table-tbody > tr > td:first-child {
       padding-inline-start: 12px;
     }
+    &&&& .ant-table-tbody > tr:last-child > td {
+      border-bottom: 0;
+    }
+  `,
+  inlineSkuWrap: css`
+    margin-inline-start: 45px;
+    .sku-stock-label {
+      display: none;
+    }
+    @container workspace (max-width: 640px) {
+      margin-inline-start: 0;
+      position: sticky;
+      inset-inline-start: 0;
+      width: calc(100cqw - 30px);
+      max-width: calc(100vw - 30px);
+    }
+  `,
+  skuTable: css`
+    .sku-price-line {
+      display: grid;
+      grid-template-columns: min-content 1fr;
+      align-items: baseline;
+      gap: 6px;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .sku-price-line + .sku-price-line {
+      margin-top: 3px;
+    }
+    .sku-price-label {
+      font-size: 12px;
+      color: ${token.colorTextSecondary};
+      white-space: nowrap;
+    }
+    .sku-stock-label {
+      display: none;
+    }
+    @container workspace (max-width: 640px) {
+      && .ant-table-content { overflow-x: visible !important; }
+      && table { width: 100% !important; min-width: 0 !important; display: block; }
+      && colgroup { display: none; }
+      && tbody { display: block; }
+      && thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+      && tbody > tr.ant-table-measure-row { display: none; }
+      && tbody > tr.ant-table-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 8px 10px;
+        padding: 11px 12px;
+        border-bottom: 1px solid ${token.colorBorderSecondary};
+      }
+      && tbody > tr.ant-table-row:last-child { border-bottom: 0; }
+      &&&& tbody > tr.ant-table-row > td {
+        display: block;
+        border: 0;
+        padding: 0;
+        min-width: 0;
+        width: auto;
+      }
+      && tbody > tr.ant-table-row > td.sku-col-id { grid-area: 1 / 1; }
+      && tbody > tr.ant-table-row > td.sku-col-state {
+        grid-area: 1 / 2;
+        justify-self: end;
+        align-self: start;
+      }
+      && tbody > tr.ant-table-row > td.sku-col-spec { grid-area: 2 / 1 / 3 / -1; }
+      && tbody > tr.ant-table-row > td.sku-col-price { grid-area: 3 / 1 / 4 / -1; }
+      &&&& tbody > tr.ant-table-row > td.sku-col-stock {
+        grid-area: 4 / 1 / 5 / -1;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        column-gap: 6px;
+      }
+      && tbody > tr.ant-table-row > td.sku-col-stock .sku-stock-label {
+        display: inline;
+        color: ${token.colorTextSecondary};
+        font-size: 12px;
+      }
+      && tbody > tr.ant-table-row > td.sku-col-stock small {
+        flex-basis: 100%;
+      }
+      && tbody > tr.ant-table-row > td.sku-col-actions { grid-area: 5 / 1 / 6 / -1; }
+      && tbody > tr.ant-table-row > td.sku-col-actions > div { justify-content: flex-start; }
+    }
+  `,
+  archiveTitle: css`
+    margin: 5px 0 0;
+    font-size: 29px;
+    line-height: 1.3;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    color: ${token.colorTextHeading};
+    overflow-wrap: anywhere;
+    @media (max-width: 500px) {
+      font-size: 23px;
+    }
+  `,
+  archiveBody: css`
+    display: grid;
+    grid-template-columns: minmax(0, min(37%, 410px)) minmax(0, 1fr);
+    align-items: start;
+    gap: clamp(14px, 2.5vw, 24px);
+    padding-top: 16px;
+    border-top: 1px solid ${token.colorBorderSecondary};
+    @media (max-width: 767px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
   `,
   archiveInfo: css`
-    @media (min-width: 768px) {
-      padding-inline-start: 24px;
-      border-inline-start: 1px solid ${token.colorBorderSecondary};
+    display: grid;
+    align-content: start;
+    gap: 12px;
+    min-width: 0;
+    padding-inline-start: clamp(14px, 2.5vw, 24px);
+    border-inline-start: 1px solid ${token.colorBorderSecondary};
+    @media (max-width: 767px) {
+      padding-inline-start: 0;
+      border-inline-start: 0;
+      padding-top: 12px;
+      border-top: 1px solid ${token.colorBorderSecondary};
     }
   `,
   archivePhoto: css`
     overflow: hidden;
-    border-radius: ${token.borderRadius}px;
+    border: 1px solid ${token.colorBorderSecondary};
+    border-radius: 8px;
     background: ${token.colorFillAlter};
-    img { object-fit: cover; }
+    .ant-image {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+    img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
   `,
-  archiveCover: css`border-radius: 9px;`,
+  archiveCover: css`
+    width: min(100%, clamp(168px, 13cqw, 232px));
+    border-radius: 9px;
+    @media (max-width: 500px) {
+      width: min(100%, 126px);
+    }
+  `,
   galleryItem: css`
     position: relative;
     overflow: hidden;
@@ -320,8 +639,8 @@ export const useStyles = createStyles(({ token, css }) => ({
     }
   `,
   table: css`
-    &&& .ant-table-thead > tr > th { padding-block: 10px; }
-    &&& .ant-table-tbody > .ant-table-row > td { font-size: 13px; padding-block: 10px; }
+    &&& .ant-table-thead > tr > th { padding: 10px 12px; }
+    &&& .ant-table-tbody > .ant-table-row > td { font-size: 13px; padding: 10px 12px; }
     && .ant-table-thead > tr > th:first-child,
     && .ant-table-tbody > .ant-table-row > td:first-child { padding-inline-start: 16px; }
     && .ant-table-thead > tr > th:last-child,
@@ -406,6 +725,15 @@ export const useStyles = createStyles(({ token, css }) => ({
     && .ant-table-selection-column { text-align: start; }
     && .ant-checkbox-wrapper { margin-inline-start: 6px; }
     && .ant-checkbox { width: 17px; height: 17px; }
+    @container workspace (max-width: 615px) {
+      && .ant-table-thead > tr,
+      && .ant-table-tbody > .ant-table-row {
+        grid-template-columns: 28px repeat(var(--product-spec-columns),minmax(0,1fr));
+        padding-inline: 8px;
+        gap: 5px;
+      }
+      && .ant-checkbox-wrapper { margin-inline-start: 2px; }
+    }
   `,
   draftSkuGrid: css`
     && .ant-table-thead > tr,
@@ -417,8 +745,22 @@ export const useStyles = createStyles(({ token, css }) => ({
     && .ant-table-tbody > .ant-table-row { min-height: 56px; border-top: 0; box-shadow: inset 0 1px ${token.colorBorderSecondary}; }
     && .ant-table-tbody > .ant-table-row[aria-expanded='true'] { background: ${token.colorPrimaryBg}; }
     && .ant-table-expanded-row { display: block; }
-    && .ant-table-expanded-row > td { display: block; background: ${token.colorFillAlter}; }
+    &&&& .ant-table-expanded-row > td { display: block; background: ${token.colorFillAlter}; }
     && .ant-table-expanded-row[style*='display: none'] { display: none; }
+    @container workspace (max-width: 615px) {
+      && .ant-table-thead { display: none; }
+      && .ant-table-tbody > .ant-table-row {
+        grid-template-columns: 25px minmax(0,1fr) minmax(0,1fr);
+        gap: 5px 8px;
+        padding: 9px;
+      }
+      && .ant-table-tbody > .ant-table-row > td:nth-child(2) { grid-area: 1 / 2 / 2 / -1; }
+      && .ant-table-tbody > .ant-table-row > td:nth-child(3) { grid-area: 2 / 2; }
+      && .ant-table-tbody > .ant-table-row > td:nth-child(4) { grid-area: 2 / 3; }
+      && .ant-table-tbody > .ant-table-row > td:nth-child(5) { grid-area: 3 / 2; }
+      && .ant-table-tbody > .ant-table-row > td:nth-child(6) { grid-area: 3 / 3; }
+      && .ant-table-tbody > .ant-table-row > td:nth-child(7) { grid-area: 4 / 2; }
+    }
   `,
   draftCaret: css`
     &&.ant-btn { width: 25px; height: 25px; padding: 0; color: ${token.colorPrimaryText}; }
@@ -429,20 +771,45 @@ export const useStyles = createStyles(({ token, css }) => ({
     grid-template-columns: minmax(0,2.35fr) minmax(220px,1fr);
     gap: 17px;
     padding: 16px 16px 16px 55px;
+    background: ${token.colorFillAlter};
     .ant-form-item { margin-block-end: 0; }
-    @container (max-width: 800px) { grid-template-columns: minmax(0,1fr); }
+    @container workspace (max-width: 800px) { grid-template-columns: minmax(0,1fr); }
+    @container workspace (max-width: 615px) { padding: 12px; }
   `,
   draftImages: css`
     min-width: 0;
     padding-inline-start: 17px;
     border-inline-start: 1px solid ${token.colorBorderSecondary};
-    @container (max-width: 800px) {
+    @container workspace (max-width: 800px) {
       border-inline-start: 0;
       border-block-start: 1px solid ${token.colorBorderSecondary};
       padding: 12px 0 0;
     }
   `,
   draftHeading: css`p { margin: 0; font-size: 12px; }`,
+  categoryLayout: css`
+    display: grid;
+    grid-template-columns: minmax(220px, 1fr) minmax(0, 1.65fr);
+    gap: 15px;
+    align-items: start;
+    @container workspace (max-width: 490px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  `,
+  categoryDetail: css`
+    display: grid;
+    gap: 16px;
+    min-width: 0;
+  `,
+  categoryMeta: css`
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: 0;
+    @container workspace (max-width: 490px) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  `,
   categoryTree: css`
     && .ant-tree-indent-unit { width: 13px; }
     && .ant-tree-treenode {
@@ -453,21 +820,30 @@ export const useStyles = createStyles(({ token, css }) => ({
       border-radius: 8px;
     }
     && .ant-tree-treenode:has(.ant-tree-node-selected) { background: ${token.colorPrimaryBg}; }
-    && .ant-tree-treenode:has(.ant-tree-node-selected) .ant-tree-title { color: ${token.colorPrimary}; }
+    && .ant-tree-treenode:has(.ant-tree-node-selected) .ant-tree-title { color: ${token.colorPrimaryText}; }
     && .ant-tree-node-content-wrapper {
+      flex: 1;
+      min-width: 0;
       min-height: 36px;
+      padding-block: 6px;
       align-content: center;
       border-radius: 8px;
       font-weight: 560;
+      overflow-wrap: anywhere;
     }
-    && .ant-tree-node-selected { color: ${token.colorPrimary}; background: transparent; }
-    && .ant-tree-switcher { width: 28px; color: ${token.colorPrimary}; font-size: 16px; }
+    && .ant-tree-node-selected { color: ${token.colorPrimaryText}; background: transparent; }
+    && .ant-tree-switcher {
+      width: 26px;
+      flex: none;
+      color: ${token.colorPrimaryText};
+      font-size: 16px;
+    }
     && .ant-tree-title .anticon { font-size: 16px; }
     &&&& .ant-tree-node-content-wrapper:hover {
-      color: ${token.colorPrimary};
+      color: ${token.colorPrimaryText};
       background: ${token.colorPrimaryBg};
     }
-    &&&& .ant-tree-node-content-wrapper:hover .ant-tree-title { color: ${token.colorPrimary}; }
+    &&&& .ant-tree-node-content-wrapper:hover .ant-tree-title { color: ${token.colorPrimaryText}; }
     &&&& .ant-tree-switcher:not(.ant-tree-switcher-noop):hover {
       background: ${token.colorPrimaryBg};
       border-radius: 8px;
@@ -475,8 +851,15 @@ export const useStyles = createStyles(({ token, css }) => ({
   `,
   productName: css`
     color: ${token.colorTextHeading};
+    font-size: 14px;
     font-weight: 650;
-    &:hover { text-decoration: underline; }
+    line-height: 1.45;
+    overflow-wrap: break-word;
+    word-break: normal;
+    &:hover {
+      color: ${token.colorLink};
+      text-decoration: underline;
+    }
   `,
   divider: css`border-color: ${token.colorBorderSecondary};`,
   soft: css`background: ${token.colorFillAlter};`,
@@ -501,4 +884,11 @@ export const useStyles = createStyles(({ token, css }) => ({
     legend { float: none; width: auto; margin: 0; border: 0; padding-inline: 4px; color: ${token.colorText}; font-weight: 630; }
   `,
   content: css`padding: clamp(13px, 2.3vw, 22px);`,
+  catalogPager: css`
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 10px; padding: 11px 15px; color: ${token.colorTextSecondary}; font-size: 12px;
+  `,
+  catalogPagerButton: css`
+    &&&.ant-btn { width: 34px; min-width: 34px; height: 36px; padding: 0; border-radius: 8px; }
+  `,
 }));

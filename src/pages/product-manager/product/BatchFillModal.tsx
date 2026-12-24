@@ -15,8 +15,9 @@ import {
   SkuPriceFields,
   useDraftPagination,
   useProductText,
+  useRestoreFocus,
 } from '../shared';
-import { sameId } from '../utils';
+import { sameId, unitOptions } from '../utils';
 import {
   type DraftCombination,
   type FillTemplate,
@@ -41,6 +42,7 @@ export default function BatchFillModal({
   onClose: () => void;
   onApply: (rows: ReturnType<typeof proposeBatchFill>['rows']) => void;
 }) {
+  useRestoreFocus();
   const t = useProductText();
   const pagination = useDraftPagination();
   const { styles } = useStyles();
@@ -176,10 +178,8 @@ export default function BatchFillModal({
                   <Select
                     allowClear
                     placeholder={t('batchKeep')}
-                    options={units.map((unit) => ({
-                      value: String(unit.id),
-                      label: unit.name,
-                    }))}
+                    showSearch={{ optionFilterProp: 'label' }}
+                    options={unitOptions(units)}
                   />
                 </Form.Item>
                 <Form.Item name="quantityScale" label={t('quantityScale')}>
@@ -188,7 +188,10 @@ export default function BatchFillModal({
                     placeholder={t('batchKeep')}
                     options={Array.from({ length: 7 }, (_, value) => ({
                       value,
-                      label: value,
+                      label:
+                        value === 0
+                          ? t('quantityScaleZero')
+                          : t('quantityScaleOption', { scale: value }),
                     }))}
                   />
                 </Form.Item>
@@ -246,7 +249,7 @@ export default function BatchFillModal({
           <div className="flex items-center justify-between gap-2">
             <h3 className="m-0 font-semibold">{t('batchPreview')}</h3>
             <span role="status">
-              <ProductCount>
+              <ProductCount accent>
                 {t('batchMatched', { count: proposal.rows.length })}
               </ProductCount>
             </span>

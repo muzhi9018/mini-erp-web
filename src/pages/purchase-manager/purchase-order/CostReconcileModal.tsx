@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Field } from '@/components/Field';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { cny } from '@/pages/finance-manager/shared';
 import { reconcilePurchaseCost } from '@/services/purchase/purchaseOrder';
 import { errorMessage } from '@/utils/error';
@@ -21,6 +22,7 @@ export default function CostReconcileModal({
   const p = usePurchaseText();
   const { styles } = useStyles();
   const { message } = App.useApp();
+  useRestoreFocus();
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string>();
 
@@ -51,7 +53,10 @@ export default function CostReconcileModal({
     <Modal
       open
       destroyOnHidden
-      width={560}
+      width="min(560px, calc(100vw - 32px))"
+      styles={{
+        body: { maxHeight: 'calc(100dvh - 200px)', overflowY: 'auto' },
+      }}
       title={p('reconcileCostTitle')}
       onCancel={close}
       onOk={() => {

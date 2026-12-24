@@ -47,6 +47,7 @@ function Profiles({ kind, identity }: { kind: Team.Kind; identity: string }) {
   const [statusError, setStatusError] = useState<string>();
   const [statusUnknown, setStatusUnknown] = useState(false);
   const [statusLatest, setStatusLatest] = useState<Profile>();
+  const statusTrigger = useRef<HTMLElement | null>(null);
   const statusInFlight = useRef(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -78,7 +79,12 @@ function Profiles({ kind, identity }: { kind: Team.Kind; identity: string }) {
     pendingView.view = nextView;
     history.push(teamPath(nextKind));
   };
-  const openStatus = (profile: Profile) => {
+  const openStatus = (profile: Profile, trigger?: HTMLElement) => {
+    statusTrigger.current =
+      trigger ??
+      (document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null);
     setStatusTarget(profile);
     setStatusError(undefined);
     setStatusUnknown(false);
@@ -86,6 +92,18 @@ function Profiles({ kind, identity }: { kind: Team.Kind; identity: string }) {
   };
   const targetStatus =
     statusTarget?.status === 'ENABLED' ? 'DISABLED' : 'ENABLED';
+  const restoreStatusFocus = () => {
+    const target = statusTrigger.current;
+    statusTrigger.current = null;
+    if (target?.isConnected) {
+      window.setTimeout(() => target.focus({ preventScroll: true }), 0);
+    }
+  };
+  const closeStatusDialog = () => {
+    if (statusBusy) return;
+    setStatusTarget(undefined);
+    restoreStatusFocus();
+  };
   const changeStatus = async (check = false) => {
     if (!statusTarget || statusInFlight.current) return;
     statusInFlight.current = true;
@@ -107,6 +125,7 @@ function Profiles({ kind, identity }: { kind: Team.Kind; identity: string }) {
         });
       if (!mounted.current) return;
       setStatusTarget(undefined);
+      restoreStatusFocus();
       message.success(t('statusSaved'));
       await refresh();
     } catch (error) {
@@ -138,9 +157,7 @@ function Profiles({ kind, identity }: { kind: Team.Kind; identity: string }) {
         id: statusTarget.id,
         status: t(targetStatus === 'ENABLED' ? 'enabled' : 'disabled'),
       })}
-      onCancel={() => {
-        if (!statusBusy) setStatusTarget(undefined);
-      }}
+      onCancel={closeStatusDialog}
       cancelText={t('cancel')}
       okText={t(statusUnknown ? 'checkResult' : 'confirm')}
       confirmLoading={statusBusy}

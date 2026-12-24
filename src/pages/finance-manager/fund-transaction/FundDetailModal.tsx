@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useAccess } from '@umijs/max';
-import { Alert, Button, Descriptions, Modal, Spin } from 'antd';
+import { Button, Modal, Spin, Tag } from 'antd';
 import { useEffect, useState } from 'react';
 import { GridTable } from '@/components/GridTable';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { paymentDetailPath } from '@/pages/purchase-manager/shared/ui';
 import { problemDetailPath } from '@/pages/sales-manager/problem-order/shared';
 import {
@@ -14,6 +15,7 @@ import {
   listFundTransactions,
 } from '@/services/finance/fundTransaction';
 import { dateText } from '@/utils/date';
+import { useFinanceScopeKey } from '../role';
 import Voucher from '../sales-order-payment/Voucher';
 import { absAmount, cny, useFinanceText } from '../shared';
 import {
@@ -28,6 +30,11 @@ import {
   TransactionStatusTag,
   transactionTypeKey,
 } from './shared';
+
+const cardClass =
+  'overflow-hidden rounded-xl border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-bg-container)]';
+const cardHeadClass =
+  'flex flex-wrap items-center justify-between gap-2 border-b border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-[18px] py-3';
 
 export default function FundDetailModal({
   id,
@@ -45,6 +52,7 @@ export default function FundDetailModal({
   const f = useFinanceText();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
+  const scopeKey = useFinanceScopeKey();
   const [currentId, setCurrentId] = useState(id);
   const [sourceOpen, setSourceOpen] = useState(false);
   const [reverseOpen, setReverseOpen] = useState(false);
@@ -52,6 +60,7 @@ export default function FundDetailModal({
   const [refundOpen, setRefundOpen] = useState(false);
   const [appendOpen, setAppendOpen] = useState(false);
   const [voucherAttempt, setVoucherAttempt] = useState(0);
+  useRestoreFocus();
   useEffect(() => {
     setCurrentId(id);
   }, [id]);
@@ -59,14 +68,14 @@ export default function FundDetailModal({
     setSourceOpen(false);
   }, [currentId]);
   const detailQuery = useQuery({
-    queryKey: ['fund-transaction', currentId],
+    queryKey: ['fund-transaction', scopeKey, currentId],
     queryFn: () => getFundTransaction(currentId),
     retry: false,
     refetchOnWindowFocus: false,
   });
   const record = detailQuery.data;
   const refundStateQuery = useQuery({
-    queryKey: ['fund-refund-state', currentId],
+    queryKey: ['fund-refund-state', scopeKey, currentId],
     queryFn: () => getFundTransactionRefundState(currentId),
     enabled: Boolean(record),
     retry: false,
@@ -77,6 +86,7 @@ export default function FundDetailModal({
   const chainQuery = useQuery({
     queryKey: [
       'fund-transaction-chain',
+      scopeKey,
       currentId,
       record?.sourceNumber,
       record?.originalTransactionId,
@@ -157,7 +167,7 @@ export default function FundDetailModal({
     refetchOnWindowFocus: false,
   });
   const sourceQuery = useQuery({
-    queryKey: ['fund-source', currentId],
+    queryKey: ['fund-source', scopeKey, currentId],
     queryFn: () => getFundTransactionSource(currentId),
     enabled: sourceOpen && Boolean(record),
     retry: false,
@@ -171,7 +181,7 @@ export default function FundDetailModal({
     .map((item) => String(item.id))
     .join(',');
   const refundDetailsQuery = useQuery({
-    queryKey: ['fund-refund-details', chainRefundIds],
+    queryKey: ['fund-refund-details', scopeKey, chainRefundIds],
     queryFn: async () =>
       Promise.all(
         (refundState?.refunds ?? []).map((item) => getFundTransaction(item.id)),
@@ -199,6 +209,11 @@ export default function FundDetailModal({
     const key = roleTextKey(code);
     return key ? f(key) : code;
   };
+  const refreshDetail = () => {
+    void detailQuery.refetch();
+    void refundStateQuery.refetch();
+    void chainQuery.refetch();
+  };
   const stateReady = refundStateQuery.isSuccess && Boolean(refundState);
   const correctionBlockReason =
     record && refundState
@@ -207,138 +222,124 @@ export default function FundDetailModal({
   const refundBlockReason =
     record && refundState ? refundReason(record, refundState, f) : undefined;
   const canReverse = canCorrect && stateReady && !correctionBlockReason;
-  const canRefundNow = canRefund && stateReady && !refundBlockReason;
+  const canRefundAction = canRefund && stateReady;
+  const canRefundNow = canRefundAction && !refundBlockReason;
   const canAppend = canCorrect || canRefund;
-  const direction =
+  const directionBadge =
     record?.amount == null
       ? '—'
       : record.amount > 0
-        ? f('income')
+        ? f('actualIncome')
         : record.amount < 0
-          ? f('expense')
+          ? f('actualExpense')
           : f('zeroAmount');
-  const details = record
+  const directionColor =
+    record?.amount == null
+      ? 'default'
+      : record.amount > 0
+        ? 'success'
+        : record.amount < 0
+          ? 'error'
+          : 'default';
+  const refundBadge = refundState
+    ? refundState.refunds.length
+      ? refundState.remainingAmount && refundState.remainingAmount > 0
+        ? f('refundedBadge', {
+            count: refundState.refunds.length,
+            amount: cny(refundState.refundedAmount),
+          })
+        : f('refundExhausted')
+      : f('refundEmptyTitle')
+    : '';
+  const metadata = record
     ? [
-        {
-          key: 'ledger',
-          label: f('ledgerNumber'),
-          children: record.ledgerNumber ?? '—',
-        },
-        {
-          key: 'type',
-          label: f('transactionType'),
-          children: f(transactionTypeKey(record.transactionType)),
-        },
-        {
-          key: 'status',
-          label: f('status'),
-          children: <TransactionStatusTag status={record.status} />,
-        },
-        {
-          key: 'account',
-          label: f('companyAccount'),
-          children: `${record.accountTitle ?? '—'}${
+        [f('ledgerNumber'), record.ledgerNumber ?? '—', 'mono'],
+        [
+          f('transactionType'),
+          f(transactionTypeKey(record.transactionType)),
+          '',
+        ],
+        [
+          f('status'),
+          <TransactionStatusTag key="status" status={record.status} />,
+          '',
+        ],
+        [
+          f('companyAccount'),
+          `${record.accountTitle ?? '—'}${
             record.accountVersion != null ? ` · V${record.accountVersion}` : ''
           }`,
-        },
-        {
-          key: 'direction',
-          label: f('direction'),
-          children: direction,
-        },
-        {
-          key: 'amount',
-          label: f('amount'),
-          children: cny(absAmount(record.amount)),
-        },
+          '',
+        ],
+        [f('direction'), directionBadge, ''],
+        [f('amount'), cny(absAmount(record.amount)), 'mono'],
         ...(canBalance
-          ? [
-              {
-                key: 'balanceBefore',
-                label: f('balanceBefore'),
-                children: cny(record.balanceBefore),
-              },
-              {
-                key: 'balanceAfter',
-                label: f('balanceAfter'),
-                children: cny(record.balanceAfter),
-              },
-            ]
+          ? [[f('balanceBefore'), cny(record.balanceBefore), 'mono']]
           : []),
-        {
-          key: 'occurredAt',
-          label: f('occurredAt'),
-          children: record.occurredAt ? dateText(record.occurredAt) : '—',
-        },
-        {
-          key: 'postedAt',
-          label: f('postedAt'),
-          children: record.postedAt ? dateText(record.postedAt) : '—',
-        },
-        {
-          key: 'sourceId',
-          label: f('sourceId'),
-          children: record.sourceId ?? '—',
-        },
-        {
-          key: 'sourceNumber',
-          label: f('sourceNumber'),
-          children: record.sourceNumber ?? '—',
-        },
-        {
-          key: 'sourceDetailId',
-          label: f('sourceDetailId'),
-          children: record.sourceDetailId ?? '—',
-        },
-        {
-          key: 'orderNumber',
-          label: f('orderNumber'),
-          children: record.orderNumber ?? '—',
-        },
-        {
-          key: 'counterparty',
-          label: f('counterparty'),
-          children: record.counterparty ?? '—',
-        },
-        {
-          key: 'creator',
-          label: f('creator'),
-          children: `${record.creatorName ?? '—'}${
+        [
+          f('occurredAt'),
+          record.occurredAt ? dateText(record.occurredAt) : '—',
+          'mono',
+        ],
+        [
+          f('postedAt'),
+          record.postedAt ? dateText(record.postedAt) : '—',
+          'mono',
+        ],
+        [f('sourceId'), record.sourceId ?? '—', ''],
+        [f('sourceNumber'), record.sourceNumber ?? '—', 'mono'],
+        [f('sourceDetailId'), record.sourceDetailId ?? '—', ''],
+        [f('orderNumber'), record.orderNumber ?? '—', 'mono'],
+        [f('counterparty'), record.counterparty ?? '—', ''],
+        [
+          f('creator'),
+          `${record.creatorName ?? '—'}${
             record.createRoleCode ? ` · ${roleName(record.createRoleCode)}` : ''
           }`,
-        },
-        {
-          key: 'confirmer',
-          label: f('confirmer'),
-          children: `${record.confirmerName ?? '—'}${
+          '',
+        ],
+        [
+          f('confirmer'),
+          `${record.confirmerName ?? '—'}${
             record.confirmRoleCode
               ? ` · ${roleName(record.confirmRoleCode)}`
               : ''
           }`,
-        },
-        {
-          key: 'confirmedAt',
-          label: f('confirmedAt'),
-          children: record.confirmedAt ? dateText(record.confirmedAt) : '—',
-        },
-        {
-          key: 'reason',
-          label: f('reason'),
-          children: record.reason ?? '—',
-          span: 2,
-        },
-        {
-          key: 'remark',
-          label: f('remark'),
-          children: record.remark ?? '—',
-          span: 2,
-        },
+          '',
+        ],
+        [
+          f('confirmedAt'),
+          record.confirmedAt ? dateText(record.confirmedAt) : '—',
+          'mono',
+        ],
+        [f('reason'), record.reason ?? '—', ''],
+        [f('remark'), record.remark ?? '—', ''],
       ]
     : [];
+  const isCorrectionRecord =
+    record?.transactionType === 'REVERSAL' ||
+    record?.transactionType === 'REPLACEMENT';
+  const isReadOnly = !canCorrect && !canRefund;
+  const emptyRefundHint =
+    isReadOnly || (!canCorrect && !canRefund)
+      ? f('refundEmptyReadonlyHint')
+      : record?.transactionType === 'REPLACEMENT' ||
+          String(refundState?.effectiveTransactionId ?? '') !==
+            String(record?.id)
+        ? f('correctionNoRefundHint')
+        : f('refundEmptyHint');
   return (
     <Modal
       open
-      width={960}
+      width="min(860px, calc(100vw - 32px))"
+      styles={{
+        body: {
+          maxHeight: 'min(800px, calc(100dvh - 150px))',
+          overflowY: 'auto',
+          padding: '16px 22px 18px',
+        },
+        footer: { padding: '13px 22px' },
+      }}
       title={f('transactionDetailTitle', {
         ledger: record?.ledgerNumber ?? String(currentId),
       })}
@@ -347,7 +348,12 @@ export default function FundDetailModal({
         <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={onClose}>{f('close')}</Button>
           {record && canAppend && (
-            <Button onClick={() => setAppendOpen(true)}>
+            <Button
+              onClick={() => setAppendOpen(true)}
+              title={f('appendVoucherHint', {
+                ledger: record.ledgerNumber ?? '—',
+              })}
+            >
               {f('appendVoucher')}
             </Button>
           )}
@@ -361,8 +367,13 @@ export default function FundDetailModal({
               {f('correctAction')}
             </Button>
           )}
-          {record && canRefundNow && (
-            <Button type="primary" onClick={() => setRefundOpen(true)}>
+          {record && canRefundAction && (
+            <Button
+              type="primary"
+              disabled={!canRefundNow}
+              title={refundBlockReason}
+              onClick={() => setRefundOpen(true)}
+            >
               {f('refundAction')}
             </Button>
           )}
@@ -379,49 +390,76 @@ export default function FundDetailModal({
           retry={() => detailQuery.refetch()}
         />
       ) : (
-        <div className={styles.stack}>
-          {(record.transactionType === 'REVERSAL' ||
-            record.transactionType === 'REPLACEMENT') && (
-            <Alert
-              showIcon
-              type="warning"
-              title={f('correctionNoBankFlowHint')}
-            />
-          )}
-          {record.transactionType === 'REFUND' && (
-            <Alert showIcon type="info" title={f('refundRecordHint')} />
-          )}
-          <Descriptions
-            bordered
-            size="small"
-            column={{ xs: 1, md: 2 }}
-            items={details}
-          />
-          {refundStateQuery.isPending && <Spin size="small" />}
-          {refundStateQuery.isError && (
-            <QueryStatus
-              error={refundStateQuery.error}
-              retry={() => refundStateQuery.refetch()}
-            />
-          )}
-          {refundState && (
-            <section className="grid gap-2">
-              <h3 className="font-semibold">{f('refundProgress')}</h3>
-              <div className="grid gap-2 sm:grid-cols-3">
-                <div>
-                  <div className={styles.muted}>{f('originalAmount')}</div>
-                  <strong>{cny(refundState.originalAmount)}</strong>
-                </div>
-                <div>
-                  <div className={styles.muted}>{f('refundedAmount')}</div>
-                  <strong>{cny(refundState.refundedAmount)}</strong>
-                </div>
-                <div>
-                  <div className={styles.muted}>{f('remainingAmount')}</div>
-                  <strong>{cny(refundState.remainingAmount)}</strong>
-                </div>
+        <div className="grid gap-3.5">
+          <section aria-label={f('amountCny')} className={cardClass}>
+            <header className={cardHeadClass}>
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <Tag color="blue">
+                  {f(transactionTypeKey(record.transactionType))}
+                </Tag>
+                <Tag color={directionColor}>{directionBadge}</Tag>
+                <TransactionStatusTag status={record.status} />
+                {isCorrectionRecord && (
+                  <Tag color="orange">{f('correctionBlockType')}</Tag>
+                )}
+                {record.transactionType === 'REFUND' && (
+                  <Tag color="orange">{f('refundRecordHint')}</Tag>
+                )}
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs">
+                <span className="inline-flex min-w-0 items-baseline gap-1.5 rounded-md border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-bg-container)] px-2 py-0.5">
+                  <span className="text-[var(--ant-color-text-secondary)]">
+                    {f('companyAccount')}
+                  </span>
+                  <strong className="truncate">
+                    {record.accountTitle ?? '—'}
+                  </strong>
+                </span>
+                <span className="inline-flex min-w-0 items-baseline gap-1.5 rounded-md border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-bg-container)] px-2 py-0.5">
+                  <span className="text-[var(--ant-color-text-secondary)]">
+                    {f('sourceNumber')}
+                  </span>
+                  <strong className="truncate">
+                    {record.sourceNumber ?? '—'}
+                  </strong>
+                </span>
+              </div>
+            </header>
+            <div className="flex flex-wrap items-end justify-between gap-4 px-[18px] py-4">
+              <div className="min-w-0">
+                <div className="text-xs text-[var(--ant-color-text-secondary)]">
+                  {f('amountCny')}
+                </div>
+                <strong
+                  className={`block text-2xl leading-tight font-semibold tabular-nums ${
+                    record.amount == null
+                      ? ''
+                      : record.amount > 0
+                        ? 'text-[var(--ant-color-success)]'
+                        : record.amount < 0
+                          ? 'text-[var(--ant-color-error)]'
+                          : ''
+                  }`}
+                >
+                  {cny(record.amount)}
+                </strong>
+              </div>
+              {canBalance && (
+                <div>
+                  <div className="text-xs text-[var(--ant-color-text-secondary)]">
+                    {f('balanceAfter')}
+                  </div>
+                  <strong className="block text-lg leading-tight font-semibold tabular-nums">
+                    {cny(record.balanceAfter)}
+                  </strong>
+                </div>
+              )}
+            </div>
+            {(record.originalTransactionId ||
+              (refundState?.effectiveTransactionId &&
+                String(refundState.effectiveTransactionId) !==
+                  String(record.id))) && (
+              <div className="flex flex-wrap items-center gap-2 border-t border-solid border-[var(--ant-color-border-secondary)] px-[18px] py-2.5 text-xs">
                 {record.originalTransactionId &&
                   String(record.originalTransactionId) !==
                     String(record.id) && (
@@ -437,7 +475,7 @@ export default function FundDetailModal({
                       })}
                     </Button>
                   )}
-                {refundState.effectiveTransactionId &&
+                {refundState?.effectiveTransactionId &&
                   String(refundState.effectiveTransactionId) !==
                     String(record.id) && (
                     <Button
@@ -455,108 +493,267 @@ export default function FundDetailModal({
                     </Button>
                   )}
               </div>
-              {refundState.refunds.length > 0 && (
-                <>
-                  <h4 className="font-semibold">{f('refundRecords')}</h4>
-                  {refundDetailsQuery.isPending && <Spin size="small" />}
-                  {refundDetailsQuery.isError && (
-                    <QueryStatus
-                      error={refundDetailsQuery.error}
-                      retry={() => refundDetailsQuery.refetch()}
-                    />
+            )}
+          </section>
+
+          <section aria-label={f('accountingDetails')} className={cardClass}>
+            <header className={cardHeadClass}>
+              <h3 className="m-0 text-sm font-semibold">
+                {f('accountingDetails')}
+              </h3>
+            </header>
+            <div className="grid gap-3 px-[18px] py-4">
+              <dl className="m-0 grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+                {metadata.map(([label, value, tone]) => (
+                  <div key={String(label)} className="min-w-0">
+                    <dt className="mb-1 text-xs text-[var(--ant-color-text-secondary)]">
+                      {label}
+                    </dt>
+                    <dd
+                      className={`m-0 min-w-0 text-[13px] font-medium break-words ${
+                        tone === 'mono' ? 'font-mono tabular-nums' : ''
+                      }`}
+                    >
+                      {value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-lg border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-3.5 py-3">
+                  <div className="mb-1.5 text-xs font-medium text-[var(--ant-color-text-secondary)]">
+                    {f('proofLabel')}
+                  </div>
+                  {record.attachments?.length ? (
+                    <div className="grid gap-2">
+                      {record.attachments.map((file) => (
+                        <Voucher
+                          key={`${currentId}:${file.id}:${file.previewUrl ?? ''}:${voucherAttempt}`}
+                          file={file}
+                          onStatus={() => {}}
+                          onRetry={() => {
+                            setVoucherAttempt((value) => value + 1);
+                            void detailQuery.refetch();
+                          }}
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <span className={styles.muted}>{f('noVouchers')}</span>
                   )}
-                  <GridTable
-                    minimum={1040}
-                    alignRight={[3]}
-                    headers={[
-                      f('ledgerNumber'),
-                      f('companyAccount'),
-                      f('occurredAt'),
-                      f('refundAmount'),
-                      f('voucher'),
-                      f('refundReason'),
-                    ]}
+                </div>
+                <div className="rounded-lg border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-3.5 py-3">
+                  <div className="mb-1.5 text-xs font-medium text-[var(--ant-color-text-secondary)]">
+                    {f('remarkNote')}
+                  </div>
+                  <p
+                    className={`m-0 text-[13px] break-words ${
+                      record.remark
+                        ? ''
+                        : 'text-[var(--ant-color-text-secondary)]'
+                    }`}
                   >
-                    {refundState.refunds.map((item) => {
-                      const detail = refundDetailById.get(String(item.id));
-                      const vouchers =
-                        detail?.attachments
-                          ?.map((file) => file.originalName)
-                          .join('、') || '—';
-                      return (
-                        <tr key={String(item.id)}>
-                          <td>
-                            <Button
-                              type="link"
-                              size="small"
-                              style={{ padding: 0, height: 'auto' }}
-                              onClick={() => setCurrentId(item.id)}
-                            >
-                              {item.ledgerNumber ?? '—'}
-                            </Button>
-                            <div className="text-xs">
-                              {f(transactionTypeKey(item.transactionType))}
-                            </div>
-                          </td>
-                          <td>{item.accountTitle ?? '—'}</td>
-                          <td>
-                            {item.occurredAt ? dateText(item.occurredAt) : '—'}
-                          </td>
-                          <td className="quote-right">
-                            {cny(absAmount(item.amount))}
-                          </td>
-                          <td>{vouchers}</td>
-                          <td>{item.reason ?? item.remark ?? '—'}</td>
-                        </tr>
-                      );
-                    })}
-                  </GridTable>
+                    {record.remark || f('noRemark')}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section aria-label={f('refundProgress')} className={cardClass}>
+            <header className={cardHeadClass}>
+              <div className="min-w-0">
+                <h3 className="m-0 text-sm font-semibold">
+                  {f('refundProgress')}
+                </h3>
+                <p className="mt-0.5 mb-0 text-xs text-[var(--ant-color-text-secondary)]">
+                  {f('refundProgressHint')}
+                </p>
+              </div>
+              {refundBadge && (
+                <Tag color={refundState?.refunds.length ? 'orange' : 'default'}>
+                  {refundBadge}
+                </Tag>
+              )}
+            </header>
+            <div className="grid gap-3 px-[18px] py-4">
+              {refundStateQuery.isPending && <Spin size="small" />}
+              {refundStateQuery.isError && (
+                <QueryStatus
+                  error={refundStateQuery.error}
+                  retry={() => refundStateQuery.refetch()}
+                />
+              )}
+              {refundState && (
+                <>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    <div className="rounded-lg border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-3 py-2.5">
+                      <div className="text-xs text-[var(--ant-color-text-secondary)]">
+                        {f('originalAmount')}
+                      </div>
+                      <strong className="block text-lg leading-tight font-semibold tabular-nums">
+                        {cny(refundState.originalAmount)}
+                      </strong>
+                      <small className="text-[11px] text-[var(--ant-color-text-secondary)]">
+                        {directionBadge}
+                        {refundState.effectiveTransactionId
+                          ? ` · ${f('openEffectiveTransaction', {
+                              ledger:
+                                String(refundState.effectiveTransactionId) ===
+                                String(record.id)
+                                  ? (record.ledgerNumber ?? '—')
+                                  : (effectiveRecord?.ledgerNumber ??
+                                    refundState.effectiveTransactionId),
+                            })}`
+                          : ''}
+                      </small>
+                    </div>
+                    <div className="rounded-lg border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-3 py-2.5">
+                      <div className="text-xs text-[var(--ant-color-text-secondary)]">
+                        {f('refundedAmount')}
+                      </div>
+                      <strong className="block text-lg leading-tight font-semibold tabular-nums">
+                        {cny(refundState.refundedAmount)}
+                      </strong>
+                      <small className="text-[11px] text-[var(--ant-color-text-secondary)]">
+                        {refundState.refunds.length
+                          ? f('refundedBadge', {
+                              count: refundState.refunds.length,
+                              amount: cny(refundState.refundedAmount),
+                            })
+                          : f('refundEmptyTitle')}
+                      </small>
+                    </div>
+                    <div className="col-span-2 rounded-lg border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-3 py-2.5 sm:col-span-1">
+                      <div className="text-xs text-[var(--ant-color-text-secondary)]">
+                        {f('remainingAmount')}
+                      </div>
+                      <strong className="block text-lg leading-tight font-semibold tabular-nums text-[var(--ant-color-primary)]">
+                        {cny(refundState.remainingAmount)}
+                      </strong>
+                      <small className="text-[11px] text-[var(--ant-color-text-secondary)]">
+                        {refundState.remainingAmount &&
+                        refundState.remainingAmount <= 0
+                          ? f('refundExhausted')
+                          : canRefundNow
+                            ? f('refundRemainingHint', {
+                                amount: cny(refundState.remainingAmount),
+                              })
+                            : f('refundBlockNotEligible')}
+                      </small>
+                    </div>
+                  </div>
+                  {refundState.refunds.length > 0 ? (
+                    <>
+                      <h4 className="m-0 text-sm font-semibold">
+                        {f('refundRecords')}
+                      </h4>
+                      {refundDetailsQuery.isPending && <Spin size="small" />}
+                      {refundDetailsQuery.isError && (
+                        <QueryStatus
+                          error={refundDetailsQuery.error}
+                          retry={() => refundDetailsQuery.refetch()}
+                        />
+                      )}
+                      <GridTable
+                        minimum={1040}
+                        alignRight={[3]}
+                        headers={[
+                          f('ledgerNumber'),
+                          f('companyAccount'),
+                          f('occurredAt'),
+                          f('refundAmount'),
+                          f('voucher'),
+                          f('refundReason'),
+                        ]}
+                      >
+                        {refundState.refunds.map((item) => {
+                          const detail = refundDetailById.get(String(item.id));
+                          const vouchers =
+                            detail?.attachments
+                              ?.map((file) => file.originalName)
+                              .join('、') || '—';
+                          return (
+                            <tr key={String(item.id)}>
+                              <td>
+                                <Button
+                                  type="link"
+                                  size="small"
+                                  style={{ padding: 0, height: 'auto' }}
+                                  onClick={() => setCurrentId(item.id)}
+                                >
+                                  {item.ledgerNumber ?? '—'}
+                                </Button>
+                                <div className="text-xs">
+                                  {f(transactionTypeKey(item.transactionType))}
+                                </div>
+                              </td>
+                              <td>{item.accountTitle ?? '—'}</td>
+                              <td>
+                                {item.occurredAt
+                                  ? dateText(item.occurredAt)
+                                  : '—'}
+                              </td>
+                              <td className="quote-right">
+                                {cny(absAmount(item.amount))}
+                              </td>
+                              <td>{vouchers}</td>
+                              <td>{item.reason ?? item.remark ?? '—'}</td>
+                            </tr>
+                          );
+                        })}
+                      </GridTable>
+                    </>
+                  ) : (
+                    <div className="rounded-lg border border-dashed border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-4 py-4 text-center">
+                      <strong className="block text-[13px]">
+                        {f('refundEmptyTitle')}
+                      </strong>
+                      <span
+                        className={`mt-1 inline-block text-xs ${styles.muted}`}
+                      >
+                        {emptyRefundHint}
+                      </span>
+                    </div>
+                  )}
                 </>
               )}
-            </section>
-          )}
-          {canCorrect && correctionBlockReason && (
-            <Alert
-              showIcon
-              type="warning"
-              title={f('correctionBlocked')}
-              description={correctionBlockReason}
-            />
-          )}
-          {canRefund && refundBlockReason && (
-            <Alert
-              showIcon
-              type="warning"
-              title={f('refundBlocked')}
-              description={refundBlockReason}
-            />
-          )}
+            </div>
+          </section>
+
           {(chainQuery.isPending ||
             chainQuery.isError ||
             chain.length > 1 ||
             record.originalTransactionId) && (
-            <section className="grid gap-2">
-              <h3 className="font-semibold">{f('correctionChain')}</h3>
-              {chainQuery.isPending && <Spin size="small" />}
-              {chainQuery.isError && (
-                <QueryStatus
-                  error={chainQuery.error}
-                  retry={() => chainQuery.refetch()}
-                />
-              )}
-              {chainQuery.isSuccess && (
-                <LedgerTable
-                  records={chain}
-                  canBalance={canBalance}
-                  effectiveId={refundState?.effectiveTransactionId}
-                  onView={setCurrentId}
-                />
-              )}
+            <section className={cardClass}>
+              <header className={cardHeadClass}>
+                <h3 className="m-0 text-sm font-semibold">
+                  {f('correctionChain')}
+                </h3>
+              </header>
+              <div className="grid gap-2 px-[18px] py-4">
+                {chainQuery.isPending && <Spin size="small" />}
+                {chainQuery.isError && (
+                  <QueryStatus
+                    error={chainQuery.error}
+                    retry={() => chainQuery.refetch()}
+                  />
+                )}
+                {chainQuery.isSuccess && (
+                  <LedgerTable
+                    records={chain}
+                    canBalance={canBalance}
+                    effectiveId={refundState?.effectiveTransactionId}
+                    onView={setCurrentId}
+                  />
+                )}
+              </div>
             </section>
           )}
-          <section className="grid gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-semibold">{f('sourceLookup')}</h3>
+
+          <section className={cardClass}>
+            <header className={`${cardHeadClass} !bg-transparent`}>
+              <h3 className="m-0 text-sm font-semibold">{f('sourceLookup')}</h3>
               {!sourceOpen && (
                 <Button
                   type="link"
@@ -566,153 +763,175 @@ export default function FundDetailModal({
                   {f('lookupSource')}
                 </Button>
               )}
-            </div>
-            {sourceOpen && sourceQuery.isPending && <Spin size="small" />}
-            {sourceOpen && sourceQuery.isError && (
-              <QueryStatus
-                error={sourceQuery.error}
-                retry={() => sourceQuery.refetch()}
-              />
-            )}
-            {sourceOpen && sourceQuery.data && (
-              <Descriptions
-                bordered
-                size="small"
-                column={{ xs: 1, md: 2 }}
-                items={[
-                  {
-                    key: 'sourceNumber',
-                    label: f('sourceNumber'),
-                    children:
-                      sourceQuery.data.sourceDetailId &&
-                      hasPermission('finance-manager:payment-order:query') &&
-                      (sourceQuery.data.problemId != null ||
-                        sourceQuery.data.transactionType === 'PAYMENT' ||
-                        sourceQuery.data.transactionType === 'PAYROLL' ||
-                        sourceQuery.data.transactionType === 'COMMISSION') ? (
-                        <Link
-                          to={paymentDetailPath(
-                            String(sourceQuery.data.sourceDetailId),
-                          )}
-                        >
-                          {sourceQuery.data.sourceNumber ??
-                            sourceQuery.data.sourceDetailId}
-                        </Link>
-                      ) : (
-                        (sourceQuery.data.sourceNumber ?? '—')
-                      ),
-                  },
-                  {
-                    key: 'sourceId',
-                    label: f('sourceId'),
-                    children: sourceQuery.data.sourceId ?? '—',
-                  },
-                  ...(sourceQuery.data.problemId ||
-                  sourceQuery.data.problemNumber
-                    ? [
-                        {
-                          key: 'problem',
-                          label: f('problemNumber'),
-                          children:
-                            sourceQuery.data.problemId &&
-                            hasPermission(
-                              'sales-manager:sales-order-problem:query',
-                            ) ? (
-                              <Link
-                                to={problemDetailPath(
-                                  String(sourceQuery.data.problemId),
-                                )}
-                              >
-                                {sourceQuery.data.problemNumber ??
-                                  sourceQuery.data.problemId}
-                              </Link>
-                            ) : (
-                              (sourceQuery.data.problemNumber ??
-                              sourceQuery.data.problemId ??
-                              '—')
-                            ),
-                        },
-                      ]
-                    : []),
-                  {
-                    key: 'order',
-                    label: f('orderNumber'),
-                    children: sourceQuery.data.orderId ? (
-                      canOrder ? (
-                        <Link
-                          to={`/sales-manager/sales-order/${encodeURIComponent(
-                            String(sourceQuery.data.orderId),
-                          )}`}
-                        >
-                          {sourceQuery.data.orderNumber ??
-                            sourceQuery.data.orderId}
-                        </Link>
-                      ) : (
-                        (sourceQuery.data.orderNumber ??
-                        sourceQuery.data.orderId)
-                      )
-                    ) : (
-                      '—'
-                    ),
-                  },
-                  {
-                    key: 'customer',
-                    label: f('customerName'),
-                    children: sourceQuery.data.customerName ?? '—',
-                  },
-                  {
-                    key: 'orderStatus',
-                    label: f('orderStatus'),
-                    children: sourceQuery.data.orderStatus ?? '—',
-                  },
-                  {
-                    key: 'orderCurrency',
-                    label: f('orderCurrency'),
-                    children: sourceQuery.data.orderCurrency ?? '—',
-                  },
-                  {
-                    key: 'counterparty',
-                    label: f('counterparty'),
-                    children: sourceQuery.data.counterparty ?? '—',
-                  },
-                ]}
-              />
-            )}
-          </section>
-          <section className="grid gap-2">
-            <h3 className="font-semibold">{f('voucher')}</h3>
-            {record.attachments?.length ? (
-              <div className="grid gap-2">
-                {record.attachments.map((file) => (
-                  <Voucher
-                    key={`${currentId}:${file.id}:${file.previewUrl ?? ''}:${voucherAttempt}`}
-                    file={file}
-                    onStatus={() => {}}
-                    onRetry={() => {
-                      setVoucherAttempt((value) => value + 1);
-                      void detailQuery.refetch();
-                    }}
+            </header>
+            {sourceOpen && (
+              <div className="grid gap-2 px-[18px] py-4">
+                {sourceQuery.isPending && <Spin size="small" />}
+                {sourceQuery.isError && (
+                  <QueryStatus
+                    error={sourceQuery.error}
+                    retry={() => sourceQuery.refetch()}
                   />
-                ))}
+                )}
+                {sourceQuery.data && (
+                  <dl className="m-0 grid gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+                    {[
+                      {
+                        key: 'sourceNumber',
+                        label: f('sourceNumber'),
+                        value:
+                          sourceQuery.data.sourceDetailId &&
+                          hasPermission(
+                            'finance-manager:payment-order:query',
+                          ) &&
+                          (sourceQuery.data.problemId != null ||
+                            sourceQuery.data.transactionType === 'PAYMENT' ||
+                            sourceQuery.data.transactionType === 'PAYROLL' ||
+                            sourceQuery.data.transactionType ===
+                              'COMMISSION') ? (
+                            <Link
+                              to={paymentDetailPath(
+                                String(sourceQuery.data.sourceDetailId),
+                              )}
+                            >
+                              {sourceQuery.data.sourceNumber ??
+                                sourceQuery.data.sourceDetailId}
+                            </Link>
+                          ) : (
+                            (sourceQuery.data.sourceNumber ?? '—')
+                          ),
+                      },
+                      {
+                        key: 'sourceId',
+                        label: f('sourceId'),
+                        value: sourceQuery.data.sourceId ?? '—',
+                      },
+                      ...(sourceQuery.data.problemId ||
+                      sourceQuery.data.problemNumber
+                        ? [
+                            {
+                              key: 'problem',
+                              label: f('problemNumber'),
+                              value:
+                                sourceQuery.data.problemId &&
+                                hasPermission(
+                                  'sales-manager:sales-order-problem:query',
+                                ) ? (
+                                  <Link
+                                    to={problemDetailPath(
+                                      String(sourceQuery.data.problemId),
+                                    )}
+                                  >
+                                    {sourceQuery.data.problemNumber ??
+                                      sourceQuery.data.problemId}
+                                  </Link>
+                                ) : (
+                                  (sourceQuery.data.problemNumber ??
+                                  sourceQuery.data.problemId ??
+                                  '—')
+                                ),
+                            },
+                          ]
+                        : []),
+                      {
+                        key: 'order',
+                        label: f('orderNumber'),
+                        value: sourceQuery.data.orderId ? (
+                          canOrder ? (
+                            <Link
+                              to={`/sales-manager/sales-order/${encodeURIComponent(
+                                String(sourceQuery.data.orderId),
+                              )}`}
+                            >
+                              {sourceQuery.data.orderNumber ??
+                                sourceQuery.data.orderId}
+                            </Link>
+                          ) : (
+                            (sourceQuery.data.orderNumber ??
+                            sourceQuery.data.orderId)
+                          )
+                        ) : (
+                          '—'
+                        ),
+                      },
+                      {
+                        key: 'customer',
+                        label: f('customerName'),
+                        value: sourceQuery.data.customerName ?? '—',
+                      },
+                      {
+                        key: 'orderStatus',
+                        label: f('orderStatus'),
+                        value: sourceQuery.data.orderStatus ?? '—',
+                      },
+                      {
+                        key: 'orderCurrency',
+                        label: f('orderCurrency'),
+                        value: sourceQuery.data.orderCurrency ?? '—',
+                      },
+                      {
+                        key: 'counterparty',
+                        label: f('counterparty'),
+                        value: sourceQuery.data.counterparty ?? '—',
+                      },
+                    ].map((item) => (
+                      <div key={item.key} className="min-w-0">
+                        <dt className="mb-1 text-xs text-[var(--ant-color-text-secondary)]">
+                          {item.label}
+                        </dt>
+                        <dd className="m-0 text-[13px] font-medium break-words">
+                          {item.value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
               </div>
-            ) : (
-              <span className={styles.muted}>{f('noVouchers')}</span>
             )}
           </section>
+
+          <div
+            role="note"
+            className="flex flex-wrap items-start gap-2 rounded-lg border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-4 py-3 text-[13px]"
+          >
+            {isReadOnly ? (
+              <span>{f('ledgerReadonlyHint')}</span>
+            ) : canCorrect && correctionBlockReason ? (
+              <>
+                <strong className="text-[var(--ant-color-warning)]">
+                  {f('correctionBlocked')}
+                </strong>
+                <span>{correctionBlockReason}</span>
+              </>
+            ) : canRefund && refundBlockReason ? (
+              <>
+                <strong className="text-[var(--ant-color-warning)]">
+                  {f('refundBlocked')}
+                </strong>
+                <span>{refundBlockReason}</span>
+              </>
+            ) : (
+              <span>
+                {isCorrectionRecord
+                  ? f('correctionNoBankFlowHint')
+                  : f('correctionNoRefundHint')}
+              </span>
+            )}
+          </div>
         </div>
       )}
       {record && reverseOpen && (
         <ReverseModal
           record={record}
           onClose={() => setReverseOpen(false)}
-          onDone={() => {}}
+          onDone={refreshDetail}
         />
       )}
       {record && correctOpen && (
         <CorrectModal
           record={record}
           onClose={() => setCorrectOpen(false)}
-          onDone={() => {}}
+          onDone={refreshDetail}
         />
       )}
       {record && refundOpen && (
@@ -721,7 +940,7 @@ export default function FundDetailModal({
           remainingAmount={refundState?.remainingAmount}
           refundState={refundState}
           onClose={() => setRefundOpen(false)}
-          onDone={() => {}}
+          onDone={refreshDetail}
         />
       )}
       {record && appendOpen && (

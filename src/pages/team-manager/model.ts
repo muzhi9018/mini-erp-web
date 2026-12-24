@@ -71,9 +71,9 @@ export function toInput(
       : {}),
     ...(binding ? { accountBinding: { userId: draft.userId } } : {}),
     ...(salary
-      ? draft.baseSalary === ''
+      ? draft.baseSalary.trim() === ''
         ? { clearBaseSalary: true }
-        : { baseSalary: draft.baseSalary }
+        : { baseSalary: draft.baseSalary.trim() }
       : {}),
   };
 }

@@ -1,14 +1,7 @@
-import {
-  type ProColumns,
-  ProFormDatePicker,
-  ProFormSelect,
-  ProFormText,
-  ProTable,
-  QueryFilter,
-} from '@ant-design/pro-components';
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess } from '@umijs/max';
-import { Alert, Button, Empty, Spin, Tag } from 'antd';
+import { Alert, Button, DatePicker, Empty, Input, Select, Spin } from 'antd';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
@@ -18,6 +11,7 @@ import {
   cny,
   cny6,
   createFinancePagination,
+  monthToDayjs,
   normalizeBusinessMonth,
   useFinanceText,
 } from '@/pages/finance-manager/shared';
@@ -52,7 +46,10 @@ type CommissionRow = Pick<
   | 'orderId'
   | 'orderNumber'
   | 'customerName'
+  | 'salespersonId'
   | 'salespersonName'
+  | 'agentId'
+  | 'agentName'
   | 'completionMonth'
   | 'payoutMonth'
   | 'postedAt'
@@ -92,6 +89,12 @@ export function buildCommissionQuery(
   };
 }
 
+/** 原型计划发放日：完结月份次月 15 日；仅用于展示，不参与后端筛选。 */
+export function plannedPayoutDate(payoutMonth?: string | null) {
+  const month = normalizeBusinessMonth(payoutMonth);
+  return month ? `${month}-15` : '—';
+}
+
 export default function CommissionList({ kind }: { kind: CommissionKind }) {
   const scopeKey = useFinanceScopeKey();
   return <CommissionContent key={scopeKey} kind={kind} scopeKey={scopeKey} />;
@@ -125,10 +128,19 @@ function CommissionContent({
       payoutDetailPath(isSales ? 'PAYROLL' : 'COMMISSION', payoutId),
     );
   };
+  const openTarget = () => {
+    history.push(
+      isSales
+        ? '/finance-manager/sales-payroll'
+        : '/finance-manager/agent-payout',
+    );
+  };
 
+  const [draft, setDraft] = useState<CommissionFilter>({});
   const [applied, setApplied] = useState<CommissionFilter>({});
   const [page, setPage] = useState(1);
   const [detailId, setDetailId] = useState<Finance.Id>();
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const queryBase = buildCommissionQuery(applied, isSales);
   const listKey = isSales ? 'sales-commissions' : 'agent-commissions';
@@ -160,22 +172,36 @@ function CommissionContent({
     retry: false,
   });
 
-  const applyFilters = (values: CommissionFilter) => {
-    const trim = (value?: string) => value?.trim() || undefined;
+  const trim = (value?: string) => value?.trim() || undefined;
+  const applyFilters = (event?: { preventDefault: () => void }) => {
+    event?.preventDefault();
     setApplied({
-      orderNumber: trim(values.orderNumber),
-      customerName: isSales ? trim(values.customerName) : undefined,
-      salespersonName: trim(values.salespersonName),
-      agentName: !isSales ? trim(values.agentName) : undefined,
-      completionMonth: values.completionMonth,
-      payoutMonth: values.payoutMonth,
-      commissionStatus: values.commissionStatus,
+      orderNumber: trim(draft.orderNumber),
+      customerName: trim(draft.customerName),
+      salespersonName: trim(draft.salespersonName),
+      agentName: !isSales ? trim(draft.agentName) : undefined,
+      completionMonth: draft.completionMonth,
+      payoutMonth: draft.payoutMonth,
+      commissionStatus: draft.commissionStatus,
     });
     setPage(1);
+  };
+  const resetFilters = () => {
+    setDraft({});
+    setApplied({});
+    setPage(1);
+    setMoreOpen(false);
+  };
+  const openOrder = (orderId: Finance.Id) => {
+    setDetailId(undefined);
+    history.push(orderDetailPath(orderId));
   };
   const hasFilters = Object.keys(queryBase).length > 0;
   const salesStat = statQuery.data as Finance.SalesCommissionStat | undefined;
   const agentStat = statQuery.data as Finance.AgentCommissionStat | undefined;
+  const totalAmount = isSales
+    ? salesStat?.salespersonAmount
+    : agentStat?.agentAmount;
   const pagination = createFinancePagination({
     current: page,
     total: listQuery.data?.total ?? 0,
@@ -197,12 +223,18 @@ function CommissionContent({
       subtitle={f(
         isSales ? 'salesCommissionSubtitle' : 'agentCommissionSubtitle',
       )}
+      actions={
+        canOpenPayout ? (
+          <Button className="!h-9" onClick={openTarget}>
+            {f(isSales ? 'commissionNavPayroll' : 'commissionNavAgentPayout')}
+          </Button>
+        ) : undefined
+      }
     >
       {!allowed ? (
         <Alert showIcon type="warning" title={f('noAccess')} />
       ) : (
         <div className={styles.stack}>
-          <Alert showIcon type="info" title={f('commissionF4Notice')} />
           {statQuery.error ? (
             <Alert
               showIcon
@@ -223,144 +255,207 @@ function CommissionContent({
               <Spin size="small" />
             </div>
           ) : statQuery.data ? (
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className={styles.stats}>
               <Stat
-                label={f('commissionCount')}
-                value={String(statQuery.data.count)}
+                label={f(
+                  isSales
+                    ? 'commissionStatTotalSales'
+                    : 'commissionStatTotalAgent',
+                )}
+                value={cny(totalAmount)}
+                hint={f('commissionListStatTotalHint')}
               />
-              {isSales ? (
-                <>
-                  <Stat
-                    label={f('commissionProfitAmount')}
-                    value={cny(salesStat?.profitAmount)}
-                  />
-                  <Stat
-                    label={f('commissionBase')}
-                    value={cny(salesStat?.commissionBase)}
-                  />
-                  <Stat
-                    label={f('commissionGross')}
-                    value={cny6(salesStat?.grossCommission)}
-                  />
-                  <Stat
-                    label={f('commissionAgentShare')}
-                    value={cny6(salesStat?.agentCommissionShare)}
-                  />
-                  <Stat
-                    label={f('commissionSalesNet')}
-                    value={cny(salesStat?.salespersonAmount)}
-                  />
-                </>
-              ) : (
-                <>
-                  <Stat
-                    label={f('commissionA1')}
-                    value={cny6(agentStat?.agentCommissionShare)}
-                  />
-                  <Stat
-                    label={f('commissionA2')}
-                    value={cny6(agentStat?.agentProfitShare)}
-                  />
-                  <Stat
-                    label={f('commissionAgentTotal')}
-                    value={cny(agentStat?.agentAmount)}
-                  />
-                </>
-              )}
+              <Stat
+                label={f(
+                  isSales
+                    ? 'commissionStatPaidSales'
+                    : 'commissionStatPaidAgent',
+                )}
+                value="—"
+                hint={f('commissionStatPayoutUnavailable')}
+              />
+              <Stat
+                label={f(
+                  isSales
+                    ? 'commissionStatPendingSales'
+                    : 'commissionStatPendingAgent',
+                )}
+                value="—"
+                hint={f('commissionStatPayoutUnavailable')}
+              />
+              <Stat
+                label={f(
+                  isSales
+                    ? 'commissionStatExceptionSales'
+                    : 'commissionStatRecoveryAgent',
+                )}
+                value="—"
+                hint={f(
+                  isSales
+                    ? 'commissionStatExceptionUnavailable'
+                    : 'commissionStatRecoveryUnavailable',
+                )}
+              />
             </div>
           ) : null}
 
+          <div className="grid gap-[5px] rounded-xl border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-bg-container)] px-5 py-4 text-[13px]">
+            <strong>
+              {f(
+                isSales
+                  ? 'commissionGuideSalesTitle'
+                  : 'commissionGuideAgentTitle',
+              )}
+            </strong>
+            <span className="text-xs text-[var(--ant-color-text-secondary)]">
+              {f(
+                isSales
+                  ? 'commissionGuideSalesHint'
+                  : 'commissionGuideAgentHint',
+              )}
+            </span>
+          </div>
+
           <section className={`${styles.panel} ${styles.listRows}`}>
-            <div className={styles.filters}>
-              <div className="w-full min-w-0">
-                <QueryFilter<CommissionFilter>
-                  defaultCollapsed={false}
-                  isKeyPressSubmit={false}
-                  labelWidth="auto"
-                  dateFormatter="YYYY-MM"
-                  searchText={f('commissionSearch')}
-                  resetText={f('commissionReset')}
-                  onFinish={applyFilters}
-                  onReset={() => {
-                    setApplied({});
-                    setPage(1);
-                  }}
-                >
-                  <ProFormText
-                    name="orderNumber"
-                    fieldProps={{
-                      'aria-label': f('commissionOrderNumber'),
-                      placeholder: f('commissionOrderNumber'),
-                      maxLength: 64,
-                      allowClear: true,
-                    }}
-                  />
-                  {isSales && (
-                    <ProFormText
-                      name="customerName"
-                      fieldProps={{
-                        'aria-label': f('commissionCustomerName'),
-                        placeholder: f('commissionCustomerName'),
-                        maxLength: 256,
-                        allowClear: true,
-                      }}
-                    />
-                  )}
-                  <ProFormText
-                    name="salespersonName"
-                    fieldProps={{
-                      'aria-label': f('commissionSalespersonName'),
-                      placeholder: f('commissionSalespersonName'),
-                      maxLength: 128,
-                      allowClear: true,
-                    }}
-                  />
-                  {!isSales && (
-                    <ProFormText
-                      name="agentName"
-                      fieldProps={{
-                        'aria-label': f('commissionAgentName'),
-                        placeholder: f('commissionAgentName'),
-                        maxLength: 128,
-                        allowClear: true,
-                      }}
-                    />
-                  )}
-                  <ProFormDatePicker
-                    name="completionMonth"
-                    fieldProps={{
-                      picker: 'month',
-                      format: 'YYYY-MM',
-                      'aria-label': f('commissionCompletionMonth'),
-                      placeholder: f('commissionCompletionMonth'),
-                    }}
-                  />
-                  <ProFormDatePicker
-                    name="payoutMonth"
-                    fieldProps={{
-                      picker: 'month',
-                      format: 'YYYY-MM',
-                      'aria-label': f('commissionPayoutMonth'),
-                      placeholder: f('commissionPayoutMonth'),
-                    }}
-                  />
-                  <ProFormSelect
-                    name="commissionStatus"
-                    fieldProps={{
-                      'aria-label': f('commissionStatus'),
-                      allowClear: true,
-                      placeholder: f('commissionAllStatuses'),
-                      options: [
-                        {
-                          value: 'CONFIRMED',
-                          label: f('commissionConfirmed'),
-                        },
-                      ],
-                    }}
-                  />
-                </QueryFilter>
+            <form
+              noValidate
+              onSubmit={applyFilters}
+              className="flex flex-wrap items-end gap-x-3 gap-y-3 border-b border-solid border-[var(--ant-color-border-secondary)] px-[22px] py-5 leading-[18.6px] max-[801px]:px-4 max-[801px]:py-4"
+            >
+              <div className="grid min-w-[200px] max-w-[320px] flex-[2] gap-[5px] text-xs leading-[18.6px] text-[var(--ant-color-text-secondary)] max-[801px]:min-w-0 max-[801px]:max-w-none max-[801px]:flex-[1_1_100%]">
+                <span>{f('commissionKeyword')}</span>
+                <Input
+                  className="!h-9 w-full"
+                  disabled
+                  aria-label={f('commissionKeyword')}
+                  placeholder={f('commissionKeywordUnavailable')}
+                  title={f('commissionKeywordGap')}
+                />
               </div>
-            </div>
+              <div className="grid min-w-[125px] max-w-[200px] flex-1 gap-[5px] text-xs leading-[18.6px] text-[var(--ant-color-text-secondary)] max-[801px]:min-w-0 max-[801px]:max-w-none max-[801px]:flex-[1_1_calc(50%-12px)]">
+                <span>{f('commissionParty')}</span>
+                <Input
+                  className="!h-9 w-full"
+                  allowClear
+                  aria-label={f('commissionParty')}
+                  maxLength={128}
+                  value={
+                    isSales
+                      ? (draft.salespersonName ?? '')
+                      : (draft.agentName ?? '')
+                  }
+                  onChange={(event) =>
+                    setDraft(
+                      isSales
+                        ? {
+                            ...draft,
+                            salespersonName: event.target.value,
+                          }
+                        : { ...draft, agentName: event.target.value },
+                    )
+                  }
+                />
+              </div>
+              <div className="grid min-w-[125px] max-w-[200px] flex-1 gap-[5px] text-xs leading-[18.6px] text-[var(--ant-color-text-secondary)] max-[801px]:min-w-0 max-[801px]:max-w-none max-[801px]:flex-[1_1_calc(50%-12px)]">
+                <span>{f('commissionCompletionMonth')}</span>
+                <DatePicker
+                  className="!h-9 w-full"
+                  picker="month"
+                  format="YYYY-MM"
+                  aria-label={f('commissionCompletionMonth')}
+                  value={monthToDayjs(draft.completionMonth)}
+                  onChange={(value) =>
+                    setDraft({
+                      ...draft,
+                      completionMonth: value
+                        ? value.format('YYYY-MM')
+                        : undefined,
+                    })
+                  }
+                />
+              </div>
+              <div className="grid min-w-[125px] max-w-[200px] flex-1 gap-[5px] text-xs leading-[18.6px] text-[var(--ant-color-text-secondary)] max-[801px]:min-w-0 max-[801px]:max-w-none max-[801px]:flex-[1_1_calc(50%-12px)]">
+                <span>{f('commissionPayoutMonth')}</span>
+                <DatePicker
+                  className="!h-9 w-full"
+                  picker="month"
+                  format="YYYY-MM"
+                  aria-label={f('commissionPayoutMonth')}
+                  value={monthToDayjs(draft.payoutMonth)}
+                  onChange={(value) =>
+                    setDraft({
+                      ...draft,
+                      payoutMonth: value ? value.format('YYYY-MM') : undefined,
+                    })
+                  }
+                />
+              </div>
+              <div
+                className="grid min-w-[125px] max-w-[200px] flex-1 gap-[5px] text-xs leading-[18.6px] text-[var(--ant-color-text-secondary)] max-[801px]:min-w-0 max-[801px]:max-w-none max-[801px]:flex-[1_1_calc(50%-12px)]"
+                title={f('commissionPayoutStatusGap')}
+              >
+                <span>{f('commissionPayoutStatus')}</span>
+                <Select
+                  className="!h-9 w-full"
+                  disabled
+                  aria-label={f('commissionPayoutStatus')}
+                  placeholder={f('commissionPayoutStatusUnavailable')}
+                />
+              </div>
+              <Button className="!h-9" type="primary" htmlType="submit">
+                {f('commissionSearch')}
+              </Button>
+              <Button className="!h-9" onClick={resetFilters}>
+                {f('commissionReset')}
+              </Button>
+              <Button
+                type="link"
+                className="!h-9 !px-0"
+                aria-expanded={moreOpen}
+                onClick={() => setMoreOpen((open) => !open)}
+              >
+                {f('commissionPreciseFilters')}
+              </Button>
+              {moreOpen && (
+                <div className="flex w-full flex-wrap items-end gap-3 pt-1">
+                  <Input
+                    className="w-[170px]"
+                    allowClear
+                    aria-label={f('commissionOrderNumber')}
+                    placeholder={f('commissionOrderNumber')}
+                    maxLength={64}
+                    value={draft.orderNumber ?? ''}
+                    onChange={(event) =>
+                      setDraft({ ...draft, orderNumber: event.target.value })
+                    }
+                  />
+                  <Input
+                    className="w-[170px]"
+                    allowClear
+                    aria-label={f('commissionCustomerName')}
+                    placeholder={f('commissionCustomerName')}
+                    maxLength={256}
+                    value={draft.customerName ?? ''}
+                    onChange={(event) =>
+                      setDraft({ ...draft, customerName: event.target.value })
+                    }
+                  />
+                  <Select
+                    className="w-[150px]"
+                    allowClear
+                    aria-label={f('commissionStatus')}
+                    placeholder={f('commissionAllStatuses')}
+                    value={draft.commissionStatus}
+                    options={[
+                      { value: 'CONFIRMED', label: f('commissionConfirmed') },
+                    ]}
+                    onChange={(value) =>
+                      setDraft({ ...draft, commissionStatus: value })
+                    }
+                  />
+                </div>
+              )}
+            </form>
             {listQuery.isPending ? (
               <div className="flex justify-center p-10">
                 <Spin />
@@ -386,13 +481,44 @@ function CommissionContent({
                 />
               </div>
             ) : !listQuery.data?.records.length ? (
-              <div className="py-12">
+              <div className="grid justify-items-center gap-3 py-12">
                 <Empty
                   image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description={f(
-                    hasFilters ? 'commissionEmpty' : 'commissionNoRecords',
-                  )}
+                  description={
+                    <div className="grid gap-1">
+                      <strong>
+                        {f(
+                          hasFilters
+                            ? isSales
+                              ? 'commissionSalesEmptyTitle'
+                              : 'commissionAgentEmptyTitle'
+                            : isSales
+                              ? 'commissionSalesNoRecordsTitle'
+                              : 'commissionAgentNoRecordsTitle',
+                        )}
+                      </strong>
+                      <span className="text-xs text-[var(--ant-color-text-secondary)]">
+                        {f(
+                          hasFilters
+                            ? 'commissionEmptyDesc'
+                            : 'commissionNoRecordsDesc',
+                        )}
+                      </span>
+                    </div>
+                  }
                 />
+                {hasFilters ? (
+                  <Button onClick={resetFilters}>
+                    {f('commissionResetFilters')}
+                  </Button>
+                ) : canOpenOrder ? (
+                  <Button
+                    type="primary"
+                    onClick={() => history.push('/sales-manager/sales-order')}
+                  >
+                    {f('commissionGoOrderList')}
+                  </Button>
+                ) : null}
               </div>
             ) : isSales ? (
               <SalesTable
@@ -413,6 +539,8 @@ function CommissionContent({
           kind={kind}
           completionId={detailId}
           scopeKey={scopeKey}
+          canOpenOrder={canOpenOrder}
+          onOpenOrder={openOrder}
           canOpenPayout={canOpenPayout}
           onOpenPayout={openPayout}
           onClose={() => setDetailId(undefined)}
@@ -425,11 +553,13 @@ function CommissionContent({
 function createCommissionColumns<T extends CommissionRow>({
   f,
   styles,
+  kind,
   canOpenOrder,
   onView,
 }: {
   f: ReturnType<typeof useFinanceText>;
   styles: ReturnType<typeof useStyles>['styles'];
+  kind: CommissionKind;
   canOpenOrder: boolean;
   onView: (id: Finance.Id) => void;
 }) {
@@ -440,16 +570,28 @@ function createCommissionColumns<T extends CommissionRow>({
         ? f('commissionSourceManual')
         : '—';
   const order: ProColumns<T> = {
-    title: f('commissionOrder'),
+    title: f(kind === 'sales' ? 'commissionOrder' : 'commissionOrderAgent'),
     key: 'order',
     render: (_, row) => (
       <div className={styles.listTitle}>
         {canOpenOrder ? (
-          <Link to={orderDetailPath(row.orderId)}>{row.orderNumber}</Link>
+          <Link
+            className="!inline-flex !min-h-9 !items-center !py-1"
+            to={orderDetailPath(row.orderId)}
+          >
+            {row.orderNumber}
+          </Link>
         ) : (
-          <strong>{row.orderNumber}</strong>
+          <strong className="inline-flex min-h-9 items-center">
+            {row.orderNumber}
+          </strong>
         )}
-        <span className={styles.muted}>{row.customerName || '—'}</span>
+        <span className={`${styles.muted} !mt-1`}>
+          {(kind === 'sales' ? row.customerName : row.salespersonName) || '—'}
+          {row.postedAt
+            ? ` · ${dateText(row.postedAt).slice(0, 10)} ${sourceText(row.postingSource)}`
+            : ''}
+        </span>
       </div>
     ),
   };
@@ -457,56 +599,69 @@ function createCommissionColumns<T extends CommissionRow>({
     title: f('commissionSalesperson'),
     dataIndex: 'salespersonName',
     key: 'salespersonName',
-    render: (_, row) => row.salespersonName || '—',
-  };
-  const months: ProColumns<T> = {
-    title: f('commissionCompletionAndPayoutMonth'),
-    key: 'months',
     render: (_, row) => (
-      <div className="whitespace-nowrap">
-        <strong>{businessMonthText(row.completionMonth)}</strong>
-        <div className={styles.muted}>{businessMonthText(row.payoutMonth)}</div>
+      <div className={styles.listTitle}>
+        <span>{row.salespersonName || '—'}</span>
+        {row.salespersonId ? (
+          <span className={`${styles.muted} !mt-1`}>{row.salespersonId}</span>
+        ) : null}
       </div>
     ),
   };
-  const postedAt: ProColumns<T> = {
-    title: f('commissionPostedAt'),
-    dataIndex: 'postedAt',
-    key: 'postedAt',
-    render: (_, row) => (
-      <div className="whitespace-nowrap">
-        {row.postedAt ? dateText(row.postedAt) : '—'}
-        <div className={styles.muted}>{sourceText(row.postingSource)}</div>
-      </div>
-    ),
-  };
-  const paidAmount: ProColumns<T> = {
-    title: f('commissionPaidAmount'),
-    dataIndex: 'paidAmount',
-    key: 'paidAmount',
-    align: 'right',
+  const completionMonth: ProColumns<T> = {
+    title: f('commissionCompletionMonth'),
+    dataIndex: 'completionMonth',
+    key: 'completionMonth',
     render: (_, row) => (
       <span className="whitespace-nowrap">
-        {row.payoutStatus === 'PAID' ? cny(row.paidAmount) : '—'}
+        {businessMonthText(row.completionMonth)}
       </span>
     ),
   };
-  const status: ProColumns<T> = {
-    title: f('commissionStatusLabel'),
-    key: 'status',
-    render: () => <Tag color="blue">{f('commissionConfirmed')}</Tag>,
+  const payoutDate: ProColumns<T> = {
+    title: f('commissionPayoutDate'),
+    key: 'payoutDate',
+    render: (_, row) => (
+      <span className="whitespace-nowrap">
+        {plannedPayoutDate(row.payoutMonth)}
+      </span>
+    ),
+  };
+  const payoutStatus: ProColumns<T> = {
+    title: f('commissionPayoutStatus'),
+    dataIndex: 'payoutStatus',
+    key: 'payoutStatus',
+    render: (_, row) => (
+      <CommissionPayoutStatusTag status={row.payoutStatus} kind={kindOf(row)} />
+    ),
   };
   const actions: ProColumns<T> = {
     title: f('commissionActions'),
     key: 'actions',
     valueType: 'option',
     render: (_, row) => (
-      <Button type="link" size="small" onClick={() => onView(row.completionId)}>
+      <Button
+        type="link"
+        size="small"
+        className="!h-9"
+        onClick={() => onView(row.completionId)}
+      >
         {f('commissionViewDetail')}
       </Button>
     ),
   };
-  return { order, salesperson, months, postedAt, paidAmount, status, actions };
+  return {
+    order,
+    salesperson,
+    completionMonth,
+    payoutDate,
+    payoutStatus,
+    actions,
+  };
+}
+
+function kindOf(row: CommissionRow): 'sales' | 'agent' {
+  return 'agentName' in row ? 'agent' : 'sales';
 }
 
 const sharedTableProps = {
@@ -529,14 +684,15 @@ function SalesTable({
   const shared = createCommissionColumns<Finance.SalesCommission>({
     f,
     styles,
+    kind: 'sales',
     canOpenOrder,
     onView,
   });
   const columns: ProColumns<Finance.SalesCommission>[] = [
     shared.order,
     shared.salesperson,
-    shared.months,
-    shared.postedAt,
+    shared.completionMonth,
+    shared.payoutDate,
     {
       title: f('commissionSalesAmount'),
       dataIndex: 'salespersonAmount',
@@ -549,9 +705,7 @@ function SalesTable({
       ),
     },
     {
-      title: f('commissionPayoutStatus'),
-      dataIndex: 'payoutStatus',
-      key: 'payoutStatus',
+      ...shared.payoutStatus,
       render: (_, row) => (
         <CommissionPayoutStatusTag status={row.payoutStatus} kind="sales" />
       ),
@@ -574,18 +728,17 @@ function SalesTable({
           row.payrollNumber || f('commissionNotIncluded')
         ),
     },
-    shared.paidAmount,
-    shared.status,
     shared.actions,
   ];
   return (
     <ProTable<Finance.SalesCommission>
+      className={styles.protoProTable}
       {...sharedTableProps}
       columns={columns}
       dataSource={rows}
       loading={loading}
       pagination={pagination}
-      scroll={{ x: 1380 }}
+      scroll={{ x: 1124 }}
     />
   );
 }
@@ -604,20 +757,27 @@ function AgentTable({
   const shared = createCommissionColumns<Finance.AgentCommission>({
     f,
     styles,
+    kind: 'agent',
     canOpenOrder,
     onView,
   });
   const columns: ProColumns<Finance.AgentCommission>[] = [
     shared.order,
-    shared.salesperson,
     {
       title: f('commissionAgent'),
       dataIndex: 'agentName',
       key: 'agentName',
-      render: (_, row) => row.agentName || '—',
+      render: (_, row) => (
+        <div className={styles.listTitle}>
+          <span>{row.agentName || '—'}</span>
+          {row.agentId ? (
+            <span className={`${styles.muted} !mt-1`}>{row.agentId}</span>
+          ) : null}
+        </div>
+      ),
     },
-    shared.months,
-    shared.postedAt,
+    shared.completionMonth,
+    shared.payoutDate,
     {
       title: f('commissionA1'),
       dataIndex: 'agentCommissionShare',
@@ -648,9 +808,7 @@ function AgentTable({
       ),
     },
     {
-      title: f('commissionPayoutStatus'),
-      dataIndex: 'payoutStatus',
-      key: 'payoutStatus',
+      ...shared.payoutStatus,
       render: (_, row) => (
         <CommissionPayoutStatusTag status={row.payoutStatus} kind="agent" />
       ),
@@ -673,29 +831,36 @@ function AgentTable({
           row.payoutNumber || f('commissionNotIncluded')
         ),
     },
-    shared.paidAmount,
-    shared.status,
     shared.actions,
   ];
   return (
     <ProTable<Finance.AgentCommission>
+      className={styles.protoProTable}
       {...sharedTableProps}
       columns={columns}
       dataSource={rows}
       loading={loading}
       pagination={pagination}
-      scroll={{ x: 1700 }}
+      scroll={{ x: 1540 }}
     />
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+}) {
+  const { styles } = useStyles();
   return (
-    <div className="min-w-0 rounded-xl border border-solid border-current/10 bg-white/[0.02] px-4 py-3">
-      <span className="text-[12px] opacity-65">{label}</span>
-      <strong className="mt-1 block break-words text-[18px] tabular-nums">
-        {value}
-      </strong>
+    <div className={styles.stat}>
+      <span>{label}</span>
+      <strong>{value}</strong>
+      {hint ? <small>{hint}</small> : null}
     </div>
   );
 }

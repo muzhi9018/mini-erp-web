@@ -20,5 +20,5 @@ export default {
     'Blank means unconfigured; 0 explicitly sets zero salary.',
   'team.salaryUnconfigured': 'Unconfigured',
   'team.salaryInvalid':
-    'Salary must be non-negative, with up to 18 integer digits and 2 decimal places.',
+    'Salary must be a non-negative CNY amount, with up to 14 integer digits and 2 decimal places; leave blank when unconfigured.',
 };

@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import {
   listAllCompanyAccountReconciliations,
   previewCompanyAccountReconciliation,
@@ -67,6 +68,7 @@ export function ReconciliationModal({
     Boolean(previewParams) &&
     previewParams?.checkedAt === currentCheckedAt &&
     previewParams?.bankBalance === parsedBank;
+  useRestoreFocus();
   const { allowNavigation, close } = useDirtyClose(
     dirty || uncertain,
     submitting,
@@ -177,6 +179,9 @@ export function ReconciliationModal({
       width={640}
       title={f('reconciliationTitle')}
       onCancel={close}
+      styles={{
+        body: { maxHeight: 'calc(100dvh - 180px)', overflowY: 'auto' },
+      }}
       footer={
         <div className="flex justify-end gap-2">
           <Button disabled={submitting} onClick={close}>
@@ -201,7 +206,9 @@ export function ReconciliationModal({
       }
     >
       <div className={styles.stack}>
-        <Alert showIcon type="info" title={f('reconciliationHint')} />
+        <div className={`${styles.groupHint} !mb-0`} role="note">
+          {f('reconciliationHint')}
+        </div>
         {!canSave && (
           <Alert showIcon type="warning" title={f('reconciliationReadOnly')} />
         )}

@@ -19,6 +19,7 @@ import { orderDetailPath } from '@/pages/sales-manager/sales-order/shared';
 import {
   emptyPaymentFilter,
   type PaymentTabFilter,
+  paymentBusinessTypeKey,
   uniquePaymentOrders,
 } from '../paymentOrderFilters';
 import {
@@ -65,30 +66,53 @@ export function CompensationTab({
   };
 
   return (
-    <div className="grid gap-3 p-4">
+    <div
+      className={`${styles.listRows} ${styles.protoTableRows} ${styles.paymentRows} grid gap-3 p-4`}
+    >
       <div className="flex flex-wrap items-center gap-2">
-        <Input
-          className="w-[220px] max-w-full"
-          allowClear
-          placeholder={p('compFilterPlaceholder')}
-          value={draft.keyword}
-          onChange={(e) => onDraftChange({ ...draft, keyword: e.target.value })}
-          onPressEnter={() => onAppliedChange({ ...draft, page: 1 })}
-        />
-        <Input
-          className="w-[170px] max-w-full"
-          allowClear
-          placeholder={p('payFilterPayee')}
-          value={draft.payeeName}
-          onChange={(e) =>
-            onDraftChange({ ...draft, payeeName: e.target.value })
-          }
-          onPressEnter={() => onAppliedChange({ ...draft, page: 1 })}
-        />
-        <PaymentStatusSelect
-          value={draft.executionStatus}
-          onChange={(val) => onDraftChange({ ...draft, executionStatus: val })}
-        />
+        <div className="grid gap-1.5">
+          <span className="text-xs text-[var(--ant-color-text-secondary)]">
+            {p('compFilterPlaceholder')}
+          </span>
+          <Input
+            style={{ width: 220, maxWidth: '100%' }}
+            allowClear
+            aria-label={p('compFilterPlaceholder')}
+            placeholder={p('compFilterPlaceholder')}
+            value={draft.keyword}
+            onChange={(e) =>
+              onDraftChange({ ...draft, keyword: e.target.value })
+            }
+            onPressEnter={() => onAppliedChange({ ...draft, page: 1 })}
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <span className="text-xs text-[var(--ant-color-text-secondary)]">
+            {p('payFilterPayee')}
+          </span>
+          <Input
+            style={{ width: 170, maxWidth: '100%' }}
+            allowClear
+            aria-label={p('payFilterPayee')}
+            placeholder={p('payFilterPayee')}
+            value={draft.payeeName}
+            onChange={(e) =>
+              onDraftChange({ ...draft, payeeName: e.target.value })
+            }
+            onPressEnter={() => onAppliedChange({ ...draft, page: 1 })}
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <span className="text-xs text-[var(--ant-color-text-secondary)]">
+            {p('payFilterStatus')}
+          </span>
+          <PaymentStatusSelect
+            value={draft.executionStatus}
+            onChange={(val) =>
+              onDraftChange({ ...draft, executionStatus: val })
+            }
+          />
+        </div>
         <PaymentFilterButtons
           onQuery={() => onAppliedChange({ ...draft, page: 1 })}
           onReset={reset}
@@ -121,35 +145,36 @@ export function CompensationTab({
       ) : (
         <>
           <GridTable
-            minimum={1120}
+            minimum={1195}
+            widths={[180, 139, 134, 218, 115, 97, 115, 84, 122]}
             alignRight={[4, 5, 6]}
             headers={[
-              p('payColDoc'),
+              p('payColDocNo'),
               p('compColProblem'),
               p('compColOrder'),
-              p('payColPayee'),
+              p('payColPayeeAccount'),
               p('payColLocked'),
-              p('payColPaid'),
-              p('payColRemaining'),
+              p('payColPaidShort'),
+              p('payColRemainingShort'),
               p('payFilterStatus'),
-              p('payPayoutChangeAction'),
+              p('actions'),
             ]}
           >
             {rows.map((row) => (
               <tr key={String(row.id)}>
                 <td className={styles.listTitle}>
                   <Link
-                    className="font-mono"
+                    className="whitespace-nowrap font-mono"
                     to={`${paymentDetailPath(row.id)}?from=COMPENSATION`}
                   >
                     {row.paymentNumber}
                   </Link>
                   <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
                     <span className="inline-block h-2 w-2 rounded-full bg-amber-500" />
-                    {p('payTabCompensation')}
+                    {p(paymentBusinessTypeKey(row.sourceType))}
                   </span>
                 </td>
-                <td className="font-mono text-xs">
+                <td className="whitespace-nowrap font-mono text-xs">
                   {row.sourceId != null && canProblemQuery ? (
                     <Link to={problemDetailPath(row.sourceId)}>
                       {row.problemNumber ||
@@ -160,7 +185,7 @@ export function CompensationTab({
                     row.problemNumber || row.sourceNumber || '—'
                   )}
                 </td>
-                <td className="font-mono text-xs">
+                <td className="whitespace-nowrap font-mono text-xs">
                   {row.orderId && canOrderQuery ? (
                     <Link to={orderDetailPath(row.orderId)}>
                       {row.orderNumber || String(row.orderId)}
@@ -178,13 +203,13 @@ export function CompensationTab({
                     </div>
                   )}
                 </td>
-                <td className="quote-right tabular-nums">
+                <td className="quote-right whitespace-nowrap tabular-nums">
                   <strong>{cny(row.amount)}</strong>
                 </td>
-                <td className="quote-right tabular-nums text-[var(--ant-color-success)]">
+                <td className="quote-right whitespace-nowrap tabular-nums text-[var(--ant-color-success)]">
                   {cny(row.netPaidAmount)}
                 </td>
-                <td className="quote-right tabular-nums">
+                <td className="quote-right whitespace-nowrap tabular-nums">
                   {cny(row.remainingAmount)}
                 </td>
                 <td>

@@ -84,6 +84,7 @@ export default {
   'product.pageSizeOption': '{count} 筆 / 頁',
   'product.previousPage': '上一頁',
   'product.nextPage': '下一頁',
+  'product.currentPage': '目前頁',
   'product.close': '關閉',
   'product.moreProductActions': '更多商品操作',
   'product.productActions': '商品操作',
@@ -278,4 +279,14 @@ export default {
   'product.max': '最大值',
   'product.applyFilters': '查詢',
   'product.priceHint': '參考價格不預設幣別和稅價口徑，請依業務約定填寫。',
+  'product.targetStockPlaceholder': '輸入設定後的數量',
+  'product.requiredPlaceholder': '必填',
+  'product.chooseUnit': '請選擇單位',
+  'product.chooseCurrency': '請選擇幣別',
+  'product.defaultZero': '預設 0',
+  'product.quantityScaleZero': '0 位（僅整數）',
+  'product.quantityScaleOption': '{scale} 位小數',
+  'product.quantityScaleStockHint':
+    '目前庫存 {stock} {unit}。減少小數位前須符合目標精度。',
+  'product.manageSkuImages': '管理 SKU 圖片',
 };

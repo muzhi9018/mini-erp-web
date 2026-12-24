@@ -13,4 +13,14 @@ export default {
   'team.mine.empty': 'No linked salespeople',
   'team.mine.unavailable':
     'Your agent identity is unavailable. Contact an administrator to link an agent profile or resolve a disabled account or agent.',
+  'team.mine.scope':
+    'Current agent: {name} · {id}. Only the current binding is shown, including disabled salespeople.',
+  'team.mine.scopeGeneric':
+    'Only salespeople linked to the current account are shown, including disabled salespeople.',
+  'team.mine.unboundTitle': 'Agent identity not linked',
+  'team.mine.unboundHint':
+    'The current account is not linked to an agent profile.',
+  'team.mine.unboundEmpty': 'No agent profile linked yet',
+  'team.mine.unboundEmptyHint':
+    'Contact an administrator to link this account before viewing. Other agents’ salespeople are never shown.',
 };

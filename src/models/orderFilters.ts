@@ -1,5 +1,19 @@
 import { useState } from 'react';
 
+let scrollMemory: { identity: string; scrollTop: number } = {
+  identity: '',
+  scrollTop: 0,
+};
+
+export function rememberOrderListScroll(identity: string, scrollTop: number) {
+  if (!identity) return;
+  scrollMemory = { identity, scrollTop };
+}
+
+export function getOrderListScroll(identity: string) {
+  return scrollMemory.identity === identity ? scrollMemory.scrollTop : 0;
+}
+
 export default function useOrderFilters() {
   const [state, setState] = useState<{
     identity: string;

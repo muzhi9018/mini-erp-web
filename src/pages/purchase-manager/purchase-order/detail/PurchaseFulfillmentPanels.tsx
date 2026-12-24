@@ -1,4 +1,4 @@
-import { Alert, Button, Tag } from 'antd';
+import { Button, Tag } from 'antd';
 import { GridTable } from '@/components/GridTable';
 import { Panel } from '@/components/Panel';
 import { useStyles } from '@/components/WorkspacePage/index.style';
@@ -34,7 +34,7 @@ export function PurchaseFulfillmentPanels({
   const p = usePurchaseText();
   const { styles } = useStyles();
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className={styles.dualAt1100}>
       <Panel
         title={p('receiptCardTitle')}
         action={
@@ -61,7 +61,11 @@ export function PurchaseFulfillmentPanels({
                   <dt className="text-xs text-[var(--ant-color-text-secondary)]">
                     {p('receivedDate')}
                   </dt>
-                  <dd className="m-0">{order.receipt.receivedDate}</dd>
+                  <dd className="m-0">
+                    {order.receipt.receivedDate
+                      ? order.receipt.receivedDate.slice(0, 10)
+                      : '—'}
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-xs text-[var(--ant-color-text-secondary)]">
@@ -198,15 +202,11 @@ export function PurchaseFulfillmentPanels({
           ) : (
             <p className={styles.muted}>{p('invoiceNotRecorded')}</p>
           )}
-          <Alert
-            showIcon
-            type="info"
-            title={
-              invoiceRequired
-                ? p('invoiceRequiredYesHint')
-                : p('invoiceRequiredNoHint')
-            }
-          />
+          <div className={`${styles.groupHint} !mb-0`} role="note">
+            {invoiceRequired
+              ? p('invoiceRequiredYesHint')
+              : p('invoiceRequiredNoHint')}
+          </div>
         </div>
       </Panel>
     </div>

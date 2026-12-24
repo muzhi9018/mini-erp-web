@@ -1,7 +1,18 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useAccess, useModel, useSearchParams } from '@umijs/max';
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import {
+  Link,
+  useAccess,
+  useIntl,
+  useModel,
+  useSearchParams,
+} from '@umijs/max';
 import { Alert, App, Button, Input, Modal, Select, Tag } from 'antd';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Field } from '@/components/Field';
 import { GridTable } from '@/components/GridTable';
 import { Paginator } from '@/components/Paginator';
@@ -9,6 +20,7 @@ import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import {
   isPaymentOverpayError,
   orderDetailPath,
@@ -25,6 +37,7 @@ import {
 import { dateText } from '@/utils/date';
 import { errorMessage } from '@/utils/error';
 import { money } from '@/utils/money';
+import { payoutRoleLabel } from '../payouts/shared';
 import { toCents, useFinanceText } from '../shared';
 import ProviderRefundModal from './ProviderRefundModal';
 import Voucher from './Voucher';
@@ -32,6 +45,12 @@ import Voucher from './Voucher';
 export default function PaymentReview() {
   const t = useOrderText();
   const f = useFinanceText();
+  const intl = useIntl();
+  const tl = (
+    id: string,
+    defaultMessage: string,
+    values?: Record<string, string | number>,
+  ) => intl.formatMessage({ id, defaultMessage }, values);
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const { initialState } = useModel('@@initialState');
@@ -65,10 +84,41 @@ export default function PaymentReview() {
     ...applied,
   };
   const query = useQuery({
-    queryKey: ['review-payments', params],
+    queryKey: ['review-payments', initialState?.currentUser?.id, params],
     queryFn: () => listReviewPayments(params),
     retry: false,
   });
+  const reviewStatuses = [
+    'PENDING',
+    'EFFECTIVE',
+    'REJECTED',
+    'VOIDED',
+  ] as const;
+  const statQueries = useQueries({
+    queries: reviewStatuses.map((reviewStatus) => ({
+      queryKey: [
+        'review-payment-stats',
+        initialState?.currentUser?.id,
+        reviewStatus,
+      ],
+      queryFn: () =>
+        listReviewPayments({
+          pageNum: 1,
+          pageSize: 1,
+          status: reviewStatus,
+        }),
+      retry: false,
+    })),
+  });
+  const applyReviewFilters = () => {
+    setApplied({
+      orderNumber: orderNumber.trim() || undefined,
+      customerName: customerName.trim() || undefined,
+      recorderName: recorderName.trim() || undefined,
+      status,
+    });
+    setPage(1);
+  };
   const reset = () => {
     setOrderNumber('');
     setCustomerName('');
@@ -79,84 +129,124 @@ export default function PaymentReview() {
   };
   return (
     <WorkspacePage title={f('reviewTitle')} subtitle={f('reviewSubtitle')}>
-      <section className={`${styles.panel} ${styles.listRows}`}>
-        <div className={styles.filters}>
-          <Input
-            className={styles.search}
-            aria-label={f('findOrderNumber')}
-            placeholder={f('findOrderNumber')}
-            allowClear
-            value={orderNumber}
-            onChange={(event) => {
-              setOrderNumber(event.target.value);
-              setPage(1);
-            }}
-          />
-          <Input
-            className={styles.search}
-            aria-label={f('findCustomer')}
-            placeholder={f('findCustomer')}
-            allowClear
-            value={customerName}
-            onChange={(event) => {
-              setCustomerName(event.target.value);
-              setPage(1);
-            }}
-          />
-          <Input
-            aria-label={f('findRecorder')}
-            placeholder={f('findRecorder')}
-            allowClear
-            style={{ width: 180 }}
-            value={recorderName}
-            onChange={(event) => {
-              setRecorderName(event.target.value);
-              setPage(1);
-            }}
-          />
-          <Select
-            aria-label={f('status')}
-            className="w-[140px]"
-            allowClear
-            placeholder={f('allStatuses')}
-            value={status}
-            options={(
-              ['PENDING', 'EFFECTIVE', 'REJECTED', 'VOIDED'] as const
-            ).map((value) => ({
-              value,
-              label: t(
-                value === 'VOIDED'
-                  ? 'paymentVoided'
-                  : value === 'EFFECTIVE'
-                    ? 'paymentEffective'
-                    : value === 'REJECTED'
-                      ? 'paymentRejected'
-                      : 'paymentPending',
-              ),
-            }))}
-            onChange={(value) => {
-              setStatus(value);
-              setPage(1);
-            }}
-          />
-          <Button
-            type="primary"
-            onClick={() => {
-              setApplied({
-                orderNumber: orderNumber.trim() || undefined,
-                customerName: customerName.trim() || undefined,
-                recorderName: recorderName.trim() || undefined,
-                status,
-              });
-              setPage(1);
-            }}
-          >
-            {t('search')}
-          </Button>
-          <Button type="link" onClick={reset}>
-            {f('reset')}
-          </Button>
-        </div>
+      <div className={styles.stats}>
+        {[
+          {
+            status: 'PENDING',
+            label: tl('list.review.pending', '待审核'),
+            hint: tl(
+              'list.review.pendingHint',
+              '未计入收款进度 · 审核须核对最新版本',
+            ),
+          },
+          {
+            status: 'EFFECTIVE',
+            label: tl('list.review.effective', '已通过'),
+            hint: tl('list.review.effectiveHint', '每笔只生效一次'),
+          },
+          {
+            status: 'REJECTED',
+            label: tl('list.review.rejected', '已驳回'),
+            hint: tl('list.review.rejectedHint', '保留原因与补正轨迹'),
+          },
+          {
+            status: 'VOIDED',
+            label: tl('list.review.voided', '已作废（订单取消）'),
+            hint: tl('list.review.voidedHint', '已退出待审核待办，仅保留历史'),
+          },
+        ].map((item, index) => (
+          <div key={item.status} className={styles.stat}>
+            <span>{item.label}</span>
+            <strong>{statQueries[index].data?.total ?? '—'}</strong>
+            <small>{item.hint}</small>
+          </div>
+        ))}
+      </div>
+      <section
+        className={`${styles.panel} ${styles.listRows} ${styles.protoTableRows}`}
+      >
+        <form
+          className={`${styles.queryFilters} ${styles.evenFirst}`}
+          onSubmit={(event) => {
+            event.preventDefault();
+            applyReviewFilters();
+          }}
+        >
+          <div className="erp-query-field">
+            <span>{tl('list.review.orderNumber', '订单号')}</span>
+            <Input
+              aria-label={tl('list.review.orderNumber', '订单号')}
+              placeholder={f('findOrderNumber')}
+              allowClear
+              value={orderNumber}
+              onChange={(event) => setOrderNumber(event.target.value)}
+            />
+          </div>
+          <div className="erp-query-field">
+            <span>{tl('list.review.customerName', '客户名称')}</span>
+            <Input
+              aria-label={tl('list.review.customerName', '客户名称')}
+              placeholder={f('findCustomer')}
+              allowClear
+              value={customerName}
+              onChange={(event) => setCustomerName(event.target.value)}
+            />
+          </div>
+          <div className="erp-query-field">
+            <span>{tl('list.review.recorder', '录入人')}</span>
+            <Input
+              aria-label={tl('list.review.recorder', '录入人')}
+              placeholder={f('findRecorder')}
+              allowClear
+              value={recorderName}
+              onChange={(event) => setRecorderName(event.target.value)}
+            />
+          </div>
+          <div className="erp-query-field">
+            <span>{tl('list.review.status', '审核状态')}</span>
+            <Select
+              aria-label={tl('list.review.status', '审核状态')}
+              value={status ?? ''}
+              options={[
+                {
+                  value: '',
+                  label: tl('list.review.allStatuses', '全部状态'),
+                },
+                {
+                  value: 'PENDING',
+                  label: tl('list.review.pending', '待审核'),
+                },
+                {
+                  value: 'EFFECTIVE',
+                  label: tl('list.review.effective', '已通过'),
+                },
+                {
+                  value: 'REJECTED',
+                  label: tl('list.review.rejected', '已驳回'),
+                },
+                {
+                  value: 'VOIDED',
+                  label: tl('list.review.voided', '已作废（订单取消）'),
+                },
+              ]}
+              onChange={(value) =>
+                setStatus(
+                  (value || undefined) as
+                    | Finance.SalesOrderPaymentStatus
+                    | undefined,
+                )
+              }
+            />
+          </div>
+          <div className="erp-query-actions">
+            <Button type="primary" htmlType="submit">
+              {f('query')}
+            </Button>
+            <Button htmlType="button" onClick={reset}>
+              {f('reset')}
+            </Button>
+          </div>
+        </form>
         {query.data?.records.length ? (
           <>
             <GridTable
@@ -195,6 +285,23 @@ export default function PaymentReview() {
                   <td>{payment.recorderName || '—'}</td>
                   <td>
                     <PaymentStatusTag status={payment.status} />
+                    <div className={styles.muted}>
+                      {payment.status === 'VOIDED'
+                        ? `${t('statusBeforeVoid', {
+                            status: t(
+                              payment.statusBeforeVoid === 'EFFECTIVE'
+                                ? 'paymentEffective'
+                                : payment.statusBeforeVoid === 'REJECTED'
+                                  ? 'paymentRejected'
+                                  : 'paymentPending',
+                            ),
+                          })} · ${t('orderStatusCancelled')}`
+                        : payment.orderStatus === 'COMPLETED'
+                          ? t('orderCompletedReadonly')
+                          : tl('list.paymentVersionShort', 'V{version}', {
+                              version: payment.version,
+                            })}
+                    </div>
                     {payment.status === 'EFFECTIVE' &&
                       (toCents(payment.providerRefundedAmount ?? 0) ?? 0n) >
                         0n && (
@@ -239,9 +346,21 @@ export default function PaymentReview() {
             </footer>
           </>
         ) : query.data ? (
-          <p className={`${styles.muted} px-4 py-10 text-center`}>
-            {f('reviewEmpty')}
-          </p>
+          <div className="grid justify-items-center gap-3 px-4 py-10 text-center">
+            <p className={styles.muted}>{f('reviewEmpty')}</p>
+            <p className={`${styles.muted} text-xs`}>
+              {tl(
+                'list.reviewEmptyHint',
+                '待审核款通过后可在已生效中查询；订单取消作废的收款已自动退出待审核待办。',
+              )}
+            </p>
+            {(applied.orderNumber ||
+              applied.customerName ||
+              applied.recorderName ||
+              applied.status !== 'PENDING') && (
+              <Button onClick={reset}>{f('payoutResetFilters')}</Button>
+            )}
+          </div>
         ) : (
           <QueryStatus
             pending={query.isPending}
@@ -277,6 +396,7 @@ export function ReviewModal({
   const { styles } = useStyles();
   const { message } = App.useApp();
   const client = useQueryClient();
+  useRestoreFocus();
   const [reason, setReason] = useState('');
   const [needsReview, setNeedsReview] = useState(false);
   const [reviewedVersion, setReviewedVersion] = useState<string>();
@@ -286,6 +406,7 @@ export function ReviewModal({
     {},
   );
   const [recordingProviderRefund, setRecordingProviderRefund] = useState(false);
+  const inFlight = useRef(false);
   const query = useQuery({
     queryKey: ['payment', id],
     queryFn: () => getPayment(id),
@@ -308,6 +429,7 @@ export function ReviewModal({
     String(payment?.version) !== reviewedVersion;
   const finish = () => {
     client.invalidateQueries({ queryKey: ['review-payments'] });
+    client.invalidateQueries({ queryKey: ['review-payment-stats'] });
     if (payment)
       client.invalidateQueries({ queryKey: ['order', payment.orderId] });
     client.invalidateQueries({ queryKey: ['order-payments'] });
@@ -334,10 +456,14 @@ export function ReviewModal({
       return approvePayment({ id, version: payment.version });
     },
     onSuccess: () => {
+      inFlight.current = false;
       message.success(f('approveSuccess'));
       finish();
     },
-    onError: reviewFailed,
+    onError: (cause) => {
+      inFlight.current = false;
+      reviewFailed(cause);
+    },
   });
   const reject = useMutation({
     mutationFn: () => {
@@ -345,10 +471,14 @@ export function ReviewModal({
       return rejectPayment({ id, version: payment.version }, reason.trim());
     },
     onSuccess: () => {
+      inFlight.current = false;
       message.success(f('rejectSuccess'));
       finish();
     },
-    onError: reviewFailed,
+    onError: (cause) => {
+      inFlight.current = false;
+      reviewFailed(cause);
+    },
   });
   const voucherKey = (file: Finance.Attachment) =>
     `${payment?.version}:${file.id}:${file.previewUrl ?? ''}:${voucherAttempt}`;
@@ -415,6 +545,8 @@ export function ReviewModal({
                       setError(f('reasonRequired'));
                       return;
                     }
+                    if (inFlight.current) return;
+                    inFlight.current = true;
                     reject.mutate();
                   }}
                 >
@@ -424,7 +556,11 @@ export function ReviewModal({
                   type="primary"
                   loading={approve.isPending}
                   disabled={!vouchersReady || busy}
-                  onClick={() => vouchersReady && !busy && approve.mutate()}
+                  onClick={() => {
+                    if (!vouchersReady || busy || inFlight.current) return;
+                    inFlight.current = true;
+                    approve.mutate();
+                  }}
                 >
                   {f('approve')}
                 </Button>
@@ -441,11 +577,13 @@ export function ReviewModal({
           />
         ) : (
           <div className={styles.stack}>
-            <Alert
-              showIcon
-              type="info"
-              title={t('paymentVersion', { version: payment.version })}
-            />
+            <div className={`${styles.groupHint} !mb-0`} role="note">
+              {t('paymentVersion', { version: payment.version })} ·{' '}
+              {f('reviewSummary', {
+                number: payment.orderNumber,
+                customer: payment.customerName ?? '—',
+              })}
+            </div>
             {(needsReview || versionChanged) && (
               <Alert
                 showIcon
@@ -481,14 +619,14 @@ export function ReviewModal({
                 })}
               />
             )}
-            <Alert
-              showIcon
-              type="info"
-              title={f('reviewSummary', {
-                number: payment.orderNumber,
-                customer: payment.customerName ?? '—',
-              })}
-            />
+            {payment.orderStatus === 'CANCELLED' &&
+              payment.status !== 'VOIDED' && (
+                <Alert
+                  showIcon
+                  type="warning"
+                  title={f('orderCancelledReadonly')}
+                />
+              )}
             <dl className="grid gap-3 sm:grid-cols-2">
               <div>
                 <dt className={styles.muted}>{f('category')}</dt>
@@ -510,6 +648,11 @@ export function ReviewModal({
                       .filter(Boolean)
                       .join(' / ') || '—'}
                   </div>
+                  {payment.bankCode && (
+                    <div className={`${styles.muted} font-mono`}>
+                      {f('bankCode')}: {payment.bankCode}
+                    </div>
+                  )}
                 </dd>
               </div>
               <div>
@@ -598,13 +741,11 @@ export function ReviewModal({
                     </Button>
                   )}
                 </div>
-                <Alert
-                  showIcon
-                  type="info"
-                  title={f('providerRefundBoundaryNotice', {
+                <div className={`${styles.groupHint} !mb-0`} role="note">
+                  {f('providerRefundBoundaryNotice', {
                     currency: payment.orderCurrency,
                   })}
-                />
+                </div>
                 <dl className="grid gap-2 text-xs tabular-nums sm:grid-cols-3">
                   <div>
                     <dt className={styles.muted}>
@@ -662,7 +803,7 @@ export function ReviewModal({
                           <span className={styles.muted}>
                             {ref.operatorName || '—'}
                             {ref.operatorRoleCode
-                              ? ` (${ref.operatorRoleCode})`
+                              ? ` (${payoutRoleLabel(f, ref.operatorRoleCode)})`
                               : ''}
                             {ref.gmtCreate
                               ? ` · ${dateText(ref.gmtCreate)}`

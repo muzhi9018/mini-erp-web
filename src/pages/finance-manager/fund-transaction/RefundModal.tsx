@@ -1,6 +1,7 @@
 import {
   Alert,
   App,
+  Button,
   DatePicker,
   Form,
   Input,
@@ -12,6 +13,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useRef, useState } from 'react';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import {
   getFundTransactionRefundState,
   refundFundTransaction,
@@ -73,6 +75,7 @@ export function RefundModal({
     submitting,
     onClose,
   );
+  useRestoreFocus();
   const finish = (ledger: string) => {
     message.success(f('refundSuccess', { ledger }));
     allowNavigation();
@@ -163,7 +166,13 @@ export function RefundModal({
   return (
     <Modal
       open
-      width={680}
+      width="min(860px, calc(100vw - 32px))"
+      styles={{
+        body: {
+          maxHeight: 'min(800px, calc(100dvh - 150px))',
+          overflowY: 'auto',
+        },
+      }}
       title={f('refundTitle')}
       onCancel={close}
       onOk={() => void submit()}

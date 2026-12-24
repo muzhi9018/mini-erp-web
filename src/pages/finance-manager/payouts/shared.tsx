@@ -46,140 +46,146 @@ export function PayoutFilters({
   const f = useFinanceText();
   const { styles } = useStyles();
   return (
-    <div className={styles.filters}>
-      <DatePicker
-        picker="month"
-        format="YYYY-MM"
-        aria-label={f('payoutFilterMonth')}
-        placeholder={f('payoutFilterMonth')}
-        value={monthToDayjs(draft.payoutMonth)}
-        onChange={(value) =>
-          onChange({
-            ...draft,
-            payoutMonth: value ? value.format('YYYY-MM') : undefined,
-          })
-        }
-      />
-      {canFilterPerson && (
+    <form
+      className={styles.queryFilters}
+      onSubmit={(event) => {
+        event.preventDefault();
+        onApply();
+      }}
+    >
+      <div className="erp-query-field">
+        <span>{f('payoutFilterNumber')}</span>
         <Input
-          className="w-[160px]"
           allowClear
-          aria-label={f('payoutFilterPerson')}
-          placeholder={f('payoutSearchPersonPlaceholder')}
-          maxLength={128}
-          value={draft.personName ?? ''}
+          aria-label={f('payoutFilterNumber')}
+          placeholder={f('payoutSearchNumberPlaceholder')}
+          maxLength={64}
+          value={draft.number ?? ''}
           onChange={(event) =>
-            onChange({ ...draft, personName: event.target.value })
+            onChange({ ...draft, number: event.target.value })
           }
-          onPressEnter={onApply}
         />
+      </div>
+      {canFilterPerson && (
+        <div className="erp-query-field">
+          <span>{f('payoutFilterParty')}</span>
+          <Input
+            allowClear
+            aria-label={f('payoutFilterPerson')}
+            placeholder={f('payoutSearchPersonPlaceholder')}
+            maxLength={128}
+            value={draft.personName ?? ''}
+            onChange={(event) =>
+              onChange({ ...draft, personName: event.target.value })
+            }
+          />
+        </div>
       )}
-      <Input
-        className="w-[180px]"
-        allowClear
-        aria-label={f('payoutFilterNumber')}
-        placeholder={f('payoutSearchNumberPlaceholder')}
-        maxLength={64}
-        value={draft.number ?? ''}
-        onChange={(event) => onChange({ ...draft, number: event.target.value })}
-        onPressEnter={onApply}
-      />
-      <Input
-        className="w-[180px]"
-        allowClear
-        aria-label={f('payoutFilterOrderNumber')}
-        placeholder={f('payoutSearchOrderPlaceholder')}
-        maxLength={64}
-        value={draft.orderNumber ?? ''}
-        onChange={(event) =>
-          onChange({ ...draft, orderNumber: event.target.value })
-        }
-        onPressEnter={onApply}
-      />
-      <Select
-        className="w-[150px]"
-        allowClear
-        aria-label={f('payoutFilterStatus')}
-        placeholder={f('payoutAllStatuses')}
-        value={draft.status}
-        options={[
-          { value: 'DRAFT', label: f('payoutStatusDraft') },
-          { value: 'PENDING', label: f('payoutStatusPending') },
-          { value: 'REJECTED', label: f('payoutStatusRejected') },
-          { value: 'APPROVED', label: f('payoutStatusApproved') },
-        ]}
-        onChange={(value) => onChange({ ...draft, status: value })}
-      />
-      <Select
-        className="w-[160px]"
-        allowClear
-        aria-label={f('payoutFilterPaymentState')}
-        placeholder={f('payoutAllPaymentStates')}
-        value={draft.paymentState}
-        options={[
-          { value: 'PENDING', label: f('payoutPaymentPending') },
-          { value: 'UNKNOWN', label: f('payoutPaymentUnknown') },
-          { value: 'PAID', label: f('payoutPaymentPaid') },
-          { value: 'NO_PAYMENT', label: f('payoutPaymentNoPayment') },
-        ]}
-        onChange={(value) => onChange({ ...draft, paymentState: value })}
-      />
-      <Button type="primary" onClick={onApply}>
-        {f('payoutQuery')}
-      </Button>
-      <Button onClick={onReset}>{f('payoutReset')}</Button>
-    </div>
+      <div className="erp-query-field">
+        <span>{f('payoutFilterMonth')}</span>
+        <DatePicker
+          picker="month"
+          format="YYYY-MM"
+          aria-label={f('payoutFilterMonth')}
+          placeholder={f('payoutFilterMonth')}
+          value={monthToDayjs(draft.payoutMonth)}
+          onChange={(value) =>
+            onChange({
+              ...draft,
+              payoutMonth: value ? value.format('YYYY-MM') : undefined,
+            })
+          }
+        />
+      </div>
+      <div className="erp-query-field">
+        <span>{f('payoutFilterStatusLabel')}</span>
+        <Select
+          allowClear
+          aria-label={f('payoutFilterStatus')}
+          placeholder={f('payoutStatusAll')}
+          value={draft.status}
+          options={[
+            { value: 'DRAFT', label: f('payoutStatusDraft') },
+            { value: 'PENDING', label: f('payoutStatusPending') },
+            { value: 'REJECTED', label: f('payoutStatusRejected') },
+            { value: 'APPROVED', label: f('payoutStatusApproved') },
+          ]}
+          onChange={(value) => onChange({ ...draft, status: value })}
+        />
+      </div>
+      <div className="erp-query-actions">
+        <Button type="primary" htmlType="submit">
+          {f('payoutQuery')}
+        </Button>
+        <Button htmlType="button" onClick={onReset}>
+          {f('payoutReset')}
+        </Button>
+      </div>
+    </form>
   );
 }
 
-export function PayoutSummary({
-  stat,
+export function PayoutCombinedStateTag({
+  status,
+  paymentState,
 }: {
-  stat?: Finance.PersonnelPayoutStat;
+  status?: Finance.PersonnelPayoutStatus | null;
+  paymentState?: Finance.PersonnelPaymentState | null;
 }) {
   const f = useFinanceText();
-  const { styles } = useStyles();
+  const payment =
+    paymentState === 'NO_PAYMENT' ||
+    paymentState === 'PAID' ||
+    paymentState === 'UNKNOWN'
+      ? paymentState
+      : status === 'APPROVED'
+        ? (paymentState ?? 'PENDING')
+        : null;
+  const color = payment
+    ? payment === 'PAID'
+      ? 'green'
+      : payment === 'NO_PAYMENT'
+        ? 'default'
+        : payment === 'UNKNOWN'
+          ? 'orange'
+          : 'blue'
+    : status === 'REJECTED'
+      ? 'red'
+      : status === 'PENDING'
+        ? 'blue'
+        : 'default';
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <div className={`${styles.panel} p-4`}>
-        <div className={styles.muted}>{f('payoutColDoc')}</div>
-        <div className="mt-1 text-xl font-bold tabular-nums">
-          {stat ? stat.totalCount : '—'}
-        </div>
-      </div>
-      <div className={`${styles.panel} p-4`}>
-        <div className={styles.muted}>{f('payoutAmount')}</div>
-        <div className="mt-1 text-xl font-bold tabular-nums">
-          {stat ? cny(stat.totalAmount) : '—'}
-        </div>
-      </div>
-      <div className={`${styles.panel} p-4`}>
-        <div className={styles.muted}>{f('payoutPaidAmount')}</div>
-        <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-success)]">
-          {stat ? cny(stat.paidAmount) : '—'}
-        </div>
-      </div>
-      <div className={`${styles.panel} p-4`}>
-        <div className={styles.muted}>{f('payoutRemainingAmount')}</div>
-        <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-warning-text-active)]">
-          {stat ? cny(stat.remainingAmount) : '—'}
-        </div>
-      </div>
-    </div>
+    <Tag color={color}>
+      {f(payment ? paymentStateKey(payment) : payoutStatusKey(status))}
+    </Tag>
   );
 }
 
-export function payoutListHeaders(f: ReturnType<typeof useFinanceText>) {
-  return [
-    f('payoutColDoc'),
-    f('payoutColPerson'),
-    f('payoutColMonth'),
-    f('payoutColAmount'),
-    f('payoutColPaid'),
-    f('payoutColStatus'),
-    f('payoutColPaymentState'),
-    f('payoutColActions'),
-  ];
+export function payoutListHeaders(
+  f: ReturnType<typeof useFinanceText>,
+  kind: PayoutKind,
+) {
+  return kind === 'PAYROLL'
+    ? [
+        f('payoutColDocPayroll'),
+        f('payoutColSalesperson'),
+        f('payoutColBelongMonth'),
+        f('payoutColPlanDate'),
+        f('payoutSalaryColumn'),
+        f('payoutColOrderCommission'),
+        f('payoutColTotal'),
+        f('payoutColState'),
+        f('payoutColActions'),
+      ]
+    : [
+        f('payoutColDocAgent'),
+        f('payoutColAgentName'),
+        f('payoutColBelongMonth'),
+        f('payoutColPlanDate'),
+        f('payoutColTotal'),
+        f('payoutColState'),
+        f('payoutColActions'),
+      ];
 }
 
 export function PayoutListFooter({
@@ -241,12 +247,14 @@ export function PayoutListFeedback({
   error,
   retry,
   empty,
+  emptyAction,
   children,
 }: {
   pending: boolean;
   error: unknown;
   retry: () => void;
   empty?: string;
+  emptyAction?: ReactNode;
   children: ReactNode;
 }) {
   const f = useFinanceText();
@@ -276,7 +284,9 @@ export function PayoutListFeedback({
   if (empty !== undefined) {
     return (
       <div className="py-10">
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={empty} />
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={empty}>
+          {emptyAction}
+        </Empty>
       </div>
     );
   }
@@ -451,6 +461,48 @@ export function changeActionKey(action?: string | null): FinanceTextKey {
       return 'payoutChangeGenerate';
   }
 }
+export function profileStatusKey(
+  status?: string | null,
+): FinanceTextKey | undefined {
+  if (status === 'ENABLED') return 'payoutProfileEnabled';
+  if (status === 'DISABLED') return 'payoutProfileDisabled';
+  return undefined;
+}
+
+const ROLE_KEY: Record<string, FinanceTextKey> = {
+  SUPER_ADMIN: 'payoutRoleSuperAdmin',
+  ADMIN: 'payoutRoleAdmin',
+  FINANCE: 'payoutRoleFinance',
+  SALES: 'payoutRoleSales',
+  AGENT: 'payoutRoleAgent',
+  SYSTEM: 'payoutRoleSystem',
+};
+
+export function payoutRoleLabel(
+  f: ReturnType<typeof useFinanceText>,
+  code?: string | null,
+): string {
+  if (!code) return '—';
+  const key = ROLE_KEY[code.toUpperCase()];
+  return key ? f(key) : code;
+}
+
+const TXN_STATUS_KEY: Record<string, FinanceTextKey> = {
+  POSTED: 'payoutTxnStatusPosted',
+  REVERSED: 'payoutTxnStatusReversed',
+  UNKNOWN: 'payoutTxnStatusUnknown',
+  VOIDED: 'payoutTxnStatusVoided',
+  CORRECTED: 'payoutTxnStatusCorrected',
+};
+
+export function payoutTxnStatusLabel(
+  f: ReturnType<typeof useFinanceText>,
+  status?: string | null,
+): string {
+  if (!status) return '';
+  const key = TXN_STATUS_KEY[status.toUpperCase()];
+  return key ? f(key) : status;
+}
 
 export function PayoutReviewStatusTag({
   status,
@@ -519,9 +571,15 @@ export function PayoutChangeTimeline({
                 <strong>{f(changeActionKey(entry.action))}</strong>
                 {entry.operatorName && (
                   <span className="text-xs text-[var(--ant-color-text-tertiary)]">
-                    {entry.operatorName}
-                    {entry.operatorRoleCode
-                      ? ` · ${entry.operatorRoleCode}`
+                    {entry.operatorName === 'SYSTEM'
+                      ? payoutRoleLabel(f, 'SYSTEM')
+                      : entry.operatorName}
+                    {entry.operatorRoleCode &&
+                    !(
+                      entry.operatorName === 'SYSTEM' &&
+                      entry.operatorRoleCode === 'SYSTEM'
+                    )
+                      ? ` · ${payoutRoleLabel(f, entry.operatorRoleCode)}`
                       : ''}
                   </span>
                 )}
@@ -563,7 +621,16 @@ export function EmployeePayoutTable({
 }: {
   transactions?: Finance.FundTransaction[] | null;
 }) {
+  const f = useFinanceText();
   const p = usePurchaseText();
+  if (!transactions?.length) {
+    return (
+      <Empty
+        image={Empty.PRESENTED_IMAGE_SIMPLE}
+        description={f('payoutNoTransactions')}
+      />
+    );
+  }
   return (
     <GridTable
       minimum={460}
@@ -574,15 +641,24 @@ export function EmployeePayoutTable({
         p('colEmployeePayoutReceipt'),
       ]}
     >
-      {(transactions ?? []).map((txn) => (
-        <tr key={String(txn.id)}>
-          <td>{txn.occurredAt ? dateText(txn.occurredAt) : '—'}</td>
-          <td className="quote-right">{cny(absAmount(txn.amount))}</td>
-          <td>
-            <VoucherPreviewTrigger attachments={txn.attachments} />
-          </td>
-        </tr>
-      ))}
+      {transactions.map((txn) => {
+        const isRefund = txn.transactionType === 'REFUND';
+        return (
+          <tr key={String(txn.id)}>
+            <td>{txn.occurredAt ? dateText(txn.occurredAt) : '—'}</td>
+            <td
+              className={`quote-right whitespace-nowrap${isRefund ? ' text-[var(--ant-color-error)]' : ''}`}
+            >
+              {isRefund
+                ? `−${cny(absAmount(txn.amount))}`
+                : cny(absAmount(txn.amount))}
+            </td>
+            <td>
+              <VoucherPreviewTrigger attachments={txn.attachments} />
+            </td>
+          </tr>
+        );
+      })}
     </GridTable>
   );
 }
@@ -634,7 +710,11 @@ export function PayoutTransactionsTable({
         <tr key={String(txn.id)}>
           <td className="font-mono text-xs">
             {txn.ledgerNumber || txn.id}
-            {showStatus && <div className={styles.muted}>{txn.status}</div>}
+            {showStatus && txn.status && (
+              <div className={styles.muted}>
+                {payoutTxnStatusLabel(f, txn.status)}
+              </div>
+            )}
           </td>
           <td>
             {txn.accountTitle ||

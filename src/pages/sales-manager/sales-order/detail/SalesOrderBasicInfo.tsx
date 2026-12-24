@@ -2,14 +2,22 @@ import { Descriptions } from 'antd';
 import { dateText } from '@/utils/date';
 import { money } from '@/utils/money';
 import { useStyles } from '../../shared/style';
-import { invoiceKey, paymentMethodKey, useOrderText } from '../shared';
+import {
+  invoiceKey,
+  OrderStatusTag,
+  paymentMethodKey,
+  useOrderText,
+} from '../shared';
 
 export function SalesOrderBasicInfo({ order }: { order: Sales.Order }) {
   const t = useOrderText();
   const { styles } = useStyles();
   const items = [
-    { label: t('salesperson'), children: order.salespersonName },
-    { label: t('agent'), children: order.agentName || t('noAgent') },
+    {
+      label: t('salesperson'),
+      children: `${order.salespersonName}${order.salespersonId ? ` · ${order.salespersonId}` : ''}`,
+    },
+    { label: t('agentFrozen'), children: order.agentName || t('noAgent') },
     ...(order.salespersonCommissionRate != null
       ? [
           {
@@ -43,6 +51,14 @@ export function SalesOrderBasicInfo({ order }: { order: Sales.Order }) {
       children: t(invoiceKey(order.invoiceType)),
     },
     { label: t('tax'), children: money(order.taxAmount, order.currency) },
+    {
+      label: t('state'),
+      children: <OrderStatusTag status={order.status} />,
+    },
+    {
+      label: t('editBoundaryLabel'),
+      children: t('editBoundaryValue'),
+    },
   ];
   return (
     <section className={`${styles.panel} ${styles.padded}`}>

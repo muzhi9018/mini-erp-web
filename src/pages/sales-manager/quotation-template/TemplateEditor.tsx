@@ -5,7 +5,7 @@ import { Alert, App, Button, Input } from 'antd';
 import { useRef, useState } from 'react';
 import { useFieldStyles } from '@/components/Field/index.style';
 import WorkspacePage from '@/components/WorkspacePage';
-import { saveTemplate } from '@/services/sales/quotationTemplate';
+import { getTemplate, saveTemplate } from '@/services/sales/quotationTemplate';
 import { FoldInput } from '../shared/DiscountControl';
 import { foldToRate, rateToFold } from '../shared/model';
 import SkuPicker from '../shared/SkuPicker';
@@ -27,6 +27,14 @@ type Row = Sales.TemplateLine & { key: number; fold: string };
 const fold = (rate?: number | null) =>
   rate == null ? '' : rateToFold(String(rate));
 const rate = (value: string) => (value ? Number(foldToRate(value)) : null);
+const toRows = (detail?: Sales.TemplateDetail): Row[] =>
+  (detail?.items ?? []).map((line, key) => ({
+    ...line,
+    key,
+    skuId: String(line.skuId),
+    fold: fold(line.discountRate),
+    issues: line.issues?.filter((issue) => issue !== 'CURRENCY_CONFLICT'),
+  }));
 
 export default function TemplateEditor({
   scope,
@@ -41,27 +49,24 @@ export default function TemplateEditor({
   const { styles } = useStyles();
   const { styles: fieldStyles } = useFieldStyles();
   const heading = t(initial ? 'editTemplate' : 'newTemplate');
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const client = useQueryClient();
+  const [base, setBase] = useState(initial);
   const [name, setName] = useState(initial?.name ?? '');
   const [title, setTitle] = useState(initial?.title ?? '');
   const [orderFold, setOrderFold] = useState(fold(initial?.discountRate));
   const [remark, setRemark] = useState(initial?.remark ?? '');
-  const [rows, setRows] = useState<Row[]>(() =>
-    (initial?.items ?? []).map((line, key) => ({
-      ...line,
-      key,
-      skuId: String(line.skuId),
-      fold: fold(line.discountRate),
-      issues: line.issues?.filter((issue) => issue !== 'CURRENCY_CONFLICT'),
-    })),
-  );
+  const [rows, setRows] = useState<Row[]>(() => toRows(initial));
   const nextKey = useRef(rows.length);
   const [dirty, setDirty] = useState(false);
   const [status, setStatus] = useState<'loading' | 'submitted'>();
   const [error, setError] = useState('');
   const [picker, setPicker] = useState<{ replace?: number }>();
-  const { cancel, allowNavigation } = useLeave(dirty, back, Boolean(status));
+  const { cancel, allowNavigation } = useLeave(
+    dirty,
+    back,
+    status === 'loading',
+  );
   const markChanged = () => {
     setDirty(true);
     setError('');
@@ -88,6 +93,41 @@ export default function TemplateEditor({
       : undefined;
   const foldError = (value: string) =>
     value && foldToRate(value) === undefined ? t('foldInvalid') : undefined;
+  const conflict =
+    Boolean(base?.id) &&
+    /更新|變更|变更|变化|衝突|冲突|version|conflict|changed/i.test(error);
+  const reload = () => {
+    if (!base?.id) return;
+    modal.confirm({
+      title: t('reloadTemplateConfirm'),
+      content: t('reloadTemplateHint'),
+      okText: t('reload'),
+      cancelText: t('cancel'),
+      onOk: async () => {
+        try {
+          const latest = await getTemplate(scope, String(base.id), {
+            skipErrorHandler: true,
+          });
+          setBase(latest);
+          setName(latest.name);
+          setTitle(latest.title);
+          setOrderFold(fold(latest.discountRate));
+          setRemark(latest.remark ?? '');
+          const nextRows = toRows(latest);
+          nextKey.current = nextRows.length;
+          setRows(nextRows);
+          setStatus(undefined);
+          setError('');
+          setDirty(false);
+          setPicker(undefined);
+          message.success(t('templateReloaded'));
+        } catch (reason) {
+          setStatus('submitted');
+          setError(errorMessage(reason, t('operationFailed')));
+        }
+      },
+    });
+  };
 
   const submit = async () => {
     if (status === 'loading') return;
@@ -123,9 +163,7 @@ export default function TemplateEditor({
             remark: row.remark || null,
           })),
         },
-        initial
-          ? { id: String(initial.id), version: initial.version }
-          : undefined,
+        base ? { id: String(base.id), version: base.version } : undefined,
       );
       allowNavigation();
       void client.invalidateQueries({
@@ -161,7 +199,20 @@ export default function TemplateEditor({
         </>
       }
     >
-      {error && <Alert showIcon type="error" title={error} />}
+      {error && (
+        <Alert
+          showIcon
+          type="error"
+          title={error}
+          action={
+            conflict ? (
+              <Button type="link" onClick={reload}>
+                {t('reload')}
+              </Button>
+            ) : undefined
+          }
+        />
+      )}
       <Panel title={t('templateInfo')}>
         <div className={`${styles.fields} ${styles.templateFields}`}>
           <Field
@@ -300,7 +351,7 @@ export default function TemplateEditor({
                         <strong>{row.skuId}</strong>
                         <div className={styles.muted}>
                           {t('templateLinePosition', {
-                            line: row.sortOrder + 1,
+                            line: line,
                           })}
                         </div>
                       </>

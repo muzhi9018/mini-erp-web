@@ -4,25 +4,25 @@ import React from 'react';
 
 const useStyles = createStyles(({ token, css }) => ({
   footer: css`
-    padding: 16px 24px;
+    padding: 32px 16px;
     text-align: center;
-    color: ${token.colorTextDescription};
-    font-size: ${token.fontSizeSM}px;
-    line-height: ${token.lineHeight};
+    color: ${token.colorTextSecondary};
+    font-size: 12px;
+    line-height: 1.55;
     background: transparent;
   `,
   copyright: css`
-    margin-bottom: 6px;
+    margin: 0;
   `,
 }));
 
-const Footer: React.FC = () => {
+const Footer: React.FC<{ className?: string }> = ({ className }) => {
   const intl = useIntl();
   const { styles } = useStyles();
   const year = new Date().getFullYear();
 
   return (
-    <div className={styles.footer}>
+    <div className={`${styles.footer} ${className ?? ''}`}>
       <div className={styles.copyright}>
         {intl.formatMessage({ id: 'website.footer.copyright' })}
       </div>

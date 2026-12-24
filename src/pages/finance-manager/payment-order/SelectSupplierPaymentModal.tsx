@@ -1,6 +1,7 @@
 import { Modal, Radio } from 'antd';
 import { useState } from 'react';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { cny } from '@/pages/finance-manager/shared';
 import {
   PaymentExecutionStatusTag,
@@ -25,12 +26,28 @@ export default function SelectSupplierPaymentModal({
     false,
     onCancel,
   );
+  useRestoreFocus(
+    () =>
+      document.querySelector<HTMLElement>(
+        '.erp-workspace-page main [role="tabpanel"][aria-hidden="false"] button.ant-btn:not(:disabled)',
+      ) ??
+      document.querySelector<HTMLElement>(
+        '.erp-workspace-page main button.ant-btn:not(:disabled)',
+      ),
+  );
 
   return (
     <Modal
       open
       destroyOnHidden
-      width={640}
+      focusTriggerAfterClose={false}
+      width="min(880px, calc(100vw - 32px))"
+      styles={{
+        body: {
+          maxHeight: 'min(620px, calc(100dvh - 200px))',
+          overflowY: 'auto',
+        },
+      }}
       title={p('selectSupplierPaymentTitle')}
       onCancel={close}
       onOk={() => {
@@ -44,8 +61,14 @@ export default function SelectSupplierPaymentModal({
     >
       <div className="grid gap-3">
         <p className="m-0 text-xs text-[var(--ant-color-text-secondary)]">
-          {p('selectSupplierPaymentHint')}
+          {p('selectSupplierPaymentHint', {
+            payable: payments[0]?.payableNumber ?? '—',
+            purchase:
+              payments[0]?.purchaseNumber ?? payments[0]?.sourceNumber ?? '—',
+            count: payments.length,
+          })}
         </p>
+        <strong className="text-xs">{p('selectSupplierPaymentLegend')}</strong>
         <Radio.Group
           className="grid w-full gap-3"
           value={selectedId}
@@ -77,13 +100,13 @@ export default function SelectSupplierPaymentModal({
                   </span>
                   <span className="grid gap-2 pl-6 text-xs sm:grid-cols-3">
                     <span>
-                      {p('payColLocked')}：<strong>{cny(item.amount)}</strong>
+                      {p('payColLocked')} <strong>{cny(item.amount)}</strong>
                     </span>
                     <span>
-                      {p('payColPaid')}：{cny(item.netPaidAmount)}
+                      {p('payColPaid')} {cny(item.netPaidAmount)}
                     </span>
                     <span>
-                      {p('payColRemaining')}：
+                      {p('payColRemaining')}{' '}
                       <strong className="text-[var(--ant-color-primary-text)]">
                         {cny(item.remainingAmount)}
                       </strong>

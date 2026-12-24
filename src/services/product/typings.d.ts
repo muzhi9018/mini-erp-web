@@ -65,12 +65,25 @@ declare namespace Product {
     code: string;
     name: string;
     sortOrder: number;
+    /**
+     * 有效 SKU 引用数（含停用未删除 SKU），待后端批量返回。
+     */
+    skuCount?: number | null;
+    /**
+     * 有效数值规格引用数，待后端批量返回。
+     */
+    specCount?: number | null;
   };
 
   /**
    * 新增计量单位的字段，包含创建后固定的单位编码。
    */
-  type UnitValues = Omit<Unit, 'id'>;
+  type UnitValues = Pick<Unit, 'code' | 'name' | 'sortOrder'>;
+
+  /**
+   * 编辑计量单位的字段，不包含固定编码与引用计数。
+   */
+  type UnitUpdateValues = Pick<Unit, 'id' | 'name' | 'sortOrder'>;
 
   /**
    * 图片保存请求中的关联项，数组顺序即展示顺序。

@@ -18,6 +18,7 @@ import { Field } from '@/components/Field';
 import { GridTable } from '@/components/GridTable';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { useUserScopeKey } from '@/hooks/useUserScopeKey';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
@@ -63,6 +64,7 @@ export function ArrangeCompensationModal({
   const { message } = App.useApp();
   const scopeKey = useUserScopeKey();
   const refreshFinance = useFinanceRefresh();
+  useRestoreFocus();
 
   const paymentsQuery = useQuery({
     queryKey: ['sales-order-problem-payments', scopeKey, problem.id],
@@ -269,7 +271,8 @@ export function ArrangeCompensationModal({
     <Modal
       open
       destroyOnHidden
-      width={820}
+      width={920}
+      className={styles.problemModal}
       title={t('arrangeModalTitle')}
       onCancel={close}
       footer={

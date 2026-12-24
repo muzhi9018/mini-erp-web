@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Field } from '@/components/Field';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import {
   type IdempotentSubmission,
   isVersionConflict,
@@ -31,6 +32,7 @@ export default function PurchaseOrderReviewModal({
   const p = usePurchaseText();
   const { styles } = useStyles();
   const { message } = App.useApp();
+  useRestoreFocus();
 
   const isChange = order.hasPendingChange && Boolean(order.openRevision);
   const targetRev = isChange
@@ -145,7 +147,14 @@ export default function PurchaseOrderReviewModal({
     <Modal
       open
       destroyOnHidden
-      width={isChange ? 820 : 680}
+      width={
+        isChange
+          ? 'min(820px, calc(100vw - 32px))'
+          : 'min(680px, calc(100vw - 32px))'
+      }
+      styles={{
+        body: { maxHeight: 'calc(100dvh - 200px)', overflowY: 'auto' },
+      }}
       title={isChange ? p('reviewChangeModalTitle') : p('reviewModalTitle')}
       onCancel={close}
       footer={

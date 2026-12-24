@@ -3,6 +3,7 @@ import { Alert, App, Descriptions, Form, Modal, type UploadFile } from 'antd';
 import { useRef, useState } from 'react';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import {
   cny,
   type IdempotentSubmission,
@@ -23,14 +24,26 @@ export default function ReimbursementOrderSupplementModal({
   reimbursement,
   onCancel,
   onSaved,
+  restoreFocusTrigger,
 }: {
   reimbursement: Finance.ReimbursementOrder;
   onCancel: () => void;
   onSaved: (updated: Finance.ReimbursementOrder) => void;
+  restoreFocusTrigger?: HTMLElement | null;
 }) {
   const p = usePurchaseText();
   const { styles } = useStyles();
   const { message } = App.useApp();
+  useRestoreFocus(
+    () =>
+      document.querySelector<HTMLElement>(
+        '.erp-workspace-page main button:not(:disabled)',
+      ) ??
+      document.querySelector<HTMLElement>(
+        '.erp-workspace-page main input:not(:disabled)',
+      ),
+    restoreFocusTrigger,
+  );
 
   const [files, setFiles] = useState<UploadFile[]>(() =>
     toUploadFiles(reimbursement.supplementAttachments ?? []),
@@ -83,20 +96,22 @@ export default function ReimbursementOrderSupplementModal({
     <Modal
       open
       destroyOnHidden
-      width={600}
+      width="min(880px, calc(100vw - 32px))"
       title={p('reimbSupplementTitle')}
       onCancel={close}
       onOk={() => {
         setError(undefined);
         mutation.mutate();
       }}
-      okText={p('save')}
+      okText={p('reimbSaveSupplement')}
       cancelText={p('cancel')}
       confirmLoading={mutation.isPending}
       cancelButtonProps={{ disabled: mutation.isPending }}
     >
       <div className={styles.stack} inert={mutation.isPending}>
-        <Alert showIcon type="info" title={p('reimbSupplementHint')} />
+        <div className={`${styles.groupHint} !mb-0`} role="note">
+          {p('reimbSupplementHint')}
+        </div>
         <Descriptions
           bordered
           size="small"

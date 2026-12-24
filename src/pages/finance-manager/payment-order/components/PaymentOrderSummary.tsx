@@ -7,40 +7,54 @@ export function PaymentOrderSummary({
   allStat,
   canPayableQuery,
   canPaymentList,
+  compensationCount,
 }: {
   payableStat?: Finance.PurchasePayableStat;
   allStat?: Finance.PaymentOrderStat;
   canPayableQuery: boolean;
   canPaymentList: boolean;
+  compensationCount?: number;
 }) {
   const p = usePurchaseText();
   const { styles } = useStyles();
+  const cards = [
+    {
+      key: 'payable',
+      label: p('payStatPayableTotal'),
+      value: canPayableQuery ? cny(payableStat?.totalAmount) : '—',
+      hint: p('payStatPayableHint'),
+    },
+    {
+      key: 'writeoff',
+      label: p('payStatWriteoff'),
+      value: canPayableQuery ? cny(payableStat?.paidAmount) : '—',
+      hint: p('payStatWriteoffHint'),
+    },
+    {
+      key: 'count',
+      label: p('payStatPaymentCount'),
+      value: canPaymentList ? (allStat?.totalCount ?? '—') : '—',
+      hint: p('payStatPaymentCountHint'),
+    },
+    {
+      key: 'executable',
+      label: p('payStatExecutableCount'),
+      value: canPaymentList ? (allStat?.executableCount ?? '—') : '—',
+      hint:
+        compensationCount && compensationCount > 0
+          ? p('payStatExecutableHintProblem', { count: compensationCount })
+          : p('payStatExecutableHint'),
+    },
+  ];
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      <div className={`${styles.panel} p-4`}>
-        <div className={styles.muted}>{p('payStatPayableTotal')}</div>
-        <div className="mt-1 text-xl font-bold tabular-nums">
-          {canPayableQuery ? cny(payableStat?.totalAmount) : '—'}
+    <div className={styles.stats}>
+      {cards.map((card) => (
+        <div key={card.key} className={styles.stat}>
+          <span>{card.label}</span>
+          <strong>{card.value}</strong>
+          <small>{card.hint}</small>
         </div>
-      </div>
-      <div className={`${styles.panel} p-4`}>
-        <div className={styles.muted}>{p('payStatWriteoff')}</div>
-        <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-success)]">
-          {canPayableQuery ? cny(payableStat?.paidAmount) : '—'}
-        </div>
-      </div>
-      <div className={`${styles.panel} p-4`}>
-        <div className={styles.muted}>{p('payStatPaymentCount')}</div>
-        <div className="mt-1 text-xl font-bold tabular-nums">
-          {canPaymentList ? (allStat?.totalCount ?? '—') : '—'}
-        </div>
-      </div>
-      <div className={`${styles.panel} p-4`}>
-        <div className={styles.muted}>{p('payStatExecutableCount')}</div>
-        <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-warning-text-active)]">
-          {canPaymentList ? (allStat?.executableCount ?? '—') : '—'}
-        </div>
-      </div>
+      ))}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { Alert, App, Modal, Tag } from 'antd';
 import { useRef, useState } from 'react';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
   type IdempotentSubmission,
@@ -25,6 +26,7 @@ export function CloseProblemModal({
   const { styles } = useStyles();
   const { message } = App.useApp();
   const refreshFinance = useFinanceRefresh();
+  useRestoreFocus();
   const [error, setError] = useState<string>();
   const submissionRef = useRef<IdempotentSubmission | undefined>(undefined);
 
@@ -64,6 +66,7 @@ export function CloseProblemModal({
       open
       destroyOnHidden
       width={620}
+      className={styles.problemModal}
       title={t('closeModalTitle')}
       onCancel={onCancel}
       onOk={handleClose}

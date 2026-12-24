@@ -15,6 +15,7 @@ import purchase from './en-US/purchase';
 import quotation from './en-US/quotation';
 import settingDrawer from './en-US/settingDrawer';
 import settings from './en-US/settings';
+import shell from './en-US/shell';
 import systemUserManager from './en-US/systemUserManager';
 import team from './en-US/team';
 import teamAgent from './en-US/teamAgent';
@@ -24,6 +25,8 @@ import vaultSite from './en-US/vaultSite';
 import website from './en-US/website';
 import websiteCategoryManager from './en-US/websiteCategoryManager';
 import websiteProductManager from './en-US/websiteProductManager';
+import welcome from './en-US/welcome';
+import workspaceList from './en-US/workspaceList';
 
 export default {
   ...team,
@@ -66,6 +69,9 @@ export default {
   ...vaultSite,
   ...network,
   ...component,
+  ...shell,
+  ...welcome,
+  ...workspaceList,
   ...pages,
   ...login,
   ...website,

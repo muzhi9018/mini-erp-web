@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { history, useAccess, useLocation, useParams } from '@umijs/max';
+import { history, Link, useAccess, useLocation, useParams } from '@umijs/max';
 import { Alert, App, Button, Descriptions, Tag } from 'antd';
 import { useState } from 'react';
 import { GridTable } from '@/components/GridTable';
@@ -149,15 +149,33 @@ function CompanyAccountDetail() {
   };
   const toggleStatus = (target: Finance.Status) => {
     if (!account) return;
+    const trigger =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    const restore = () => {
+      window.setTimeout(() => {
+        if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+      }, 0);
+    };
     modal.confirm({
       title: f(
         target === 'DISABLED' ? 'disableAccountTitle' : 'enableAccountTitle',
       ),
-      content: f(
-        target === 'DISABLED' ? 'accountStatusHint' : 'accountEnableHint',
+      content: (
+        <div className="space-y-1">
+          <div className="font-medium">{account.title}</div>
+          <div>
+            {f(
+              target === 'DISABLED' ? 'accountStatusHint' : 'accountEnableHint',
+            )}
+          </div>
+        </div>
       ),
       okText: f('confirm'),
       cancelText: f('cancel'),
+      okButtonProps: target === 'DISABLED' ? { danger: true } : undefined,
+      afterClose: restore,
       onOk: async () => {
         try {
           await changeCompanyAccountStatus({
@@ -435,6 +453,13 @@ function CompanyAccountDetail() {
               <Panel
                 title={f('accountLedgerTitle')}
                 hint={f('accountLedgerHint')}
+                action={
+                  <Link
+                    to={`/finance-manager/fund-transaction?accountId=${encodeURIComponent(String(account.id))}&fromAccount=${encodeURIComponent(String(account.id))}&fromAccountTitle=${encodeURIComponent(account.title)}`}
+                  >
+                    {f('openInLedger')}
+                  </Link>
+                }
               >
                 {ledgerQuery.data?.records.length ? (
                   <>

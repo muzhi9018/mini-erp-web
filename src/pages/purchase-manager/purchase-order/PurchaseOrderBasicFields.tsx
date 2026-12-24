@@ -45,26 +45,47 @@ export function PurchaseOrderBasicFields({
   const { styles } = useStyles();
   return (
     <section className={`${styles.panel} ${styles.padded}`}>
-      <h3 className="m-0 mb-3 text-base font-semibold">{p('basicInfoCard')}</h3>
+      <div className="mb-3 flex items-start gap-3">
+        <span
+          className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold text-[var(--ant-color-primary)]"
+          style={{ background: 'var(--ant-color-primary-bg)' }}
+          aria-hidden="true"
+        >
+          1
+        </span>
+        <div>
+          <h3 className="m-0 text-base font-semibold">{p('basicInfoCard')}</h3>
+          <div className={`${styles.muted} mt-1`}>
+            {mode === 'create'
+              ? p('basicInfoSubtitleNew')
+              : p('basicInfoSubtitleEdit')}
+          </div>
+        </div>
+      </div>
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-        <Field label={p('linkedOrder')}>
-          {() => (
-            <div className="flex gap-1.5">
-              <Button
-                ref={orderTriggerRef}
-                className="flex-1 justify-start overflow-hidden text-ellipsis"
-                icon={<SearchOutlined aria-hidden="true" />}
-                disabled={mode !== 'create'}
-                onClick={onPickOrder}
-              >
-                {linkedOrderLabel || p('selectOrderPlaceholder')}
-              </Button>
-              {mode === 'create' && linkedOrderId && (
-                <Button onClick={onClearOrder}>{p('clearLinkedOrder')}</Button>
-              )}
-            </div>
-          )}
-        </Field>
+        <div>
+          <Field label={p('linkedOrder')}>
+            {() => (
+              <div className="flex gap-1.5">
+                <Button
+                  ref={orderTriggerRef}
+                  className="flex-1 justify-start overflow-hidden text-ellipsis"
+                  icon={<SearchOutlined aria-hidden="true" />}
+                  disabled={mode !== 'create'}
+                  onClick={onPickOrder}
+                >
+                  {linkedOrderLabel || p('selectOrderPlaceholder')}
+                </Button>
+                {mode === 'create' && linkedOrderId && (
+                  <Button onClick={onClearOrder}>
+                    {p('clearLinkedOrder')}
+                  </Button>
+                )}
+              </div>
+            )}
+          </Field>
+          <div className={`${styles.muted} mt-1`}>{p('linkedOrderHint')}</div>
+        </div>
 
         <Field label={p('colSupplier')} required>
           {(id) => (
@@ -79,9 +100,12 @@ export function PurchaseOrderBasicFields({
           )}
         </Field>
 
-        <Field label={p('purchaser')}>
-          {(id) => <Input id={id} disabled value={purchaserLabel} />}
-        </Field>
+        <div>
+          <Field label={p('purchaser')}>
+            {(id) => <Input id={id} disabled value={purchaserLabel} />}
+          </Field>
+          <div className={`${styles.muted} mt-1`}>{p('purchaserHint')}</div>
+        </div>
 
         <Field label={p('businessDate')} required>
           {(id) => (
@@ -102,6 +126,7 @@ export function PurchaseOrderBasicFields({
             <Input
               id={id}
               maxLength={128}
+              placeholder={p('externalNumberPlaceholder')}
               value={externalNumber}
               onChange={(e) => onExternalNumberChange(e.target.value)}
             />
