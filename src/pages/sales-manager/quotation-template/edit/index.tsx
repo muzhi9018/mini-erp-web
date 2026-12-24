@@ -1,17 +1,17 @@
 import { history, useAccess, useModel, useParams } from '@umijs/max';
 import { Alert, Button } from 'antd';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
 import {
   QueryStatus,
   templateDetailPath,
   templatePermission,
-  useText,
 } from '../../shared/ui';
 import { useTemplateDetail } from '../shared';
 import TemplateEditor from '../TemplateEditor';
 
 export default function QuotationTemplateEdit() {
-  const t = useText();
+  const t = useI18n();
   const { scope = 'personal', id = '' } = useParams<{
     scope: Sales.Scope;
     id: string;
@@ -31,10 +31,10 @@ export default function QuotationTemplateEdit() {
   if (!authorized || !query.data)
     return (
       <WorkspacePage
-        title={t('editTemplate')}
+        title={t('quotation.editTemplate', '修改模板')}
         actions={
           <Button onClick={() => history.push(back)}>
-            {t('backTemplates')}
+            {t('quotation.backTemplates', '返回模板列表')}
           </Button>
         }
       >
@@ -45,7 +45,14 @@ export default function QuotationTemplateEdit() {
             retry={() => query.refetch()}
           />
         ) : (
-          <Alert type="warning" showIcon title={t('noTemplateQuery')} />
+          <Alert
+            type="warning"
+            showIcon
+            title={t(
+              'quotation.noTemplateQuery',
+              '当前账号没有此范围的模板查询权限。',
+            )}
+          />
         )}
       </WorkspacePage>
     );

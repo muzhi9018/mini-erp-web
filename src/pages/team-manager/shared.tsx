@@ -1,13 +1,18 @@
-import { useAccess, useIntl, useModel } from '@umijs/max';
+import { useAccess, useModel } from '@umijs/max';
 import { Alert, Button, Pagination, Spin } from 'antd';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { paginationItemRender } from '@/components/Paginator';
 import WorkspaceBreadcrumb from '@/components/WorkspaceBreadcrumb';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
 import zh from '@/locales/zh-CN/team';
+import teamZhBase from '@/locales/zh-CN/team';
 import agentText from '@/locales/zh-CN/teamAgent';
+import teamAgentZh from '@/locales/zh-CN/teamAgent';
 import mineText from '@/locales/zh-CN/teamMySalespeople';
+import teamMineZh from '@/locales/zh-CN/teamMySalespeople';
 import salesText from '@/locales/zh-CN/teamSalesperson';
+import teamSalesZh from '@/locales/zh-CN/teamSalesperson';
 import * as agents from '@/services/team/agent';
 import * as salespeople from '@/services/team/salesperson';
 import { dateText } from '@/utils/date';
@@ -15,17 +20,16 @@ import { errorMessage } from '@/utils/error';
 import { useStyles } from './index.style';
 import { responseCode, validRate } from './model';
 
+const teamZh: Record<string, string> = {
+  ...teamZhBase,
+  ...teamAgentZh,
+  ...teamMineZh,
+  ...teamSalesZh,
+};
+
 const messages = { ...zh, ...agentText, ...mineText, ...salesText };
 type ShortKey<T> = T extends `team.${infer K}` ? K : never;
 export type TextKey = ShortKey<keyof typeof messages>;
-export function useTeamText() {
-  const intl = useIntl();
-  return (key: TextKey, values?: Record<string, string | number>) =>
-    intl.formatMessage(
-      { id: `team.${key}`, defaultMessage: messages[`team.${key}`] },
-      values,
-    );
-}
 export { dateText, errorMessage };
 export type Profile = Team.Salesperson & { salespersonCount?: number };
 type ProfileApi = {
@@ -122,20 +126,23 @@ export function TeamPage({
   actions?: ReactNode;
   profile?: Pick<Profile, 'id' | 'name' | 'status' | 'gmtModified'>;
 }) {
-  const t = useTeamText();
+  const t = useI18n();
   const { styles } = useStyles();
-  const list = t(`${kind}.title`);
-  const current = kind === 'mine' || !mode ? list : t(`${kind}.${mode}`);
+  const list = t(`team.${`${kind}.title`}`, teamZh[`team.${`${kind}.title`}`]);
+  const current =
+    kind === 'mine' || !mode
+      ? list
+      : t(`team.${`${kind}.${mode}`}`, teamZh[`team.${`${kind}.${mode}`}`]);
   const title = mode === 'detail' && profile ? profile.name : current;
   const subtitle =
     mode === 'detail' && profile
-      ? t('detailSubtitle', {
+      ? t('team.detailSubtitle', '{id} · 更新于 {time}', {
           id: profile.id,
           time: profile.gmtModified ? dateText(profile.gmtModified) : '—',
         })
       : mode === 'edit' || mode === 'create'
-        ? t('editSubtitle')
-        : t(`${kind}.subtitle`);
+        ? t('team.editSubtitle', '维护当前档案，保存后统一生效。')
+        : t(`team.${`${kind}.subtitle`}`, teamZh[`team.${`${kind}.subtitle`}`]);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const heading = root.current?.querySelector('h1');
@@ -156,7 +163,10 @@ export function TeamPage({
         breadcrumb={
           <WorkspaceBreadcrumb
             items={[
-              { key: 'module', label: t('module') },
+              {
+                key: 'module',
+                label: t('team.module', '团队管理'),
+              },
               mode
                 ? { key: 'list', label: list, onClick: onList }
                 : { key: 'list', label: list, current: true },
@@ -226,11 +236,13 @@ export function Identity({
   );
 }
 export function Status({ value }: { value: Team.Status }) {
-  const t = useTeamText();
+  const t = useI18n();
   const { styles } = useStyles();
   return (
     <span className={styles.status} data-enabled={value === 'ENABLED'}>
-      {t(value === 'ENABLED' ? 'enabled' : 'disabled')}
+      {value === 'ENABLED'
+        ? t('team.enabled', '启用')
+        : t('team.disabled', '停用')}
     </span>
   );
 }
@@ -243,9 +255,10 @@ export function Rate({
   applicable?: boolean;
   large?: boolean;
 }) {
-  const t = useTeamText();
+  const t = useI18n();
   const { styles } = useStyles();
-  if (!applicable) return <span className={styles.muted}>{t('na')}</span>;
+  if (!applicable)
+    return <span className={styles.muted}>{t('team.na', '不适用')}</span>;
   return validRate(String(value ?? '')) ? (
     <span
       data-team-rate
@@ -255,8 +268,14 @@ export function Rate({
       <small>%</small>
     </span>
   ) : (
-    <span role="alert" title={t('missingHint')}>
-      {t('missing')}
+    <span
+      role="alert"
+      title={t(
+        'team.missingHint',
+        '必需的比例数据缺失，请重新查询或联系管理员。',
+      )}
+    >
+      {t('team.missing', '数据缺失')}
     </span>
   );
 }
@@ -275,13 +294,21 @@ export function Salary({
   value?: Team.Rate | null;
   large?: boolean;
 }) {
-  const t = useTeamText();
+  const t = useI18n();
   const { styles } = useStyles();
   const text = formatSalary(value);
   if (text === null)
-    return <span className={styles.warning}>{t('salaryUnconfigured')}</span>;
+    return (
+      <span className={styles.warning}>
+        {t('team.salaryUnconfigured', '未配置')}
+      </span>
+    );
   if (text === undefined)
-    return <span className={styles.warning}>{t('salaryInvalidValue')}</span>;
+    return (
+      <span className={styles.warning}>
+        {t('team.salaryInvalidValue', '数据异常')}
+      </span>
+    );
   return (
     <span
       data-team-salary
@@ -296,33 +323,39 @@ export function AgentLabel({
 }: {
   profile: Pick<Team.Salesperson, 'agentId' | 'agentName' | 'agentStatus'>;
 }) {
-  const t = useTeamText();
+  const t = useI18n();
   const { styles } = useStyles();
   return profile.agentId ? (
     <span className={styles.inlineIdentity}>
-      <span>{profile.agentName || t('agentUnavailable')}</span>
+      <span>
+        {profile.agentName || t('team.agentUnavailable', '代理不可用')}
+      </span>
       <small>{profile.agentId}</small>
       {profile.agentStatus === 'DISABLED' && <Status value="DISABLED" />}
     </span>
   ) : (
-    <span className={styles.muted}>{t('noAgent')}</span>
+    <span className={styles.muted}>{t('team.noAgent', '未关联代理')}</span>
   );
 }
 export function AccountLabel({ account }: { account?: Team.Account | null }) {
-  const t = useTeamText();
+  const t = useI18n();
   const { styles } = useStyles();
   return account?.userId ? (
     <span className={styles.inlineIdentity}>
-      <span>{account.username || t('accountUnavailable')}</span>
+      <span>
+        {account.username || t('team.accountUnavailable', '账号不可用')}
+      </span>
       <small>{account.userId}</small>
       {account.status != null && account.status !== 1 ? (
         <Status value="DISABLED" />
       ) : account.username && account.available === false ? (
-        <span className={styles.warning}>{t('accountUnavailable')}</span>
+        <span className={styles.warning}>
+          {t('team.accountUnavailable', '账号不可用')}
+        </span>
       ) : null}
     </span>
   ) : (
-    <span className={styles.muted}>{t('noAccount')}</span>
+    <span className={styles.muted}>{t('team.noAccount', '未关联账号')}</span>
   );
 }
 export function QueryFeedback({
@@ -342,15 +375,21 @@ export function QueryFeedback({
   hint?: string;
   action?: ReactNode;
 }) {
-  const t = useTeamText();
+  const t = useI18n();
   const { styles } = useStyles();
   if (denied)
-    return <Alert type="warning" showIcon title={t('noPermission')} />;
+    return (
+      <Alert
+        type="warning"
+        showIcon
+        title={t('team.noPermission', '暂无查询权限，请联系管理员。')}
+      />
+    );
   if (pending)
     return (
       <div className={styles.empty} role="status">
         <Spin />
-        <h2>{t('loading')}</h2>
+        <h2>{t('team.loading', '正在加载…')}</h2>
       </div>
     );
   if (error)
@@ -361,10 +400,14 @@ export function QueryFeedback({
         showIcon
         title={
           responseCode(error) === 401 || responseCode(error) === 403
-            ? t('noPermission')
-            : errorMessage(error, t('loadFailed'))
+            ? t('team.noPermission', '暂无查询权限，请联系管理员。')
+            : errorMessage(error, t('team.loadFailed', '查询失败，请重试。'))
         }
-        action={retry && <Button onClick={retry}>{t('retry')}</Button>}
+        action={
+          retry && (
+            <Button onClick={retry}>{t('team.retry', '重新查询')}</Button>
+          )
+        }
       />
     );
   return empty ? (
@@ -387,17 +430,25 @@ export function Pager({
   total: number;
   onChange: (page: number, size: number) => void;
 }) {
-  const t = useTeamText();
+  const t = useI18n();
   const { styles } = useStyles();
   if (!total) return null;
   const pages = Math.max(1, Math.ceil(total / query.pageSize));
   return (
     <div className={styles.pager}>
-      <span>{t(`${unit}PageTotal`, { total, pageSize: query.pageSize })}</span>
+      <span>
+        {t(`team.${`${unit}PageTotal`}`, teamZh[`team.${`${unit}PageTotal`}`], {
+          total,
+          pageSize: query.pageSize,
+        })}
+      </span>
       <span
         role="status"
         aria-live="polite"
-        aria-label={t('pagePosition', { page: query.pageNum, pages })}
+        aria-label={t('team.pagePosition', '第 {page} 页，共 {pages} 页', {
+          page: query.pageNum,
+          pages,
+        })}
       >
         <Pagination
           simple={{ readOnly: true }}
@@ -407,8 +458,8 @@ export function Pager({
           total={total}
           onChange={(page) => onChange(page, query.pageSize)}
           itemRender={paginationItemRender({
-            previous: t('previousPage'),
-            next: t('nextPage'),
+            previous: t('team.previousPage', '上一页'),
+            next: t('team.nextPage', '下一页'),
           })}
         />
       </span>

@@ -10,6 +10,8 @@ import { Alert, App, Button, Input, Select } from 'antd';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
+import financeZh from '@/locales/zh-CN/finance';
 import { useFinanceScopeKey } from '@/pages/finance-manager/role';
 import {
   changePaymentAccountStatus,
@@ -24,11 +26,10 @@ import {
   FinanceRecordModalForm,
   FinanceStatusText,
   FinanceTableEmpty,
-  useFinanceText,
 } from '../shared';
 
 export default function PaymentAccounts() {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const scopeKey = useFinanceScopeKey();
@@ -62,12 +63,14 @@ export default function PaymentAccounts() {
   const toggleMutation = useMutation({
     mutationFn: changePaymentAccountStatus,
     onSuccess: () => {
-      message.success(f('statusUpdated'));
+      message.success(t('finance.statusUpdated', '配置状态已更新。'));
       client.invalidateQueries({ queryKey: ['payment-accounts'] });
       client.invalidateQueries({ queryKey: ['payment-account-options'] });
     },
     onError: (cause) => {
-      message.error(errorMessage(cause, f('actionFailed')));
+      message.error(
+        errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。')),
+      );
       client.invalidateQueries({ queryKey: ['payment-accounts'] });
     },
   });
@@ -90,13 +93,13 @@ export default function PaymentAccounts() {
   };
   const columns: ProColumns<Finance.PaymentAccount>[] = [
     {
-      title: f('accountTitle'),
+      title: t('finance.accountTitle', '账户标题'),
       dataIndex: 'title',
       key: 'title',
       render: (_, account) => <strong>{account.title}</strong>,
     },
     {
-      title: f('accountNoName'),
+      title: t('finance.accountNoName', '账号 / 户名'),
       key: 'accountNo',
       render: (_, account) => (
         <>
@@ -106,7 +109,7 @@ export default function PaymentAccounts() {
       ),
     },
     {
-      title: f('bank'),
+      title: t('finance.bank', '银行 / 分行'),
       key: 'bank',
       render: (_, account) => (
         <>
@@ -120,7 +123,7 @@ export default function PaymentAccounts() {
       ),
     },
     {
-      title: f('status'),
+      title: t('finance.status', '状态'),
       dataIndex: 'status',
       key: 'status',
       render: (_, account) => <FinanceStatusText status={account.status} />,
@@ -128,7 +131,7 @@ export default function PaymentAccounts() {
     ...(canUpdate || canStatus
       ? [
           {
-            title: f('actions'),
+            title: t('finance.actions', '操作'),
             key: 'actions',
             valueType: 'option' as const,
             render: (_: unknown, account: Finance.PaymentAccount) => (
@@ -139,7 +142,7 @@ export default function PaymentAccounts() {
                     size="small"
                     onClick={() => setEditing(account)}
                   >
-                    {f('edit')}
+                    {t('finance.edit', '编辑')}
                   </Button>
                 )}
                 {canStatus && (
@@ -149,14 +152,16 @@ export default function PaymentAccounts() {
                     danger={account.status === 'ENABLED'}
                     onClick={() =>
                       modal.confirm({
-                        title: f(
+                        title:
                           account.status === 'ENABLED'
-                            ? 'disableTitle'
-                            : 'enableTitle',
+                            ? t('finance.disableTitle', '停用这项配置？')
+                            : t('finance.enableTitle', '启用这项配置？'),
+                        content: t(
+                          'finance.statusHint',
+                          '新增记录只可选择启用配置；历史资料继续保留。',
                         ),
-                        content: f('statusHint'),
-                        okText: f('confirm'),
-                        cancelText: f('cancel'),
+                        okText: t('finance.confirm', '确认'),
+                        cancelText: t('finance.cancel', '取消'),
                         onOk: () =>
                           toggleMutation.mutate({
                             id: account.id,
@@ -169,7 +174,9 @@ export default function PaymentAccounts() {
                       })
                     }
                   >
-                    {f(account.status === 'ENABLED' ? 'disable' : 'enable')}
+                    {account.status === 'ENABLED'
+                      ? t('finance.disable', '停用')
+                      : t('finance.enable', '启用')}
                   </Button>
                 )}
               </div>
@@ -180,8 +187,11 @@ export default function PaymentAccounts() {
   ];
   return (
     <WorkspacePage
-      title={f('accountsTitle')}
-      subtitle={f('accountsSubtitle')}
+      title={t('finance.accountsTitle', '收款账户')}
+      subtitle={t(
+        'finance.accountsSubtitle',
+        '配置收款账户资料；历史收款保留当时的账户快照。',
+      )}
       actions={
         canCreate && (
           <Button
@@ -189,13 +199,16 @@ export default function PaymentAccounts() {
             icon={<PlusOutlined aria-hidden="true" />}
             onClick={() => setEditing(null)}
           >
-            {f('newAccount')}
+            {t('finance.newAccount', '新增账户')}
           </Button>
         )
       }
     >
       <div className={`${styles.groupHint} !mb-0`} role="note">
-        {f('accountsHint')}
+        {t(
+          'finance.accountsHint',
+          '账号与银行代码按文本保存，保留前导零。此页不提供余额、资金流水或自动换汇；收款时仍需核对账户是否支持订单币种。',
+        )}
       </div>
       <section className={`${styles.panel} ${styles.listRows}`}>
         <form
@@ -206,55 +219,58 @@ export default function PaymentAccounts() {
           }}
         >
           <div className="erp-query-field">
-            <span>{f('titleFilter')}</span>
+            <span>{t('finance.titleFilter', '标题')}</span>
             <Input
-              aria-label={f('titleFilter')}
-              placeholder={f('titleFilter')}
+              aria-label={t('finance.titleFilter', '标题')}
+              placeholder={t('finance.titleFilter', '标题')}
               allowClear
               value={title}
               onChange={(event) => setTitle(event.target.value)}
             />
           </div>
           <div className="erp-query-field">
-            <span>{f('accountNo')}</span>
+            <span>{t('finance.accountNo', '账号')}</span>
             <Input
-              aria-label={f('accountNo')}
-              placeholder={f('accountNo')}
+              aria-label={t('finance.accountNo', '账号')}
+              placeholder={t('finance.accountNo', '账号')}
               allowClear
               value={accountNo}
               onChange={(event) => setAccountNo(event.target.value)}
             />
           </div>
           <div className="erp-query-field">
-            <span>{f('accountName')}</span>
+            <span>{t('finance.accountName', '户名')}</span>
             <Input
-              aria-label={f('accountName')}
-              placeholder={f('accountName')}
+              aria-label={t('finance.accountName', '户名')}
+              placeholder={t('finance.accountName', '户名')}
               allowClear
               value={accountName}
               onChange={(event) => setAccountName(event.target.value)}
             />
           </div>
           <div className="erp-query-field">
-            <span>{f('status')}</span>
+            <span>{t('finance.status', '状态')}</span>
             <Select
-              aria-label={f('status')}
+              aria-label={t('finance.status', '状态')}
               allowClear
-              placeholder={f('allStatuses')}
+              placeholder={t('finance.allStatuses', '全部状态')}
               value={status}
               options={(['ENABLED', 'DISABLED'] as const).map((item) => ({
                 value: item,
-                label: f(accountStatusKey(item)),
+                label: t(
+                  `finance.${accountStatusKey(item)}`,
+                  (financeZh as Record<string, string>)[accountStatusKey(item)],
+                ),
               }))}
               onChange={setStatus}
             />
           </div>
           <div className="erp-query-actions">
             <Button type="primary" htmlType="submit">
-              {f('query')}
+              {t('finance.query', '查询')}
             </Button>
             <Button htmlType="button" onClick={reset}>
-              {f('reset')}
+              {t('finance.reset', '重置')}
             </Button>
           </div>
         </form>
@@ -270,7 +286,7 @@ export default function PaymentAccounts() {
           pagination={createFinancePagination({
             current: page,
             total: query.data?.total ?? 0,
-            t: f,
+            t,
             onChange: setPage,
           })}
           locale={{
@@ -278,7 +294,10 @@ export default function PaymentAccounts() {
               <FinanceTableEmpty
                 error={query.error}
                 retry={() => query.refetch()}
-                empty={f('accountsEmpty')}
+                empty={t(
+                  'finance.accountsEmpty',
+                  '暂无收款账户，新增并启用后可在订单收款中选择。',
+                )}
               />
             ),
           }}
@@ -321,7 +340,7 @@ function AccountModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const [error, setError] = useState<string>();
@@ -344,21 +363,28 @@ function AccountModal({
         : createPaymentAccount(input);
     },
     onSuccess: () => {
-      message.success(f('saved'));
+      message.success(t('finance.saved', '配置已保存。'));
       onSaved();
     },
-    onError: (cause) => setError(errorMessage(cause, f('actionFailed'))),
+    onError: (cause) =>
+      setError(
+        errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。')),
+      ),
   });
   const requiredRule = {
     required: true,
     whitespace: true,
-    message: f('accountRequired'),
+    message: t('finance.accountRequired', '请填写带 * 的必填资料。'),
   };
   return (
     <FinanceRecordModalForm<AccountFormValues>
       width={560}
       grid
-      title={account ? f('editAccount') : f('newAccount')}
+      title={
+        account
+          ? t('finance.editAccount', '编辑收款账户')
+          : t('finance.newAccount', '新增账户')
+      }
       saving={mutation.isPending}
       initialValues={{
         title: account?.title ?? '',
@@ -376,47 +402,47 @@ function AccountModal({
     >
       <ProFormText
         name="title"
-        label={f('accountTitle')}
+        label={t('finance.accountTitle', '账户标题')}
         rules={[requiredRule]}
         fieldProps={{ maxLength: 128 }}
         colProps={{ xs: 24, md: 12 }}
       />
       <ProFormText
         name="accountNo"
-        label={f('accountNo')}
+        label={t('finance.accountNo', '账号')}
         rules={[requiredRule]}
         fieldProps={{ maxLength: 64, className: 'font-mono' }}
         colProps={{ xs: 24, md: 12 }}
       />
       <ProFormText
         name="accountName"
-        label={f('accountName')}
+        label={t('finance.accountName', '户名')}
         rules={[requiredRule]}
         fieldProps={{ maxLength: 128 }}
         colProps={{ xs: 24, md: 12 }}
       />
       <ProFormText
         name="bankName"
-        label={f('bankName')}
+        label={t('finance.bankName', '银行')}
         rules={[requiredRule]}
         fieldProps={{ maxLength: 128 }}
         colProps={{ xs: 24, md: 12 }}
       />
       <ProFormText
         name="bankCode"
-        label={f('bankCode')}
+        label={t('finance.bankCode', '银行代码')}
         fieldProps={{ maxLength: 32, className: 'font-mono' }}
         colProps={{ xs: 24, md: 12 }}
       />
       <ProFormText
         name="branchName"
-        label={f('branchName')}
+        label={t('finance.branchName', '分行')}
         fieldProps={{ maxLength: 128 }}
         colProps={{ xs: 24, md: 12 }}
       />
       <div className="grid w-full gap-2 px-[6.5px]">
         <div className={`${styles.groupHint} !mb-0`} role="note">
-          {f('accountFormHint')}
+          {t('finance.accountFormHint', '修改配置不改写已保存的历史收款快照。')}
         </div>
         {error && <Alert showIcon type="error" title={error} />}
       </div>

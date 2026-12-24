@@ -7,6 +7,8 @@ import { Panel } from '@/components/Panel';
 import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
+import financeZh from '@/locales/zh-CN/finance';
 import {
   useFinanceScopeKey,
   useFinanceWriter,
@@ -17,9 +19,7 @@ import {
   cny,
   cny6,
   normalizeBusinessMonth,
-  useFinanceText,
 } from '@/pages/finance-manager/shared';
-import { usePurchaseText } from '@/pages/purchase-manager/shared/ui';
 import { orderDetailPath } from '@/pages/sales-manager/sales-order/shared';
 import {
   getAgentPayout,
@@ -74,8 +74,7 @@ function PayoutDetailContent({
   id: string;
   scopeKey: string;
 }) {
-  const f = useFinanceText();
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const financeWriter = useFinanceWriter();
@@ -167,8 +166,20 @@ function PayoutDetailContent({
 
   if (!allowed) {
     return (
-      <WorkspacePage title={f(titleKeys.title)}>
-        <Alert showIcon type="warning" title={f('payoutNoAccess')} />
+      <WorkspacePage
+        title={t(
+          `finance.${titleKeys.title}`,
+          (financeZh as Record<string, string>)[titleKeys.title],
+        )}
+      >
+        <Alert
+          showIcon
+          type="warning"
+          title={t(
+            'finance.payoutNoAccess',
+            '当前账号没有查看该发放单的权限。',
+          )}
+        />
       </WorkspacePage>
     );
   }
@@ -183,10 +194,13 @@ function PayoutDetailContent({
   if (!payout) {
     return (
       <WorkspacePage
-        title={f(titleKeys.title)}
+        title={t(
+          `finance.${titleKeys.title}`,
+          (financeZh as Record<string, string>)[titleKeys.title],
+        )}
         actions={
           <Button onClick={() => history.push(backTo)}>
-            {f('payoutBack')}
+            {t('finance.payoutBack', '返回列表')}
           </Button>
         }
       >
@@ -244,9 +258,12 @@ function PayoutDetailContent({
   const paid = payout.paymentState === 'PAID';
 
   const transactionSection = (
-    <Panel title={f('payoutTransactionsTitle')}>
+    <Panel title={t('finance.payoutTransactionsTitle', '付款与回执记录')}>
       <p className={`${styles.muted} mb-2 text-sm`}>
-        {f('payoutTransactionsHint')}
+        {t(
+          'finance.payoutTransactionsHint',
+          '仅展示资金执行、退回、冲正及重记记录；未成功发放不显示付款成功。',
+        )}
       </p>
       {financeWriter ? (
         <PayoutTransactionsTable
@@ -262,31 +279,31 @@ function PayoutDetailContent({
   const items = payout.items ?? [];
   const itemHeaders = isPayroll
     ? [
-        f('payoutOrderNumber'),
-        f('payoutCompletionTime'),
-        f('payoutPostedAt'),
-        f('payoutEntitledAmount'),
-        f('payoutItemAmount'),
-        f('payoutItemPaid'),
-        f('payoutItemKind'),
+        t('finance.payoutOrderNumber', '来源订单'),
+        t('finance.payoutCompletionTime', '完结时间'),
+        t('finance.payoutPostedAt', '实际入账日'),
+        t('finance.payoutEntitledAmount', '冻结应得'),
+        t('finance.payoutItemAmount', '本次归集'),
+        t('finance.payoutItemPaid', '已回写提成'),
+        t('finance.payoutItemKind', '归集类型'),
       ]
     : [
-        f('payoutOrderNumber'),
-        f('payoutCustomer'),
-        f('payoutCompletionTime'),
-        f('payoutPostedAt'),
-        f('payoutAgentA1'),
-        f('payoutAgentA2'),
-        f('payoutEntitledAmount'),
-        f('payoutItemAmount'),
-        f('payoutItemPaidAgent'),
-        f('payoutItemKind'),
+        t('finance.payoutOrderNumber', '来源订单'),
+        t('finance.payoutCustomer', '客户'),
+        t('finance.payoutCompletionTime', '完结时间'),
+        t('finance.payoutPostedAt', '实际入账日'),
+        t('finance.payoutAgentA1', '逐单 A1 合计'),
+        t('finance.payoutAgentA2', '逐单 A2 合计'),
+        t('finance.payoutEntitledAmount', '冻结应得'),
+        t('finance.payoutItemAmount', '本次归集'),
+        t('finance.payoutItemPaidAgent', '已回写佣金'),
+        t('finance.payoutItemKind', '归集类型'),
       ];
 
   return (
     <WorkspacePage
       title={number}
-      subtitle={`${personName} · ${f('payoutMonth')} ${businessMonthText(payout.payoutMonth)} · ${f('payoutPlannedDate')} ${businessDateText(payout.plannedPaymentDate)}`}
+      subtitle={`${personName} · ${t('finance.payoutMonth', '发放月')} ${businessMonthText(payout.payoutMonth)} · ${t('finance.payoutPlannedDate', '计划发放日')} ${businessDateText(payout.plannedPaymentDate)}`}
       badge={
         <span className="inline-flex flex-wrap gap-1.5">
           <PayoutReviewStatusTag status={payout.status} />
@@ -296,31 +313,31 @@ function PayoutDetailContent({
       actions={
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => history.push(backTo)}>
-            {f('payoutBack')}
+            {t('finance.payoutBack', '返回列表')}
           </Button>
           {canUpdate && (
             <Button onClick={() => setAction('receiver')}>
-              {f('payoutActionAccount')}
+              {t('finance.payoutActionAccount', '维护收款资料')}
             </Button>
           )}
           {canSubmit && (
             <Button type="primary" onClick={() => setAction('submit')}>
-              {f('payoutActionSubmit')}
+              {t('finance.payoutActionSubmit', '提交复核')}
             </Button>
           )}
           {canReview && (
             <>
               <Button onClick={() => setAction('reject')}>
-                {f('payoutActionReject')}
+                {t('finance.payoutActionReject', '复核退回')}
               </Button>
               <Button type="primary" onClick={() => setAction('approve')}>
-                {f('payoutActionApprove')}
+                {t('finance.payoutActionApprove', '复核通过')}
               </Button>
             </>
           )}
           {canSupplement && (
             <Button onClick={() => setSupplementing(true)}>
-              {f('payoutActionSupplement')}
+              {t('finance.payoutActionSupplement', '正向补发')}
             </Button>
           )}
           {canViewPayment && payout.paymentOrderId && (
@@ -331,17 +348,19 @@ function PayoutDetailContent({
                 )
               }
             >
-              {f('payoutViewPayment')}
+              {t('finance.payoutViewPayment', '查看付款单')}
             </Button>
           )}
           {canGoPayment && !paid && (
             <Button type="primary" onClick={goPayment}>
-              {f(isUnknown ? 'payoutResolveUnknown' : 'payoutPayNow')}
+              {isUnknown
+                ? t('finance.payoutResolveUnknown', '核对原结果')
+                : t('finance.payoutPayNow', '前往付款')}
             </Button>
           )}
           {!canGoPayment && canResolveUnknown && (
             <Button type="primary" onClick={goPayment}>
-              {f('payoutResolveUnknown')}
+              {t('finance.payoutResolveUnknown', '核对原结果')}
             </Button>
           )}
         </div>
@@ -350,26 +369,46 @@ function PayoutDetailContent({
       <div className={styles.stack}>
         {!financeWriter && (
           <div className={`${styles.groupHint} !mb-0`} role="note">
-            {f('payoutSelfScopeHint')}
+            {t(
+              'finance.payoutSelfScopeHint',
+              '当前为本人只读范围：仅展示本人发放单、构成、来源、进度及回执。',
+            )}
           </div>
         )}
         {payout.status === 'REJECTED' && (
           <Alert
             showIcon
             type="error"
-            title={`${f('payoutRejectReason')}：${payout.rejectReason || '—'}`}
+            title={`${t('finance.payoutRejectReason', '退回原因')}：${payout.rejectReason || '—'}`}
           />
         )}
         {zero && (
           <div className={`${styles.groupHint} !mb-0`} role="note">
-            {f('payoutZeroNoPayment')}
+            {t(
+              'finance.payoutZeroNoPayment',
+              '零应发无需发放，不维护收款资料、不提交复核、不生成付款单或零金额流水。',
+            )}
           </div>
         )}
         {paid && (
-          <Alert showIcon type="success" title={f('payoutAlreadyPaid')} />
+          <Alert
+            showIcon
+            type="success"
+            title={t(
+              'finance.payoutAlreadyPaid',
+              '已发放，保留回执，不重新开放付款',
+            )}
+          />
         )}
         {isUnknown && (
-          <Alert showIcon type="warning" title={p('unknownBlockPayHint')} />
+          <Alert
+            showIcon
+            type="warning"
+            title={t(
+              'purchase.unknownBlockPayHint',
+              '存在结果待核对交易，禁止重复支付，请先点击「核对原结果」',
+            )}
+          />
         )}
         {payout.status === 'APPROVED' &&
           !paid &&
@@ -389,56 +428,58 @@ function PayoutDetailContent({
           )}
         {payout.status === 'PENDING' && (
           <div className={`${styles.groupHint} !mb-0`} role="note">
-            {f('payoutStatusPending')}
+            {t('finance.payoutStatusPending', '待复核')}
           </div>
         )}
 
-        <Panel title={f('payoutInfoTitle')}>
+        <Panel title={t('finance.payoutInfoTitle', '发放单信息')}>
           <dl className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            <Fact label={f('payoutNumberLabel')}>{number}</Fact>
-            <Fact label={f('payoutPersonLabel')}>
+            <Fact label={t('finance.payoutNumberLabel', '发放单号')}>
+              {number}
+            </Fact>
+            <Fact label={t('finance.payoutPersonLabel', '人员')}>
               {personName}
               {canOpenPayeeProfile && payeeId != null && (
                 <span className="ml-2 text-xs">
                   <Link
                     to={`/team-manager/${isPayroll ? 'salesperson' : 'agent'}`}
                   >
-                    {f(
-                      isPayroll
-                        ? 'payoutGoSalesperson'
-                        : 'payoutGoAgentProfile',
-                    )}
+                    {isPayroll
+                      ? t('finance.payoutGoSalesperson', '前往销售档案')
+                      : t('finance.payoutGoAgentProfile', '前往代理档案')}
                   </Link>
                 </span>
               )}
             </Fact>
-            <Fact label={f('payoutMonth')}>
+            <Fact label={t('finance.payoutMonth', '发放月')}>
               {businessMonthText(payout.payoutMonth)}
             </Fact>
-            <Fact label={f('payoutCompletionMonth')}>
+            <Fact label={t('finance.payoutCompletionMonth', '完结归属月')}>
               {businessMonthText(payout.completionMonth)}
             </Fact>
-            <Fact label={f('payoutPlannedDate')}>
+            <Fact label={t('finance.payoutPlannedDate', '计划发放日')}>
               {businessDateText(payout.plannedPaymentDate)}
             </Fact>
-            <Fact label={f('payoutVersion')}>V{payout.version}</Fact>
-            <Fact label={f('payoutSubmitter')}>
+            <Fact label={t('finance.payoutVersion', '发放单版本')}>
+              V{payout.version}
+            </Fact>
+            <Fact label={t('finance.payoutSubmitter', '提交人')}>
               {payout.submitterName || '—'}
             </Fact>
-            <Fact label={f('payoutSubmittedAt')}>
+            <Fact label={t('finance.payoutSubmittedAt', '提交时间')}>
               {payout.submittedAt ? dateText(payout.submittedAt) : '—'}
             </Fact>
-            <Fact label={f('payoutReviewer')}>
+            <Fact label={t('finance.payoutReviewer', '复核人')}>
               {payout.reviewerName || '—'}
             </Fact>
-            <Fact label={f('payoutReviewedAt')}>
+            <Fact label={t('finance.payoutReviewedAt', '复核时间')}>
               {payout.reviewedAt ? dateText(payout.reviewedAt) : '—'}
             </Fact>
-            <Fact label={f('payoutReviewRole')}>
-              {payoutRoleLabel(f, payout.reviewRoleCode)}
+            <Fact label={t('finance.payoutReviewRole', '复核角色')}>
+              {payoutRoleLabel(t, payout.reviewRoleCode)}
             </Fact>
             {financeWriter && payout.paymentNumber && (
-              <Fact label={f('payoutPaymentNumberLabel')}>
+              <Fact label={t('finance.payoutPaymentNumberLabel', '付款单号')}>
                 {canViewPayment && payout.paymentOrderId ? (
                   <Link
                     to={`${paymentPath}/${encodeURIComponent(String(payout.paymentOrderId))}?from=${paymentTab}`}
@@ -451,17 +492,19 @@ function PayoutDetailContent({
               </Fact>
             )}
             {payout.rejectReason && (
-              <Fact label={f('payoutRejectReason')}>{payout.rejectReason}</Fact>
+              <Fact label={t('finance.payoutRejectReason', '退回原因')}>
+                {payout.rejectReason}
+              </Fact>
             )}
           </dl>
           {isSupplement && (
             <div className="mt-4 grid gap-2 rounded border border-[var(--ant-color-border-secondary)] p-3">
               <strong className="text-sm">
-                {f('payoutSupplementInfoTitle')}
+                {t('finance.payoutSupplementInfoTitle', '补发关联')}
               </strong>
               {originalId != null && (
                 <div className="text-sm">
-                  {f('payoutOriginalDoc')}：
+                  {t('finance.payoutOriginalDoc', '原正常发放单')}：
                   <Link to={payoutDetailPath(kind, originalId)}>
                     {String(originalId)}
                   </Link>
@@ -469,55 +512,80 @@ function PayoutDetailContent({
               )}
               {payout.supplementReason && (
                 <div className="whitespace-pre-wrap text-sm">
-                  {f('payoutSupplementReason')}：{payout.supplementReason}
+                  {t('finance.payoutSupplementReason', '补发原因')}：
+                  {payout.supplementReason}
                 </div>
               )}
             </div>
           )}
         </Panel>
 
-        <Panel title={f('payoutCompositionTitle')}>
+        <Panel title={t('finance.payoutCompositionTitle', '金额构成')}>
           <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {isPayroll && (
               <>
-                <Fact label={f('payoutBaseSalary')}>
+                <Fact
+                  label={t(
+                    'finance.payoutBaseSalary',
+                    '基本工资（生成时快照）',
+                  )}
+                >
                   {cny((payout as Finance.SalesPayroll).baseSalary)}
                 </Fact>
-                <Fact label={f('payoutCommissionAmount')}>
+                <Fact
+                  label={t('finance.payoutCommissionAmount', '销售提成合计')}
+                >
                   {cny((payout as Finance.SalesPayroll).commissionAmount)}
                 </Fact>
-                <Fact label={f('payoutPaidBaseSalary')}>
+                <Fact label={t('finance.payoutPaidBaseSalary', '已发基本工资')}>
                   {cny((payout as Finance.SalesPayroll).paidBaseSalary)}
                 </Fact>
               </>
             )}
-            <Fact label={f('payoutAmount')}>{cny(payout.amount)}</Fact>
-            <Fact label={f('payoutPaidAmount')}>{cny(payout.paidAmount)}</Fact>
-            <Fact label={f('payoutRemainingAmount')}>
+            <Fact label={t('finance.payoutAmount', '应发合计')}>
+              {cny(payout.amount)}
+            </Fact>
+            <Fact label={t('finance.payoutPaidAmount', '已实付')}>
+              {cny(payout.paidAmount)}
+            </Fact>
+            <Fact label={t('finance.payoutRemainingAmount', '剩余未发')}>
               {cny(payout.remainingAmount)}
             </Fact>
             {!isPayroll && (
-              <Fact label={f('payoutAgentItemCount')}>{items.length}</Fact>
+              <Fact label={t('finance.payoutAgentItemCount', '佣金笔数')}>
+                {items.length}
+              </Fact>
             )}
           </dl>
           <p className={`${styles.muted} mt-3 text-xs`}>
-            {f('payoutNotPurchaseWriteoff')}
+            {t(
+              'finance.payoutNotPurchaseWriteoff',
+              '人员工资及代理佣金按整单发放，不核销采购应付，也不重复扣减订单利润。',
+            )}
           </p>
         </Panel>
 
-        <Panel title={f('payoutAccountTitle')} hint={f('payoutReadonlyNote')}>
+        <Panel
+          title={t('finance.payoutAccountTitle', '收款资料快照')}
+          hint={t(
+            'finance.payoutReadonlyNote',
+            '已通过或已发放单据只读，不提供撤销、重建或释放来源。',
+          )}
+        >
           <dl className="grid gap-3 sm:grid-cols-3">
-            <Fact label={f('payoutAccountName')}>
+            <Fact label={t('finance.payoutAccountName', '收款户名')}>
               {payout.accountName || '—'}
             </Fact>
-            <Fact label={f('payoutBankName')}>{payout.bankName || '—'}</Fact>
-            <Fact label={f('payoutAccountNo')}>
+            <Fact label={t('finance.payoutBankName', '开户银行')}>
+              {payout.bankName || '—'}
+            </Fact>
+            <Fact label={t('finance.payoutAccountNo', '收款账号')}>
               <span className="font-mono">{payout.accountNo || '—'}</span>
             </Fact>
           </dl>
         </Panel>
 
-        <Panel title={f('payoutItemsTitle')}>
+        <Panel title={t('finance.payoutItemsTitle', '来源订单明细')}>
           {items.length ? (
             <div className="mt-3 min-w-0 max-w-full">
               <GridTable
@@ -576,11 +644,9 @@ function PayoutDetailContent({
                     </td>
                     <td>
                       <Tag color={item.originalItemId ? 'orange' : 'default'}>
-                        {f(
-                          item.originalItemId
-                            ? 'payoutItemKindSupplement'
-                            : 'payoutItemKindNormal',
-                        )}
+                        {item.originalItemId
+                          ? t('finance.payoutItemKindSupplement', '正向补发')
+                          : t('finance.payoutItemKindNormal', '正常归集')}
                       </Tag>
                     </td>
                   </tr>
@@ -590,14 +656,16 @@ function PayoutDetailContent({
           ) : (
             <Empty
               image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description={f('payoutNoItems')}
+              description={t('finance.payoutNoItems', '暂无逐单来源')}
             />
           )}
         </Panel>
 
         {!isSupplement &&
           (relatedQuery.isPending || relatedQuery.error ? (
-            <Panel title={f('payoutSupplementReverseTitle')}>
+            <Panel
+              title={t('finance.payoutSupplementReverseTitle', '关联补发单')}
+            >
               <QueryStatus
                 pending={relatedQuery.isPending}
                 error={relatedQuery.error}
@@ -605,7 +673,9 @@ function PayoutDetailContent({
               />
             </Panel>
           ) : relatedQuery.data?.records.length ? (
-            <Panel title={f('payoutSupplementReverseTitle')}>
+            <Panel
+              title={t('finance.payoutSupplementReverseTitle', '关联补发单')}
+            >
               <div className="mt-3 grid min-w-0 gap-2">
                 {relatedQuery.data.records.map((row) => (
                   <div
@@ -624,7 +694,10 @@ function PayoutDetailContent({
                 ))}
                 {relatedQuery.data.incomplete && (
                   <span className={styles.muted}>
-                    {f('payoutSupplementRemainingUnknown')}
+                    {t(
+                      'finance.payoutSupplementRemainingUnknown',
+                      '已有补发记录未完整读取，请以服务端校验为准',
+                    )}
                   </span>
                 )}
               </div>
@@ -633,7 +706,7 @@ function PayoutDetailContent({
 
         {transactionSection}
 
-        <Panel title={f('payoutChangesTitle')}>
+        <Panel title={t('finance.payoutChangesTitle', '操作历史')}>
           <div className="mt-3 min-w-0 max-w-full">
             {changesQuery.isPending || changesQuery.error ? (
               <QueryStatus

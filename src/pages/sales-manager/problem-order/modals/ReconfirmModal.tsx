@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Link } from '@umijs/max';
 import { Alert, App, Button, Modal } from 'antd';
 import { useRef, useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
@@ -21,7 +22,6 @@ import {
   isReloadableProblemError,
   ProblemDiffTable,
   problemDetailPath,
-  useProblemText,
 } from '../shared';
 
 export function ReconfirmModal({
@@ -37,7 +37,7 @@ export function ReconfirmModal({
   onReload?: () => void;
   onEditChange?: () => void;
 }) {
-  const t = useProblemText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const refreshFinance = useFinanceRefresh();
@@ -74,17 +74,27 @@ export function ReconfirmModal({
     mutationFn: (payload: Sales.ProblemActionInput) =>
       reconfirmProblem(payload),
     onSuccess: (updated) => {
-      message.success(t('msgReconfirmed'));
+      message.success(t('problem.msgReconfirmed', '已重新确认财务变更并生效'));
       refreshFinance(['problem', 'ledger']);
       onSaved(updated);
     },
     onError: (cause) => {
       if (isVersionConflict(cause)) {
         setReloadableError(true);
-        setError(t('valVersionConflict'));
+        setError(
+          t(
+            'problem.valVersionConflict',
+            '数据已被其他操作更新，请先重新加载最新数据核对后再提交（已保留当前输入）。',
+          ),
+        );
       } else {
         setReloadableError(isReloadableProblemError(cause));
-        setError(errorMessage(cause, t('actionFailed')));
+        setError(
+          errorMessage(
+            cause,
+            t('problem.actionFailed', '操作失败，请稍后重试'),
+          ),
+        );
       }
     },
   });
@@ -101,7 +111,12 @@ export function ReconfirmModal({
     };
     const sub = nextSubmissionSafely(submissionRef.current, core);
     if (!sub) {
-      setError(t('valRandomUnavailable'));
+      setError(
+        t(
+          'problem.valRandomUnavailable',
+          '当前浏览器不支持安全随机生成，无法创建幂等请求键',
+        ),
+      );
       return;
     }
     submissionRef.current = sub;
@@ -114,7 +129,7 @@ export function ReconfirmModal({
       destroyOnHidden
       width={720}
       className={styles.problemModal}
-      title={t('reconfirmModalTitle')}
+      title={t('problem.reconfirmModalTitle', '重新确认财务变更方案')}
       onCancel={onCancel}
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -127,36 +142,43 @@ export function ReconfirmModal({
                   onReload();
                 }}
               >
-                {t('reloadLatest')}
+                {t('problem.reloadLatest', '重新加载最新数据')}
               </Button>
             )}
             {error && onEditChange && (
               <Button size="small" onClick={onEditChange}>
-                {t('reconfirmBackToEdit')}
+                {t('problem.reconfirmBackToEdit', '返回修改变更方案')}
               </Button>
             )}
           </div>
           <div className="flex gap-2">
             <Button onClick={onCancel} disabled={mutation.isPending}>
-              {t('cancel')}
+              {t('problem.cancel', '取消')}
             </Button>
             <Button
               type="primary"
               loading={mutation.isPending}
               onClick={handleConfirm}
             >
-              {t('reconfirmConfirmBtn')}
+              {t('problem.reconfirmConfirmBtn', '确认生效新版本')}
             </Button>
           </div>
         </div>
       }
     >
       <div className={styles.stack}>
-        <Alert showIcon type="warning" title={t('reconfirmModalHint')} />
+        <Alert
+          showIcon
+          type="warning"
+          title={t(
+            'problem.reconfirmModalHint',
+            '重新确认后将由待确认版本替代当前生效版本并刷新经营结果；若新确认赔付总额低于现有未执行付款单合计，系统将自动作废无实付的未执行付款单并留痕。',
+          )}
+        />
         {problem.draftRevision?.changeReason && (
           <div className="rounded bg-[var(--ant-color-fill-quaternary)] p-3 text-xs">
             <span className="text-[var(--ant-color-text-secondary)]">
-              {t('detailPendingChangeReason')}：
+              {t('problem.detailPendingChangeReason', '变更原因')}：
             </span>
             <strong>{problem.draftRevision.changeReason}</strong>
           </div>
@@ -165,7 +187,10 @@ export function ReconfirmModal({
           <Alert
             showIcon
             type="info"
-            title={t('reconfirmProtectedHint')}
+            title={t(
+              'problem.reconfirmProtectedHint',
+              '以下被其他有效问题单引用的损失明细将在重新确认后自动重绑定至新版本，旧版本继续保留只读历史：',
+            )}
             description={
               <div className="grid gap-1 text-xs">
                 {protectedItems.map((prot) => (
@@ -174,7 +199,8 @@ export function ReconfirmModal({
                     className="flex flex-wrap items-center gap-1"
                   >
                     <span>
-                      「{prot.description}」（{t('lossReferencedByLabel')}：
+                      「{prot.description}」（
+                      {t('problem.lossReferencedByLabel', '引用问题单')}：
                     </span>
                     {prot.referencingProblems.map((ref, idx) => (
                       <span key={String(ref.id)}>
@@ -200,12 +226,16 @@ export function ReconfirmModal({
           <Alert
             showIcon
             type="info"
-            title={t('reconfirmReductionPreview', {
-              newComp: cny(centsText(newCompCents)),
-              paid: cny(centsText(paidCents)),
-              remaining: cny(centsText(newCompCents - paidCents)),
-              excess: cny(centsText(excessScheduledCents)),
-            })}
+            title={t(
+              'problem.reconfirmReductionPreview',
+              '本次降额至 {newComp}（当前已付 {paid}、新剩余待付 {remaining}），超额未执行占用 {excess} 将在重新确认时自动作废无实付付款单或按规则缩减唯一部分已付付款单。',
+              {
+                newComp: cny(centsText(newCompCents)),
+                paid: cny(centsText(paidCents)),
+                remaining: cny(centsText(newCompCents - paidCents)),
+                excess: cny(centsText(excessScheduledCents)),
+              },
+            )}
           />
         )}
         <ProblemDiffTable rows={diffs} />

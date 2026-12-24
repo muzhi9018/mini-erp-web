@@ -1,7 +1,8 @@
 import { Table } from 'antd';
 import type { CSSProperties, Key } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import { useStyles } from '../index.style';
-import { ProductCount, useDraftPagination, useProductText } from '../shared';
+import { ProductCount, useDraftPagination } from '../shared';
 import { sameId } from '../utils';
 import type { DraftCombination } from './batchFill';
 
@@ -24,7 +25,7 @@ export default function CombinationPicker({
   disabled?: boolean;
   onChange: (keys: Key[]) => void;
 }) {
-  const t = useProductText();
+  const t = useI18n();
   const pagination = useDraftPagination();
   const { styles } = useStyles();
   const toggle = (key: string) =>
@@ -43,12 +44,16 @@ export default function CombinationPicker({
             <h2 className="m-0 text-[19px] font-semibold">{heading}</h2>
           )}
           <p className={`m-0 text-xs ${styles.muted}`}>
-            {hint ?? t('chooseCombinationsHint')}
+            {hint ??
+              t('product.chooseCombinationsHint', '勾选要建立 SKU 的组合。')}
           </p>
         </div>
         <span role="status">
           <ProductCount accent>
-            {t('selectedOf', { count: selected.length, total: rows.length })}
+            {t('product.selectedOf', '已选择 {count} / {total} 条 SKU', {
+              count: selected.length,
+              total: rows.length,
+            })}
           </ProductCount>
         </span>
       </div>
@@ -63,16 +68,22 @@ export default function CombinationPicker({
           pageSize: 12,
           disabled,
           showTotal: (total, [from, to]) =>
-            t('combinationTotal', { from, to, total }),
+            t(
+              'product.combinationTotal',
+              '第 {from}–{to} 条 · 共 {total} 个组合',
+              { from, to, total },
+            ),
         }}
         rowSelection={{
-          columnTitle: t('combinationChoice'),
+          columnTitle: t('product.combinationChoice', '选择'),
           selectedRowKeys: selected,
           onChange,
           hideSelectAll: true,
           getCheckboxProps: (row) => ({
             disabled,
-            'aria-label': t('selectCombination', { name: row.label }),
+            'aria-label': t('product.selectCombination', '选择组合 {name}', {
+              name: row.label,
+            }),
           }),
         }}
         rowClassName={() => 'cursor-pointer'}

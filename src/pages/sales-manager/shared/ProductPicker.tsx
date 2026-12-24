@@ -1,10 +1,11 @@
 import { PictureOutlined } from '@ant-design/icons';
 import { Button, Input, Modal, Select } from 'antd';
 import { useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { money } from '@/utils/money';
 import { useStyles } from './style';
-import { Paginator, QueryStatus, useText } from './ui';
+import { Paginator, QueryStatus } from './ui';
 
 export type PickerProduct = Pick<
   Sales.SkuOption,
@@ -32,7 +33,7 @@ function PickerThumbnail({
   label: string;
 }) {
   const { styles } = useStyles();
-  const t = useText();
+  const t = useI18n();
   const candidates = [
     ...(product.images ?? [])
       .filter((image) => image.url && image.imageSource !== 'PRODUCT')
@@ -53,9 +54,9 @@ function PickerThumbnail({
       aria-label={`${label} · ${
         current
           ? current.source === 'SKU'
-            ? t('sku', {})
-            : t('productImage')
-          : t('noImage')
+            ? t('quotation.sku', '商品/SKU', {})
+            : t('quotation.productImage', '商品图片')
+          : t('quotation.noImage', '暂无图片')
       }`}
       title={label}
     >
@@ -75,7 +76,7 @@ function PickerThumbnail({
       ) : (
         <span aria-hidden="true">
           <PictureOutlined />
-          {t('noImage')}
+          {t('quotation.noImage', '暂无图片')}
         </span>
       )}
     </span>
@@ -133,7 +134,7 @@ export default function ProductPicker({
   note?: string;
   confirmLabel?: string;
 }) {
-  const t = useText();
+  const t = useI18n();
   const { styles } = useStyles();
   useRestoreFocus();
   const selectedCurrency = selected[0]?.referenceSaleCurrency;
@@ -176,17 +177,19 @@ export default function ProductPicker({
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span aria-live="polite" className={styles.pickerCount}>
-            {t('selectedCount', { count: selected.length })}
+            {t('quotation.selectedCount', '已选 {count} 项', {
+              count: selected.length,
+            })}
             {note ? ` · ${note}` : ''}
           </span>
           <div className="flex gap-2">
-            <Button onClick={onCancel}>{t('cancel')}</Button>
+            <Button onClick={onCancel}>{t('quotation.cancel', '取消')}</Button>
             <Button
               type="primary"
               disabled={!selected.length}
               onClick={onConfirm}
             >
-              {confirmLabel ?? t('addSelected')}
+              {confirmLabel ?? t('quotation.addSelected', '添加所选')}
             </Button>
           </div>
         </div>
@@ -195,8 +198,18 @@ export default function ProductPicker({
       <div className={styles.pickerContent}>
         <div className={`${styles.groupHint} !mb-0`} role="note">
           {[
-            replace ? hint : t('independentSearchUnavailable'),
-            replace ? t('independentSearchUnavailable') : undefined,
+            replace
+              ? hint
+              : t(
+                  'quotation.independentSearchUnavailable',
+                  '当前支持按商品分类筛选，商品名称与 SKU 编码独立筛选暂未开放；切换筛选条件或翻页会保留已选商品。',
+                ),
+            replace
+              ? t(
+                  'quotation.independentSearchUnavailable',
+                  '当前支持按商品分类筛选，商品名称与 SKU 编码独立筛选暂未开放；切换筛选条件或翻页会保留已选商品。',
+                )
+              : undefined,
             currencyNote,
           ]
             .filter(Boolean)
@@ -204,10 +217,10 @@ export default function ProductPicker({
         </div>
         <div className={styles.pickerFilters}>
           <div className={styles.pickerField}>
-            <span>{t('pickerCategoryColumn')}</span>
+            <span>{t('quotation.pickerCategoryColumn', '商品分类')}</span>
             <Select
-              aria-label={t('category')}
-              placeholder={t('allCategories')}
+              aria-label={t('quotation.category', '商品类目')}
+              placeholder={t('quotation.allCategories', '全部分类')}
               options={categories}
               allowClear
               disabled={categoryDisabled}
@@ -216,22 +229,34 @@ export default function ProductPicker({
             />
           </div>
           <div className={styles.pickerField}>
-            <span>{t('productName')}</span>
+            <span>{t('quotation.productName', '商品名称')}</span>
             <Input
-              aria-label={t('findProductName')}
-              placeholder={t('findProductName')}
+              aria-label={t(
+                'quotation.findProductName',
+                '按商品名称筛选（暂不可用）',
+              )}
+              placeholder={t(
+                'quotation.findProductName',
+                '按商品名称筛选（暂不可用）',
+              )}
               disabled
             />
           </div>
           <div className={styles.pickerField}>
-            <span>{t('pickerSkuColumn')}</span>
+            <span>{t('quotation.pickerSkuColumn', 'SKU')}</span>
             <Input
-              aria-label={t('findSkuCode')}
-              placeholder={t('findSkuCode')}
+              aria-label={t(
+                'quotation.findSkuCode',
+                '按 SKU 编码筛选（暂不可用）',
+              )}
+              placeholder={t(
+                'quotation.findSkuCode',
+                '按 SKU 编码筛选（暂不可用）',
+              )}
               disabled
             />
           </div>
-          <Button onClick={reset}>{t('reset')}</Button>
+          <Button onClick={reset}>{t('quotation.reset', '重置')}</Button>
         </div>
         {products.length ? (
           <>
@@ -239,13 +264,21 @@ export default function ProductPicker({
               <table className={styles.pickerTable}>
                 <thead>
                   <tr>
-                    <th scope="col">{t('selection')}</th>
-                    <th scope="col">{t('productImage')}</th>
-                    <th scope="col">{t('productName')}</th>
-                    <th scope="col">{t('pickerSkuColumn')}</th>
-                    <th scope="col">{t('pickerCategoryColumn')}</th>
-                    <th scope="col">{t('specification')}</th>
-                    <th scope="col">{t('referenceStock')}</th>
+                    <th scope="col">{t('quotation.selection', '选择')}</th>
+                    <th scope="col">
+                      {t('quotation.productImage', '商品图片')}
+                    </th>
+                    <th scope="col">
+                      {t('quotation.productName', '商品名称')}
+                    </th>
+                    <th scope="col">{t('quotation.pickerSkuColumn', 'SKU')}</th>
+                    <th scope="col">
+                      {t('quotation.pickerCategoryColumn', '商品分类')}
+                    </th>
+                    <th scope="col">{t('quotation.specification', '规格')}</th>
+                    <th scope="col">
+                      {t('quotation.referenceStock', '参考价 / 库存')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -259,7 +292,7 @@ export default function ProductPicker({
                       product.referenceSalePrice ?? undefined,
                       product.referenceSaleCurrency ?? undefined,
                     );
-                    const label = t('selectSku', {
+                    const label = t('quotation.selectSku', '选择 {name}', {
                       name: `${product.code} ${product.productName}`,
                     });
                     return (
@@ -310,24 +343,26 @@ export default function ProductPicker({
                           </span>
                           {(blocked || needsPrice) && !checked && (
                             <span className={styles.pickerUnavailable}>
-                              {t(
-                                needsPrice ||
-                                  product.referenceSalePrice == null ||
-                                  product.referenceSaleCurrency == null
-                                  ? 'needsPrice'
-                                  : 'skuNotQuotable',
-                              )}
+                              {needsPrice ||
+                              product.referenceSalePrice == null ||
+                              product.referenceSaleCurrency == null
+                                ? t('quotation.needsPrice', '需补价')
+                                : t('quotation.skuNotQuotable', '当前不可报价')}
                             </span>
                           )}
                           <small className={styles.pickerMeta}>
-                            {t('pickerStockLine', {
-                              stock:
-                                product.stockQuantity == null
-                                  ? '—'
-                                  : String(product.stockQuantity),
-                              scale: product.quantityScale ?? 0,
-                              unit: product.unitName ?? '—',
-                            })}
+                            {t(
+                              'quotation.pickerStockLine',
+                              '库存 {stock} · 数量精度 {scale} 位 · {unit}',
+                              {
+                                stock:
+                                  product.stockQuantity == null
+                                    ? '—'
+                                    : String(product.stockQuantity),
+                                scale: product.quantityScale ?? 0,
+                                unit: product.unitName ?? '—',
+                              },
+                            )}
                           </small>
                         </td>
                       </tr>
@@ -343,10 +378,10 @@ export default function ProductPicker({
             pending={pending}
             error={error}
             retry={onRetry}
-            empty={t('noSku')}
+            empty={t('quotation.noSku', '没有符合条件的商品。')}
             emptyAction={
               <Button type="link" onClick={reset}>
-                {t('reset')}
+                {t('quotation.reset', '重置')}
               </Button>
             }
           />

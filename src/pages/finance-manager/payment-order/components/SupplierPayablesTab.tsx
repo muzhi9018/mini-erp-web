@@ -5,11 +5,11 @@ import { GridTable } from '@/components/GridTable';
 import { Paginator } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
 import { cny } from '@/pages/finance-manager/shared';
 import {
   payableDetailPath,
   purchasePath,
-  usePurchaseText,
   WriteoffStatusTag,
 } from '@/pages/purchase-manager/shared/ui';
 import {
@@ -42,7 +42,7 @@ export function SupplierPayablesTab({
   onPickPayments: (payments: Finance.PaymentOrder[]) => void;
   onResolve: (id: Finance.Id) => void;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const hasFilter = Boolean(
     applied.keyword || applied.supplierName || applied.writeoffStatus,
@@ -66,14 +66,22 @@ export function SupplierPayablesTab({
 
   const payableBlockedReason = (payable: Finance.PurchasePayable) => {
     if (payable.status === 'VOIDED' || payable.writeoffStatus === 'VOIDED') {
-      return p('writeoffVoided');
+      return t('purchase.writeoffVoided', '已作废');
     }
     if (payable.writeoffStatus === 'SETTLED') {
-      return p('writeoffPayableSettled');
+      return t('purchase.writeoffPayableSettled', '已结清');
     }
-    if (payable.hasPendingChange) return p('payPaused');
-    if (payable.hasUnknownPayment) return p('unknownBlockPayHint');
-    return p('noExecutableSupplierPayment');
+    if (payable.hasPendingChange)
+      return t('purchase.payPaused', '采购变更暂停');
+    if (payable.hasUnknownPayment)
+      return t(
+        'purchase.unknownBlockPayHint',
+        '存在结果待核对交易，禁止重复支付，请先点击「核对原结果」',
+      );
+    return t(
+      'purchase.noExecutableSupplierPayment',
+      '当前无满足付款条件的供应商阶段付款单',
+    );
   };
 
   return (
@@ -83,13 +91,16 @@ export function SupplierPayablesTab({
       <div className={styles.filters}>
         <div className="grid gap-1.5">
           <span className="text-xs text-[var(--ant-color-text-secondary)]">
-            {p('payableFilterKeyword')}
+            {t('purchase.payableFilterKeyword', '应付 / 采购单号')}
           </span>
           <Input
             style={{ width: 210, maxWidth: '100%' }}
             allowClear
-            aria-label={p('payableFilterKeyword')}
-            placeholder={p('payableFilterKeywordPlaceholder')}
+            aria-label={t('purchase.payableFilterKeyword', '应付 / 采购单号')}
+            placeholder={t(
+              'purchase.payableFilterKeywordPlaceholder',
+              '输入应付或采购单号',
+            )}
             value={draft.keyword}
             onChange={(e) =>
               onDraftChange({ ...draft, keyword: e.target.value })
@@ -99,13 +110,16 @@ export function SupplierPayablesTab({
         </div>
         <div className="grid gap-1.5">
           <span className="text-xs text-[var(--ant-color-text-secondary)]">
-            {p('payableFilterSupplier')}
+            {t('purchase.payableFilterSupplier', '供应商')}
           </span>
           <Input
             style={{ width: 180, maxWidth: '100%' }}
             allowClear
-            aria-label={p('payableFilterSupplier')}
-            placeholder={p('payableFilterSupplierPlaceholder')}
+            aria-label={t('purchase.payableFilterSupplier', '供应商')}
+            placeholder={t(
+              'purchase.payableFilterSupplierPlaceholder',
+              '输入供应商名称',
+            )}
             value={draft.supplierName}
             onChange={(e) =>
               onDraftChange({ ...draft, supplierName: e.target.value })
@@ -115,18 +129,27 @@ export function SupplierPayablesTab({
         </div>
         <div className="grid gap-1.5">
           <span className="text-xs text-[var(--ant-color-text-secondary)]">
-            {p('payableFilterStatus')}
+            {t('purchase.payableFilterStatus', '核销状态')}
           </span>
           <Select
             style={{ width: 150 }}
             allowClear
-            aria-label={p('payableFilterStatus')}
-            placeholder={p('reimbFilterStatusAll')}
+            aria-label={t('purchase.payableFilterStatus', '核销状态')}
+            placeholder={t('purchase.reimbFilterStatusAll', '全部状态')}
             value={draft.writeoffStatus}
             options={[
-              { value: 'UNPAID', label: p('writeoffPayableUnpaid') },
-              { value: 'PARTIAL', label: p('writeoffPayablePartial') },
-              { value: 'SETTLED', label: p('writeoffPayableSettled') },
+              {
+                value: 'UNPAID',
+                label: t('purchase.writeoffPayableUnpaid', '未核销'),
+              },
+              {
+                value: 'PARTIAL',
+                label: t('purchase.writeoffPayablePartial', '部分核销'),
+              },
+              {
+                value: 'SETTLED',
+                label: t('purchase.writeoffPayableSettled', '已结清'),
+              },
             ]}
             onChange={(val) => onDraftChange({ ...draft, writeoffStatus: val })}
           />
@@ -135,14 +158,18 @@ export function SupplierPayablesTab({
           type="primary"
           onClick={() => onAppliedChange({ ...draft, page: 1 })}
         >
-          {p('query')}
+          {t('purchase.query', '查询')}
         </Button>
-        <Button onClick={reset}>{p('reset')}</Button>
+        <Button onClick={reset}>{t('purchase.reset', '重置筛选')}</Button>
       </div>
 
       {!canPayableQuery ? (
         <div className="p-4">
-          <Alert showIcon type="warning" title={p('noAccess')} />
+          <Alert
+            showIcon
+            type="warning"
+            title={t('purchase.noAccess', '当前身份暂无可用采购功能权限')}
+          />
         </div>
       ) : query.data?.records.length ? (
         <>
@@ -151,14 +178,14 @@ export function SupplierPayablesTab({
             widths={[180, 136, 128, 128, 128, 128, 96, 251]}
             alignRight={[2, 3, 4, 5]}
             headers={[
-              p('payableColDoc'),
-              p('payableColSupplier'),
-              p('payableColTotal'),
-              p('payableColPaid'),
-              p('payableColUnpaid'),
-              p('payableColPlanned'),
-              p('status'),
-              p('actions'),
+              t('purchase.payableColDoc', '供应商应付'),
+              t('purchase.payableColSupplier', '往来供应商'),
+              t('purchase.payableColTotal', '账面全额'),
+              t('purchase.payableColPaid', '已核销'),
+              t('purchase.payableColUnpaid', '未核销'),
+              t('purchase.payableColPlanned', '已安排核销'),
+              t('purchase.status', '状态'),
+              t('purchase.actions', '操作'),
             ]}
           >
             {query.data.records.map((row) => {
@@ -199,10 +226,14 @@ export function SupplierPayablesTab({
                         mode="payable"
                       />
                       {row.hasPendingChange && (
-                        <Tag color="orange">{p('revPendingChange')}</Tag>
+                        <Tag color="orange">
+                          {t('purchase.revPendingChange', '变更待审批')}
+                        </Tag>
                       )}
                       {row.hasUnknownPayment && (
-                        <Tag color="orange">{p('payUnknown')}</Tag>
+                        <Tag color="orange">
+                          {t('purchase.payUnknown', '结果待核对')}
+                        </Tag>
                       )}
                     </div>
                   </td>
@@ -215,7 +246,7 @@ export function SupplierPayablesTab({
                           history.push(payableDetailPath(row.purchaseOrderId))
                         }
                       >
-                        {p('viewWriteoffDetail')}
+                        {t('purchase.viewWriteoffDetail', '查看核销明细')}
                       </Button>
                       {canExecutePay && unknownPay && (
                         <Button
@@ -223,7 +254,10 @@ export function SupplierPayablesTab({
                           size="small"
                           onClick={() => onResolve(unknownPay.id)}
                         >
-                          {p('reimbActionResolveUnknown')}
+                          {t(
+                            'purchase.reimbActionResolveUnknown',
+                            '核对原结果',
+                          )}
                         </Button>
                       )}
                       {canExecutePay && !unknownPay && (
@@ -241,7 +275,7 @@ export function SupplierPayablesTab({
                               disabled={executable.length === 0}
                               onClick={() => handlePayableExecuteClick(row)}
                             >
-                              {p('reimbActionPay')}
+                              {t('purchase.reimbActionPay', '执行支付')}
                             </Button>
                           </span>
                         </Tooltip>
@@ -254,7 +288,9 @@ export function SupplierPayablesTab({
           </GridTable>
           <footer className={styles.listPager}>
             <span className={styles.muted}>
-              {p('recordCount', { count: query.data.total })}
+              {t('purchase.recordCount', '共 {count} 条', {
+                count: query.data.total,
+              })}
             </span>
             <Paginator
               page={applied.page}
@@ -268,16 +304,26 @@ export function SupplierPayablesTab({
       ) : query.data ? (
         <div className="grid justify-items-center gap-3 py-10">
           <p className={`${styles.muted} m-0 text-center`}>
-            {p(hasFilter ? 'payableNoMatch' : 'payableEmptyTitle')}
+            {hasFilter
+              ? t('purchase.payableNoMatch', '暂无符合条件的供应商应付')
+              : t('purchase.payableEmptyTitle', '暂无供应商应付')}
           </p>
           <span className={`${styles.muted} text-center`}>
-            {p(hasFilter ? 'payableNoMatchHint' : 'payableEmptyHint')}
+            {hasFilter
+              ? t(
+                  'purchase.payableNoMatchHint',
+                  '请调整应付单号、供应商或核销状态筛选条件，或重置筛选后查看。',
+                )
+              : t(
+                  'purchase.payableEmptyHint',
+                  '调整筛选条件，或从采购单完成对应上游环节。',
+                )}
           </span>
           {hasFilter ? (
-            <Button onClick={reset}>{p('reset')}</Button>
+            <Button onClick={reset}>{t('purchase.reset', '重置筛选')}</Button>
           ) : canPurchaseQuery ? (
             <Button onClick={() => history.push(purchasePath)}>
-              {p('payGoPurchases')}
+              {t('purchase.payGoPurchases', '查看采购单')}
             </Button>
           ) : null}
         </div>

@@ -3,6 +3,7 @@ import { history, useAccess, useModel, useSearchParams } from '@umijs/max';
 import { Alert, App, Button, Input, Select, Space } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { getQuotation } from '@/services/sales/quotation';
 import { createOrder, getOrderOwnership } from '@/services/sales/salesOrder';
@@ -27,7 +28,7 @@ import {
   toOrderForm,
 } from '../model';
 import SkuPicker from '../SkuPicker';
-import { orderDetailPath, orderPath, useOrderText } from '../shared';
+import { orderDetailPath, orderPath } from '../shared';
 import { useOrderStyles } from '../style';
 import { GoodsEditor } from './GoodsEditor';
 
@@ -98,7 +99,7 @@ function manualRow(): OrderRow {
 }
 
 export default function CreateOrder() {
-  const t = useOrderText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { styles: orderStyles } = useOrderStyles();
   const { initialState } = useModel('@@initialState');
@@ -164,11 +165,13 @@ export default function CreateOrder() {
     },
     onSuccess: (order) => {
       allowNavigation();
-      message.success(t('orderCreated'));
+      message.success(t('order.orderCreated', '订单创建成功。'));
       history.replace(orderDetailPath(order.id));
     },
     onError: (cause) => {
-      setError(errorMessage(cause, t('saveFailed')));
+      setError(
+        errorMessage(cause, t('order.saveFailed', '保存失败，请重试。')),
+      );
       const unknown =
         !(cause instanceof Error) || cause.name !== 'BusinessError';
       setUncertain(unknown);
@@ -223,10 +226,13 @@ export default function CreateOrder() {
       return;
     }
     modal.confirm({
-      title: t('currencyConfirm'),
-      content: t('currencyConfirmHint'),
-      okText: t('confirm'),
-      cancelText: t('cancel'),
+      title: t('order.currencyConfirm', '变更整单币种？'),
+      content: t(
+        'order.currencyConfirmHint',
+        '所有行金额不会自动换汇，请逐项核对成交单价后再提交。',
+      ),
+      okText: t('order.confirm', '确认'),
+      cancelText: t('order.cancel', '取消'),
       onOk: () =>
         update({
           currency: next,
@@ -244,10 +250,13 @@ export default function CreateOrder() {
       update({ invoiceType: next, taxRate: '', taxAmount: '' });
     if (draft.taxRate !== '' || draft.taxAmount !== '') {
       modal.confirm({
-        title: t('invoiceChangeConfirm'),
-        content: t('invoiceChangeHint'),
-        okText: t('confirm'),
-        cancelText: t('cancel'),
+        title: t('order.invoiceChangeConfirm', '清除原计税输入？'),
+        content: t(
+          'order.invoiceChangeHint',
+          '切换计税方式或关闭开票将清除税金点与税额，取消则保留。',
+        ),
+        okText: t('order.confirm', '确认'),
+        cancelText: t('order.cancel', '取消'),
         onOk: apply,
       });
     } else apply();
@@ -263,40 +272,64 @@ export default function CreateOrder() {
     const customerName = draft.customerName.trim();
     if (!quote) {
       if (!draft.rows.length) {
-        setError(t('goodsRequired'));
+        setError(t('order.goodsRequired', '请至少添加一项商品。'));
         return;
       }
       for (let index = 0; index < draft.rows.length; index++) {
         const invalid = lineError(draft.rows[index]);
         if (invalid) {
           setError(
-            t(
-              invalid === 'name'
-                ? 'manualNameRequired'
-                : invalid === 'price'
-                  ? 'priceRequired'
-                  : invalid === 'precision'
-                    ? 'decimalPrecisionInvalid'
-                    : 'quantityInvalid',
-              { line: index + 1 },
-            ),
+            invalid === 'name'
+              ? t('order.manualNameRequired', '第 {line} 行请填写商品名称。', {
+                  line: index + 1,
+                })
+              : invalid === 'price'
+                ? t('order.priceRequired', '请填写本单成交价', {
+                    line: index + 1,
+                  })
+                : invalid === 'precision'
+                  ? t(
+                      'order.decimalPrecisionInvalid',
+                      '第 {line} 行数量或单价无法精确提交，请减少整数或小数位数。',
+                      { line: index + 1 },
+                    )
+                  : t(
+                      'order.quantityInvalid',
+                      '第 {line} 行数量须大于 0，且不超过商品数量精度。',
+                      { line: index + 1 },
+                    ),
           );
           return;
         }
       }
       if (!directTotals.valid) {
-        setError(t('totalsInvalid'));
+        setError(
+          t(
+            'order.totalsInvalid',
+            '订单金额或税金无效、超出范围或精度，请核对。',
+          ),
+        );
         return;
       }
     } else if (!quoteTotals?.valid) {
-      setError(t('totalsInvalid'));
+      setError(
+        t(
+          'order.totalsInvalid',
+          '订单金额或税金无效、超出范围或精度，请核对。',
+        ),
+      );
       return;
     }
     let requestId: string;
     try {
       requestId = createUuidV4();
     } catch {
-      setError(t('secureRandomUnavailable'));
+      setError(
+        t(
+          'order.secureRandomUnavailable',
+          '当前环境缺少安全随机数能力，无法生成提交标识；请使用 HTTPS 或支持安全随机数的浏览器后重试。',
+        ),
+      );
       return;
     }
     const form: Sales.OrderForm = {
@@ -329,31 +362,48 @@ export default function CreateOrder() {
   if (!canCreate)
     return (
       <WorkspacePage
-        title={t('newOrder')}
-        subtitle={t('newOrderIntro')}
+        title={t('order.newOrder', '新建订单')}
+        subtitle={t(
+          'order.newOrderIntro',
+          '选择已有商品，或手动填写商品信息，也可以搭配使用。',
+        )}
         actions={
-          <Button onClick={() => history.push(orderPath)}>{t('back')}</Button>
+          <Button onClick={() => history.push(orderPath)}>
+            {t('order.back', '返回列表')}
+          </Button>
         }
       >
         <Alert
           showIcon
           type="warning"
-          title={t('noCreatePermission')}
-          description={t('noCreatePermissionHint')}
+          title={t('order.noCreatePermission', '当前账号没有销售建单资格')}
+          description={t(
+            'order.noCreatePermissionHint',
+            '只有绑定启用销售档案的销售员可以创建订单；如需建单，请联系管理员核对账号与销售档案。',
+          )}
         />
       </WorkspacePage>
     );
   return (
     <WorkspacePage
-      title={t('newOrder')}
+      title={t('order.newOrder', '新建订单')}
       subtitle={
         quote
-          ? t('quotationIntro', { number: quote.quoteNumber })
-          : t('newOrderIntro')
+          ? t(
+              'order.quotationIntro',
+              '报价 {number} · 保留原快照、数量、单价及两级优惠。',
+              { number: quote.quoteNumber },
+            )
+          : t(
+              'order.newOrderIntro',
+              '选择已有商品，或手动填写商品信息，也可以搭配使用。',
+            )
       }
       actions={
         <>
-          <Button onClick={() => history.push(orderPath)}>{t('cancel')}</Button>
+          <Button onClick={() => history.push(orderPath)}>
+            {t('order.cancel', '取消')}
+          </Button>
           <Button
             type="primary"
             loading={mutation.isPending}
@@ -363,7 +413,9 @@ export default function CreateOrder() {
             }
             onClick={submit}
           >
-            {t(uncertain ? 'retrySubmission' : 'createOrder')}
+            {uncertain
+              ? t('order.retrySubmission', '重试并核对提交结果')
+              : t('order.createOrder', '创建订单')}
           </Button>
         </>
       }
@@ -373,7 +425,10 @@ export default function CreateOrder() {
           className="mb-4"
           showIcon
           type="warning"
-          title={t('submissionUncertain')}
+          title={t(
+            'order.submissionUncertain',
+            '提交结果尚未确认，输入已保留并锁定。重试会核对同一次提交，不重复生成单据。',
+          )}
         />
       )}
       {quotePending ? (
@@ -382,18 +437,25 @@ export default function CreateOrder() {
         <Alert
           showIcon
           type="error"
-          title={errorMessage(quoteQuery.error, t('quotationMissing'))}
+          title={errorMessage(
+            quoteQuery.error,
+            t('order.quotationMissing', '报价不存在或无权读取。'),
+          )}
           action={
-            <Button onClick={() => history.push(orderPath)}>{t('back')}</Button>
+            <Button onClick={() => history.push(orderPath)}>
+              {t('order.back', '返回列表')}
+            </Button>
           }
         />
       ) : quote?.orderGenerated ? (
         <Alert
           showIcon
           type="warning"
-          title={t('quotationLocked')}
+          title={t('order.quotationLocked', '该报价已生成订单，不能重复转单。')}
           action={
-            <Button onClick={() => history.push(orderPath)}>{t('back')}</Button>
+            <Button onClick={() => history.push(orderPath)}>
+              {t('order.back', '返回列表')}
+            </Button>
           }
         />
       ) : ownership.isPending ? (
@@ -405,7 +467,9 @@ export default function CreateOrder() {
             retry={() => ownership.refetch()}
           />
           <div>
-            <Button onClick={() => history.push(orderPath)}>{t('back')}</Button>
+            <Button onClick={() => history.push(orderPath)}>
+              {t('order.back', '返回列表')}
+            </Button>
           </div>
         </div>
       ) : (
@@ -414,12 +478,15 @@ export default function CreateOrder() {
           inert={mutation.isPending || uncertain}
         >
           <div className={`${styles.groupHint} !mb-0`} role="note">
-            {t('draftNotice')}
+            {t(
+              'order.draftNotice',
+              '草稿尚未编号；订单流水自然扩位。客户与收货信息按需填写；正式创建时冻结当前销售及有效代理快照。',
+            )}
           </div>
           <div className={orderStyles.ownershipBand}>
             <dl className={orderStyles.ownershipGrid}>
               <div>
-                <dt>{t('salesperson')}</dt>
+                <dt>{t('order.salesperson', '所属销售员')}</dt>
                 <dd>
                   {ownership.data
                     ? `${ownership.data.salespersonName}${
@@ -431,7 +498,7 @@ export default function CreateOrder() {
                 </dd>
               </div>
               <div>
-                <dt>{t('creator')}</dt>
+                <dt>{t('order.creator', '实际创建账号')}</dt>
                 <dd>
                   {initialState?.currentUser?.username ||
                     initialState?.currentUser?.realName ||
@@ -439,7 +506,7 @@ export default function CreateOrder() {
                 </dd>
               </div>
               <div>
-                <dt>{t('agent')}</dt>
+                <dt>{t('order.agent', '下单时代理')}</dt>
                 <dd>
                   {ownership.data
                     ? ownership.data.agentName
@@ -448,41 +515,53 @@ export default function CreateOrder() {
                             ? ` · ${ownership.data.agentId}`
                             : ''
                         }`
-                      : t('noAgent')
+                      : t('order.noAgent', '无代理')
                     : '—'}
                 </dd>
               </div>
               <div>
-                <dt>{t('ratesPreview')}</dt>
+                <dt>{t('order.ratesPreview', '本次提成比例预览')}</dt>
                 <dd>
                   {ownership.data
                     ? ownership.data.agentId
-                      ? t('ratesPreviewValue', {
-                          sales:
-                            ownership.data.salespersonCommissionRate ?? '—',
-                          agentShare:
-                            ownership.data.agentCommissionShareRate ?? '—',
-                          agentProfit:
-                            ownership.data.agentProfitShareRate ?? '—',
-                        })
-                      : t('ratesPreviewNoAgent', {
-                          sales:
-                            ownership.data.salespersonCommissionRate ?? '—',
-                          notApplicable: t('notApplicable'),
-                        })
+                      ? t(
+                          'order.ratesPreviewValue',
+                          '销售 {sales}%；代理销售分配 {agentShare}%；代理公司分配 {agentProfit}',
+                          {
+                            sales:
+                              ownership.data.salespersonCommissionRate ?? '—',
+                            agentShare:
+                              ownership.data.agentCommissionShareRate ?? '—',
+                            agentProfit:
+                              ownership.data.agentProfitShareRate ?? '—',
+                          },
+                        )
+                      : t(
+                          'order.ratesPreviewNoAgent',
+                          '销售 {sales}%；代理销售分配 {notApplicable}；代理公司分配 {notApplicable}',
+                          {
+                            sales:
+                              ownership.data.salespersonCommissionRate ?? '—',
+                            notApplicable: t('order.notApplicable', '不适用'),
+                          },
+                        )
                     : '—'}
                 </dd>
               </div>
               <div>
-                <dt>{t('orderSourceLabel')}</dt>
-                <dd>{quote ? quote.quoteNumber : t('sourceDirect')}</dd>
+                <dt>{t('order.orderSourceLabel', '订单来源')}</dt>
+                <dd>
+                  {quote
+                    ? quote.quoteNumber
+                    : t('order.sourceDirect', '直接创建')}
+                </dd>
               </div>
             </dl>
           </div>
           <section className={`${styles.panel} ${styles.padded}`}>
-            <h2>{t('customerShipping')}</h2>
+            <h2>{t('order.customerShipping', '客户与收货')}</h2>
             <div className={orderStyles.orderFields}>
-              <Field label={t('customerName')}>
+              <Field label={t('order.customerName', '客户名称')}>
                 {(id) => (
                   <Input
                     id={id}
@@ -494,7 +573,7 @@ export default function CreateOrder() {
                   />
                 )}
               </Field>
-              <Field label={t('contactName')}>
+              <Field label={t('order.contactName', '客户联系人')}>
                 {(id) => (
                   <Input
                     id={id}
@@ -506,7 +585,7 @@ export default function CreateOrder() {
                   />
                 )}
               </Field>
-              <Field label={t('contactPhone')}>
+              <Field label={t('order.contactPhone', '客户联系电话')}>
                 {(id) => (
                   <Input
                     id={id}
@@ -518,7 +597,7 @@ export default function CreateOrder() {
                   />
                 )}
               </Field>
-              <Field label={t('quickFill')}>
+              <Field label={t('order.quickFill', '快捷填写')}>
                 {(id) => (
                   <Button
                     id={id}
@@ -530,11 +609,11 @@ export default function CreateOrder() {
                       })
                     }
                   >
-                    {t('sameAsCustomer')}
+                    {t('order.sameAsCustomer', '收货联系信息同客户')}
                   </Button>
                 )}
               </Field>
-              <Field label={t('recipient')}>
+              <Field label={t('order.recipient', '收货人')}>
                 {(id) => (
                   <Input
                     id={id}
@@ -546,7 +625,7 @@ export default function CreateOrder() {
                   />
                 )}
               </Field>
-              <Field label={t('recipientPhone')}>
+              <Field label={t('order.recipientPhone', '收货电话')}>
                 {(id) => (
                   <Input
                     id={id}
@@ -559,7 +638,7 @@ export default function CreateOrder() {
                 )}
               </Field>
               <div className={orderStyles.orderWide}>
-                <Field label={t('address')}>
+                <Field label={t('order.address', '收货地址')}>
                   {(id) => (
                     <Input
                       id={id}
@@ -575,13 +654,15 @@ export default function CreateOrder() {
             </div>
           </section>
           <Panel
-            title={t('orderGoods')}
-            hint={t('goodsHint')}
+            title={t('order.orderGoods', '订单商品')}
+            hint={t('order.goodsHint', '所有商品与收款沿用整单币种')}
             action={
               <div className="flex flex-wrap items-center gap-2">
-                <span className={styles.muted}>{t('currency')}</span>
+                <span className={styles.muted}>
+                  {t('order.currency', '币种')}
+                </span>
                 <Select
-                  aria-label={t('currency')}
+                  aria-label={t('order.currency', '币种')}
                   className="w-[118px]"
                   value={draft.currency}
                   disabled={Boolean(quote)}
@@ -600,14 +681,14 @@ export default function CreateOrder() {
                         setPicking(true);
                       }}
                     >
-                      {t('selectProducts')}
+                      {t('order.selectProducts', '选取商品')}
                     </Button>
                     <Button
                       onClick={() =>
                         update({ rows: [...draft.rows, manualRow()] })
                       }
                     >
-                      {t('addManual')}
+                      {t('order.addManual', '手动添加商品')}
                     </Button>
                   </>
                 )}
@@ -631,8 +712,15 @@ export default function CreateOrder() {
               />
             ) : (
               <div className="px-6 py-12 text-center">
-                <h3 className="font-semibold">{t('emptyGoods')}</h3>
-                <p className={`${styles.muted} mt-1`}>{t('emptyGoodsHint')}</p>
+                <h3 className="font-semibold">
+                  {t('order.emptyGoods', '尚未添加商品')}
+                </h3>
+                <p className={`${styles.muted} mt-1`}>
+                  {t(
+                    'order.emptyGoodsHint',
+                    '从商品库选择，或手动填写本单商品信息。',
+                  )}
+                </p>
                 <Button
                   type="primary"
                   className="mt-3"
@@ -641,25 +729,31 @@ export default function CreateOrder() {
                     setPicking(true);
                   }}
                 >
-                  {t('selectProducts')}
+                  {t('order.selectProducts', '选取商品')}
                 </Button>
               </div>
             )}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-current/10 px-4 py-3">
               <span className={styles.muted}>
                 {quote
-                  ? t('itemCount', { count: quote.items.length })
-                  : t('itemCount', { count: draft.rows.length })}
+                  ? t('order.itemCount', '共 {count} 项', {
+                      count: quote.items.length,
+                    })
+                  : t('order.itemCount', '共 {count} 项', {
+                      count: draft.rows.length,
+                    })}
               </span>
               <strong>
-                {quote ? t('quoteTotal') : t('goodsTotal')}{' '}
+                {quote
+                  ? t('order.quoteTotal', '商品合计 · 整单优惠后')
+                  : t('order.goodsTotal', '订单商品合计')}{' '}
                 <span className={styles.money}>{amount(totals?.sale)}</span>
               </strong>
             </div>
           </Panel>
-          <Panel title={t('paymentInvoice')}>
+          <Panel title={t('order.paymentInvoice', '付款与开票')}>
             <div className={orderStyles.orderFields}>
-              <Field label={t('paymentMethodLabel')}>
+              <Field label={t('order.paymentMethodLabel', '付款方式')}>
                 {(id) => (
                   <Select
                     id={id}
@@ -668,19 +762,18 @@ export default function CreateOrder() {
                       ['DEPOSIT_BALANCE', 'FULL', 'CASH_ON_DELIVERY'] as const
                     ).map((value) => ({
                       value,
-                      label: t(
+                      label:
                         value === 'FULL'
-                          ? 'fullPayment'
+                          ? t('order.fullPayment', '全款')
                           : value === 'CASH_ON_DELIVERY'
-                            ? 'cashOnDelivery'
-                            : 'depositBalance',
-                      ),
+                            ? t('order.cashOnDelivery', '货到付款')
+                            : t('order.depositBalance', '订金加尾款'),
                     }))}
                     onChange={(value) => update({ paymentMethod: value })}
                   />
                 )}
               </Field>
-              <Field label={t('invoiceType')}>
+              <Field label={t('order.invoiceType', '开票选择')}>
                 {(id) => (
                   <Space.Compact block>
                     <Select
@@ -694,19 +787,18 @@ export default function CreateOrder() {
                         ['NONE', 'TAX_RATE', 'TAX_AMOUNT'] as const
                       ).map((value) => ({
                         value,
-                        label: t(
+                        label:
                           value === 'TAX_RATE'
-                            ? 'invoiceRate'
+                            ? t('order.invoiceRate', '开票 · 按税金点')
                             : value === 'TAX_AMOUNT'
-                              ? 'invoiceAmount'
-                              : 'invoiceNone',
-                        ),
+                              ? t('order.invoiceAmount', '开票 · 直接税额')
+                              : t('order.invoiceNone', '不开票'),
                       }))}
                       onChange={changeInvoice}
                     />
                     {draft.invoiceType === 'TAX_RATE' && (
                       <Input
-                        aria-label={t('taxRate')}
+                        aria-label={t('order.taxRate', '税金点')}
                         style={{ flex: 1, minWidth: 0 }}
                         value={draft.taxRate}
                         suffix="%"
@@ -718,7 +810,7 @@ export default function CreateOrder() {
                     )}
                     {draft.invoiceType === 'TAX_AMOUNT' && (
                       <Input
-                        aria-label={t('taxAmount')}
+                        aria-label={t('order.taxAmount', '税额')}
                         style={{ flex: 1, minWidth: 0 }}
                         value={draft.taxAmount}
                         suffix={currencySymbol(draft.currency)}
@@ -731,7 +823,7 @@ export default function CreateOrder() {
                 )}
               </Field>
               <div className={orderStyles.orderWide}>
-                <Field label={t('orderNote')}>
+                <Field label={t('order.orderNote', '订单备注')}>
                   {(id) => (
                     <Input.TextArea
                       id={id}
@@ -748,11 +840,11 @@ export default function CreateOrder() {
             </div>
             <dl className={styles.total}>
               <div>
-                <dt>{t('totalSale')}</dt>
+                <dt>{t('order.totalSale', '总售价')}</dt>
                 <dd>{amount(totals?.sale)}</dd>
               </div>
               <div>
-                <dt>{t('tax')}</dt>
+                <dt>{t('order.tax', '税金')}</dt>
                 <dd>
                   {saleReady && totals?.valid
                     ? money(totals.tax, draft.currency)
@@ -760,7 +852,7 @@ export default function CreateOrder() {
                 </dd>
               </div>
               <div>
-                <dt>{t('receivable')}</dt>
+                <dt>{t('order.receivable', '订单应收')}</dt>
                 <dd>
                   <strong className={styles.longTotal}>
                     {money(
@@ -778,15 +870,19 @@ export default function CreateOrder() {
             <Alert
               showIcon
               type="warning"
-              title={t('quotationLockedHint', {
-                number: quote.quoteNumber,
-              })}
+              title={t(
+                'order.quotationLockedHint',
+                '保存后将锁定报价 {number}，并生成一张订单。',
+                {
+                  number: quote.quoteNumber,
+                },
+              )}
             />
           )}
           {error && <Alert showIcon type="error" title={error} />}
           <div className="flex flex-wrap justify-end gap-2">
             <Button onClick={() => history.push(orderPath)}>
-              {t('cancel')}
+              {t('order.cancel', '取消')}
             </Button>
             <Button
               type="primary"
@@ -796,7 +892,7 @@ export default function CreateOrder() {
               }
               onClick={submit}
             >
-              {t('createOrder')}
+              {t('order.createOrder', '创建订单')}
             </Button>
           </div>
         </div>
@@ -819,10 +915,19 @@ export default function CreateOrder() {
                 product.referenceSaleCurrency !== draft.currency,
             ).length;
             message.success(
-              t(missing ? 'addedWithMissingPrice' : 'added', {
-                count: products.length,
-                missing,
-              }),
+              missing
+                ? t(
+                    'order.addedWithMissingPrice',
+                    '已添加 {count} 项商品，其中 {missing} 项需填写本单成交价，不会自动换汇。',
+                    {
+                      count: products.length,
+                      missing,
+                    },
+                  )
+                : t('order.added', '已添加 {count} 项商品。', {
+                    count: products.length,
+                    missing,
+                  }),
             );
           }}
         />
@@ -834,7 +939,7 @@ export default function CreateOrder() {
 export { GoodsEditor } from './GoodsEditor';
 
 function QuoteLines({ quote }: { quote: Sales.Detail }) {
-  const t = useOrderText();
+  const t = useI18n();
   return (
     <GoodsEditor
       readOnly
@@ -856,7 +961,7 @@ function QuoteLines({ quote }: { quote: Sales.Detail }) {
         remark: line.remark ?? '',
         discountText:
           line.discountRate != null
-            ? t('foldShort', {
+            ? t('order.foldShort', '{value} 折', {
                 value: rateToFold(String(line.discountRate)),
               })
             : line.discountedAmount != null

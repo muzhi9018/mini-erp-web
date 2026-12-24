@@ -1,5 +1,6 @@
 import { Form, Input, Select } from 'antd';
-import { cny, useFinanceText } from '../shared';
+import { useI18n } from '@/hooks/useI18n';
+import { cny } from '../shared';
 import { OpeningFormItems } from './OpeningFields';
 
 export function AccountFormFields({
@@ -13,25 +14,37 @@ export function AccountFormFields({
   account?: Finance.CompanyAccount;
   canBalance: boolean;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   return (
     <>
       <Form.Item
-        label={f('companyAccountName')}
+        label={t('finance.companyAccountName', '账户名称')}
         name="title"
         rules={[
-          { required: true, message: f('required') },
-          { max: 128, message: f('tooLong') },
+          {
+            required: true,
+            message: t('finance.required', '此项为必填项'),
+          },
+          {
+            max: 128,
+            message: t('finance.tooLong', '文本超出允许长度'),
+          },
         ]}
       >
         <Input maxLength={128} disabled={Boolean(created)} />
       </Form.Item>
       <Form.Item
-        label={f('accountNo')}
+        label={t('finance.accountNo', '账号')}
         name="accountNo"
         rules={[
-          { required: true, message: f('required') },
-          { max: 64, message: f('tooLong') },
+          {
+            required: true,
+            message: t('finance.required', '此项为必填项'),
+          },
+          {
+            max: 64,
+            message: t('finance.tooLong', '文本超出允许长度'),
+          },
         ]}
       >
         <Input
@@ -41,32 +54,49 @@ export function AccountFormFields({
         />
       </Form.Item>
       <Form.Item
-        label={f('accountName')}
+        label={t('finance.accountName', '户名')}
         name="accountName"
         rules={[
-          { required: true, message: f('required') },
-          { max: 128, message: f('tooLong') },
+          {
+            required: true,
+            message: t('finance.required', '此项为必填项'),
+          },
+          {
+            max: 128,
+            message: t('finance.tooLong', '文本超出允许长度'),
+          },
         ]}
       >
         <Input maxLength={128} disabled={Boolean(created)} />
       </Form.Item>
-      <Form.Item label={f('currency')}>
+      <Form.Item label={t('finance.currency', '币种')}>
         <Input value="CNY" disabled />
       </Form.Item>
       <Form.Item
-        label={f('bankName')}
+        label={t('finance.bankName', '银行')}
         name="bankName"
         rules={[
-          { required: true, message: f('required') },
-          { max: 128, message: f('tooLong') },
+          {
+            required: true,
+            message: t('finance.required', '此项为必填项'),
+          },
+          {
+            max: 128,
+            message: t('finance.tooLong', '文本超出允许长度'),
+          },
         ]}
       >
         <Input maxLength={128} disabled={Boolean(created)} />
       </Form.Item>
       <Form.Item
-        label={f('bankCode')}
+        label={t('finance.bankCode', '银行代码')}
         name="bankCode"
-        rules={[{ max: 32, message: f('tooLong') }]}
+        rules={[
+          {
+            max: 32,
+            message: t('finance.tooLong', '文本超出允许长度'),
+          },
+        ]}
       >
         <Input
           maxLength={32}
@@ -75,41 +105,70 @@ export function AccountFormFields({
         />
       </Form.Item>
       <Form.Item
-        label={f('branchName')}
+        label={t('finance.branchName', '分行')}
         name="branchName"
-        rules={[{ max: 128, message: f('tooLong') }]}
+        rules={[
+          {
+            max: 128,
+            message: t('finance.tooLong', '文本超出允许长度'),
+          },
+        ]}
       >
         <Input maxLength={128} disabled={Boolean(created)} />
       </Form.Item>
       <Form.Item
-        label={f('purpose')}
+        label={t('finance.purpose', '用途')}
         name="purpose"
-        rules={[{ required: true, message: f('required') }]}
+        rules={[
+          {
+            required: true,
+            message: t('finance.required', '此项为必填项'),
+          },
+        ]}
       >
         <Select
           disabled={Boolean(created)}
           options={[
-            { value: 'RECEIPT', label: f('purposeReceipt') },
-            { value: 'PAYMENT', label: f('purposePayment') },
-            { value: 'BOTH', label: f('purposeBoth') },
+            {
+              value: 'RECEIPT',
+              label: t('finance.purposeReceipt', '仅收款'),
+            },
+            {
+              value: 'PAYMENT',
+              label: t('finance.purposePayment', '仅付款'),
+            },
+            {
+              value: 'BOTH',
+              label: t('finance.purposeBoth', '收支两用'),
+            },
           ]}
         />
       </Form.Item>
       <Form.Item
         className="col-span-2"
-        label={f('remark')}
+        label={t('finance.remark', '备注')}
         name="remark"
-        rules={[{ max: 1024, message: f('tooLong') }]}
+        rules={[
+          {
+            max: 1024,
+            message: t('finance.tooLong', '文本超出允许长度'),
+          },
+        ]}
       >
         <Input.TextArea rows={2} maxLength={1024} disabled={Boolean(created)} />
       </Form.Item>
       {showOpening && <OpeningFormItems remarkName="openingRemark" />}
       {account?.opened && canBalance && (
-        <Form.Item label={f('confirmedOpeningBalance')}>
+        <Form.Item
+          label={t('finance.confirmedOpeningBalance', '已确认期初余额（只读）')}
+        >
           <Input
             value={cny(account.openingBalance)}
             readOnly
-            aria-label={f('confirmedOpeningBalance')}
+            aria-label={t(
+              'finance.confirmedOpeningBalance',
+              '已确认期初余额（只读）',
+            )}
           />
         </Form.Item>
       )}

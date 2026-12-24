@@ -1,20 +1,25 @@
 import { DatePicker, Form, Input } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { amountErrorKey, parseAmountResult, useFinanceText } from '../shared';
+import { useI18n } from '@/hooks/useI18n';
+import financeZh from '@/locales/zh-CN/finance';
+import { amountErrorKey, parseAmountResult } from '../shared';
 
 export function OpeningFormItems({
   remarkName = 'remark',
 }: {
   remarkName?: string;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   return (
     <>
       <Form.Item
-        label={f('openingBalance')}
+        label={t('finance.openingBalance', '期初余额')}
         name="openingBalance"
         rules={[
-          { required: true, message: f('required') },
+          {
+            required: true,
+            message: t('finance.required', '此项为必填项'),
+          },
           {
             validator: (_, value?: string) => {
               const parsed = parseAmountResult(value ?? '', {
@@ -23,7 +28,12 @@ export function OpeningFormItems({
               return parsed.value === undefined
                 ? Promise.reject(
                     new Error(
-                      f(amountErrorKey(parsed.reason, 'amountNonNegative')),
+                      t(
+                        `finance.${amountErrorKey(parsed.reason, 'amountNonNegative')}`,
+                        (financeZh as Record<string, string>)[
+                          amountErrorKey(parsed.reason, 'amountNonNegative')
+                        ],
+                      ),
                     ),
                   )
                 : Promise.resolve();
@@ -34,14 +44,24 @@ export function OpeningFormItems({
         <Input inputMode="decimal" prefix="¥" />
       </Form.Item>
       <Form.Item
-        label={f('cutoffAt')}
+        label={t('finance.cutoffAt', '启账截止时点')}
         name="cutoffAt"
         rules={[
-          { required: true, message: f('required') },
+          {
+            required: true,
+            message: t('finance.required', '此项为必填项'),
+          },
           {
             validator: (_, value?: Dayjs) =>
               value?.isAfter(dayjs())
-                ? Promise.reject(new Error(f('cutoffFuture')))
+                ? Promise.reject(
+                    new Error(
+                      t(
+                        'finance.cutoffFuture',
+                        '启账截止时点不能晚于当前时间。',
+                      ),
+                    ),
+                  )
                 : Promise.resolve(),
           },
         ]}
@@ -50,9 +70,14 @@ export function OpeningFormItems({
       </Form.Item>
       <Form.Item
         className="col-span-2"
-        label={f('openingRemark')}
+        label={t('finance.openingRemark', '启账说明')}
         name={remarkName}
-        rules={[{ max: 1024, message: f('tooLong') }]}
+        rules={[
+          {
+            max: 1024,
+            message: t('finance.tooLong', '文本超出允许长度'),
+          },
+        ]}
       >
         <Input.TextArea rows={2} maxLength={1024} />
       </Form.Item>

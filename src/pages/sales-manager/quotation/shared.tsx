@@ -4,15 +4,11 @@ import { history, useAccess, useModel } from '@umijs/max';
 import type { TablePaginationConfig } from 'antd';
 import { App, Button, Modal, Radio } from 'antd';
 import { useEffect, useRef, useState } from 'react';
+import { type TranslateFn, useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { deleteQuotation, getQuotation } from '@/services/sales/quotation';
 import { useStyles } from '../shared/style';
-import {
-  quoteDetailPath,
-  quotePath,
-  quotePermission,
-  useText,
-} from '../shared/ui';
+import { quoteDetailPath, quotePath, quotePermission } from '../shared/ui';
 
 export type QuotationListSnapshot = {
   search: string;
@@ -49,7 +45,7 @@ export function createQuotationPagination({
   current: number;
   pageSize: number;
   total: number;
-  t: ReturnType<typeof useText>;
+  t: TranslateFn;
   onPageChange: (page: number) => void;
   onPageSizeChange: (pageSize: number) => void;
 }): TablePaginationConfig {
@@ -58,13 +54,16 @@ export function createQuotationPagination({
     pageSize,
     total,
     showSizeChanger: {
-      'aria-label': t('templatePageSize'),
+      'aria-label': t('quotation.templatePageSize', '每页条数'),
       options: [5, 10, 20].map((value) => ({
         value,
-        label: t('templatePageSizeOption', { count: value }),
+        label: t('quotation.templatePageSizeOption', '{count} 条 / 页', {
+          count: value,
+        }),
       })),
     },
-    showTotal: (count) => t('templateRecordCount', { count }),
+    showTotal: (count) =>
+      t('quotation.templateRecordCount', '共 {count} 条记录', { count }),
     onChange: (nextPage, nextSize) => {
       if (nextSize !== pageSize) {
         onPageSizeChange(nextSize);
@@ -125,7 +124,7 @@ export function useQuotationActions(
   fromDetailPage: boolean,
   onDeleted?: () => boolean,
 ) {
-  const t = useText();
+  const t = useI18n();
   const { hasPermission } = useAccess();
   const { initialState } = useModel('@@initialState');
   const canCreateOrder =
@@ -148,7 +147,7 @@ export function useQuotationActions(
             )
           }
         >
-          {t('edit')}
+          {t('quotation.edit', '修改')}
         </Button>
       )}
       {hasPermission(quotePermission('create')) &&
@@ -162,7 +161,7 @@ export function useQuotationActions(
               setCopy(row);
             }}
           >
-            {t('copy')}
+            {t('quotation.copy', '生成新报价')}
           </Button>
         )}
       {!row.orderGenerated && canCreateOrder && (
@@ -175,7 +174,7 @@ export function useQuotationActions(
             )
           }
         >
-          {t('toOrder')}
+          {t('quotation.toOrder', '转为订单')}
         </Button>
       )}
       {!row.orderGenerated && hasPermission(quotePermission('delete')) && (
@@ -186,9 +185,11 @@ export function useQuotationActions(
           icon={fromDetailPage && <DeleteOutlined aria-hidden="true" />}
           onClick={() =>
             modal.confirm({
-              title: t('deleteQuote'),
-              content: t('deleteHint', { name: row.title }),
-              okText: t('delete'),
+              title: t('quotation.deleteQuote', '删除报价单？'),
+              content: t('quotation.deleteHint', '将删除「{name}」。', {
+                name: row.title,
+              }),
+              okText: t('quotation.delete', '删除'),
               okButtonProps: { danger: true },
               onOk: async () => {
                 try {
@@ -207,7 +208,7 @@ export function useQuotationActions(
                       queryKey: ['quotations'],
                     });
                   }
-                  message.success(t('quoteDeleted'));
+                  message.success(t('quotation.quoteDeleted', '报价单已删除'));
                   if (fromDetailPage) history.replace(quotePath);
                 } catch {
                   /* Global request handler reports errors; keep the list unchanged for retry. */
@@ -216,7 +217,7 @@ export function useQuotationActions(
             })
           }
         >
-          {t('delete')}
+          {t('quotation.delete', '删除')}
         </Button>
       )}
     </>
@@ -251,21 +252,21 @@ function CopyQuotationModal({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
-  const t = useText();
+  const t = useI18n();
   const { styles } = useStyles();
   useRestoreFocus();
   return (
     <Modal
       open
-      title={t('copy')}
+      title={t('quotation.copy', '生成新报价')}
       width={520}
-      okText={t('copyDraft')}
+      okText={t('quotation.copyDraft', '生成草稿')}
       onCancel={onCancel}
       onOk={onConfirm}
     >
       <div className="grid gap-3">
         <div className={styles.muted}>
-          {t('source')} · {copy.quoteNumber} · {copy.title}
+          {t('quotation.source', '来源')} · {copy.quoteNumber} · {copy.title}
         </div>
         <Radio.Group
           name="copy-customer"
@@ -286,10 +287,22 @@ function CopyQuotationModal({
                 }}
               >
                 <span>
-                  <strong>{t(clear ? 'clearCustomer' : 'keepCustomer')}</strong>
+                  <strong>
+                    {clear
+                      ? t('quotation.clearCustomer', '清空客户资料')
+                      : t('quotation.keepCustomer', '保留客户资料')}
+                  </strong>
                   <br />
                   <span className={styles.muted}>
-                    {t(clear ? 'clearCustomerHint' : 'keepCustomerHint')}
+                    {clear
+                      ? t(
+                          'quotation.clearCustomerHint',
+                          '清空客户名称、联系人、联系电话和收货地址。',
+                        )
+                      : t(
+                          'quotation.keepCustomerHint',
+                          '带入原报价的客户资料和交易条件。',
+                        )}
                   </span>
                 </span>
               </Radio>

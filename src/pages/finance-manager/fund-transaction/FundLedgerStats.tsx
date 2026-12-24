@@ -1,7 +1,8 @@
 import { Alert, Button } from 'antd';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
 import { errorMessage } from '@/utils/error';
-import { cny, useFinanceText } from '../shared';
+import { cny } from '../shared';
 
 export function FundLedgerStats({
   stat,
@@ -14,7 +15,7 @@ export function FundLedgerStats({
   error: unknown;
   onRefresh: () => void;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   return (
     <>
@@ -22,10 +23,13 @@ export function FundLedgerStats({
         <Alert
           showIcon
           type="error"
-          title={errorMessage(error, f('actionFailed'))}
+          title={errorMessage(
+            error,
+            t('finance.actionFailed', '操作失败，请重试。'),
+          )}
           action={
             <Button size="small" onClick={onRefresh}>
-              {f('refresh')}
+              {t('finance.refresh', '刷新')}
             </Button>
           }
         />
@@ -34,27 +38,27 @@ export function FundLedgerStats({
         {[
           {
             key: 'income',
-            label: f('statIncome'),
+            label: t('finance.statIncome', '筛选收入'),
             value: stat ? cny(stat.income) : '—',
-            hint: f('statIncomeHint'),
+            hint: t('finance.statIncomeHint', 'CNY · 含更正，不含期初'),
           },
           {
             key: 'expense',
-            label: f('statExpense'),
+            label: t('finance.statExpense', '筛选支出'),
             value: stat ? cny(stat.expense) : '—',
-            hint: f('statExpenseHint'),
+            hint: t('finance.statExpenseHint', 'CNY · 含退款及记账更正'),
           },
           {
             key: 'net',
-            label: f('statNet'),
+            label: t('finance.statNet', '筛选净额'),
             value: stat ? cny(stat.net) : '—',
-            hint: f('statNetHint'),
+            hint: t('finance.statNetHint', '收入 − 支出'),
           },
           {
             key: 'count',
-            label: f('statCount'),
+            label: t('finance.statCount', '流水笔数'),
             value: stat?.count ?? '—',
-            hint: f('statCountHint'),
+            hint: t('finance.statCountHint', '原记录及更正均留存'),
           },
         ].map((item) => (
           <div key={item.key} className={styles.stat}>

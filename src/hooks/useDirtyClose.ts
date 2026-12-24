@@ -1,5 +1,5 @@
-import { useIntl } from '@umijs/max';
 import { App } from 'antd';
+import { useI18n } from '@/hooks/useI18n';
 import zh from '@/locales/zh-CN/component';
 import { useUnsavedChanges } from './useUnsavedChanges';
 
@@ -15,15 +15,11 @@ export function useDirtyClose(
   onClose: () => void,
   labels?: Partial<Record<DiscardTextKey, string>>,
 ) {
-  const intl = useIntl();
+  const t = useI18n();
   const { modal } = App.useApp();
   const allowNavigation = useUnsavedChanges(dirty || busy, undefined, busy);
   const text = (key: DiscardTextKey) =>
-    labels?.[key] ??
-    intl.formatMessage({
-      id: `component.${key}`,
-      defaultMessage: zh[`component.${key}`],
-    });
+    labels?.[key] ?? t(`component.${key}`, zh[`component.${key}`]);
   return {
     allowNavigation,
     close: () => {

@@ -5,6 +5,8 @@ import { Alert, App, Button, Input } from 'antd';
 import { useRef, useState } from 'react';
 import { useFieldStyles } from '@/components/Field/index.style';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
+import quotationZh from '@/locales/zh-CN/quotation';
 import { getTemplate, saveTemplate } from '@/services/sales/quotationTemplate';
 import { FoldInput } from '../shared/DiscountControl';
 import { foldToRate, rateToFold } from '../shared/model';
@@ -20,7 +22,6 @@ import {
   TemplateLineStatus,
   templateDetailPath,
   useLeave,
-  useText,
 } from '../shared/ui';
 
 type Row = Sales.TemplateLine & { key: number; fold: string };
@@ -45,10 +46,12 @@ export default function TemplateEditor({
   initial?: Sales.TemplateDetail;
   back: string;
 }) {
-  const t = useText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { styles: fieldStyles } = useFieldStyles();
-  const heading = t(initial ? 'editTemplate' : 'newTemplate');
+  const heading = initial
+    ? t('quotation.editTemplate', '修改模板')
+    : t('quotation.newTemplate', '新建模板');
   const { message, modal } = App.useApp();
   const client = useQueryClient();
   const [base, setBase] = useState(initial);
@@ -92,17 +95,22 @@ export default function TemplateEditor({
       ? ([...allowedCurrencies][0] ?? undefined)
       : undefined;
   const foldError = (value: string) =>
-    value && foldToRate(value) === undefined ? t('foldInvalid') : undefined;
+    value && foldToRate(value) === undefined
+      ? t('quotation.foldInvalid', '请输入 0 至 10 折，最多三位小数。')
+      : undefined;
   const conflict =
     Boolean(base?.id) &&
     /更新|變更|变更|变化|衝突|冲突|version|conflict|changed/i.test(error);
   const reload = () => {
     if (!base?.id) return;
     modal.confirm({
-      title: t('reloadTemplateConfirm'),
-      content: t('reloadTemplateHint'),
-      okText: t('reload'),
-      cancelText: t('cancel'),
+      title: t('quotation.reloadTemplateConfirm', '重新读取模板？'),
+      content: t(
+        'quotation.reloadTemplateHint',
+        '将使用最新模板资料，当前未保存的修改会被丢弃。',
+      ),
+      okText: t('quotation.reload', '重新读取'),
+      cancelText: t('quotation.cancel', '取消'),
       onOk: async () => {
         try {
           const latest = await getTemplate(scope, String(base.id), {
@@ -120,10 +128,14 @@ export default function TemplateEditor({
           setError('');
           setDirty(false);
           setPicker(undefined);
-          message.success(t('templateReloaded'));
+          message.success(
+            t('quotation.templateReloaded', '已读取最新模板资料'),
+          );
         } catch (reason) {
           setStatus('submitted');
-          setError(errorMessage(reason, t('operationFailed')));
+          setError(
+            errorMessage(reason, t('quotation.operationFailed', '操作失败')),
+          );
         }
       },
     });
@@ -144,7 +156,12 @@ export default function TemplateEditor({
               ? 'foldInvalid'
               : undefined;
     if (problem) {
-      setError(t(problem));
+      setError(
+        t(
+          `quotation.${problem}`,
+          (quotationZh as Record<string, string>)[problem],
+        ),
+      );
       return;
     }
     setStatus('loading');
@@ -172,21 +189,26 @@ export default function TemplateEditor({
       void client.invalidateQueries({
         queryKey: ['quotation-template', scope, String(saved.id)],
       });
-      message.success(t('templateSaved'));
+      message.success(t('quotation.templateSaved', '模板已保存'));
       history.replace(templateDetailPath(scope, String(saved.id)));
     } catch (reason) {
       setStatus('submitted');
-      setError(errorMessage(reason, t('operationFailed')));
+      setError(
+        errorMessage(reason, t('quotation.operationFailed', '操作失败')),
+      );
     }
   };
   return (
     <WorkspacePage
       title={heading}
-      subtitle={t(scope)}
+      subtitle={t(
+        `quotation.${scope}`,
+        (quotationZh as Record<string, string>)[scope],
+      )}
       actions={
         <>
           <Button disabled={status === 'loading'} onClick={cancel}>
-            {t('cancel')}
+            {t('quotation.cancel', '取消')}
           </Button>
           <Button
             type="primary"
@@ -194,7 +216,7 @@ export default function TemplateEditor({
             loading={status === 'loading'}
             onClick={() => void submit()}
           >
-            {t('saveTemplate')}
+            {t('quotation.saveTemplate', '保存模板')}
           </Button>
         </>
       }
@@ -207,20 +229,20 @@ export default function TemplateEditor({
           action={
             conflict ? (
               <Button type="link" onClick={reload}>
-                {t('reload')}
+                {t('quotation.reload', '重新读取')}
               </Button>
             ) : undefined
           }
         />
       )}
-      <Panel title={t('templateInfo')}>
+      <Panel title={t('quotation.templateInfo', '模板资料')}>
         <div className={`${styles.fields} ${styles.templateFields}`}>
           <Field
-            label={t('templateName')}
+            label={t('quotation.templateName', '模板名称')}
             required
             error={
               status === 'submitted' && !name.trim()
-                ? t('templateNameRequired')
+                ? t('quotation.templateNameRequired', '请输入模板名称。')
                 : undefined
             }
           >
@@ -237,11 +259,11 @@ export default function TemplateEditor({
             )}
           </Field>
           <Field
-            label={t('title')}
+            label={t('quotation.title', '报价标题')}
             required
             error={
               status === 'submitted' && !title.trim()
-                ? t('titleRequired')
+                ? t('quotation.titleRequired', '请输入报价标题。')
                 : undefined
             }
           >
@@ -257,12 +279,15 @@ export default function TemplateEditor({
               />
             )}
           </Field>
-          <Field label={t('orderFold')} error={foldError(orderFold)}>
+          <Field
+            label={t('quotation.orderFold', '整单折扣')}
+            error={foldError(orderFold)}
+          >
             {(id) => (
               <div className={styles.templateRate}>
                 <FoldInput
                   id={id}
-                  label={t('orderFold')}
+                  label={t('quotation.orderFold', '整单折扣')}
                   value={orderFold}
                   error={foldError(orderFold)}
                   onChange={(value) => {
@@ -275,7 +300,7 @@ export default function TemplateEditor({
           </Field>
         </div>
         <div className="mt-3">
-          <Field label={t('orderRemark')}>
+          <Field label={t('quotation.orderRemark', '整单备注')}>
             {(id) => (
               <Input.TextArea
                 id={id}
@@ -295,17 +320,17 @@ export default function TemplateEditor({
       <section className={styles.panel}>
         <div className={styles.section}>
           <div className="flex items-center gap-3">
-            <h2>{t('templateItems')}</h2>
+            <h2>{t('quotation.templateItems', '商品组合')}</h2>
             <span className={styles.muted}>
-              {t('lineCount', { count: rows.length })} ·{' '}
-              {t('templatePriceHint')}
+              {t('quotation.lineCount', '{count} 行', { count: rows.length })} ·{' '}
+              {t('quotation.templatePriceHint', '套用时读取当前售价')}
             </span>
           </div>
           <Button
             icon={<PlusOutlined aria-hidden="true" />}
             onClick={() => setPicker({})}
           >
-            {t('addSku')}
+            {t('quotation.addSku', '添加商品')}
           </Button>
         </div>
         {rows.length ? (
@@ -314,13 +339,13 @@ export default function TemplateEditor({
             minimum={830}
             widths={[52, undefined, 124, 142, 160, undefined, 108]}
             headers={[
-              t('index'),
-              t('templateSku'),
-              t('templateCurrency'),
-              t('lineFold'),
-              t('templateStatus'),
-              t('remark'),
-              t('actions'),
+              t('quotation.index', '序号'),
+              t('quotation.templateSku', '商品 / SKU'),
+              t('quotation.templateCurrency', '当前售价币种'),
+              t('quotation.lineFold', '行折扣'),
+              t('quotation.templateStatus', '当前可用性'),
+              t('quotation.remark', '备注'),
+              t('quotation.actions', '操作'),
             ]}
             alignRight={[6]}
           >
@@ -350,9 +375,13 @@ export default function TemplateEditor({
                       <>
                         <strong>{row.skuId}</strong>
                         <div className={styles.muted}>
-                          {t('templateLinePosition', {
-                            line: line,
-                          })}
+                          {t(
+                            'quotation.templateLinePosition',
+                            '原明细位置 {line}',
+                            {
+                              line: line,
+                            },
+                          )}
                         </div>
                       </>
                     )}
@@ -363,7 +392,11 @@ export default function TemplateEditor({
                   <td>
                     <div className={styles.templateRate}>
                       <FoldInput
-                        label={t('lineDiscountValue', { line })}
+                        label={t(
+                          'quotation.lineDiscountValue',
+                          '第 {line} 行优惠值',
+                          { line },
+                        )}
                         value={row.fold}
                         error={foldError(row.fold)}
                         onChange={(value) => {
@@ -389,7 +422,11 @@ export default function TemplateEditor({
                   </td>
                   <td>
                     <Input.TextArea
-                      aria-label={t('lineRemark', { line })}
+                      aria-label={t(
+                        'quotation.lineRemark',
+                        '第 {line} 行备注',
+                        { line },
+                      )}
                       value={row.remark ?? ''}
                       rows={1}
                       maxLength={1024}
@@ -410,15 +447,21 @@ export default function TemplateEditor({
                       <Button
                         type="link"
                         size="small"
-                        aria-label={t('replace', { line })}
+                        aria-label={t(
+                          'quotation.replace',
+                          '替换第 {line} 行商品',
+                          { line },
+                        )}
                         onClick={() => setPicker({ replace: row.key })}
                       >
-                        {t('templateReplaceLine')}
+                        {t('quotation.templateReplaceLine', '替换')}
                       </Button>
                       <Button
                         type="link"
                         size="small"
-                        aria-label={t('remove', { line })}
+                        aria-label={t('quotation.remove', '移除第 {line} 行', {
+                          line,
+                        })}
                         danger
                         onClick={() => {
                           setRows((previous) =>
@@ -427,7 +470,7 @@ export default function TemplateEditor({
                           markChanged();
                         }}
                       >
-                        {t('templateRemoveLine')}
+                        {t('quotation.templateRemoveLine', '移除')}
                       </Button>
                     </div>
                   </td>
@@ -437,8 +480,11 @@ export default function TemplateEditor({
           </GridTable>
         ) : (
           <TemplateEmpty
-            title={t('templateNoItems')}
-            hint={t('templateNoItemsHint')}
+            title={t('quotation.templateNoItems', '还没有模板商品')}
+            hint={t(
+              'quotation.templateNoItemsHint',
+              '添加至少一条可用 SKU，可逐行设置折扣。',
+            )}
           />
         )}
       </section>

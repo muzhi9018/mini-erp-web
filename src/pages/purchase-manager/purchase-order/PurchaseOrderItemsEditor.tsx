@@ -7,9 +7,9 @@ import { Button, Input, type InputRef, Tag } from 'antd';
 import { useEffect, useRef } from 'react';
 import { GridTable } from '@/components/GridTable';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
 import { centsText, cny } from '@/pages/finance-manager/shared';
 import { calcLineAmountCents } from '../shared/model';
-import { usePurchaseText } from '../shared/ui';
 
 export type DraftLine = {
   key: string;
@@ -47,7 +47,7 @@ export function PurchaseOrderItemsEditor({
   onUpdateLine: (key: string, patch: Partial<DraftLine>) => void;
   onRemoveLine: (key: string) => void;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const nameInputRefs = useRef(new Map<string, InputRef>());
   const prevLenRef = useRef(lines.length);
@@ -76,11 +76,20 @@ export function PurchaseOrderItemsEditor({
           </span>
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="m-0 text-base font-semibold">{p('itemsCard')}</h3>
-              <Tag>{p('itemsCount', { count: lines.length })}</Tag>
+              <h3 className="m-0 text-base font-semibold">
+                {t('purchase.itemsCard', '采购明细')}
+              </h3>
+              <Tag>
+                {t('purchase.itemsCount', '共 {count} 项', {
+                  count: lines.length,
+                })}
+              </Tag>
             </div>
             <div className={`${styles.muted} mt-1`}>
-              {p('itemsCardSubtitle')}
+              {t(
+                'purchase.itemsCardSubtitle',
+                '商品、材料及同供应商结算的运费、包装费均作为明细录入，按 CNY 汇总总额',
+              )}
             </div>
           </div>
         </div>
@@ -91,14 +100,14 @@ export function PurchaseOrderItemsEditor({
             loading={importingItems}
             onClick={onReimportOrder}
           >
-            {p('reimportOrderItems')}
+            {t('purchase.reimportOrderItems', '重新带入订单商品')}
           </Button>
           <Button
             type="dashed"
             icon={<PlusOutlined aria-hidden="true" />}
             onClick={onAddLine}
           >
-            {p('addPurchaseItem')}
+            {t('purchase.addPurchaseItem', '添加采购项')}
           </Button>
         </div>
       </div>
@@ -110,13 +119,13 @@ export function PurchaseOrderItemsEditor({
             alignRight={[5]}
             headers={[
               '#',
-              `${p('itemName')} *`,
-              p('itemSpec'),
-              `${p('itemQtyUnit')} *`,
-              `${p('itemUnitPrice')} *`,
-              p('itemSubtotal'),
-              p('itemRemark'),
-              p('actions'),
+              `${t('purchase.itemName', '采购项名称')} *`,
+              t('purchase.itemSpec', '规格说明'),
+              `${t('purchase.itemQtyUnit', '数量 / 单位')} *`,
+              `${t('purchase.itemUnitPrice', '采购单价（CNY）')} *`,
+              t('purchase.itemSubtotal', '小计（CNY）'),
+              t('purchase.itemRemark', '行备注'),
+              t('purchase.actions', '操作'),
             ]}
           >
             {lines.map((line, idx) => {
@@ -136,7 +145,7 @@ export function PurchaseOrderItemsEditor({
                       {line.orderItemId && (
                         <span
                           className="inline-block h-2 w-2 rounded-full bg-blue-500"
-                          title={p('itemSourceOrder')}
+                          title={t('purchase.itemSourceOrder', '订单带入')}
                         />
                       )}
                     </span>
@@ -149,7 +158,7 @@ export function PurchaseOrderItemsEditor({
                       }}
                       maxLength={256}
                       value={line.productName}
-                      placeholder={p('itemName')}
+                      placeholder={t('purchase.itemName', '采购项名称')}
                       onChange={(e) =>
                         onUpdateLine(line.key, {
                           productName: e.target.value,
@@ -161,7 +170,7 @@ export function PurchaseOrderItemsEditor({
                     <Input
                       maxLength={256}
                       value={line.specification}
-                      placeholder={p('itemSpec')}
+                      placeholder={t('purchase.itemSpec', '规格说明')}
                       onChange={(e) =>
                         onUpdateLine(line.key, {
                           specification: e.target.value,
@@ -186,7 +195,10 @@ export function PurchaseOrderItemsEditor({
                         className="w-[82px]"
                         maxLength={64}
                         value={line.unitName}
-                        placeholder={p('itemUnitPlaceholder')}
+                        placeholder={t(
+                          'purchase.itemUnitPlaceholder',
+                          '单位（选填）',
+                        )}
                         onChange={(e) =>
                           onUpdateLine(line.key, {
                             unitName: e.target.value,
@@ -201,7 +213,7 @@ export function PurchaseOrderItemsEditor({
                       prefix="¥"
                       allowClear
                       value={line.unitPrice}
-                      placeholder={p('waitingUnitPrice')}
+                      placeholder={t('purchase.waitingUnitPrice', '待填单价')}
                       onChange={(e) =>
                         onUpdateLine(line.key, {
                           unitPrice: e.target.value,
@@ -214,7 +226,7 @@ export function PurchaseOrderItemsEditor({
                       <strong>¥ {centsText(lineCents)}</strong>
                     ) : (
                       <span className={styles.muted}>
-                        {p('waitingUnitPrice')}
+                        {t('purchase.waitingUnitPrice', '待填单价')}
                       </span>
                     )}
                   </td>
@@ -231,7 +243,7 @@ export function PurchaseOrderItemsEditor({
                     <Button
                       type="text"
                       danger
-                      aria-label={p('removeItem')}
+                      aria-label={t('purchase.removeItem', '移除采购项')}
                       icon={<DeleteOutlined aria-hidden="true" />}
                       onClick={() => onRemoveLine(line.key)}
                     />
@@ -248,15 +260,18 @@ export function PurchaseOrderItemsEditor({
                 icon={<PlusOutlined aria-hidden="true" />}
                 onClick={onAddLine}
               >
-                {p('addAnotherItem')}
+                {t('purchase.addAnotherItem', '继续添加一项')}
               </Button>
               <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
                 <span className="inline-block h-2 w-2 rounded-full bg-blue-500" />
-                {p('orderImportedLegend')}
+                {t(
+                  'purchase.orderImportedLegend',
+                  '蓝点为订单带入项，采购单价请手工填写',
+                )}
               </span>
             </div>
             <div className="text-sm font-semibold">
-              {p('itemsTotalLabel')}：
+              {t('purchase.itemsTotalLabel', '采购项合计')}：
               <span className="text-base text-[var(--ant-color-primary)]">
                 {cny(centsText(totalCents))}
               </span>
@@ -266,14 +281,19 @@ export function PurchaseOrderItemsEditor({
       ) : (
         <div className="grid justify-items-center gap-3 rounded border border-dashed border-[var(--ant-color-border-secondary)] px-4 py-8 text-center">
           <p className="m-0 max-w-lg text-sm text-[var(--ant-color-text-secondary)]">
-            {p('emptyItemsHint')}
+            {t(
+              'purchase.emptyItemsHint',
+              '尚未添加采购项，可直接选择关联订单带入商品，或手工添加采购项（运费/包装费也作为采购项录入）。',
+            )}
           </p>
           <div className="flex flex-wrap gap-2">
             {mode === 'create' && (
-              <Button onClick={onPickOrder}>{p('selectOrderAction')}</Button>
+              <Button onClick={onPickOrder}>
+                {t('purchase.selectOrderAction', '选择关联订单')}
+              </Button>
             )}
             <Button type="primary" onClick={onAddLine}>
-              {p('addFirstItem')}
+              {t('purchase.addFirstItem', '添加第一项采购')}
             </Button>
           </div>
         </div>

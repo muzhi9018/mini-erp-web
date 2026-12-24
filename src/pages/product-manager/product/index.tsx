@@ -10,14 +10,10 @@ import dayjs from 'dayjs';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type Key, useEffect, useRef, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
 import { listProducts } from '@/services/product/product';
 import { useStyles } from '../index.style';
-import {
-  LoadError,
-  StatusTag,
-  useProductCategories,
-  useProductText,
-} from '../shared';
+import { LoadError, StatusTag, useProductCategories } from '../shared';
 import { categoryOptions, flattenCategories, sameId } from '../utils';
 import { InlineSkuTable } from './SkuTable';
 
@@ -36,7 +32,7 @@ type CatalogViewSnapshot = {
 let savedCatalogView: CatalogViewSnapshot | undefined;
 
 export default function ProductCatalog() {
-  const t = useProductText();
+  const t = useI18n();
   const { styles } = useStyles();
   const location = useLocation();
   const { hasPermission } = useAccess();
@@ -127,8 +123,8 @@ export default function ProductCatalog() {
   return (
     <WorkspacePage
       className={styles.productWorkspace}
-      title={t('title')}
-      subtitle={t('subtitle')}
+      title={t('product.title', '商品档案')}
+      subtitle={t('product.subtitle', '维护经营商品、规格组合和 SKU 库存。')}
       actions={
         hasPermission('product-manager:product:create') && (
           <Button
@@ -136,13 +132,16 @@ export default function ProductCatalog() {
             icon={<PlusOutlined />}
             onClick={() => history.push('/product-manager/product/create')}
           >
-            {t('create')}
+            {t('product.create', '新增商品')}
           </Button>
         )
       }
     >
       <div className={styles.panel}>
-        <fieldset className={styles.statusBar} aria-label={t('status')}>
+        <fieldset
+          className={styles.statusBar}
+          aria-label={t('product.status', '状态')}
+        >
           {statuses.map((value, index) => (
             <Button
               className={styles.statusFilter}
@@ -154,13 +153,11 @@ export default function ProductCatalog() {
                 setPage((previous) => ({ ...previous, pageNum: 1 }));
               }}
             >
-              {t(
-                value === 'ENABLED'
-                  ? 'enabledFilter'
-                  : value === 'DISABLED'
-                    ? 'disabledFilter'
-                    : 'all',
-              )}
+              {value === 'ENABLED'
+                ? t('product.enabledFilter', '已启用')
+                : value === 'DISABLED'
+                  ? t('product.disabledFilter', '已停用')
+                  : t('product.all', '全部商品')}
               {counts[index].data && (
                 <span className="text-[11px] tabular-nums">
                   {counts[index].data.total}
@@ -175,8 +172,11 @@ export default function ProductCatalog() {
               className={`w-full ${styles.searchBox}`}
               prefix={<SearchOutlined />}
               value={keyword}
-              placeholder={t('search')}
-              aria-label={t('search')}
+              placeholder={t(
+                'product.search',
+                '搜索商品名称、编码、货号或型号',
+              )}
+              aria-label={t('product.search', '搜索商品名称、编码、货号或型号')}
               allowClear
               onChange={(event) => {
                 setKeyword(event.target.value);
@@ -186,8 +186,8 @@ export default function ProductCatalog() {
             {hasPermission('product-manager:product-category:query') && (
               <TreeSelect
                 className="min-w-[160px] flex-1 sm:flex-none sm:w-[235px]"
-                placeholder={t('allCategories')}
-                aria-label={t('category')}
+                placeholder={t('product.allCategories', '全部分类')}
+                aria-label={t('product.category', '商品分类')}
                 allowClear
                 showSearch={{
                   treeNodeFilterProp: 'title',
@@ -205,7 +205,7 @@ export default function ProductCatalog() {
               />
             )}
             <Button type="link" className={styles.recordAction} onClick={reset}>
-              {t('reset')}
+              {t('product.reset', '清除筛选')}
             </Button>
           </div>
         </div>
@@ -240,9 +240,15 @@ export default function ProductCatalog() {
                     className={styles.catalogExpand}
                     icon={<ChevronRight size={16} aria-hidden="true" />}
                     aria-expanded={expanded}
-                    aria-label={t(expanded ? 'collapseSkus' : 'expandSkus', {
-                      name: record.name,
-                    })}
+                    aria-label={
+                      expanded
+                        ? t('product.collapseSkus', '收起 {name} 的 SKU', {
+                            name: record.name,
+                          })
+                        : t('product.expandSkus', '展开 {name} 的 SKU', {
+                            name: record.name,
+                          })
+                    }
                     onClick={(event) => onExpand(record, event)}
                   />
                 ),
@@ -258,14 +264,14 @@ export default function ProductCatalog() {
               emptyText: (
                 <Empty
                   image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description={t('emptyCatalog')}
+                  description={t('product.emptyCatalog', '没有匹配商品')}
                 >
                   <Button
                     type="link"
                     className={styles.recordAction}
                     onClick={reset}
                   >
-                    {t('reset')}
+                    {t('product.reset', '清除筛选')}
                   </Button>
                 </Empty>
               ),
@@ -273,7 +279,7 @@ export default function ProductCatalog() {
             columns={[
               Table.EXPAND_COLUMN,
               {
-                title: t('productIdentity'),
+                title: t('product.productIdentity', '商品 / 编码'),
                 key: 'product',
                 width: '26%',
                 render: (_, product) => (
@@ -315,7 +321,7 @@ export default function ProductCatalog() {
                 ),
               },
               {
-                title: t('category'),
+                title: t('product.category', '商品分类'),
                 dataIndex: 'categoryName',
                 width: '25%',
                 render: (name, product) => (
@@ -329,7 +335,7 @@ export default function ProductCatalog() {
                 ),
               },
               {
-                title: t('skuCount'),
+                title: t('product.skuCount', 'SKU 数'),
                 dataIndex: 'skuCount',
                 width: '8%',
                 render: (count) => (
@@ -339,13 +345,13 @@ export default function ProductCatalog() {
                 ),
               },
               {
-                title: t('status'),
+                title: t('product.status', '状态'),
                 dataIndex: 'status',
                 render: (value) => <StatusTag status={value} />,
                 width: '10%',
               },
               {
-                title: t('updatedAt'),
+                title: t('product.updatedAt', '更新时间'),
                 dataIndex: 'gmtModified',
                 render: (value) => (
                   <span
@@ -357,7 +363,7 @@ export default function ProductCatalog() {
                 width: '17%',
               },
               {
-                title: t('actions'),
+                title: t('product.actions', '操作'),
                 key: 'actions',
                 align: 'right',
 
@@ -369,7 +375,7 @@ export default function ProductCatalog() {
                       size="small"
                       onClick={() => open(product.id)}
                     >
-                      {t('view')}
+                      {t('product.view', '查看详情')}
                     </Button>
                   </div>
                 ),
@@ -379,24 +385,26 @@ export default function ProductCatalog() {
         )}
         <div className={styles.catalogPager}>
           <span role="status">
-            {t('total', { total })}
+            {t('product.total', '共 {total} 条', { total })}
             {total ? ` · ${from}–${to}` : ''}
           </span>
           <div className="flex flex-wrap items-center gap-2">
             <Select
-              aria-label={t('pageSize')}
+              aria-label={t('product.pageSize', '每页数量')}
               className="w-[112px]"
               value={page.pageSize}
               options={[6, 10, 20].map((value) => ({
                 value,
-                label: t('pageSizeOption', { count: value }),
+                label: t('product.pageSizeOption', '{count} 条 / 页', {
+                  count: value,
+                }),
               }))}
               onChange={(nextSize) =>
                 setPage({ pageNum: 1, pageSize: nextSize })
               }
             />
             <Button
-              aria-label={t('previousPage')}
+              aria-label={t('product.previousPage', '上一页')}
               className={styles.catalogPagerButton}
               icon={<ChevronLeft size={16} aria-hidden="true" />}
               disabled={page.pageNum <= 1}
@@ -409,13 +417,13 @@ export default function ProductCatalog() {
             />
             <span
               role="status"
-              aria-label={t('currentPage')}
+              aria-label={t('product.currentPage', '当前页')}
               className="tabular-nums text-xs"
             >
               {page.pageNum} / {pageCount}
             </span>
             <Button
-              aria-label={t('nextPage')}
+              aria-label={t('product.nextPage', '下一页')}
               className={styles.catalogPagerButton}
               icon={<ChevronRight size={16} aria-hidden="true" />}
               disabled={page.pageNum >= pageCount}

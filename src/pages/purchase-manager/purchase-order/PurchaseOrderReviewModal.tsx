@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Field } from '@/components/Field';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import {
   type IdempotentSubmission,
@@ -17,7 +18,7 @@ import {
 } from '@/services/purchase/purchaseOrder';
 import { errorMessage } from '@/utils/error';
 import { validateChangePaidProtection } from '../shared/model';
-import { formatPaidProtectionViolation, usePurchaseText } from '../shared/ui';
+import { formatPaidProtectionViolation } from '../shared/ui';
 import { PurchaseReviewSummary } from './PurchaseReviewSummary';
 
 export default function PurchaseOrderReviewModal({
@@ -29,7 +30,7 @@ export default function PurchaseOrderReviewModal({
   onCancel: () => void;
   onSaved: (updated: Purchase.PurchaseOrder) => void;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   useRestoreFocus();
@@ -69,7 +70,13 @@ export default function PurchaseOrderReviewModal({
         revisionId: targetRev.id,
         revisionVersion: targetRev.version,
       });
-      if (!submission) throw new Error(p('randomUnavailable'));
+      if (!submission)
+        throw new Error(
+          t(
+            'purchase.randomUnavailable',
+            '当前浏览器环境不支持安全随机数，无法生成幂等请求标识',
+          ),
+        );
       submissionRef.current = submission;
       return approvePurchaseOrder({
         id: order.id,
@@ -79,15 +86,23 @@ export default function PurchaseOrderReviewModal({
       });
     },
     onSuccess: (updated) => {
-      message.success(p('approvedSuccess'));
+      message.success(
+        t('purchase.approvedSuccess', '采购审批已通过，已刷新最新单据版本'),
+      );
       allowNavigation();
       onSaved(updated);
     },
     onError: (cause) => {
       setError(
         isVersionConflict(cause)
-          ? p('versionConflict')
-          : errorMessage(cause, p('actionFailed')),
+          ? t(
+              'purchase.versionConflict',
+              '记录已被更新，已刷新最新数据，请确认后重试',
+            )
+          : errorMessage(
+              cause,
+              t('purchase.actionFailed', '操作失败，请稍后重试'),
+            ),
       );
     },
   });
@@ -101,15 +116,21 @@ export default function PurchaseOrderReviewModal({
         rejectReason: comment.trim(),
       }),
     onSuccess: (updated) => {
-      message.success(p('rejectedSuccess'));
+      message.success(t('purchase.rejectedSuccess', '已驳回采购审批'));
       allowNavigation();
       onSaved(updated);
     },
     onError: (cause) => {
       setError(
         isVersionConflict(cause)
-          ? p('versionConflict')
-          : errorMessage(cause, p('actionFailed')),
+          ? t(
+              'purchase.versionConflict',
+              '记录已被更新，已刷新最新数据，请确认后重试',
+            )
+          : errorMessage(
+              cause,
+              t('purchase.actionFailed', '操作失败，请稍后重试'),
+            ),
       );
     },
   });
@@ -120,11 +141,13 @@ export default function PurchaseOrderReviewModal({
   const handleApprove = () => {
     if (busy) return;
     if (!confirmed) {
-      setError(p('reviewConfirmRequired'));
+      setError(
+        t('purchase.reviewConfirmRequired', '通过审批前请先勾选核对确认项'),
+      );
       return;
     }
     if (paidViolations.length > 0) {
-      setError(formatPaidProtectionViolation(paidViolations[0], p));
+      setError(formatPaidProtectionViolation(paidViolations[0], t));
       return;
     }
     setError(undefined);
@@ -134,7 +157,7 @@ export default function PurchaseOrderReviewModal({
   const handleReject = () => {
     if (busy) return;
     if (!comment.trim()) {
-      setError(p('rejectReasonRequired'));
+      setError(t('purchase.rejectReasonRequired', '驳回时必须填写驳回原因'));
       return;
     }
     setError(undefined);
@@ -155,12 +178,16 @@ export default function PurchaseOrderReviewModal({
       styles={{
         body: { maxHeight: 'calc(100dvh - 200px)', overflowY: 'auto' },
       }}
-      title={isChange ? p('reviewChangeModalTitle') : p('reviewModalTitle')}
+      title={
+        isChange
+          ? t('purchase.reviewChangeModalTitle', '采购变更审批')
+          : t('purchase.reviewModalTitle', '采购业务审批')
+      }
       onCancel={close}
       footer={
         <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={close} disabled={busy}>
-            {p('cancel')}
+            {t('purchase.cancel', '取消')}
           </Button>
           <Button
             danger
@@ -168,7 +195,7 @@ export default function PurchaseOrderReviewModal({
             disabled={busy}
             onClick={handleReject}
           >
-            {p('rejectBtn')}
+            {t('purchase.rejectBtn', '驳回')}
           </Button>
           <Button
             type="primary"
@@ -176,7 +203,9 @@ export default function PurchaseOrderReviewModal({
             disabled={busy || paidViolations.length > 0}
             onClick={handleApprove}
           >
-            {isChange ? p('approveChangeBtn') : p('approveBtn')}
+            {isChange
+              ? t('purchase.approveChangeBtn', '通过变更审批')
+              : t('purchase.approveBtn', '通过采购审批')}
           </Button>
         </div>
       }
@@ -193,7 +222,7 @@ export default function PurchaseOrderReviewModal({
           <Alert
             showIcon
             type="error"
-            title={p('paidProtectionTitle')}
+            title={t('purchase.paidProtectionTitle', '已实付保护校验')}
             description={
               <ul className="m-0 pl-4">
                 {paidViolations.map((v) => (
@@ -202,7 +231,7 @@ export default function PurchaseOrderReviewModal({
                       v.code === 'STAGE_LOWER' ? `${v.code}-${v.stage}` : v.code
                     }
                   >
-                    {formatPaidProtectionViolation(v, p)}
+                    {formatPaidProtectionViolation(v, t)}
                   </li>
                 ))}
               </ul>
@@ -217,10 +246,13 @@ export default function PurchaseOrderReviewModal({
             setDirty(true);
           }}
         >
-          {p('reviewConfirmCheck')}
+          {t(
+            'purchase.reviewConfirmCheck',
+            '已核对采购必要性、预算、供应商选择、价格合理性及金额权限',
+          )}
         </Checkbox>
 
-        <Field label={p('reviewComment')}>
+        <Field label={t('purchase.reviewComment', '审批意见 / 驳回原因')}>
           {(id) => (
             <Input.TextArea
               id={id}

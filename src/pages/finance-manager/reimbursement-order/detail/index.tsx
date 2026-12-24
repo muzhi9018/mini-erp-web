@@ -6,6 +6,7 @@ import { Panel } from '@/components/Panel';
 import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
 import ExecutePaymentModal from '@/pages/finance-manager/payment-order/ExecutePaymentModal';
 import UnknownResolveModal from '@/pages/finance-manager/payment-order/UnknownResolveModal';
 import {
@@ -26,7 +27,6 @@ import {
   purchaseDetailPath,
   ReceiptStatusTag,
   reimbursementPath,
-  usePurchaseText,
   VoucherPreviewTrigger,
 } from '@/pages/purchase-manager/shared/ui';
 import { getReimbursementOrder } from '@/services/finance/reimbursementOrder';
@@ -46,7 +46,7 @@ export default function ReimbursementDetailPage() {
 }
 
 function ReimbursementDetailContent({ id }: { id: string }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const financeWriter = useFinanceWriter();
@@ -101,12 +101,20 @@ function ReimbursementDetailContent({ id }: { id: string }) {
       String(entry.targetId) === String(reimb?.id),
   );
   const changeLabel = (action: string) => {
-    if (action === 'CREATE') return p('reimbHistoryCreated');
-    if (action === 'SUPPLEMENT') return p('reimbActionSupplement');
-    if (action === 'APPROVE') return p('reimbHistoryApproved');
-    if (action === 'REJECT') return p('reimbHistoryRejected');
-    if (action === 'VOID') return p('reimbHistoryVoided');
-    return p('reimbHistoryUpdated');
+    if (action === 'CREATE')
+      return t('purchase.reimbHistoryCreated', '采购审批通过，自动生成报销单');
+    if (action === 'SUPPLEMENT')
+      return t('purchase.reimbActionSupplement', '补正垫付凭证');
+    if (action === 'APPROVE')
+      return t(
+        'purchase.reimbHistoryApproved',
+        '报销核对通过，已生成员工付款单',
+      );
+    if (action === 'REJECT')
+      return t('purchase.reimbHistoryRejected', '报销核对驳回');
+    if (action === 'VOID')
+      return t('purchase.reimbHistoryVoided', '报销单已作废');
+    return t('purchase.reimbHistoryUpdated', '报销记录更新');
   };
 
   const accountsQuery = useCompanyAccountOptions('PAYMENT', {
@@ -129,10 +137,10 @@ function ReimbursementDetailContent({ id }: { id: string }) {
   if (!reimb) {
     return (
       <WorkspacePage
-        title={p('reimbDetailTitle')}
+        title={t('purchase.reimbDetailTitle', '报销单详情')}
         actions={
           <Button onClick={() => history.push(reimbursementPath)}>
-            {p('back')}
+            {t('purchase.back', '返回列表')}
           </Button>
         }
       >
@@ -173,7 +181,10 @@ function ReimbursementDetailContent({ id }: { id: string }) {
   return (
     <WorkspacePage
       title={reimb.reimbursementNumber}
-      subtitle={p('reimbDetailDesc')}
+      subtitle={t(
+        'purchase.reimbDetailDesc',
+        '员工已实际支付，采购审批后可先报销；收货及发票后续跟进。',
+      )}
       badge={
         <ReimbursementLifecycleTag
           status={reimb.status}
@@ -183,19 +194,19 @@ function ReimbursementDetailContent({ id }: { id: string }) {
       actions={
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => history.push(reimbursementPath)}>
-            {p('back')}
+            {t('purchase.back', '返回列表')}
           </Button>
           {canReview && (
             <Button
               type={canPay && !reimb.hasUnknownPayment ? 'default' : 'primary'}
               onClick={() => setReviewing(true)}
             >
-              {p('reimbActionReview')}
+              {t('purchase.reimbActionReview', '财务报销核对')}
             </Button>
           )}
           {canPay && reimb.hasUnknownPayment && (
             <Button type="primary" onClick={() => setResolving(true)}>
-              {p('reimbActionResolveUnknown')}
+              {t('purchase.reimbActionResolveUnknown', '核对原结果')}
             </Button>
           )}
           {canPay && !reimb.hasUnknownPayment && (
@@ -203,10 +214,10 @@ function ReimbursementDetailContent({ id }: { id: string }) {
               title={
                 !reimb.executable
                   ? reimb.hasPendingChange
-                    ? p('payPaused')
+                    ? t('purchase.payPaused', '采购变更暂停')
                     : reimb.executionStatus === 'PAID'
-                      ? p('payPaid')
-                      : p('reimbPayBlocked')
+                      ? t('purchase.payPaid', '已支付')
+                      : t('purchase.reimbPayBlocked', '暂不满足执行支付条件')
                   : undefined
               }
             >
@@ -216,7 +227,7 @@ function ReimbursementDetailContent({ id }: { id: string }) {
                   disabled={!reimb.executable}
                   onClick={() => setPaying(true)}
                 >
-                  {p('reimbActionPay')}
+                  {t('purchase.reimbActionPay', '执行支付')}
                 </Button>
               </span>
             </Tooltip>
@@ -226,10 +237,21 @@ function ReimbursementDetailContent({ id }: { id: string }) {
     >
       <div className={styles.stack}>
         {reimb.hasPendingChange && (
-          <Alert showIcon type="warning" title={p('payPaused')} />
+          <Alert
+            showIcon
+            type="warning"
+            title={t('purchase.payPaused', '采购变更暂停')}
+          />
         )}
         {reimb.hasUnknownPayment && (
-          <Alert showIcon type="warning" title={p('unknownBlockPayHint')} />
+          <Alert
+            showIcon
+            type="warning"
+            title={t(
+              'purchase.unknownBlockPayHint',
+              '存在结果待核对交易，禁止重复支付，请先点击「核对原结果」',
+            )}
+          />
         )}
         {reimb.status === 'APPROVED' &&
           reimb.paymentId &&
@@ -238,24 +260,24 @@ function ReimbursementDetailContent({ id }: { id: string }) {
           !reimb.hasPendingChange &&
           reimb.executionStatus !== 'PAID' && (
             <div className={`${styles.groupHint} !mb-0`} role="note">
-              {p('reimbPayBlocked')}
+              {t('purchase.reimbPayBlocked', '暂不满足执行支付条件')}
             </div>
           )}
         {reimb.status === 'REJECTED' && reimb.rejectReason && (
           <Alert
             showIcon
             type="error"
-            title={`${p('reimbRejected')}：${reimb.rejectReason}`}
+            title={`${t('purchase.reimbRejected', '已驳回')}：${reimb.rejectReason}`}
           />
         )}
 
         {/* 1. 报销资料 */}
         <Panel
-          title={p('reimbInfoCard')}
+          title={t('purchase.reimbInfoCard', '报销资料')}
           action={
             canSupplement ? (
               <Button size="small" onClick={() => setSupplementing(true)}>
-                {p('reimbActionSupplement')}
+                {t('purchase.reimbActionSupplement', '补正垫付凭证')}
               </Button>
             ) : undefined
           }
@@ -263,7 +285,7 @@ function ReimbursementDetailContent({ id }: { id: string }) {
           <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-4 lg:grid-cols-4 lg:gap-[22px]">
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('filterPurchaseNumber')}
+                {t('purchase.filterPurchaseNumber', '采购单号')}
               </dt>
               <dd className="m-0 break-words">
                 {canPurchaseQuery ? (
@@ -277,7 +299,7 @@ function ReimbursementDetailContent({ id }: { id: string }) {
             </div>
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('reimbSupplier')}
+                {t('purchase.reimbSupplier', '供应商')}
               </dt>
               <dd className="m-0 break-words">
                 {poQuery.data?.currentRevision?.supplierName || '—'}
@@ -285,7 +307,7 @@ function ReimbursementDetailContent({ id }: { id: string }) {
             </div>
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('reimbPurchaseTotal')}
+                {t('purchase.reimbPurchaseTotal', '采购总额')}
               </dt>
               <dd className="m-0">
                 {poQuery.data?.currentRevision?.totalAmount != null
@@ -295,7 +317,7 @@ function ReimbursementDetailContent({ id }: { id: string }) {
             </div>
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('reimbColAmount')}
+                {t('purchase.reimbColAmount', '报销金额')}
               </dt>
               <dd className="m-0 font-semibold text-[var(--ant-color-success)]">
                 {cny(reimb.amount)}
@@ -303,7 +325,7 @@ function ReimbursementDetailContent({ id }: { id: string }) {
             </div>
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('advanceEmployee')}
+                {t('purchase.advanceEmployee', '实际垫付员工')}
               </dt>
               <dd className="m-0 break-words font-medium">
                 {reimb.employeeName || '—'}
@@ -311,52 +333,56 @@ function ReimbursementDetailContent({ id }: { id: string }) {
             </div>
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('advanceVoucher')}
+                {t('purchase.advanceVoucher', '员工垫付凭证')}
               </dt>
               <dd className="m-0 flex flex-wrap gap-2">
                 <VoucherPreviewTrigger attachments={reimb.advanceAttachments} />
                 {reimb.supplementAttachments?.length ? (
                   <VoucherPreviewTrigger
                     attachments={reimb.supplementAttachments}
-                    label={`${p('reimbActionSupplement')} (${reimb.supplementAttachments.length})`}
+                    label={`${t('purchase.reimbActionSupplement', '补正垫付凭证')} (${reimb.supplementAttachments.length})`}
                   />
                 ) : null}
               </dd>
             </div>
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('reimbColPaid')}
+                {t('purchase.reimbColPaid', '已付')}
               </dt>
               <dd className="m-0">{cny(reimb.paidAmount)}</dd>
             </div>
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('reimbColUnpaid')}
+                {t('purchase.reimbColUnpaid', '未付')}
               </dt>
               <dd className="m-0">{cny(reimb.unpaidAmount)}</dd>
             </div>
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('reimbTypeLabel')}
+                {t('purchase.reimbTypeLabel', '报销类型')}
               </dt>
-              <dd className="m-0">{p('reimbTypePurchase')}</dd>
+              <dd className="m-0">
+                {t('purchase.reimbTypePurchase', '采购报销')}
+              </dd>
             </div>
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('reimbSourceTypeLabel')}
+                {t('purchase.reimbSourceTypeLabel', '来源业务类型')}
               </dt>
-              <dd className="m-0">{p('reimbSourcePurchase')}</dd>
+              <dd className="m-0">
+                {t('purchase.reimbSourcePurchase', '采购单')}
+              </dd>
             </div>
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('reimbExpenseDate')}
+                {t('purchase.reimbExpenseDate', '费用日期')}
               </dt>
               <dd className="m-0">{reimb.expenseDate || '—'}</dd>
             </div>
             {reimb.description && (
               <div className="col-span-2 lg:col-span-4">
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('reimbDescription')}
+                  {t('purchase.reimbDescription', '报销事由')}
                 </dt>
                 <dd className="m-0 whitespace-pre-wrap break-words">
                   {reimb.description}
@@ -366,7 +392,7 @@ function ReimbursementDetailContent({ id }: { id: string }) {
             {(reimb.accountName || reimb.bankName || reimb.accountNo) && (
               <div className="col-span-2 lg:col-span-4">
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('fixedPayeeCard')}
+                  {t('purchase.fixedPayeeCard', '固定收款资料')}
                 </dt>
                 <dd className="m-0 break-words">
                   {reimb.accountName || '—'} · {reimb.bankName || '—'} ·{' '}
@@ -379,14 +405,14 @@ function ReimbursementDetailContent({ id }: { id: string }) {
 
         {/* 2. 后补发票与履约 */}
         <Panel
-          title={p('reimbInvoiceCard')}
+          title={t('purchase.reimbInvoiceCard', '后补发票与履约')}
           action={
             canInvoice &&
             poQuery.data &&
             !reimb.hasPendingChange &&
             reimb.status !== 'VOIDED' ? (
               <Button size="small" onClick={() => setInvoicing(true)}>
-                {p('reimbActionInvoice')}
+                {t('purchase.reimbActionInvoice', '补充 / 补正发票')}
               </Button>
             ) : undefined
           }
@@ -396,7 +422,7 @@ function ReimbursementDetailContent({ id }: { id: string }) {
               {canPurchaseQuery && poQuery.data && (
                 <div>
                   <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('progressReceipt')}
+                    {t('purchase.progressReceipt', '收货验收')}
                   </dt>
                   <dd className="m-0">
                     <ReceiptStatusTag status={poQuery.data.receiptStatus} />
@@ -405,7 +431,7 @@ function ReimbursementDetailContent({ id }: { id: string }) {
               )}
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('progressInvoice')}
+                  {t('purchase.progressInvoice', '发票核对')}
                 </dt>
                 <dd className="m-0">
                   <InvoiceStatusTag status={reimb.invoiceStatus} />
@@ -413,15 +439,15 @@ function ReimbursementDetailContent({ id }: { id: string }) {
               </div>
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('invoiceNumber')}
+                  {t('purchase.invoiceNumber', '发票编号')}
                 </dt>
                 <dd className="m-0 font-mono">
-                  {reimb.invoiceNumber || p('notFilled')}
+                  {reimb.invoiceNumber || t('purchase.notFilled', '未填写')}
                 </dd>
               </div>
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('invoiceCompanyName')}
+                  {t('purchase.invoiceCompanyName', '发票公司抬头')}
                 </dt>
                 <dd className="m-0">
                   {poQuery.data?.invoice?.companyName || '—'}
@@ -429,20 +455,26 @@ function ReimbursementDetailContent({ id }: { id: string }) {
               </div>
             </dl>
             <div className={`${styles.groupHint} !mb-0`} role="note">
-              {p('reimbInvoiceNotice')}
+              {t(
+                'purchase.reimbInvoiceNotice',
+                '发票统一保存在采购单；后补或补正发票不会让已通过的报销重新审批，也不会重复生成应付或付款。',
+              )}
             </div>
             {poQuery.error && (
               <Alert
                 showIcon
                 type="warning"
-                title={p('reimbInvoiceNoAccess')}
+                title={t(
+                  'purchase.reimbInvoiceNoAccess',
+                  '当前账号仅对本人报销单有查看权限，无法直接读取来源采购票据详情；票据状态以本页摘要为准。',
+                )}
               />
             )}
           </div>
         </Panel>
 
         {/* 3. 报销实付与回执（员工视角仅展示时间/金额/回单三列，不暴露公司账户与余额） */}
-        <Panel title={p('reimbPayoutCard')}>
+        <Panel title={t('purchase.reimbPayoutCard', '报销实付与回执')}>
           <div className="mt-3">
             {transactions.length ? (
               financeWriter ? (
@@ -460,18 +492,18 @@ function ReimbursementDetailContent({ id }: { id: string }) {
                 <EmployeePayoutTable transactions={transactions} />
               )
             ) : (
-              <p className={styles.muted}>{p('empty')}</p>
+              <p className={styles.muted}>{t('purchase.empty', '暂无数据')}</p>
             )}
           </div>
         </Panel>
 
         {/* 4. 报销核对记录与来源回查 */}
-        <Panel title={p('reimbHistoryCard')}>
+        <Panel title={t('purchase.reimbHistoryCard', '报销核对记录')}>
           <div className="mt-3 grid gap-3">
             <dl className="grid gap-2 sm:grid-cols-3">
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('status')}
+                  {t('purchase.status', '状态')}
                 </dt>
                 <dd className="m-0">
                   <ReimbursementLifecycleTag
@@ -482,7 +514,7 @@ function ReimbursementDetailContent({ id }: { id: string }) {
               </div>
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('reimbReviewer')}
+                  {t('purchase.reimbReviewer', '核对人')}
                 </dt>
                 <dd className="m-0">
                   {reimb.reviewerName || '—'}
@@ -491,7 +523,7 @@ function ReimbursementDetailContent({ id }: { id: string }) {
               </div>
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('reimbReviewedAt')}
+                  {t('purchase.reimbReviewedAt', '核对时间')}
                 </dt>
                 <dd className="m-0">
                   {reimb.reviewedAt ? dateText(reimb.reviewedAt) : '—'}
@@ -502,7 +534,7 @@ function ReimbursementDetailContent({ id }: { id: string }) {
               <div>
                 {changesQuery.error ? (
                   <p className={`${styles.muted} m-0`}>
-                    {p('reimbHistoryUnavailable')}
+                    {t('purchase.reimbHistoryUnavailable', '核对记录暂不可用')}
                   </p>
                 ) : reimbursementChanges.length ? (
                   <Timeline
@@ -536,7 +568,9 @@ function ReimbursementDetailContent({ id }: { id: string }) {
                     })}
                   />
                 ) : (
-                  <p className={`${styles.muted} m-0`}>{p('empty')}</p>
+                  <p className={`${styles.muted} m-0`}>
+                    {t('purchase.empty', '暂无数据')}
+                  </p>
                 )}
               </div>
             )}
@@ -547,7 +581,8 @@ function ReimbursementDetailContent({ id }: { id: string }) {
                     history.push(purchaseDetailPath(sourcePurchaseId ?? ''))
                   }
                 >
-                  {p('filterPurchaseNumber')}：{reimb.purchaseNumber}
+                  {t('purchase.filterPurchaseNumber', '采购单号')}：
+                  {reimb.purchaseNumber}
                 </Button>
               )}
               {canPaymentDetail && reimb.paymentId && (
@@ -558,7 +593,8 @@ function ReimbursementDetailContent({ id }: { id: string }) {
                     }
                   }}
                 >
-                  {p('paymentDetailTitle')}：{reimb.paymentNumber}
+                  {t('purchase.paymentDetailTitle', '付款单详情')}：
+                  {reimb.paymentNumber}
                 </Button>
               )}
             </div>

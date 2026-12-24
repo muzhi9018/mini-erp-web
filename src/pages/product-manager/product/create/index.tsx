@@ -19,14 +19,17 @@ import {
 } from 'antd';
 import { useRef, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import productCatalogZh from '@/locales/zh-CN/productCatalog';
+import productCategoryZh from '@/locales/zh-CN/productCategory';
+import productUnitZh from '@/locales/zh-CN/productUnit';
 import { createProduct } from '@/services/product/product';
 import { useStyles } from '../../index.style';
 import {
   LoadError,
   ProductFields,
   useProductCategories,
-  useProductText,
   useProductUnits,
 } from '../../shared';
 import {
@@ -44,6 +47,12 @@ import CombinationPicker from '../CombinationPicker';
 import ImageEditor from '../ImageEditor';
 import SkuDraftRows from '../SkuDraftRows';
 
+const productZh: Record<string, string> = {
+  ...productCatalogZh,
+  ...productCategoryZh,
+  ...productUnitZh,
+};
+
 type CreateForm = Product.Values & {
   code: string;
   status: Product.Status;
@@ -53,7 +62,7 @@ type CreateForm = Product.Values & {
 };
 type Combination = ReturnType<typeof draftCombinations>[number];
 export default function CreateProduct() {
-  const t = useProductText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const { hasPermission } = useAccess();
@@ -135,7 +144,7 @@ export default function CreateProduct() {
           'status',
         ]);
         if (uploading) {
-          message.info(t('uploading'));
+          message.info(t('product.uploading', '图片上传中，请稍候。'));
           return;
         }
         setStep(1);
@@ -168,7 +177,7 @@ export default function CreateProduct() {
         if (selected.length) setStep(3);
       } else {
         if (!selected.length) {
-          message.error(t('skuRequired'));
+          message.error(t('product.skuRequired', '请至少选择一条 SKU。'));
           return;
         }
         const indexes = combinations.flatMap((row, index) =>
@@ -187,7 +196,7 @@ export default function CreateProduct() {
             true,
           )[0];
           if (error) {
-            const text = `${combinations[index].label || t('defaultSpec')}: ${t(error.key, error.values)}`;
+            const text = `${combinations[index].label || t('product.defaultSpec', '默认规格')}: ${t(`product.${error.key}`, productZh[`product.${error.key}`], error.values)}`;
             setRowError({
               key: combinations[index].key,
               message: text,
@@ -208,16 +217,22 @@ export default function CreateProduct() {
           if (prev != null) {
             const targetRow = combinations[indexes[i]];
             const conflictRow = combinations[indexes[prev]];
-            const text = t('batchCodeConflict', {
-              code,
-              row: conflictRow.label || t('defaultSpec'),
-            });
+            const text = t(
+              'product.batchCodeConflict',
+              '编码“{code}”与草稿“{row}”重复。',
+              {
+                code,
+                row: conflictRow.label || t('product.defaultSpec', '默认规格'),
+              },
+            );
             setRowError({
               key: targetRow.key,
               message: text,
               nonce: Date.now(),
             });
-            message.error(t('duplicateCodes'));
+            message.error(
+              t('product.duplicateCodes', '本次提交的 SKU 货号不能重复。'),
+            );
             return;
           }
           seenCodes.set(code, i);
@@ -239,7 +254,7 @@ export default function CreateProduct() {
           specs: generatedSpecs,
           skus,
         });
-        message.success(t('saved'));
+        message.success(t('product.saved', '保存成功'));
         setDirty(false);
         allowNavigation();
         // Load a fresh document so a stale bundle cannot stall the detail route.
@@ -249,7 +264,12 @@ export default function CreateProduct() {
       }
     } catch (error) {
       if (error instanceof Error && error.message === 'combinationLimit')
-        message.error(t('combinationLimit'));
+        message.error(
+          t(
+            'product.combinationLimit',
+            '单次最多预览 1000 个组合，请减少候选值。',
+          ),
+        );
       // Form and request handlers present other validation failures; retain the draft.
       setSaving(false);
     }
@@ -259,19 +279,25 @@ export default function CreateProduct() {
   const missingUnit = units.data?.length === 0;
   return (
     <WorkspacePage
-      title={t('create')}
-      subtitle={t('createSubtitle')}
+      title={t('product.create', '新增商品')}
+      subtitle={t(
+        'product.createSubtitle',
+        '填写资料并建立至少一条 SKU，最后一次保存。',
+      )}
       actions={
         <Button
           disabled={saving || uploading}
           icon={<CloseOutlined />}
           onClick={() => history.push('/product-manager/product')}
         >
-          {t('cancelCreate')}
+          {t('product.cancelCreate', '取消新增')}
         </Button>
       }
       extra={
-        <ol className={styles.steps} aria-label={t('createSteps')}>
+        <ol
+          className={styles.steps}
+          aria-label={t('product.createSteps', '创建步骤')}
+        >
           {(mode === 'multiple'
             ? ([
                 'newSteps.info',
@@ -290,14 +316,21 @@ export default function CreateProduct() {
               <span aria-hidden="true">
                 {index < step ? <CheckOutlined /> : index + 1}
               </span>
-              {t(key)}
+              {t(`product.${key}`, productZh[`product.${key}`])}
             </li>
           ))}
         </ol>
       }
     >
       {missingLookup ? (
-        <Alert type="warning" showIcon title={t('lookupPermission')} />
+        <Alert
+          type="warning"
+          showIcon
+          title={t(
+            'product.lookupPermission',
+            '创建商品需要商品分类和计量单位的查询权限。',
+          )}
+        />
       ) : lookupFailed ? (
         <LoadError
           retry={() => {
@@ -312,17 +345,20 @@ export default function CreateProduct() {
               className="mb-5"
               type="info"
               showIcon
-              title={t('missingSetup')}
+              title={t(
+                'product.missingSetup',
+                '新增商品前，请先建立至少一个商品分类和一个计量单位。',
+              )}
               description={
                 <Space wrap>
                   {missingCategory && (
                     <Link to="/product-manager/product-category">
-                      {t('category.title')}
+                      {t('product.category.title', '商品分类')}
                     </Link>
                   )}
                   {missingUnit && (
                     <Link to="/product-manager/product-unit">
-                      {t('unit.title')}
+                      {t('product.unit.title', '计量单位')}
                     </Link>
                   )}
                 </Space>
@@ -351,12 +387,14 @@ export default function CreateProduct() {
               className="grid grid-cols-1 items-start gap-3.5 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
             >
               <section className={`${styles.panel} ${styles.content}`}>
-                <h2 className="mb-4 text-[19px] font-semibold">{t('info')}</h2>
+                <h2 className="mb-4 text-[19px] font-semibold">
+                  {t('product.info', '基本资料')}
+                </h2>
                 <ProductFields categories={categories.data ?? []} />
               </section>
               <section className={`${styles.panel} ${styles.content}`}>
                 <h2 className="mb-4 text-[19px] font-semibold">
-                  {t('images')}
+                  {t('product.images', '商品图片')}
                 </h2>
                 <ImageEditor
                   value={images}
@@ -374,25 +412,39 @@ export default function CreateProduct() {
               className={`${styles.panel} ${styles.content}`}
             >
               <h2 className="mb-1 text-[19px] font-semibold">
-                {t('newSteps.specs')}
+                {t('product.newSteps.specs', '设置规格')}
               </h2>
-              <p className={`mb-4 ${styles.muted}`}>{t('specModeHint')}</p>
+              <p className={`mb-4 ${styles.muted}`}>
+                {t(
+                  'product.specModeHint',
+                  '有多种颜色或尺寸时，用结构化规格定义 SKU。',
+                )}
+              </p>
               <Form.Item name="mode">
                 <Radio.Group className="grid w-full gap-3 sm:grid-cols-2">
                   <Radio className={styles.modeOption} value="single">
-                    <strong>{t('single')}</strong>
+                    <strong>{t('product.single', '无规格')}</strong>
                     <br />
-                    <small className={styles.muted}>{t('singleHint')}</small>
+                    <small className={styles.muted}>
+                      {t(
+                        'product.singleHint',
+                        '无规格商品只建立一条默认 SKU。',
+                      )}
+                    </small>
                   </Radio>
                   <Radio className={styles.modeOption} value="multiple">
-                    <strong>{t('multiple')}</strong>
+                    <strong>{t('product.multiple', '多规格')}</strong>
                     <br />
-                    <small className={styles.muted}>{t('multiModeHint')}</small>
+                    <small className={styles.muted}>
+                      {t('product.multiModeHint', '按候选值预览可经营的组合')}
+                    </small>
                   </Radio>
                 </Radio.Group>
               </Form.Item>
               {mode === 'single' ? (
-                <div className={styles.note}>{t('singleHint')}</div>
+                <div className={styles.note}>
+                  {t('product.singleHint', '无规格商品只建立一条默认 SKU。')}
+                </div>
               ) : (
                 <Form.List
                   name="specs"
@@ -406,7 +458,12 @@ export default function CreateProduct() {
                           names.some((name) => !name) ||
                           new Set(names).size !== names.length
                         )
-                          throw new Error(t('specsInvalid'));
+                          throw new Error(
+                            t(
+                              'product.specsInvalid',
+                              '请添加至少一个维度，维度名称不能为空或重复。',
+                            ),
+                          );
                       },
                     },
                   ]}
@@ -415,7 +472,7 @@ export default function CreateProduct() {
                     <>
                       <div className="mb-3 flex items-center justify-between gap-2">
                         <h3 className="m-0 text-[15px] font-semibold">
-                          {t('specDimensions')}
+                          {t('product.specDimensions', '规格维度')}
                         </h3>
                         <Button
                           type="link"
@@ -431,12 +488,12 @@ export default function CreateProduct() {
                             })
                           }
                         >
-                          {t('addSpec')}
+                          {t('product.addSpec', '新增维度')}
                         </Button>
                       </div>
                       {!fields.length && (
                         <p className={`my-5 text-center ${styles.muted}`}>
-                          {t('emptySpecs')}
+                          {t('product.emptySpecs', '暂无结构化规格')}
                         </p>
                       )}
                       {fields.map((field) => (
@@ -447,7 +504,7 @@ export default function CreateProduct() {
                           <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
                             <Form.Item
                               name={[field.name, 'name']}
-                              label={t('specName')}
+                              label={t('product.specName', '维度名称')}
                               rules={[
                                 {
                                   required: true,
@@ -459,17 +516,17 @@ export default function CreateProduct() {
                             </Form.Item>
                             <Form.Item
                               name={[field.name, 'valueType']}
-                              label={t('valueType')}
+                              label={t('product.valueType', '值类型')}
                             >
                               <Select
                                 options={[
                                   {
                                     value: 'TEXT',
-                                    label: t('textType'),
+                                    label: t('product.textType', '文本'),
                                   },
                                   {
                                     value: 'NUMBER',
-                                    label: t('numberType'),
+                                    label: t('product.numberType', '数值'),
                                   },
                                 ]}
                                 onChange={() => {
@@ -487,11 +544,11 @@ export default function CreateProduct() {
                             {drafts[field.name]?.valueType === 'NUMBER' && (
                               <Form.Item
                                 name={[field.name, 'unitId']}
-                                label={t('specUnit')}
+                                label={t('product.specUnit', '数值单位')}
                               >
                                 <Select
                                   allowClear
-                                  placeholder={t('noUnit')}
+                                  placeholder={t('product.noUnit', '无单位')}
                                   showSearch={{ optionFilterProp: 'label' }}
                                   options={unitOptions(units.data)}
                                 />
@@ -499,7 +556,7 @@ export default function CreateProduct() {
                             )}
                             <Form.Item
                               name={[field.name, 'sortOrder']}
-                              label={t('sortOrder')}
+                              label={t('product.sortOrder', '排序')}
                             >
                               <InputNumber
                                 min={-2147483648}
@@ -510,8 +567,11 @@ export default function CreateProduct() {
                             <Form.Item
                               className="col-span-full"
                               name={[field.name, 'tokens']}
-                              label={t('values')}
-                              extra={t('valuesHint')}
+                              label={t('product.values', '候选值')}
+                              extra={t(
+                                'product.valuesHint',
+                                '输入后按回车添加；可用逗号或顿号分隔多个值。',
+                              )}
                               rules={[
                                 {
                                   validator: async (_, tokens: string[]) => {
@@ -539,7 +599,12 @@ export default function CreateProduct() {
                                       new Set(normalized).size !==
                                         normalized.length
                                     )
-                                      throw new Error(t('valuesInvalid'));
+                                      throw new Error(
+                                        t(
+                                          'product.valuesInvalid',
+                                          '候选值不能为空或重复；文本最多 128 字，数值最多 14 位整数和 6 位小数。',
+                                        ),
+                                      );
                                   },
                                 },
                               ]}
@@ -557,13 +622,16 @@ export default function CreateProduct() {
                             className={styles.recordAction}
                             onClick={() => remove(field.name)}
                           >
-                            {t('removeSpec')}
+                            {t('product.removeSpec', '移除维度')}
                           </Button>
                         </section>
                       ))}
                       <Form.ErrorList errors={errors} />
                       <div className={`mt-3 ${styles.note}`}>
-                        {t('previewHint')}
+                        {t(
+                          'product.previewHint',
+                          '生成组合后，先勾选需要建立 SKU 的组合。',
+                        )}
                       </div>
                     </>
                   )}
@@ -573,11 +641,11 @@ export default function CreateProduct() {
             {mode === 'multiple' && (
               <section
                 hidden={!choosing}
-                aria-label={t('chooseCombinations')}
+                aria-label={t('product.chooseCombinations', '选择规格组合')}
                 className={styles.panel}
               >
                 <CombinationPicker
-                  heading={t('chooseCombinations')}
+                  heading={t('product.chooseCombinations', '选择规格组合')}
                   rows={combinations}
                   specs={generatedSpecs}
                   units={units.data ?? []}
@@ -589,9 +657,11 @@ export default function CreateProduct() {
             )}
             <section
               hidden={!editing}
-              aria-label={t(
-                mode === 'multiple' ? 'newSteps.skus' : 'defaultSku',
-              )}
+              aria-label={
+                mode === 'multiple'
+                  ? t('product.newSteps.skus', '填写 SKU')
+                  : t('product.defaultSku', '默认 SKU')
+              }
               className={
                 mode === 'multiple'
                   ? styles.panel
@@ -603,11 +673,17 @@ export default function CreateProduct() {
               >
                 <div>
                   <h2 className="m-0 text-[19px] font-semibold">
-                    {t(mode === 'multiple' ? 'newSteps.skus' : 'defaultSku')}
+                    {mode === 'multiple'
+                      ? t('product.newSteps.skus', '填写 SKU')
+                      : t('product.defaultSku', '默认 SKU')}
                   </h2>
                   {mode === 'multiple' && (
                     <p className={styles.muted}>
-                      {t('addedSkus', { count: selected.length })}
+                      {t(
+                        'product.addedSkus',
+                        '已添加 {count} 条 SKU · 点击一行展开填写',
+                        { count: selected.length },
+                      )}
                     </p>
                   )}
                 </div>
@@ -623,7 +699,7 @@ export default function CreateProduct() {
                         setAdjustedSelection([...selected]);
                       }}
                     >
-                      {t('adjustCombinations')}
+                      {t('product.adjustCombinations', '调整规格组合')}
                     </Button>
                     <Button
                       type="link"
@@ -634,7 +710,7 @@ export default function CreateProduct() {
                         setBatchOpen(true);
                       }}
                     >
-                      {t('batchFill')}
+                      {t('product.batchFill', '批量填充数据')}
                     </Button>
                   </div>
                 )}
@@ -658,9 +734,9 @@ export default function CreateProduct() {
               width={850}
               centered={false}
               style={{ top: dialogTop }}
-              title={t('adjustCombinations')}
-              okText={t('confirmCombinations')}
-              cancelText={t('cancel')}
+              title={t('product.adjustCombinations', '调整规格组合')}
+              okText={t('product.confirmCombinations', '确认组合')}
+              cancelText={t('product.cancel', '取消')}
               mask={{ closable: false }}
               onCancel={() => {
                 setAdjustedSelection(undefined);
@@ -681,7 +757,10 @@ export default function CreateProduct() {
               }}
             >
               <CombinationPicker
-                hint={t('adjustCombinationsHint')}
+                hint={t(
+                  'product.adjustCombinationsHint',
+                  '确认后，填写页会按勾选结果更新。移除的组合在本次草稿中保留已填数据，重新勾选即可恢复。',
+                )}
                 rows={combinations}
                 specs={generatedSpecs}
                 units={units.data ?? []}
@@ -712,7 +791,11 @@ export default function CreateProduct() {
                 form.setFieldValue('skus', values);
                 setDirty(true);
                 setBatchOpen(false);
-                message.success(t('batchApplied', { count: rows.length }));
+                message.success(
+                  t('product.batchApplied', '已填充 {count} 条 SKU 草稿。', {
+                    count: rows.length,
+                  }),
+                );
               }}
             />
           )}
@@ -724,7 +807,7 @@ export default function CreateProduct() {
                   disabled={saving || uploading}
                   onClick={() => setStep(step - 1)}
                 >
-                  {t('previous')}
+                  {t('product.previous', '上一步')}
                 </Button>
               )}
             </div>
@@ -741,15 +824,13 @@ export default function CreateProduct() {
               }
               onClick={() => void next()}
             >
-              {t(
-                editing
-                  ? 'saveProduct'
-                  : step === 1 && mode === 'multiple'
-                    ? 'generateCombinations'
-                    : choosing
-                      ? 'nextToSkus'
-                      : 'next',
-              )}
+              {editing
+                ? t('product.saveProduct', '保存商品')
+                : step === 1 && mode === 'multiple'
+                  ? t('product.generateCombinations', '生成规格组合')
+                  : choosing
+                    ? t('product.nextToSkus', '下一步 · 填写 SKU')
+                    : t('product.next', '下一步')}
             </Button>
           </div>
         </>

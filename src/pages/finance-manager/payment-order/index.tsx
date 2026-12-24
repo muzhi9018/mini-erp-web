@@ -4,15 +4,14 @@ import { Tabs } from 'antd';
 import { type ReactNode, useEffect, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
+import purchaseZh from '@/locales/zh-CN/purchase';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
   useFinanceScopeKey,
   useFinanceWriter,
 } from '@/pages/finance-manager/role';
-import {
-  type PurchaseTextKey,
-  usePurchaseText,
-} from '@/pages/purchase-manager/shared/ui';
+import type { PurchaseTextKey } from '@/pages/purchase-manager/shared/ui';
 import {
   listPaymentOrders,
   listPurchasePayables,
@@ -71,7 +70,7 @@ function indexSourceQueries(
 }
 
 function PaymentsContent({ scopeKey }: { scopeKey: string }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const financeWriter = useFinanceWriter();
@@ -427,7 +426,9 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
         <span
           data-pay-badge
           role="status"
-          aria-label={p('payTabBadgeAria', { count })}
+          aria-label={t('purchase.payTabBadgeAria', '待处理 {count} 笔', {
+            count,
+          })}
         >
           {count}
         </span>
@@ -437,7 +438,12 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
 
   const withGroupHint = (hintKey: PurchaseTextKey, node: ReactNode) => (
     <>
-      <div className={styles.groupHint}>{p(hintKey)}</div>
+      <div className={styles.groupHint}>
+        {t(
+          `purchase.${hintKey}`,
+          (purchaseZh as Record<string, string>)[hintKey],
+        )}
+      </div>
       <section className={styles.panel}>{node}</section>
     </>
   );
@@ -450,7 +456,13 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
   const commissionStat = commissionStatQuery.data;
 
   return (
-    <WorkspacePage title={p('paymentsTitle')} subtitle={p('paymentsSubtitle')}>
+    <WorkspacePage
+      title={t('purchase.paymentsTitle', '付款管理')}
+      subtitle={t(
+        'purchase.paymentsSubtitle',
+        '查看全部付款，按业务类型处理待付款项并核对实付记录。',
+      )}
+    >
       <div className={styles.stack}>
         {/* 顶部 4 张汇总指标卡（均读取后端统计结果） */}
         <PaymentOrderSummary
@@ -471,7 +483,10 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
           items={[
             {
               key: 'ALL',
-              label: tabLabel(p('payTabAll'), allStat?.executableCount),
+              label: tabLabel(
+                t('purchase.payTabAll', '付款汇总'),
+                allStat?.executableCount,
+              ),
               children: withGroupHint(
                 'payGroupHintAll',
                 renderPaymentTable(
@@ -487,7 +502,7 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
             {
               key: 'EMPLOYEE',
               label: tabLabel(
-                p('payTabEmployee'),
+                t('purchase.payTabEmployee', '员工报销'),
                 empStat?.employeeExecutableCount ?? empStat?.executableCount,
               ),
               children: withGroupHint(
@@ -504,7 +519,10 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
             },
             {
               key: 'SUPPLIER',
-              label: tabLabel(p('payTabSupplier'), payableStat?.openCount),
+              label: tabLabel(
+                t('purchase.payTabSupplier', '采购货款'),
+                payableStat?.openCount,
+              ),
               children: withGroupHint(
                 'payGroupHintSupplier',
                 <SupplierPayablesTab
@@ -525,7 +543,7 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
             {
               key: 'COMPENSATION',
               label: tabLabel(
-                p('payTabCompensation'),
+                t('purchase.payTabCompensation', '订单赔付'),
                 compStat?.compensationExecutableCount,
               ),
               children: withGroupHint(
@@ -548,7 +566,7 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
             {
               key: 'PAYROLL',
               label: tabLabel(
-                p('payTabPayroll'),
+                t('purchase.payTabPayroll', '员工薪资'),
                 payrollStat?.payrollExecutableCount ??
                   payrollStat?.executableCount,
               ),
@@ -572,7 +590,7 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
             {
               key: 'COMMISSION',
               label: tabLabel(
-                p('payTabCommission'),
+                t('purchase.payTabCommission', '代理佣金'),
                 commissionStat?.commissionExecutableCount ??
                   commissionStat?.executableCount,
               ),

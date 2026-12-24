@@ -7,10 +7,10 @@ import {
   ProFormText,
   ProFormTextArea,
 } from '@ant-design/pro-components';
-import { useIntl } from '@umijs/max';
 import { Alert, Col, Form, Image, message, Spin, Upload } from 'antd';
 import type { RcFile, UploadFile, UploadProps } from 'antd/es/upload/interface';
 import { useEffect, useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import {
   uploadAttachment,
   WEBSITE_PRODUCT_CATEGORY_ATTACHMENT_MODEL,
@@ -53,7 +53,7 @@ const CategoryImageUpload = ({
   onChange,
   onUploadingChange,
 }: CategoryImageUploadProps) => {
-  const intl = useIntl();
+  const t = useI18n();
   const [messageApi, messageContext] = message.useMessage();
   const [fileList, setFileList] = useState<UploadFile[]>([]);
   const [previewImage, setPreviewImage] = useState('');
@@ -61,19 +61,13 @@ const CategoryImageUpload = ({
   const beforeUpload: UploadProps['beforeUpload'] = (file) => {
     if (!['image/jpeg', 'image/png'].includes(file.type)) {
       messageApi.error(
-        intl.formatMessage({
-          id: 'categoryManager.imageTypeError',
-          defaultMessage: '仅支持 JPG、JPEG 或 PNG 图片',
-        }),
+        t('categoryManager.imageTypeError', '仅支持 JPG、JPEG 或 PNG 图片'),
       );
       return Upload.LIST_IGNORE;
     }
     if (file.size > MAX_IMAGE_SIZE) {
       messageApi.error(
-        intl.formatMessage({
-          id: 'categoryManager.imageSizeError',
-          defaultMessage: '图片大小不能超过 5 MB',
-        }),
+        t('categoryManager.imageSizeError', '图片大小不能超过 5 MB'),
       );
       return Upload.LIST_IGNORE;
     }
@@ -99,10 +93,7 @@ const CategoryImageUpload = ({
       onSuccess?.(attachment);
     } catch (error) {
       messageApi.error(
-        intl.formatMessage({
-          id: 'categoryManager.imageUploadError',
-          defaultMessage: '图片上传失败，请重试',
-        }),
+        t('categoryManager.imageUploadError', '图片上传失败，请重试'),
       );
       onError?.(error instanceof Error ? error : new Error(String(error)));
     } finally {
@@ -154,19 +145,13 @@ const CategoryImageUpload = ({
         <Spin spinning={fileList.some(({ status }) => status === 'uploading')}>
           <PictureOutlined />
           <div className="mt-2">
-            {intl.formatMessage({
-              id: 'categoryManager.uploadImage',
-              defaultMessage: '上传图片',
-            })}
+            {t('categoryManager.uploadImage', '上传图片')}
           </div>
         </Spin>
       </Upload>
       {previewImage && (
         <Image
-          alt={intl.formatMessage({
-            id: 'categoryManager.imagePreview',
-            defaultMessage: '分类图片预览',
-          })}
+          alt={t('categoryManager.imagePreview', '分类图片预览')}
           wrapperStyle={{ display: 'none' }}
           preview={{
             visible: true,
@@ -182,7 +167,7 @@ const CategoryImageUpload = ({
 };
 
 const CategoryForm = ({ category, onClose, onSuccess }: CategoryFormProps) => {
-  const intl = useIntl();
+  const t = useI18n();
   const [form] = Form.useForm<CategoryFormValues>();
   const [submitting, setSubmitting] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -220,17 +205,11 @@ const CategoryForm = ({ category, onClose, onSuccess }: CategoryFormProps) => {
   return (
     <ModalForm<CategoryFormValues>
       form={form}
-      title={intl.formatMessage(
+      title={
         category
-          ? {
-              id: 'categoryManager.addLanguage',
-              defaultMessage: '添加语言',
-            }
-          : {
-              id: 'categoryManager.create',
-              defaultMessage: '新增分类',
-            },
-      )}
+          ? t('categoryManager.addLanguage', '添加语言')
+          : t('categoryManager.create', '新增分类')
+      }
       width={640}
       open
       grid
@@ -251,21 +230,10 @@ const CategoryForm = ({ category, onClose, onSuccess }: CategoryFormProps) => {
       }}
       submitter={{
         searchConfig: {
-          submitText: intl.formatMessage(
-            category
-              ? {
-                  id: 'categoryManager.addLanguage',
-                  defaultMessage: '添加语言',
-                }
-              : {
-                  id: 'categoryManager.createSubmit',
-                  defaultMessage: '创建分类',
-                },
-          ),
-          resetText: intl.formatMessage({
-            id: 'categoryManager.cancel',
-            defaultMessage: '取消',
-          }),
+          submitText: category
+            ? t('categoryManager.addLanguage', '添加语言')
+            : t('categoryManager.createSubmit', '创建分类'),
+          resetText: t('categoryManager.cancel', '取消'),
         },
         resetButtonProps: { disabled: busy },
         submitButtonProps: {
@@ -324,34 +292,23 @@ const CategoryForm = ({ category, onClose, onSuccess }: CategoryFormProps) => {
             showIcon
             title={
               category
-                ? intl.formatMessage(
-                    {
-                      id: 'categoryManager.translationTarget',
-                      defaultMessage: '{name}（{code}）',
-                    },
-                    {
-                      name: category.name,
-                      code: category.code,
-                    },
-                  )
-                : intl.formatMessage({
-                    id: 'categoryManager.createHintTitle',
-                    defaultMessage: '创建分类及首种语言内容',
+                ? t('categoryManager.translationTarget', '{name}（{code}）', {
+                    name: category.name,
+                    code: category.code,
                   })
+                : t('categoryManager.createHintTitle', '创建分类及首种语言内容')
             }
-            description={intl.formatMessage(
+            description={
               category
-                ? {
-                    id: 'categoryManager.addLanguageHint',
-                    defaultMessage:
-                      '请填写目标语言的名称和介绍。同一种语言只能添加一次，已有内容不会被覆盖。',
-                  }
-                : {
-                    id: 'categoryManager.createHint',
-                    defaultMessage:
-                      '分类编码和排序由所有语言共用。新分类默认不在官网展示。',
-                  },
-            )}
+                ? t(
+                    'categoryManager.addLanguageHint',
+                    '请填写目标语言的名称和介绍。同一种语言只能添加一次，已有内容不会被覆盖。',
+                  )
+                : t(
+                    'categoryManager.createHint',
+                    '分类编码和排序由所有语言共用。新分类默认不在官网展示。',
+                  )
+            }
           />
         </ProForm.Item>
       </Col>
@@ -360,41 +317,29 @@ const CategoryForm = ({ category, onClose, onSuccess }: CategoryFormProps) => {
           <ProFormText
             colProps={{ xs: 24, sm: 16 }}
             name="code"
-            label={intl.formatMessage({
-              id: 'categoryManager.code',
-              defaultMessage: '分类编码',
-            })}
-            placeholder={intl.formatMessage({
-              id: 'categoryManager.codePlaceholder',
-              defaultMessage: '例如 wall-materials',
-            })}
-            extra={intl.formatMessage({
-              id: 'categoryManager.codeHint',
-              defaultMessage: '用于标识分类，所有分类的编码必须唯一。',
-            })}
+            label={t('categoryManager.code', '分类编码')}
+            placeholder={t(
+              'categoryManager.codePlaceholder',
+              '例如 wall-materials',
+            )}
+            extra={t(
+              'categoryManager.codeHint',
+              '用于标识分类，所有分类的编码必须唯一。',
+            )}
             fieldProps={{ maxLength: 128 }}
             rules={[
               {
                 required: true,
                 whitespace: true,
-                message: intl.formatMessage({
-                  id: 'categoryManager.codeRequired',
-                  defaultMessage: '请输入分类编码',
-                }),
+                message: t('categoryManager.codeRequired', '请输入分类编码'),
               },
             ]}
           />
           <ProFormDigit
             colProps={{ xs: 24, sm: 8 }}
             name="sortOrder"
-            label={intl.formatMessage({
-              id: 'categoryManager.sortOrder',
-              defaultMessage: '排序',
-            })}
-            extra={intl.formatMessage({
-              id: 'categoryManager.sortHint',
-              defaultMessage: '数值越小越靠前。',
-            })}
+            label={t('categoryManager.sortOrder', '排序')}
+            extra={t('categoryManager.sortHint', '数值越小越靠前。')}
             min={-2147483648}
             max={2147483647}
             fieldProps={{ precision: 0 }}
@@ -409,34 +354,23 @@ const CategoryForm = ({ category, onClose, onSuccess }: CategoryFormProps) => {
           loading: loadingLanguages,
           allowClear: Boolean(category),
         }}
-        label={intl.formatMessage(
+        label={
           category
-            ? {
-                id: 'categoryManager.targetLanguage',
-                defaultMessage: '目标语言',
-              }
-            : {
-                id: 'categoryManager.initialLanguage',
-                defaultMessage: '首种语言',
-              },
-        )}
-        placeholder={intl.formatMessage({
-          id: 'categoryManager.languageRequired',
-          defaultMessage: '请选择语言',
-        })}
+            ? t('categoryManager.targetLanguage', '目标语言')
+            : t('categoryManager.initialLanguage', '首种语言')
+        }
+        placeholder={t('categoryManager.languageRequired', '请选择语言')}
         extra={
           !loadingLanguages && languageUnavailable
-            ? intl.formatMessage({
-                id: 'categoryManager.languageUnavailable',
-                defaultMessage:
-                  '系统语言不可用或未配置默认语言，请检查配置后重新打开表单。',
-              })
+            ? t(
+                'categoryManager.languageUnavailable',
+                '系统语言不可用或未配置默认语言，请检查配置后重新打开表单。',
+              )
             : !category
-              ? intl.formatMessage({
-                  id: 'categoryManager.defaultLanguageHint',
-                  defaultMessage:
-                    '新增分类固定使用系统默认语言，创建后可添加其他语言。',
-                })
+              ? t(
+                  'categoryManager.defaultLanguageHint',
+                  '新增分类固定使用系统默认语言，创建后可添加其他语言。',
+                )
               : undefined
         }
         options={languages
@@ -449,58 +383,43 @@ const CategoryForm = ({ category, onClose, onSuccess }: CategoryFormProps) => {
         rules={[
           {
             required: true,
-            message: intl.formatMessage({
-              id: 'categoryManager.languageRequired',
-              defaultMessage: '请选择语言',
-            }),
+            message: t('categoryManager.languageRequired', '请选择语言'),
           },
         ]}
       />
       <ProFormText
         colProps={{ xs: 24, sm: 16 }}
         name="name"
-        label={intl.formatMessage({
-          id: 'categoryManager.name',
-          defaultMessage: '分类名称',
-        })}
-        placeholder={intl.formatMessage({
-          id: 'categoryManager.namePlaceholder',
-          defaultMessage: '请输入所选语言的分类名称',
-        })}
+        label={t('categoryManager.name', '分类名称')}
+        placeholder={t(
+          'categoryManager.namePlaceholder',
+          '请输入所选语言的分类名称',
+        )}
         fieldProps={{ maxLength: 256 }}
         rules={[
           {
             required: true,
             whitespace: true,
-            message: intl.formatMessage({
-              id: 'categoryManager.nameRequired',
-              defaultMessage: '请输入分类名称',
-            }),
+            message: t('categoryManager.nameRequired', '请输入分类名称'),
           },
         ]}
       />
       <ProFormTextArea
         name="description"
-        label={intl.formatMessage({
-          id: 'categoryManager.description',
-          defaultMessage: '分类描述',
-        })}
-        placeholder={intl.formatMessage({
-          id: 'categoryManager.descriptionPlaceholder',
-          defaultMessage: '选填，使用所选语言介绍此分类',
-        })}
+        label={t('categoryManager.description', '分类描述')}
+        placeholder={t(
+          'categoryManager.descriptionPlaceholder',
+          '选填，使用所选语言介绍此分类',
+        )}
         fieldProps={{ autoSize: { minRows: 3, maxRows: 5 } }}
       />
       <ProForm.Item
         name="imageAttachmentId"
-        label={intl.formatMessage({
-          id: 'categoryManager.image',
-          defaultMessage: '分类图片',
-        })}
-        extra={intl.formatMessage({
-          id: 'categoryManager.imageUploadHint',
-          defaultMessage: '选填，支持 JPG、JPEG、PNG，大小不超过 5 MB。',
-        })}
+        label={t('categoryManager.image', '分类图片')}
+        extra={t(
+          'categoryManager.imageUploadHint',
+          '选填，支持 JPG、JPEG、PNG，大小不超过 5 MB。',
+        )}
       >
         <CategoryImageUpload
           disabled={busy}

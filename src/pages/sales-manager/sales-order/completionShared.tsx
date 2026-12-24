@@ -10,6 +10,7 @@ import {
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import type { ReactNode } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import { cny, cny6, parseAmountResult } from '@/pages/finance-manager/shared';
 import VoucherUpload, {
   uploadedIds,
@@ -24,7 +25,7 @@ import {
   GridTable,
   QueryStatus,
 } from '../shared/ui';
-import { orderDetailPath, type TextKey, useOrderText } from './shared';
+import { orderDetailPath, type TextKey } from './shared';
 
 export function isValidSettlementReferenceRate(value: string) {
   const text = value.trim();
@@ -136,7 +137,7 @@ export function PostingStatusTag({
   status?: Finance.PostingStatus | null;
   failure?: boolean | null;
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   if (!status) return null;
   const color =
     status === 'POSTED'
@@ -148,17 +149,22 @@ export function PostingStatusTag({
           : 'gold';
   const label =
     status === 'POSTED'
-      ? t('postingPosted')
+      ? t('order.postingPosted', '已入账')
       : status === 'LEGACY'
-        ? t('postingLegacy')
+        ? t('order.postingLegacy', '历史完结')
         : failure
-          ? t('postingFailed')
-          : t('postingPending');
+          ? t('order.postingFailed', '入账失败待重试')
+          : t('order.postingPending', '已完结待入账');
   return (
     <span className="inline-flex flex-wrap gap-1">
       <Tag color={color}>{label}</Tag>
       {status === 'PENDING_POSTING' && failure && (
-        <Tag color="orange">{t('postingFailedStillPending')}</Tag>
+        <Tag color="orange">
+          {t(
+            'order.postingFailedStillPending',
+            '入账失败仍属于待入账，不显示为已入账。',
+          )}
+        </Tag>
       )}
     </span>
   );
@@ -203,65 +209,74 @@ export function CompletionBreakdown({
   preview?: boolean;
   legacy?: boolean;
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   const { styles } = useOrderStyles();
   if (!data) return null;
   return (
     <div className="grid gap-2">
       <span className={styles.muted}>
         {legacy
-          ? t('postingLegacyNotice')
+          ? t(
+              'order.postingLegacyNotice',
+              '历史完结记录仅保留只读查询，不参与自动入账、修订或正式计提。',
+            )
           : preview
-            ? t('postingPreviewNotice')
-            : t('postingFrozenNotice')}
+            ? t(
+                'order.postingPreviewNotice',
+                '待入账预览金额，尚未增加余额或生成正式计提。',
+              )
+            : t(
+                'order.postingFrozenNotice',
+                '已入账冻结结果，财务数据不可再修订。',
+              )}
       </span>
       <dl className={`${styles.total} !mt-0`}>
         <div>
-          <dt>{t('settlementAmount')}</dt>
+          <dt>{t('order.settlementAmount', '实际人民币结算金额（CNY）')}</dt>
           <dd>{cny(data.settlementAmount)}</dd>
         </div>
         <div>
-          <dt>{t('purchaseCost')}</dt>
+          <dt>{t('order.purchaseCost', '采购成本')}</dt>
           <dd>{cny(data.purchaseCostAmount)}</dd>
         </div>
         <div>
-          <dt>{t('otherCost')}</dt>
+          <dt>{t('order.otherCost', '其他成本')}</dt>
           <dd>{cny(data.otherCostAmount)}</dd>
         </div>
         <div>
-          <dt>{t('totalCost')}</dt>
+          <dt>{t('order.totalCost', '总成本')}</dt>
           <dd>{cny(data.totalCostAmount)}</dd>
         </div>
         <div>
-          <dt>{t('profit')}</dt>
+          <dt>{t('order.profit', '利润')}</dt>
           <dd>{cny(data.profitAmount)}</dd>
         </div>
         <div>
-          <dt>{t('commissionBase')}</dt>
+          <dt>{t('order.commissionBase', '提成基数 B')}</dt>
           <dd>{cny(data.commissionBase)}</dd>
         </div>
         <div>
-          <dt>{t('grossCommission')}</dt>
+          <dt>{t('order.grossCommission', '原始销售提成 S')}</dt>
           <dd>{cny6(data.grossCommission)}</dd>
         </div>
         <div>
-          <dt>{t('agentCommissionShare')}</dt>
+          <dt>{t('order.agentCommissionShare', '代理销售分配 A1')}</dt>
           <dd>{cny6(data.agentCommissionShare)}</dd>
         </div>
         <div>
-          <dt>{t('agentProfitShare')}</dt>
+          <dt>{t('order.agentProfitShare', '代理公司分配 A2')}</dt>
           <dd>{cny6(data.agentProfitShare)}</dd>
         </div>
         <div>
-          <dt>{t('salesNetCommission')}</dt>
+          <dt>{t('order.salesNetCommission', '销售净提成')}</dt>
           <dd>{cny(data.salespersonAmount)}</dd>
         </div>
         <div>
-          <dt>{t('agentCommission')}</dt>
+          <dt>{t('order.agentCommission', '代理佣金')}</dt>
           <dd>{cny(data.agentAmount)}</dd>
         </div>
         <div>
-          <dt>{t('finalProfit')}</dt>
+          <dt>{t('order.finalProfit', '公司最终利润')}</dt>
           <dd>{cny(data.finalProfitAmount)}</dd>
         </div>
       </dl>
@@ -280,21 +295,34 @@ export function SettlementAccountStatus({
   hasAccounts: boolean;
   retry: () => void;
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   return (
     <>
       {!pending && !error && !hasAccounts && (
-        <Alert showIcon type="warning" title={t('postingNoAccountOptions')} />
+        <Alert
+          showIcon
+          type="warning"
+          title={t(
+            'order.postingNoAccountOptions',
+            '暂无启用且已启账的收款公司账户，请由财务先配置并确认期初。',
+          )}
+        />
       )}
       {error && (
         <Alert
           showIcon
           type="error"
-          title={t('postingNoAccountPermission')}
-          description={errorMessage(error, t('actionFailed'))}
+          title={t(
+            'order.postingNoAccountPermission',
+            '当前账号缺少公司账户选项查询权限，无法加载可入账账户。',
+          )}
+          description={errorMessage(
+            error,
+            t('order.actionFailed', '操作失败，请重试。'),
+          )}
           action={
             <Button size="small" onClick={retry}>
-              {t('reloadLatest')}
+              {t('order.reloadLatest', '读取最新资料')}
             </Button>
           }
         />
@@ -327,7 +355,7 @@ export function SettlementFields({
   accountsPending: boolean;
   disabled: boolean;
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   const { styles } = useOrderStyles();
   const {
     settlementAmount,
@@ -339,7 +367,10 @@ export function SettlementFields({
   } = values;
   return (
     <div className={styles.fields}>
-      <Field label={t('settlementAmount')} required>
+      <Field
+        label={t('order.settlementAmount', '实际人民币结算金额（CNY）')}
+        required
+      >
         {(id) => (
           <Input
             id={id}
@@ -353,14 +384,17 @@ export function SettlementFields({
           />
         )}
       </Field>
-      <Field label={t('completionCompanyAccount')} required>
+      <Field
+        label={t('order.completionCompanyAccount', '公司入账账户')}
+        required
+      >
         {(id) => (
           <Select
             id={id}
             value={accountId || undefined}
             loading={accountsPending}
             disabled={disabled}
-            placeholder={t('postingAccount')}
+            placeholder={t('order.postingAccount', '公司入账账户')}
             options={accounts.map((account) => ({
               value: account.id,
               label: `${account.title} · ${account.accountNo}`,
@@ -369,7 +403,7 @@ export function SettlementFields({
           />
         )}
       </Field>
-      <Field label={t('settledAt')} required>
+      <Field label={t('order.settledAt', '实际结算时间')} required>
         {(id) => (
           <DatePicker
             id={id}
@@ -382,14 +416,23 @@ export function SettlementFields({
           />
         )}
       </Field>
-      <Field label={t('referenceRate', { currency: orderCurrency })}>
+      <Field
+        label={t(
+          'order.referenceRate',
+          '结算参考汇率（1 {currency} = 多少 CNY）',
+          { currency: orderCurrency },
+        )}
+      >
         {(id) => (
           <Input
             id={id}
             inputMode="decimal"
             disabled={disabled}
             value={referenceRate}
-            placeholder={t('ratePlaceholder')}
+            placeholder={t(
+              'order.ratePlaceholder',
+              '留空按结算额 ÷ 总售价推导',
+            )}
             onChange={(event) =>
               onChange({ referenceRate: event.target.value })
             }
@@ -397,7 +440,7 @@ export function SettlementFields({
         )}
       </Field>
       <div className="col-span-2">
-        <Field label={t('settlementRemark')}>
+        <Field label={t('order.settlementRemark', '结算说明')}>
           {(id) => (
             <Input.TextArea
               id={id}
@@ -413,7 +456,7 @@ export function SettlementFields({
         </Field>
       </div>
       <div className="col-span-2">
-        <Field label={t('settlementVoucher')}>
+        <Field label={t('order.settlementVoucher', '结算凭证')}>
           {() => (
             <VoucherUpload
               files={files}
@@ -423,7 +466,12 @@ export function SettlementFields({
             />
           )}
         </Field>
-        <p className={`${styles.muted} !mt-1`}>{t('settlementVoucherHint')}</p>
+        <p className={`${styles.muted} !mt-1`}>
+          {t(
+            'order.settlementVoucherHint',
+            '上传成功后才作为有效凭证；支持图片或 PDF。',
+          )}
+        </p>
       </div>
     </div>
   );
@@ -444,7 +492,7 @@ export function CompletionBlockers({
   retry?: () => void;
   onShowPayments?: () => void;
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   const { hasPermission } = useAccess();
   if (pending || error) {
     return <QueryStatus pending={pending} error={error} retry={retry} />;
@@ -455,14 +503,18 @@ export function CompletionBlockers({
   );
   if (eligibility.completable) {
     return (
-      <Alert showIcon type="success" title={t('eligibilityCompletable')} />
+      <Alert
+        showIcon
+        type="success"
+        title={t('order.eligibilityCompletable', '已满足完结条件')}
+      />
     );
   }
   return (
     <Alert
       showIcon
       type="warning"
-      title={t('eligibilityBlocked')}
+      title={t('order.eligibilityBlocked', '暂不可完结')}
       description={
         eligibility.blockers.length ? (
           <ul className="m-0 grid gap-1 pl-4">
@@ -472,10 +524,10 @@ export function CompletionBlockers({
               >
                 <strong>
                   {blocker.type === 'PURCHASE'
-                    ? t('completionBlockerPurchase')
+                    ? t('order.completionBlockerPurchase', '采购')
                     : blocker.type === 'PAYMENT'
-                      ? t('completionBlockerPayment')
-                      : t('completionBlockerOrder')}
+                      ? t('order.completionBlockerPayment', '收款')
+                      : t('order.completionBlockerOrder', '订单')}
                 </strong>
                 : {blocker.message}
                 {blocker.type === 'PURCHASE' &&
@@ -487,7 +539,8 @@ export function CompletionBlockers({
                         className="underline"
                         href={purchaseDetailPath(blocker.purchaseOrderId)}
                       >
-                        {blocker.purchaseNumber || t('viewPurchase')}
+                        {blocker.purchaseNumber ||
+                          t('order.viewPurchase', '查看采购单')}
                       </a>
                     </>
                   )}
@@ -501,7 +554,7 @@ export function CompletionBlockers({
                         className="!h-auto !p-0"
                         onClick={onShowPayments}
                       >
-                        {t('viewPayments')}
+                        {t('order.viewPayments', '查看收款记录')}
                       </Button>
                     </>
                   ) : (
@@ -511,7 +564,7 @@ export function CompletionBlockers({
                         className="underline"
                         href={`${orderDetailPath(orderId)}?tab=payments`}
                       >
-                        {t('viewPayments')}
+                        {t('order.viewPayments', '查看收款记录')}
                       </a>
                     </>
                   ))}
@@ -519,7 +572,7 @@ export function CompletionBlockers({
             ))}
           </ul>
         ) : (
-          t('eligibilityEmpty')
+          t('order.eligibilityEmpty', '当前无完结阻断项。')
         )
       }
     />
@@ -531,17 +584,17 @@ export function CompletionCostsTable({
 }: {
   costs: (Finance.SalesOrderCost | Finance.CompletionCostSnapshot)[];
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   return (
     <GridTable
       minimum={620}
       alignRight={[1]}
       headers={[
-        t('costItem'),
-        t('costAmountCny'),
-        t('costSource'),
-        t('occurredAt'),
-        t('costRemark'),
+        t('order.costItem', '成本项'),
+        t('order.costAmountCny', '金额 · CNY'),
+        t('order.costSource', '来源'),
+        t('order.occurredAt', '发生时间'),
+        t('order.costRemark', '成本备注'),
       ]}
     >
       {costs.map((cost, index) => (
@@ -553,11 +606,9 @@ export function CompletionCostsTable({
           <td>{cost.costItemName || '—'}</td>
           <td className="quote-right">{cny(cost.amount)}</td>
           <td>
-            {t(
-              cost.source === 'PURCHASE'
-                ? 'costSourcePurchase'
-                : 'costSourceManual',
-            )}
+            {cost.source === 'PURCHASE'
+              ? t('order.costSourcePurchase', '采购归集')
+              : t('order.costSourceManual', '人工录入')}
           </td>
           <td className="whitespace-nowrap">
             {cost.occurredAt ? revisionTime(cost.occurredAt) : '—'}
@@ -588,15 +639,15 @@ export function CompletionDiff({
   beforeLabel?: string;
   afterLabel?: string;
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   return (
     <GridTable
       minimum={620}
       headers={[
-        t('revisionField'),
-        beforeLabel ?? t('revisionBefore'),
-        afterLabel ?? t('revisionAfter'),
-        t('state'),
+        t('order.revisionField', '项目'),
+        beforeLabel ?? t('order.revisionBefore', '原值'),
+        afterLabel ?? t('order.revisionAfter', '新值'),
+        t('order.state', '订单状态'),
       ]}
     >
       {rows.map((row) => (
@@ -606,7 +657,9 @@ export function CompletionDiff({
           <td className="whitespace-pre-wrap break-words">{row.after}</td>
           <td>
             <Tag color={row.changed ? 'blue' : 'default'}>
-              {row.changed ? t('revisionChanged') : t('revisionUnchanged')}
+              {row.changed
+                ? t('order.revisionChanged', '已变化')
+                : t('order.revisionUnchanged', '未变化')}
             </Tag>
           </td>
         </tr>

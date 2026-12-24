@@ -1,13 +1,9 @@
 import { Alert, App, Button, Form, Modal, Spin } from 'antd';
 import { useEffect, useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import { getProduct, setStock } from '@/services/product/product';
 import { useStyles } from '../index.style';
-import {
-  DecimalField,
-  LoadError,
-  useProductText,
-  useRestoreFocus,
-} from '../shared';
+import { DecimalField, LoadError, useRestoreFocus } from '../shared';
 import { normalizeDecimal, sameId } from '../utils';
 export default function StockModal({
   productId,
@@ -21,7 +17,7 @@ export default function StockModal({
   onSaved: () => Promise<void>;
 }) {
   useRestoreFocus();
-  const t = useProductText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const [form] = Form.useForm<{
@@ -62,9 +58,9 @@ export default function StockModal({
     <Modal
       open
       width={520}
-      title={t('setStock')}
-      okText={t('saveStock')}
-      cancelText={t('cancel')}
+      title={t('product.setStock', '设置库存')}
+      okText={t('product.saveStock', '保存库存')}
+      cancelText={t('product.cancel', '取消')}
       confirmLoading={saving}
       okButtonProps={{
         disabled: loading || loadError || conflict || missing || !sku,
@@ -81,7 +77,14 @@ export default function StockModal({
         {loadError ? (
           <LoadError retry={() => void load(!sku)} />
         ) : missing ? (
-          <Alert type="warning" showIcon title={t('skuMissing')} />
+          <Alert
+            type="warning"
+            showIcon
+            title={t(
+              'product.skuMissing',
+              '此 SKU 已被删除，请关闭窗口并刷新商品。',
+            )}
+          />
         ) : (
           <div className="grid gap-3">
             <div>
@@ -94,18 +97,28 @@ export default function StockModal({
             </div>
             {conflict && (
               <div className={styles.warn} role="alert">
-                <div>{t('stockConflict')}</div>
+                <div>
+                  {t(
+                    'product.stockConflict',
+                    '库存或 SKU 已被其他操作更新。你的输入已保留，请重新读取并确认。',
+                  )}
+                </div>
                 <Button
                   type="link"
                   className={styles.recordAction}
                   onClick={() => void load(false)}
                 >
-                  {t('reloadStock')}
+                  {t('product.reloadStock', '读取最新库存')}
                 </Button>
               </div>
             )}
             {reviewed && (
-              <div className={styles.note}>{t('stockReviewed')}</div>
+              <div className={styles.note}>
+                {t(
+                  'product.stockReviewed',
+                  '已读取最新库存，请核对目标数量后再次确认保存。',
+                )}
+              </div>
             )}
             <Form
               className={styles.form}
@@ -121,7 +134,7 @@ export default function StockModal({
                     expectedVersion: sku.version,
                     stockQuantity: normalizeDecimal(values.stockQuantity),
                   });
-                  message.success(t('saved'));
+                  message.success(t('product.saved', '保存成功'));
                   await onSaved();
                   onClose();
                 } catch {
@@ -145,7 +158,7 @@ export default function StockModal({
               <div className="grid items-start gap-3 sm:grid-cols-2">
                 <div className={`${styles.panel} ${styles.content}`}>
                   <div className={`mb-1 text-xs ${styles.muted}`}>
-                    {t('currentStock')}
+                    {t('product.currentStock', '当前库存')}
                     {sku && ` · SKU V${sku.version}`}
                   </div>
                   <div className="text-xl font-semibold tabular-nums">
@@ -158,18 +171,28 @@ export default function StockModal({
                   name="stockQuantity"
                   label={
                     sku?.unitName
-                      ? `${t('targetStock')} (${sku.unitName})`
-                      : t('targetStock')
+                      ? `${t('product.targetStock', '目标库存数量')} (${sku.unitName})`
+                      : t('product.targetStock', '目标库存数量')
                   }
-                  placeholder={t('targetStockPlaceholder')}
+                  placeholder={t(
+                    'product.targetStockPlaceholder',
+                    '输入设置后的数量',
+                  )}
                   scale={sku?.quantityScale ?? 0}
-                  extra={t('quantityHint', { scale: sku?.quantityScale ?? 0 })}
+                  extra={t('product.quantityHint', '数量最多 {scale} 位小数', {
+                    scale: sku?.quantityScale ?? 0,
+                  })}
                   required
                 />
               </div>
             </Form>
             {!conflict && !reviewed && (
-              <div className={styles.note}>{t('stockAbsolute')}</div>
+              <div className={styles.note}>
+                {t(
+                  'product.stockAbsolute',
+                  '填写保存后的库存总量。此操作直接设置当前数量，不生成出入库记录。',
+                )}
+              </div>
             )}
           </div>
         )}

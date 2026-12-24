@@ -1,7 +1,6 @@
 import {
   getIntl,
   Link,
-  useIntl,
   useLocation,
   useModel,
   useSelectedRoutes,
@@ -26,6 +25,7 @@ import { createPortal } from 'react-dom';
 import { AvatarDropdown, LangDropdown } from '@/components';
 import Footer from '@/components/Footer';
 import ThemeSettingDrawer from '@/components/ThemeSettingDrawer';
+import { useI18n } from '@/hooks/useI18n';
 import {
   buildErpTheme,
   effectiveThemeIsDark,
@@ -148,9 +148,7 @@ type HeaderProps = {
 };
 
 export function WorkspaceHeader({ collapsed = false }: HeaderProps) {
-  const intl = useIntl();
-  const t = (id: string, defaultMessage: string) =>
-    intl.formatMessage({ id, defaultMessage });
+  const t = useI18n();
   const { initialState, setInitialState } = useModel('@@initialState');
   const location = useLocation();
   const isMobile = useMediaQuery('(max-width: 800px)');
@@ -468,12 +466,12 @@ export function WorkspaceHeader({ collapsed = false }: HeaderProps) {
 }
 
 export function WorkspaceSidebarToggle({ collapsed }: { collapsed: boolean }) {
-  const intl = useIntl();
+  const t = useI18n();
   const { setInitialState } = useModel('@@initialState');
-  const label = intl.formatMessage({
-    id: collapsed ? 'shell.expandMenu' : 'shell.collapseMenu',
-    defaultMessage: collapsed ? '展开菜单' : '收起菜单',
-  });
+  const label = t(
+    collapsed ? 'shell.expandMenu' : 'shell.collapseMenu',
+    collapsed ? '展开菜单' : '收起菜单',
+  );
   return (
     <button
       type="button"
@@ -524,7 +522,7 @@ function routeIsActive(
 }
 
 export function WorkspaceSiderMenu(props: MenuRenderProps) {
-  const intl = useIntl();
+  const t = useI18n();
   const location = useLocation();
   const selectedRoutes = useSelectedRoutes();
   const menuData = props.menuData ?? [];
@@ -675,10 +673,7 @@ export function WorkspaceSiderMenu(props: MenuRenderProps) {
       <nav
         id="app-sidebar"
         className={`${styles.menu} ${collapsed ? styles.menuCollapsed : ''} erp-sider-menu`}
-        aria-label={intl.formatMessage({
-          id: 'shell.moduleNav',
-          defaultMessage: '业务模块',
-        })}
+        aria-label={t('shell.moduleNav', '业务模块')}
       >
         {menuData.map((item) => {
           const path = item.path ?? '';
@@ -734,10 +729,7 @@ export function WorkspaceSiderMenu(props: MenuRenderProps) {
             ref={popoverRef}
             id="app-menu-popover"
             className={`${styles.popover} app-menu-popover`}
-            aria-label={intl.formatMessage({
-              id: 'shell.moduleSubnav',
-              defaultMessage: '模块子菜单',
-            })}
+            aria-label={t('shell.moduleSubnav', '模块子菜单')}
             style={{ left: 72, top: popover.top }}
             onKeyDown={(event) => {
               if (event.key === 'Escape') {

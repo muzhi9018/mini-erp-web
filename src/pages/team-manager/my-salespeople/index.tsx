@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAccess, useModel } from '@umijs/max';
 import { Alert, Button, Table } from 'antd';
+import { useI18n } from '@/hooks/useI18n';
 import { listMySalespeople } from '@/services/team/agent';
 import { errorMessage } from '@/utils/error';
 import Filters from '../Filters';
@@ -15,11 +16,10 @@ import {
   Status,
   TeamPage,
   useTeamIdentity,
-  useTeamText,
 } from '../shared';
 
 function OwnSalespeople({ identity }: { identity: string }) {
-  const t = useTeamText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const allowed = hasPermission('team-manager:agent:my-salespeople:query');
@@ -49,21 +49,35 @@ function OwnSalespeople({ identity }: { identity: string }) {
       {!allowed ? (
         <QueryFeedback denied />
       ) : unbound ? (
-        <Panel title={t('mine.unboundTitle')} hint={t('mine.unboundHint')}>
+        <Panel
+          title={t('team.mine.unboundTitle', '代理身份未绑定')}
+          hint={t('team.mine.unboundHint', '当前登录账号尚未关联代理档案。')}
+        >
           <QueryFeedback
-            empty={t('mine.unboundEmpty')}
-            hint={t('mine.unboundEmptyHint')}
+            empty={t('team.mine.unboundEmpty', '尚未绑定代理档案')}
+            hint={t(
+              'team.mine.unboundEmptyHint',
+              '请联系管理员绑定账号后再查看，不会展示其他代理的销售员。',
+            )}
           />
         </Panel>
       ) : (
         <>
           <p className={styles.footnote}>
             {agentIdentity
-              ? t('mine.scope', {
-                  name: agentIdentity.name ?? '—',
-                  id: agentIdentity.id == null ? '—' : String(agentIdentity.id),
-                })
-              : t('mine.scopeGeneric')}
+              ? t(
+                  'team.mine.scope',
+                  '当前代理：{name} · {id}。仅展示当前绑定关系，包含停用销售员。',
+                  {
+                    name: agentIdentity.name ?? '—',
+                    id:
+                      agentIdentity.id == null ? '—' : String(agentIdentity.id),
+                  },
+                )
+              : t(
+                  'team.mine.scopeGeneric',
+                  '仅展示当前登录账号绑定的销售员，包含停用销售员。',
+                )}
           </p>
           <Filters
             kind="mine"
@@ -73,10 +87,23 @@ function OwnSalespeople({ identity }: { identity: string }) {
               else setQuery(identity, 'mine', next);
             }}
           />
-          <Panel title={t('mine.title')} hint={t('mine.listHint')}>
+          <Panel
+            title={t('team.mine.title', '我的销售')}
+            hint={t(
+              'team.mine.listHint',
+              '每位销售员的两项比例分别配置，此页面仅供查看。',
+            )}
+          >
             {denied ? (
               <div className="p-6">
-                <Alert type="warning" showIcon title={t('mine.unavailable')} />
+                <Alert
+                  type="warning"
+                  showIcon
+                  title={t(
+                    'team.mine.unavailable',
+                    '当前代理身份不可访问。如尚未绑定代理档案，请联系管理员绑定；账号或代理停用时请联系管理员处理。',
+                  )}
+                />
               </div>
             ) : list.isPending || list.isError ? (
               <div className="p-6">
@@ -90,7 +117,7 @@ function OwnSalespeople({ identity }: { identity: string }) {
               <>
                 {list.data?.records.length ? (
                   <section
-                    aria-label={t('mine.title')}
+                    aria-label={t('team.mine.title', '我的销售')}
                     // biome-ignore lint/a11y/noNoninteractiveTabindex: The named wide-table region must support keyboard scrolling.
                     tabIndex={0}
                     className="min-w-0 max-w-full overflow-x-auto overflow-y-hidden"
@@ -105,19 +132,22 @@ function OwnSalespeople({ identity }: { identity: string }) {
                       columns={[
                         {
                           key: 'name',
-                          title: t('identity'),
+                          title: t('team.identity', '姓名 / 档案 ID'),
                           render: (_, p) => (
                             <Identity profile={p} avatar={false} />
                           ),
                         },
                         {
                           key: 'status',
-                          title: t('status'),
+                          title: t('team.status', '状态'),
                           render: (_, p) => <Status value={p.status} />,
                         },
                         {
                           key: 'profit',
-                          title: t('agentProfitShareRate'),
+                          title: t(
+                            'team.agentProfitShareRate',
+                            '公司利润分配比例',
+                          ),
                           align: 'right',
                           render: (_, p) => (
                             <Rate value={p.agentProfitShareRate} />
@@ -125,7 +155,10 @@ function OwnSalespeople({ identity }: { identity: string }) {
                         },
                         {
                           key: 'commission',
-                          title: t('agentCommissionShareRate'),
+                          title: t(
+                            'team.agentCommissionShareRate',
+                            '销售员提成分配比例',
+                          ),
                           align: 'right',
                           render: (_, p) => (
                             <Rate value={p.agentCommissionShareRate} />
@@ -136,16 +169,16 @@ function OwnSalespeople({ identity }: { identity: string }) {
                   </section>
                 ) : (
                   <QueryFeedback
-                    empty={t(
+                    empty={
                       query.keyword || query.status
-                        ? 'mine.noResults'
-                        : 'mine.empty',
-                    )}
-                    hint={t(
+                        ? t('team.mine.noResults', '没有符合条件的销售员')
+                        : t('team.mine.empty', '暂无绑定销售员')
+                    }
+                    hint={
                       query.keyword || query.status
-                        ? 'noResultsHint'
-                        : 'mine.emptyHint',
-                    )}
+                        ? t('team.noResultsHint', '调整筛选条件后重新查询。')
+                        : t('team.mine.emptyHint', '当前代理尚未绑定销售员。')
+                    }
                     action={
                       query.keyword || query.status ? (
                         <Button
@@ -156,7 +189,7 @@ function OwnSalespeople({ identity }: { identity: string }) {
                             })
                           }
                         >
-                          {t('resetFilters')}
+                          {t('team.resetFilters', '重置筛选')}
                         </Button>
                       ) : undefined
                     }
@@ -177,7 +210,12 @@ function OwnSalespeople({ identity }: { identity: string }) {
               </>
             )}
           </Panel>
-          <p className={styles.muted}>{t('mine.footnote')}</p>
+          <p className={styles.muted}>
+            {t(
+              'team.mine.footnote',
+              '公司利润分配比例：代理从公司利润中取得的比例；销售员提成分配比例：代理从该销售员提成中取得的比例。',
+            )}
+          </p>
         </>
       )}
     </TeamPage>

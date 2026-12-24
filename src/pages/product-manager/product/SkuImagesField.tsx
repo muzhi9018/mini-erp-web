@@ -1,5 +1,6 @@
 import { Form } from 'antd';
-import { ProductCount, useProductText } from '../shared';
+import { useI18n } from '@/hooks/useI18n';
+import { ProductCount } from '../shared';
 import ImageEditor from './ImageEditor';
 
 export default function SkuImagesField({
@@ -9,20 +10,25 @@ export default function SkuImagesField({
   prefix: (string | number)[];
   onUploadingChange: (uploading: boolean) => void;
 }) {
-  const t = useProductText();
+  const t = useI18n();
   const name = [...prefix, 'images'];
   const images: Product.ImageDraft[] = Form.useWatch(name) ?? [];
   return (
     <details>
       <summary className="cursor-pointer">
-        {t('skuImages')}{' '}
+        {t('product.skuImages', 'SKU 图片')}{' '}
         <ProductCount>
           {images.length
-            ? t('imageCount', { count: images.length })
-            : t('optional')}
+            ? t('product.imageCount', '{count} 张', { count: images.length })
+            : t('product.optional', '选填')}
         </ProductCount>
       </summary>
-      <p className="mt-3">{t('skuImageFallback')}</p>
+      <p className="mt-3">
+        {t(
+          'product.skuImageFallback',
+          '没有自定义图片时，SKU 缩略图显示商品主图。',
+        )}
+      </p>
       <Form.Item name={name} initialValue={[]}>
         <ImageEditor owner="sku" onUploadingChange={onUploadingChange} />
       </Form.Item>

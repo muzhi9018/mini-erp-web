@@ -1,5 +1,6 @@
 import { Link, useIntl, useLocation } from '@umijs/max';
 import React, { useEffect, useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import { listWebsiteProducts } from '@/services/website/product';
 import ProductCard from '../components/ProductCard';
 import SectionHeading from '../components/SectionHeading';
@@ -90,6 +91,7 @@ const AdvantageIcon: React.FC<{ name: string }> = ({ name }) => {
 const HomePage: React.FC = () => {
   const { hash } = useLocation();
   const intl = useIntl();
+  const t = useI18n();
   const advantages = getAdvantages(intl.formatMessage);
   const projectCases = getProjectCases(intl.formatMessage);
   const [websiteProducts, setWebsiteProducts] = useState<
@@ -136,7 +138,7 @@ const HomePage: React.FC = () => {
       <SiteHeader />
       <section className="home-hero">
         <img
-          alt={intl.formatMessage({ id: 'website.home.hero.imageAlt' })}
+          alt={t('website.home.hero.imageAlt')}
           className="home-hero__image"
           src={websiteImages.hero}
         />
@@ -144,18 +146,18 @@ const HomePage: React.FC = () => {
         <div className="home-hero__content">
           <span>ZHU LV DECORATION MATERIALS</span>
           <h1>
-            {intl.formatMessage({ id: 'website.home.hero.titleStart' })}
+            {t('website.home.hero.titleStart')}
             <br />
-            <em>{intl.formatMessage({ id: 'website.home.hero.titleEnd' })}</em>
+            <em>{t('website.home.hero.titleEnd')}</em>
           </h1>
-          <p>{intl.formatMessage({ id: 'website.home.hero.description' })}</p>
+          <p>{t('website.home.hero.description')}</p>
           <div className="home-hero__actions">
             <Link className="site-button" to="/products">
-              {intl.formatMessage({ id: 'website.home.hero.exploreProducts' })}{' '}
+              {t('website.home.hero.exploreProducts')}{' '}
               <b aria-hidden="true">→</b>
             </Link>
             <a className="site-button site-button--outline" href="/#contact">
-              {intl.formatMessage({ id: 'website.home.hero.getQuote' })}
+              {t('website.home.hero.getQuote')}
             </a>
           </div>
         </div>
@@ -165,57 +167,43 @@ const HomePage: React.FC = () => {
       <section className="home-about" id="about">
         <div className="home-about__gallery">
           <img
-            alt={intl.formatMessage({
-              id: 'website.home.about.outdoorImageAlt',
-            })}
+            alt={t('website.home.about.outdoorImageAlt')}
             src={websiteImages.aboutOutdoor}
           />
           <img
-            alt={intl.formatMessage({ id: 'website.home.about.stoneImageAlt' })}
+            alt={t('website.home.about.stoneImageAlt')}
             src={websiteImages.aboutStone}
           />
           <img
-            alt={intl.formatMessage({
-              id: 'website.home.about.kitchenImageAlt',
-            })}
+            alt={t('website.home.about.kitchenImageAlt')}
             src={websiteImages.aboutKitchen}
           />
         </div>
         <div className="home-about__content">
           <span>ABOUT ZHU LV</span>
-          <h2>{intl.formatMessage({ id: 'website.home.about.title' })}</h2>
-          <p>{intl.formatMessage({ id: 'website.home.about.paragraph1' })}</p>
-          <p>{intl.formatMessage({ id: 'website.home.about.paragraph2' })}</p>
-          <p>{intl.formatMessage({ id: 'website.home.about.paragraph3' })}</p>
+          <h2>{t('website.home.about.title')}</h2>
+          <p>{t('website.home.about.paragraph1')}</p>
+          <p>{t('website.home.about.paragraph2')}</p>
+          <p>{t('website.home.about.paragraph3')}</p>
           <div className="home-about__stats">
             <div>
               <strong>
                 12<sup>+</sup>
               </strong>
-              <span>
-                {intl.formatMessage({ id: 'website.home.about.productSeries' })}
-              </span>
+              <span>{t('website.home.about.productSeries')}</span>
             </div>
             <div>
               <strong>
                 500<sup>+</sup>
               </strong>
-              <span>
-                {intl.formatMessage({ id: 'website.home.about.projects' })}
-              </span>
+              <span>{t('website.home.about.projects')}</span>
             </div>
             <div>
               <strong>
                 15
-                <sup>
-                  {intl.formatMessage({ id: 'website.home.about.years' })}
-                </sup>
+                <sup>{t('website.home.about.years')}</sup>
               </strong>
-              <span>
-                {intl.formatMessage({
-                  id: 'website.home.about.industryExperience',
-                })}
-              </span>
+              <span>{t('website.home.about.industryExperience')}</span>
             </div>
           </div>
         </div>
@@ -224,10 +212,8 @@ const HomePage: React.FC = () => {
       <section className="home-products" id="products">
         <SectionHeading
           eyebrow="PRODUCT CATEGORIES"
-          title={intl.formatMessage({ id: 'website.home.products.title' })}
-          description={intl.formatMessage({
-            id: 'website.home.products.description',
-          })}
+          title={t('website.home.products.title')}
+          description={t('website.home.products.description')}
         />
         <div className="home-products__grid product-grid">
           {websiteProducts.map((product) => (
@@ -235,18 +221,15 @@ const HomePage: React.FC = () => {
           ))}
         </div>
         <Link className="home-products__more" to="/products">
-          {intl.formatMessage({ id: 'website.home.products.viewAll' })}{' '}
-          <span>→</span>
+          {t('website.home.products.viewAll')} <span>→</span>
         </Link>
       </section>
 
       <section className="home-cases" id="cases">
         <SectionHeading
           eyebrow="FEATURED PROJECTS"
-          title={intl.formatMessage({ id: 'website.home.cases.title' })}
-          description={intl.formatMessage({
-            id: 'website.home.cases.description',
-          })}
+          title={t('website.home.cases.title')}
+          description={t('website.home.cases.description')}
         />
         <div className="home-cases__grid">
           {projectCases.map((project, index) => (
@@ -269,10 +252,8 @@ const HomePage: React.FC = () => {
         <div className="home-advantages__inner">
           <SectionHeading
             eyebrow="OUR ADVANTAGES"
-            title={intl.formatMessage({ id: 'website.home.advantages.title' })}
-            description={intl.formatMessage({
-              id: 'website.home.advantages.description',
-            })}
+            title={t('website.home.advantages.title')}
+            description={t('website.home.advantages.description')}
           />
           <div className="home-advantages__grid">
             {advantages.map((advantage) => (
@@ -293,12 +274,10 @@ const HomePage: React.FC = () => {
           <SectionHeading
             centered={false}
             eyebrow="CONTACT US"
-            title={intl.formatMessage({ id: 'website.home.contact.title' })}
-            description={intl.formatMessage({
-              id: 'website.home.contact.description',
-            })}
+            title={t('website.home.contact.title')}
+            description={t('website.home.contact.description')}
           />
-          <p>{intl.formatMessage({ id: 'website.home.contact.message' })}</p>
+          <p>{t('website.home.contact.message')}</p>
         </div>
         <div className="home-contact__details">
           <div>
@@ -306,7 +285,7 @@ const HomePage: React.FC = () => {
               <LineBrandOutlined />
             </span>
             <span className="home-contact__label">
-              {intl.formatMessage({ id: 'website.home.contact.line' })}
+              {t('website.home.contact.line')}
             </span>
             <a href="https://lin.ee/N2TZCiCL">https://lin.ee/N2TZCiCL</a>
           </div>
@@ -315,7 +294,7 @@ const HomePage: React.FC = () => {
               <MailOutlined />
             </span>
             <span className="home-contact__label">
-              {intl.formatMessage({ id: 'website.home.contact.email' })}
+              {t('website.home.contact.email')}
             </span>
             <a href="mailto:sales@greenbuild.tw.cn">sales@greenbuild.tw.cn</a>
           </div>
@@ -324,22 +303,18 @@ const HomePage: React.FC = () => {
               <EnvironmentOutlined />
             </span>
             <span className="home-contact__label">
-              {intl.formatMessage({ id: 'website.home.contact.address' })}
+              {t('website.home.contact.address')}
             </span>
-            <p>
-              {intl.formatMessage({ id: 'website.home.contact.addressValue' })}
-            </p>
+            <p>{t('website.home.contact.addressValue')}</p>
           </div>
           <div>
             <span className="home-contact__icon">
               <ClockCircleOutlined />
             </span>
             <span className="home-contact__label">
-              {intl.formatMessage({ id: 'website.home.contact.hours' })}
+              {t('website.home.contact.hours')}
             </span>
-            <p>
-              {intl.formatMessage({ id: 'website.home.contact.hoursValue' })}
-            </p>
+            <p>{t('website.home.contact.hoursValue')}</p>
           </div>
         </div>
       </section>

@@ -8,13 +8,14 @@ import { useEffect, useState } from 'react';
 import { Paginator } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
+import financeZh from '@/locales/zh-CN/finance';
 import {
   listFundTransactions,
   statFundTransactions,
 } from '@/services/finance/fundTransaction';
 import { errorMessage } from '@/utils/error';
 import { useFinanceScopeKey } from '../role';
-import { useFinanceText } from '../shared';
 import FundDetailModal from './FundDetailModal';
 import { FundLedgerStats } from './FundLedgerStats';
 import { LedgerTable, transactionTypeKey, transactionTypes } from './shared';
@@ -52,7 +53,7 @@ export default function FundLedgerList({
   canCorrect: boolean;
   canRefund: boolean;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { styles: ledgerStyles } = useLedgerStyles();
   const scopeKey = useFinanceScopeKey();
@@ -156,12 +157,13 @@ export default function FundLedgerList({
           role="note"
         >
           <span>
-            {f('companyAccount')}：{fromAccountTitle || fromAccountId}
+            {t('finance.companyAccount', '公司账户')}：
+            {fromAccountTitle || fromAccountId}
           </span>
           <Link
             to={`/finance-manager/company-account/${encodeURIComponent(fromAccountId)}`}
           >
-            {f('backToAccount')}
+            {t('finance.backToAccount', '返回原账户')}
           </Link>
         </div>
       )}
@@ -175,18 +177,24 @@ export default function FundLedgerList({
         <Alert
           showIcon
           type="error"
-          title={f('accountFilterLoadFailed')}
-          description={errorMessage(optionsQuery.error, f('actionFailed'))}
+          title={t('finance.accountFilterLoadFailed', '账户筛选选项加载失败')}
+          description={errorMessage(
+            optionsQuery.error,
+            t('finance.actionFailed', '操作失败，请重试。'),
+          )}
           action={
             <Button size="small" onClick={() => optionsQuery.refetch()}>
-              {f('refresh')}
+              {t('finance.refresh', '刷新')}
             </Button>
           }
         />
       )}
       {optionsQuery.limited && !optionsQuery.isError && (
         <div className={`${styles.groupHint} !mb-0`} role="note">
-          {f('accountFilterLimitedHint')}
+          {t(
+            'finance.accountFilterLimitedHint',
+            '当前授权仅可按启用且已启账的公司账户筛选；查询停用账户历史需公司账户资料或余额查询权限。',
+          )}
         </div>
       )}
       <section
@@ -200,19 +208,25 @@ export default function FundLedgerList({
           }}
         >
           <div className="erp-query-field">
-            <span>{f('ledgerKeywordLabel')}</span>
+            <span>{t('finance.ledgerKeywordLabel', '业务单号 / 名称')}</span>
             <Input
               disabled
-              aria-label={f('ledgerKeywordLabel')}
-              title={f('ledgerKeywordBlockedPlaceholder')}
-              placeholder={f('ledgerKeywordBlockedPlaceholder')}
+              aria-label={t('finance.ledgerKeywordLabel', '业务单号 / 名称')}
+              title={t(
+                'finance.ledgerKeywordBlockedPlaceholder',
+                '暂不可用（请使用更多精确条件查询）',
+              )}
+              placeholder={t(
+                'finance.ledgerKeywordBlockedPlaceholder',
+                '暂不可用（请使用更多精确条件查询）',
+              )}
             />
           </div>
           <div className="erp-query-field">
-            <span>{f('counterpartyContact')}</span>
+            <span>{t('finance.counterpartyContact', '往来对象 / 人员')}</span>
             <Input
-              aria-label={f('counterparty')}
-              placeholder={f('counterparty')}
+              aria-label={t('finance.counterparty', '往来对象')}
+              placeholder={t('finance.counterparty', '往来对象')}
               maxLength={128}
               allowClear
               value={counterparty}
@@ -220,13 +234,13 @@ export default function FundLedgerList({
             />
           </div>
           <div className="erp-query-field">
-            <span>{f('companyAccount')}</span>
+            <span>{t('finance.companyAccount', '公司账户')}</span>
             <Select
-              aria-label={f('companyAccount')}
+              aria-label={t('finance.companyAccount', '公司账户')}
               allowClear
               showSearch={{ optionFilterProp: 'label' }}
               loading={optionsQuery.isPending}
-              placeholder={f('allAccounts')}
+              placeholder={t('finance.allAccounts', '全部公司账户')}
               value={accountId}
               options={(optionsQuery.data?.accounts ?? []).map((account) => ({
                 value: String(account.id),
@@ -236,26 +250,34 @@ export default function FundLedgerList({
             />
           </div>
           <div className="erp-query-field ledger-mobile-full">
-            <span>{f('transactionType')}</span>
+            <span>{t('finance.transactionType', '流水类型')}</span>
             <Select
-              aria-label={f('transactionType')}
+              aria-label={t('finance.transactionType', '流水类型')}
               allowClear
-              placeholder={f('allTransactionTypes')}
+              placeholder={t('finance.allTransactionTypes', '全部流水类型')}
               value={transactionType}
               options={transactionTypes.map((type) => ({
                 value: type,
-                label: f(transactionTypeKey(type)),
+                label: t(
+                  `finance.${transactionTypeKey(type)}`,
+                  (financeZh as Record<string, string>)[
+                    transactionTypeKey(type)
+                  ],
+                ),
               }))}
               onChange={setTransactionType}
             />
           </div>
           <div className="erp-query-field ledger-date-field ledger-mobile-full">
-            <span>{f('occurredDateRange')}</span>
+            <span>{t('finance.occurredDateRange', '实际发生日期')}</span>
             <RangePicker
               value={occurredRange}
               format="YYYY-MM-DD"
               allowEmpty={[true, true]}
-              placeholder={[f('startDate'), f('endDate')]}
+              placeholder={[
+                t('finance.startDate', '开始日期'),
+                t('finance.endDate', '结束日期'),
+              ]}
               onChange={(value) =>
                 setOccurredRange(
                   value ? [value[0] ?? null, value[1] ?? null] : null,
@@ -264,12 +286,15 @@ export default function FundLedgerList({
             />
           </div>
           <div className="erp-query-field ledger-date-field ledger-mobile-full">
-            <span>{f('postedDateRange')}</span>
+            <span>{t('finance.postedDateRange', '系统入账日期')}</span>
             <RangePicker
               value={postedRange}
               format="YYYY-MM-DD"
               allowEmpty={[true, true]}
-              placeholder={[f('startDate'), f('endDate')]}
+              placeholder={[
+                t('finance.startDate', '开始日期'),
+                t('finance.endDate', '结束日期'),
+              ]}
               onChange={(value) =>
                 setPostedRange(
                   value ? [value[0] ?? null, value[1] ?? null] : null,
@@ -279,10 +304,10 @@ export default function FundLedgerList({
           </div>
           <div className="erp-query-actions">
             <Button type="primary" htmlType="submit">
-              {f('query')}
+              {t('finance.query', '查询')}
             </Button>
             <Button htmlType="button" onClick={reset}>
-              {f('reset')}
+              {t('finance.reset', '重置')}
             </Button>
             <Button
               icon={<ReloadOutlined aria-hidden="true" />}
@@ -292,7 +317,7 @@ export default function FundLedgerList({
                 refetchStat();
               }}
             >
-              {f('refresh')}
+              {t('finance.refresh', '刷新')}
             </Button>
             <Button
               type="link"
@@ -300,16 +325,18 @@ export default function FundLedgerList({
               aria-expanded={moreOpen}
               onClick={() => setMoreOpen((open) => !open)}
             >
-              {f(moreOpen ? 'collapseMoreFilters' : 'moreFiltersLabel')}
+              {moreOpen
+                ? t('finance.collapseMoreFilters', '收起精确条件')
+                : t('finance.moreFiltersLabel', '更多精确条件')}
             </Button>
           </div>
           {moreOpen && (
             <div className="flex basis-full flex-wrap items-end gap-4 border-t border-[var(--ant-color-border-secondary)] pt-3">
               <div className="erp-query-field !max-w-none">
-                <span>{f('ledgerNumber')}</span>
+                <span>{t('finance.ledgerNumber', '流水编号')}</span>
                 <Input
-                  aria-label={f('ledgerNumber')}
-                  placeholder={f('ledgerNumber')}
+                  aria-label={t('finance.ledgerNumber', '流水编号')}
+                  placeholder={t('finance.ledgerNumber', '流水编号')}
                   maxLength={64}
                   allowClear
                   value={ledgerNumber}
@@ -317,10 +344,10 @@ export default function FundLedgerList({
                 />
               </div>
               <div className="erp-query-field !max-w-none">
-                <span>{f('sourceNumber')}</span>
+                <span>{t('finance.sourceNumber', '来源业务单号')}</span>
                 <Input
-                  aria-label={f('sourceNumber')}
-                  placeholder={f('sourceNumber')}
+                  aria-label={t('finance.sourceNumber', '来源业务单号')}
+                  placeholder={t('finance.sourceNumber', '来源业务单号')}
                   maxLength={64}
                   allowClear
                   value={sourceNumber}
@@ -328,10 +355,10 @@ export default function FundLedgerList({
                 />
               </div>
               <div className="erp-query-field !max-w-none">
-                <span>{f('orderNumber')}</span>
+                <span>{t('finance.orderNumber', '关联订单号')}</span>
                 <Input
-                  aria-label={f('orderNumber')}
-                  placeholder={f('orderNumber')}
+                  aria-label={t('finance.orderNumber', '关联订单号')}
+                  placeholder={t('finance.orderNumber', '关联订单号')}
                   maxLength={64}
                   allowClear
                   value={orderNumber}
@@ -350,7 +377,7 @@ export default function FundLedgerList({
             />
             <footer className={styles.listPager}>
               <span className={styles.muted}>
-                {f('recordCount', { count: total })}
+                {t('finance.recordCount', '共 {count} 条', { count: total })}
               </span>
               <Paginator page={page} total={total} onChange={setPage} />
             </footer>
@@ -360,8 +387,16 @@ export default function FundLedgerList({
             pending={listPending}
             error={listError}
             retry={refetchList}
-            empty={listSuccess ? f('ledgerEmpty') : undefined}
-            emptyAction={<Button onClick={submitQuery}>{f('requery')}</Button>}
+            empty={
+              listSuccess
+                ? t('finance.ledgerEmpty', '暂无符合条件的实际 CNY 流水。')
+                : undefined
+            }
+            emptyAction={
+              <Button onClick={submitQuery}>
+                {t('finance.requery', '重新查询')}
+              </Button>
+            }
           />
         )}
       </section>

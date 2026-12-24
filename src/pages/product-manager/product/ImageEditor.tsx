@@ -6,9 +6,9 @@ import {
 } from '@ant-design/icons';
 import { App, Button, Image } from 'antd';
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import { uploadProductImage } from '@/services/product/product';
 import { useStyles } from '../index.style';
-import { useProductText } from '../shared';
 
 const imageTypes = [
   'image/jpeg',
@@ -36,7 +36,7 @@ export default function ImageEditor({
   compact?: boolean;
   onUploadingChange?: (uploading: boolean) => void;
 }) {
-  const t = useProductText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const latest = useRef(value);
@@ -76,13 +76,16 @@ export default function ImageEditor({
   };
   const upload = async (file: File) => {
     if (!imageTypes.includes(file.type)) {
-      message.error(t('imageType'));
+      message.error(
+        t('product.imageType', '支持 JPEG、PNG、WebP、GIF、AVIF 和 BMP 图片。'),
+      );
       return;
     }
     setPending((count) => count + 1);
     try {
       const attachment = await uploadProductImage(file);
-      if (attachment.id == null) throw new Error(t('uploadResponse'));
+      if (attachment.id == null)
+        throw new Error(t('product.uploadResponse', '上传接口未返回附件 ID。'));
       if (mounted.current)
         update([
           ...latest.current,
@@ -93,7 +96,8 @@ export default function ImageEditor({
           },
         ]);
     } catch {
-      if (mounted.current) message.error(t('uploadError'));
+      if (mounted.current)
+        message.error(t('product.uploadError', '图片上传失败，请重试。'));
     } finally {
       if (mounted.current) setPending((count) => count - 1);
     }
@@ -110,7 +114,7 @@ export default function ImageEditor({
         >
           {!compact && <PictureOutlined className={styles.muted} />}
           <span className={compact ? undefined : 'font-semibold'}>
-            {t('emptyImages')}
+            {t('product.emptyImages', '暂无图片')}
           </span>
         </div>
       )}
@@ -144,14 +148,20 @@ export default function ImageEditor({
               }}
             >
               {image.url ? (
-                <Image src={image.url} alt={t('images')} width="100%" />
+                <Image
+                  src={image.url}
+                  alt={t('product.images', '商品图片')}
+                  width="100%"
+                />
               ) : (
                 <div className="grid aspect-square place-items-center">
                   <PictureOutlined />
                 </div>
               )}
               {image.isCover && (
-                <span className={styles.coverBadge}>{t('cover')}</span>
+                <span className={styles.coverBadge}>
+                  {t('product.cover', '主图')}
+                </span>
               )}
               <div
                 className={styles.recordActions}
@@ -162,7 +172,9 @@ export default function ImageEditor({
                 }}
               >
                 <span className={`text-xs ${styles.muted}`}>
-                  {t('imagePosition', { index: index + 1 })}
+                  {t('product.imagePosition', '第 {index} 张', {
+                    index: index + 1,
+                  })}
                 </span>
                 {!readOnly && (
                   <>
@@ -170,8 +182,8 @@ export default function ImageEditor({
                       type="link"
                       className={styles.recordAction}
                       icon={<ArrowLeftOutlined />}
-                      aria-label={t('moveUp')}
-                      title={t('moveUp')}
+                      aria-label={t('product.moveUp', '前移图片')}
+                      title={t('product.moveUp', '前移图片')}
                       disabled={disabled || index === 0}
                       onClick={() => move(index, index - 1)}
                     />
@@ -179,8 +191,8 @@ export default function ImageEditor({
                       type="link"
                       className={styles.recordAction}
                       icon={<ArrowRightOutlined />}
-                      aria-label={t('moveDown')}
-                      title={t('moveDown')}
+                      aria-label={t('product.moveDown', '后移图片')}
+                      title={t('product.moveDown', '后移图片')}
                       disabled={disabled || index === value.length - 1}
                       onClick={() => move(index, index + 1)}
                     />
@@ -200,7 +212,7 @@ export default function ImageEditor({
                       )
                     }
                   >
-                    {t('setCover')}
+                    {t('product.setCover', '设为主图')}
                   </Button>
                 )}
                 {!readOnly && (
@@ -209,8 +221,8 @@ export default function ImageEditor({
                     className={styles.recordAction}
                     danger
                     icon={<DeleteOutlined />}
-                    aria-label={t('removeImage')}
-                    title={t('removeImage')}
+                    aria-label={t('product.removeImage', '移除图片')}
+                    title={t('product.removeImage', '移除图片')}
                     disabled={disabled}
                     onClick={() =>
                       update(
@@ -230,7 +242,9 @@ export default function ImageEditor({
         <div className={`${compact ? 'mt-[9px]' : 'mt-4'} grid gap-2`}>
           <label className="grid gap-1 text-[13px]">
             <span>
-              {t(owner === 'sku' ? 'addSkuImages' : 'addProductImages')}
+              {owner === 'sku'
+                ? t('product.addSkuImages', '添加 SKU 图片')
+                : t('product.addProductImages', '添加商品图片')}
             </span>
             <input
               type="file"
@@ -245,11 +259,18 @@ export default function ImageEditor({
                 for (const file of files) void upload(file);
               }}
             />
-            <small className={styles.muted}>{t('imageOrdering')}</small>
+            <small className={styles.muted}>
+              {t('product.imageOrdering', '可选择多张，拖动或使用箭头排序。')}
+            </small>
           </label>
           <div className="flex flex-wrap justify-between gap-2">
             <small className={styles.muted} aria-live="polite">
-              {t(uploading ? 'uploading' : 'imageReplacement')}
+              {uploading
+                ? t('product.uploading', '图片上传中，请稍候。')
+                : t(
+                    'product.imageReplacement',
+                    '移除主图后，按新顺序由第一张补位。',
+                  )}
             </small>
             {!!value.length && (
               <Button
@@ -258,7 +279,7 @@ export default function ImageEditor({
                 disabled={disabled || uploading}
                 onClick={() => update([])}
               >
-                {t('clearImages')}
+                {t('product.clearImages', '清空图片')}
               </Button>
             )}
           </div>

@@ -3,6 +3,7 @@ import { history, useAccess, useLocation } from '@umijs/max';
 import { Alert, Button } from 'antd';
 import dayjs from 'dayjs';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
 import { applyTemplate } from '@/services/sales/quotationTemplate';
 import {
   type Draft,
@@ -17,12 +18,11 @@ import {
   templateDetailPath,
   templatePath,
   templatePermission,
-  useText,
 } from '../../shared/ui';
 import QuotationEditor from '../QuotationEditor';
 
 export default function QuotationCreate() {
-  const t = useText();
+  const t = useI18n();
   const { hasPermission } = useAccess();
   const { search } = useLocation();
   const params = new URLSearchParams(search);
@@ -53,9 +53,11 @@ export default function QuotationCreate() {
   if (canCreate && templateId && (!templateAllowed || !template.data))
     return (
       <WorkspacePage
-        title={t('newQuote')}
+        title={t('quotation.newQuote', '新建报价单')}
         actions={
-          <Button onClick={() => history.push(back)}>{t('back')}</Button>
+          <Button onClick={() => history.push(back)}>
+            {t('quotation.back', '返回')}
+          </Button>
         }
       >
         {templateAllowed ? (
@@ -68,9 +70,17 @@ export default function QuotationCreate() {
           <Alert
             type="warning"
             showIcon
-            title={t(
-              scopeValid ? 'noTemplateQuery' : 'templateApplyUnavailable',
-            )}
+            title={
+              scopeValid
+                ? t(
+                    'quotation.noTemplateQuery',
+                    '当前账号没有此范围的模板查询权限。',
+                  )
+                : t(
+                    'quotation.templateApplyUnavailable',
+                    '模板暂不可用，请返回模板列表重新选择。',
+                  )
+            }
           />
         )}
       </WorkspacePage>
@@ -78,16 +88,22 @@ export default function QuotationCreate() {
   if (!canCreate)
     return (
       <WorkspacePage
-        title={t('newQuote')}
+        title={t('quotation.newQuote', '新建报价单')}
         actions={
-          <Button onClick={() => history.push(back)}>{t('back')}</Button>
+          <Button onClick={() => history.push(back)}>
+            {t('quotation.back', '返回')}
+          </Button>
         }
       >
-        <Alert type="warning" showIcon title={t('operationFailed')} />
+        <Alert
+          type="warning"
+          showIcon
+          title={t('quotation.operationFailed', '操作失败')}
+        />
       </WorkspacePage>
     );
   let initial: Draft = {
-    title: t('defaultTitle'),
+    title: t('quotation.defaultTitle', '报价单'),
     quotedAt: dayjs().tz(taipei).format(),
     customer: {},
     remark: '',

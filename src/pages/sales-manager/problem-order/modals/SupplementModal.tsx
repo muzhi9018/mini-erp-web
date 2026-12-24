@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Alert, App, Form, type UploadFile } from 'antd';
 import { useRef, useState } from 'react';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
@@ -18,7 +19,6 @@ import { useStyles } from '@/pages/sales-manager/shared/style';
 import { supplementProblem } from '@/services/sales/salesOrderProblem';
 import { ORDER_PROBLEM_ATTACHMENT_MODEL } from '@/services/system/attachment';
 import { errorMessage } from '@/utils/error';
-import { useProblemText } from '../shared';
 
 type SupplementFormValues = {
   resolution?: string;
@@ -33,7 +33,7 @@ export function SupplementModal({
   onCancel: () => void;
   onSaved: (updated: Sales.Problem) => void;
 }) {
-  const t = useProblemText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const refreshFinance = useFinanceRefresh();
@@ -49,7 +49,7 @@ export function SupplementModal({
     mutationFn: (payload: Sales.ProblemSupplementInput) =>
       supplementProblem(payload),
     onSuccess: (updated) => {
-      message.success(t('msgSupplemented'));
+      message.success(t('problem.msgSupplemented', '已补充处理说明'));
       allowNavigation();
       refreshFinance(['problem']);
       onSaved(updated);
@@ -57,8 +57,14 @@ export function SupplementModal({
     onError: (cause) => {
       setError(
         isVersionConflict(cause)
-          ? t('valVersionConflict')
-          : errorMessage(cause, t('actionFailed')),
+          ? t(
+              'problem.valVersionConflict',
+              '数据已被其他操作更新，请先重新加载最新数据核对后再提交（已保留当前输入）。',
+            )
+          : errorMessage(
+              cause,
+              t('problem.actionFailed', '操作失败，请稍后重试'),
+            ),
       );
     },
   });
@@ -75,7 +81,9 @@ export function SupplementModal({
     const ids = uploadedIds(files);
     const resolution = values.resolution ?? '';
     if (!resolution.trim() && ids.length === 0) {
-      setError(t('valSupplementRequired'));
+      setError(
+        t('problem.valSupplementRequired', '请至少填写处理说明或上传附件'),
+      );
       return false;
     }
     const core = {
@@ -86,7 +94,12 @@ export function SupplementModal({
     };
     const sub = nextSubmissionSafely(submissionRef.current, core);
     if (!sub) {
-      setError(t('valRandomUnavailable'));
+      setError(
+        t(
+          'problem.valRandomUnavailable',
+          '当前浏览器不支持安全随机生成，无法创建幂等请求键',
+        ),
+      );
       return false;
     }
     submissionRef.current = sub;
@@ -102,7 +115,7 @@ export function SupplementModal({
     <ModalForm<SupplementFormValues>
       open
       width={680}
-      title={t('supplementModalTitle')}
+      title={t('problem.supplementModalTitle', '补充处理说明与附件')}
       initialValues={{ resolution: problem.resolution ?? '' }}
       disabled={mutation.isPending}
       autoFocusFirstInput={false}
@@ -112,20 +125,30 @@ export function SupplementModal({
         destroyOnHidden: true,
         className: styles.problemModal,
         onCancel: close,
-        okText: t('saveChanges'),
-        cancelText: t('cancel'),
+        okText: t('problem.saveChanges', '保存修改'),
+        cancelText: t('problem.cancel', '取消'),
       }}
       submitter={{ resetButtonProps: { disabled: mutation.isPending } }}
     >
       <div className={styles.stack} inert={mutation.isPending}>
-        <Alert showIcon type="info" title={t('supplementHint')} />
+        <Alert
+          showIcon
+          type="info"
+          title={t(
+            'problem.supplementHint',
+            '至少填写处理说明或更新证明附件中的一项。',
+          )}
+        />
         <ProFormTextArea
           name="resolution"
-          label={t('fieldResolution')}
-          placeholder={t('fieldResolutionPlaceholder')}
+          label={t('problem.fieldResolution', '处理说明')}
+          placeholder={t(
+            'problem.fieldResolutionPlaceholder',
+            '记录协商结果、补救措施或结案说明（关闭前必填）',
+          )}
           fieldProps={{ rows: 4, maxLength: 4096 }}
         />
-        <Form.Item label={t('fieldAttachments')}>
+        <Form.Item label={t('problem.fieldAttachments', '问题证明附件')}>
           <VoucherUpload
             model={ORDER_PROBLEM_ATTACHMENT_MODEL}
             files={files}

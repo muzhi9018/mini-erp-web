@@ -17,8 +17,10 @@ import { Paginator } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { useUserScopeKey } from '@/hooks/useUserScopeKey';
+import problemZh from '@/locales/zh-CN/problem';
 import ExecutePaymentModal from '@/pages/finance-manager/payment-order/ExecutePaymentModal';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
@@ -60,7 +62,6 @@ import {
   ProblemStatusTag,
   problemDetailPath,
   problemTypeKey,
-  useProblemText,
 } from './shared';
 
 type ListFilter = {
@@ -146,7 +147,7 @@ function EmbeddedProblemFormModal({
   formId: Sales.Id | 'new';
   onClose: () => void;
 }) {
-  const t = useProblemText();
+  const t = useI18n();
   const { styles } = useStyles();
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -198,10 +199,10 @@ function EmbeddedProblemFormModal({
       className={styles.problemModal}
       title={
         formId === 'new'
-          ? t('createTitle')
+          ? t('problem.createTitle', '新建问题单')
           : editFormQuery.data
-            ? `${t('editTitle')} · ${editFormQuery.data.problemNumber}`
-            : t('editTitle')
+            ? `${t('problem.editTitle', '编辑问题单')} · ${editFormQuery.data.problemNumber}`
+            : t('problem.editTitle', '编辑问题单')
       }
       onCancel={close}
     >
@@ -250,7 +251,7 @@ export default function ProblemOrderListPage() {
 }
 
 function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
-  const t = useProblemText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const { initialState } = useModel('@@initialState');
@@ -370,16 +371,24 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
     mutationFn: (row: Sales.Problem) => {
       const core = { id: row.id, version: row.version };
       const sub = nextSubmissionSafely(startSubRef.current, core);
-      if (!sub) throw new Error(t('valRandomUnavailable'));
+      if (!sub)
+        throw new Error(
+          t(
+            'problem.valRandomUnavailable',
+            '当前浏览器不支持安全随机生成，无法创建幂等请求键',
+          ),
+        );
       startSubRef.current = sub;
       return startProblemProcessing({ ...core, requestId: sub.requestId });
     },
     onSuccess: () => {
-      message.success(t('msgStarted'));
+      message.success(t('problem.msgStarted', '问题单已进入处理中'));
       refreshFinance(['problem']);
     },
     onError: (cause) => {
-      message.error(errorMessage(cause, t('actionFailed')));
+      message.error(
+        errorMessage(cause, t('problem.actionFailed', '操作失败，请稍后重试')),
+      );
     },
   });
 
@@ -419,88 +428,89 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
   const originalByCurrency = stat?.originalLossByCurrency ?? [];
 
   const statusLabel = (status: Sales.ProblemStatus) => {
-    if (status === 'CLOSED') return t('statusClosed');
-    if (status === 'VOIDED') return t('statusVoided');
-    if (status === 'PROCESSING') return t('statusProcessing');
-    return t('statusDraft');
+    if (status === 'CLOSED') return t('problem.statusClosed', '已关闭');
+    if (status === 'VOIDED') return t('problem.statusVoided', '已作废');
+    if (status === 'PROCESSING') return t('problem.statusProcessing', '处理中');
+    return t('problem.statusDraft', '草稿');
   };
 
   const compLabel = (progress: Sales.ProblemCompensationProgress) => {
-    if (progress === 'NO_COMPENSATION') return t('compNoCompensation');
-    if (progress === 'PENDING') return t('compPending');
-    if (progress === 'PARTIAL') return t('compPartial');
-    if (progress === 'PAID') return t('compPaid');
-    return t('compUnknown');
+    if (progress === 'NO_COMPENSATION')
+      return t('problem.compNoCompensation', '无需赔付');
+    if (progress === 'PENDING') return t('problem.compPending', '待支付');
+    if (progress === 'PARTIAL') return t('problem.compPartial', '部分已付');
+    if (progress === 'PAID') return t('problem.compPaid', '已付清');
+    return t('problem.compUnknown', '结果待核对');
   };
 
   const buildRowActions = (row: Sales.Problem): RowActionItem[] => {
     const actions: RowActionItem[] = [
       {
         key: 'detail',
-        label: t('actionDetail'),
+        label: t('problem.actionDetail', '详情'),
         onClick: () => openDetail(row.id),
       },
     ];
     if (row.canEdit) {
       actions.push({
         key: 'edit',
-        label: t('actionEdit'),
+        label: t('problem.actionEdit', '编辑'),
         onClick: () => setFormId(row.id),
       });
     }
     if (row.canStartProcessing) {
       actions.push({
         key: 'start',
-        label: t('actionStart'),
+        label: t('problem.actionStart', '开始处理'),
         onClick: () => startMutation.mutate(row),
       });
     }
     if (row.canSupplement) {
       actions.push({
         key: 'supplement',
-        label: t('actionSupplement'),
+        label: t('problem.actionSupplement', '补充说明'),
         onClick: () => setIntent({ type: 'supplement', id: row.id }),
       });
     }
     if (row.canConfirm) {
       actions.push({
         key: 'confirm',
-        label: t('actionConfirm'),
+        label: t('problem.actionConfirm', '财务确认方案'),
         onClick: () => setIntent({ type: 'confirm', id: row.id }),
       });
     }
     if (row.canSubmitChange) {
       actions.push({
         key: 'change',
-        label: t('actionSubmitChange'),
+        label: t('problem.actionSubmitChange', '变更财务方案'),
         onClick: () => setIntent({ type: 'change', id: row.id }),
       });
     }
     if (row.canReconfirm) {
       actions.push({
         key: 'reconfirm',
-        label: t('actionReconfirm'),
+        label: t('problem.actionReconfirm', '重新确认方案'),
         onClick: () => setIntent({ type: 'reconfirm', id: row.id }),
       });
     }
     if (row.canArrangePayment) {
       actions.push({
         key: 'arrange',
-        label: t('actionArrangePay'),
+        label: t('problem.actionArrangePay', '安排 / 补记赔付'),
         onClick: () => setIntent({ type: 'arrange', id: row.id }),
       });
     }
     if (row.canClose) {
       actions.push({
         key: 'close',
-        label: t('actionClose'),
+        label: t('problem.actionClose', '关闭问题单'),
         onClick: () => setIntent({ type: 'close', id: row.id }),
       });
     }
     if (row.canVoid) {
       actions.push({
         key: 'void',
-        label: t('actionVoid'),
+        label: t('problem.actionVoid', '作废'),
         danger: true,
         onClick: () => setIntent({ type: 'void', id: row.id }),
       });
@@ -512,45 +522,54 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
 
   return (
     <WorkspacePage
-      title={t('title')}
-      subtitle={t('subtitle')}
+      title={t('problem.title', '问题订单')}
+      subtitle={t(
+        'problem.subtitle',
+        '独立记录订单问题、原因、双币种损失与人民币赔付；默认公司承担，不自动改写原提成或工资。',
+      )}
       actions={
         canCreate ? (
           <Button type="primary" onClick={() => setFormId('new')}>
-            {t('newProblem')}
+            {t('problem.newProblem', '新建问题单')}
           </Button>
         ) : undefined
       }
     >
       <div className={styles.stack}>
         {/* 四卡：人民币损失与赔付独立，原币仅分币种溯源，不重复汇总 */}
-        <section className={styles.stats} aria-label={t('title')}>
+        <section
+          className={styles.stats}
+          aria-label={t('problem.title', '问题订单')}
+        >
           {[
             {
               key: 'all',
-              label: t('statAllProblems'),
+              label: t('problem.statAllProblems', '全部问题单'),
               value: stat ? String(stat.totalCount) : '—',
               note: stat
-                ? `${t('statusProcessing')} ${stat.processingCount} · ${t('statusDraft')} ${stat.draftCount}`
+                ? `${t('problem.statusProcessing', '处理中')} ${stat.processingCount} · ${t('problem.statusDraft', '草稿')} ${stat.draftCount}`
                 : '—',
             },
             {
               key: 'loss',
-              label: t('statConfirmedLossCny'),
+              label: t('problem.statConfirmedLossCny', '确认人民币损失'),
               value: stat ? cny(stat.confirmedLossAmount) : '—',
-              note: `${t('statEffectiveNewLoss')} ${stat ? cny(stat.newLossAmount) : '—'} · ${t('statOriginalOnlyNote')}`,
+              note: `${t('problem.statEffectiveNewLoss', '有效新增计损')} ${stat ? cny(stat.newLossAmount) : '—'} · ${t('problem.statOriginalOnlyNote', '不含原币折算')}`,
             },
             {
               key: 'comp',
-              label: t('statConfirmedCompCny'),
+              label: t('problem.statConfirmedCompCny', '确认赔付总额（CNY）'),
               value: stat ? cny(stat.confirmedCompensationAmount) : '—',
-              note: `${t('statEffectivePaid')} ${stat ? cny(stat.paidCompensationAmount) : '—'}`,
+              note: `${t('problem.statEffectivePaid', '有效已付')} ${stat ? cny(stat.paidCompensationAmount) : '—'}`,
             },
             {
               key: 'remaining',
-              label: t('statRemainingDueCny'),
+              label: t('problem.statRemainingDueCny', '剩余待付赔付（CNY）'),
               value: stat ? cny(stat.remainingCompensationAmount) : '—',
-              note: t('statExceptionGap'),
+              note: t(
+                'problem.statExceptionGap',
+                '默认损失由公司承担 · 例外扣成笔数暂不可用',
+              ),
             },
           ].map((item) => (
             <div key={item.key} className={styles.stat}>
@@ -566,11 +585,17 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
           className={`${styles.groupHint} ${styles.problemNotice} !mb-0`}
           role="note"
         >
-          <span>{t('dualCurrencyBanner')}</span>
+          <span>
+            {t(
+              'problem.dualCurrencyBanner',
+              '销售币种损失仅用于溯源，不做汇率折算，也不与人民币损失相加。人民币新增损失确认后计入一次经营结果；实际赔付才扣公司 CNY 账户，不重复扣利润。',
+            )}
+          </span>
           {originalByCurrency.length > 0 && (
             <span className={styles.problemOrigTags}>
               <span className="text-xs text-[var(--ant-color-text-secondary)]">
-                {t('statOriginalLossTitle')}：
+                {t('problem.statOriginalLossTitle', '原销售币种损失（仅溯源）')}
+                ：
               </span>
               {originalByCurrency.map((item) => (
                 <Tag
@@ -579,7 +604,9 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
                   className="!m-0 tabular-nums"
                 >
                   {item.currency} {money(item.amount, item.currency)} ·{' '}
-                  {t('statOriginalLossCount', { count: item.count })}
+                  {t('problem.statOriginalLossCount', '{count} 单', {
+                    count: item.count,
+                  })}
                 </Tag>
               ))}
             </span>
@@ -598,11 +625,14 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
             }}
           >
             <div className="erp-query-field">
-              <span>{t('filterProblemNumber')}</span>
+              <span>{t('problem.filterProblemNumber', '问题单号')}</span>
               <Input
-                aria-label={t('filterProblemNumber')}
+                aria-label={t('problem.filterProblemNumber', '问题单号')}
                 allowClear
-                placeholder={t('filterProblemTitlePlaceholder')}
+                placeholder={t(
+                  'problem.filterProblemTitlePlaceholder',
+                  '输入问题单号',
+                )}
                 value={draft.problemNumber}
                 onChange={(e) =>
                   setDraft({ ...draft, problemNumber: e.target.value })
@@ -610,11 +640,14 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
               />
             </div>
             <div className="erp-query-field">
-              <span>{t('filterOrderNumber')}</span>
+              <span>{t('problem.filterOrderNumber', '原订单号')}</span>
               <Input
-                aria-label={t('filterOrderNumber')}
+                aria-label={t('problem.filterOrderNumber', '原订单号')}
                 allowClear
-                placeholder={t('filterOrderNumberPlaceholder')}
+                placeholder={t(
+                  'problem.filterOrderNumberPlaceholder',
+                  '输入关联订单号',
+                )}
                 value={draft.orderNumber}
                 onChange={(e) =>
                   setDraft({ ...draft, orderNumber: e.target.value })
@@ -622,11 +655,11 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
               />
             </div>
             <div className="erp-query-field">
-              <span>{t('filterCustomer')}</span>
+              <span>{t('problem.filterCustomer', '客户名称')}</span>
               <Input
-                aria-label={t('filterCustomer')}
+                aria-label={t('problem.filterCustomer', '客户名称')}
                 allowClear
-                placeholder={t('filterCustomer')}
+                placeholder={t('problem.filterCustomer', '客户名称')}
                 value={draft.customerName}
                 onChange={(e) =>
                   setDraft({ ...draft, customerName: e.target.value })
@@ -634,11 +667,11 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
               />
             </div>
             <div className="erp-query-field">
-              <span>{t('filterSalesperson')}</span>
+              <span>{t('problem.filterSalesperson', '销售员')}</span>
               <Input
-                aria-label={t('filterSalesperson')}
+                aria-label={t('problem.filterSalesperson', '销售员')}
                 allowClear
-                placeholder={t('filterSalesperson')}
+                placeholder={t('problem.filterSalesperson', '销售员')}
                 value={draft.salespersonName}
                 onChange={(e) =>
                   setDraft({ ...draft, salespersonName: e.target.value })
@@ -646,11 +679,11 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
               />
             </div>
             <div className="erp-query-field">
-              <span>{t('filterStatusLabel')}</span>
+              <span>{t('problem.filterStatusLabel', '处理状态')}</span>
               <Select
-                aria-label={t('filterStatusLabel')}
+                aria-label={t('problem.filterStatusLabel', '处理状态')}
                 allowClear
-                placeholder={t('allStatuses')}
+                placeholder={t('problem.allStatuses', '全部状态')}
                 value={draft.status}
                 options={PROBLEM_STATUSES.map((s) => ({
                   value: s,
@@ -660,11 +693,11 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
               />
             </div>
             <div className="erp-query-field">
-              <span>{t('filterCompensation')}</span>
+              <span>{t('problem.filterCompensation', '赔付状态')}</span>
               <Select
-                aria-label={t('filterCompensation')}
+                aria-label={t('problem.filterCompensation', '赔付状态')}
                 allowClear
-                placeholder={t('allCompensations')}
+                placeholder={t('problem.allCompensations', '全部赔付状态')}
                 value={draft.compensationProgress}
                 options={COMPENSATION_PROGRESSES.map((c) => ({
                   value: c,
@@ -676,11 +709,14 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
               />
             </div>
             <div className="erp-query-field">
-              <span>{t('filterDiscoveredDate')}</span>
+              <span>{t('problem.filterDiscoveredDate', '发现日期')}</span>
               <DatePicker.RangePicker
                 format="YYYY-MM-DD"
                 allowEmpty={[true, true]}
-                placeholder={[t('startDate'), t('endDate')]}
+                placeholder={[
+                  t('problem.startDate', '开始日期'),
+                  t('problem.endDate', '结束日期'),
+                ]}
                 value={[
                   draft.discoveredFrom ? dayjs(draft.discoveredFrom) : null,
                   draft.discoveredTo ? dayjs(draft.discoveredTo) : null,
@@ -700,10 +736,10 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
             </div>
             <div className="erp-query-actions">
               <Button type="primary" htmlType="submit">
-                {t('query')}
+                {t('problem.query', '查询')}
               </Button>
               <Button htmlType="button" onClick={handleReset}>
-                {t('reset')}
+                {t('problem.reset', '重置')}
               </Button>
             </div>
           </form>
@@ -722,17 +758,17 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
                 minimum={1320}
                 alignRight={[5, 6, 7]}
                 headers={[
-                  t('colProblem'),
-                  t('colOrderCustomer'),
-                  t('colSalesperson'),
-                  t('colDiscoveredDate'),
-                  t('colProcessConfirm'),
-                  t('colOriginalLoss'),
-                  t('colCnyLoss'),
-                  t('colCompensation'),
-                  t('colCompensationStatus'),
-                  t('colDeduction'),
-                  t('colActions'),
+                  t('problem.colProblem', '问题单 / 标题'),
+                  t('problem.colOrderCustomer', '关联订单 / 客户'),
+                  t('problem.colSalesperson', '销售员'),
+                  t('problem.colDiscoveredDate', '发现日期'),
+                  t('problem.colProcessConfirm', '处理 / 确认'),
+                  t('problem.colOriginalLoss', '销售币种损失'),
+                  t('problem.colCnyLoss', '人民币损失（CNY）'),
+                  t('problem.colCompensation', '赔付总额 / 进度'),
+                  t('problem.colCompensationStatus', '赔付状态'),
+                  t('problem.colDeduction', '例外扣提成'),
+                  t('problem.colActions', '操作'),
                 ]}
               >
                 {listQuery.data.records.map((row) => {
@@ -751,7 +787,12 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
                         <div className="text-xs">{row.title}</div>
                         {row.problemType && (
                           <div className={styles.muted}>
-                            {t(problemTypeKey(row.problemType))}
+                            {t(
+                              `problem.${problemTypeKey(row.problemType)}`,
+                              (problemZh as Record<string, string>)[
+                                problemTypeKey(row.problemType)
+                              ],
+                            )}
                           </div>
                         )}
                       </td>
@@ -789,12 +830,13 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
                               {money(row.originalLossAmount, currency)}
                             </strong>
                             <div className={styles.muted}>
-                              {currency} · {t('sourceTraceTag')}
+                              {currency} ·{' '}
+                              {t('problem.sourceTraceTag', '原币仅溯源')}
                             </div>
                           </>
                         ) : (
                           <span className={styles.muted}>
-                            {currency} · {t('notRecorded')}
+                            {currency} · {t('problem.notRecorded', '未记录')}
                           </span>
                         )}
                       </td>
@@ -803,14 +845,14 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
                           <>
                             <strong>{cny(row.confirmedLossAmount)}</strong>
                             <div className={styles.muted}>
-                              {t('newLossInline', {
+                              {t('problem.newLossInline', '新增计损 {amount}', {
                                 amount: cny(row.confirmedNewLossAmount ?? 0),
                               })}
                             </div>
                           </>
                         ) : (
                           <span className={styles.muted}>
-                            {t('unconfirmedLossInline')}
+                            {t('problem.unconfirmedLossInline', '待财务确认')}
                           </span>
                         )}
                       </td>
@@ -821,17 +863,21 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
                               {cny(row.confirmedCompensationAmount)}
                             </strong>
                             <div className={styles.muted}>
-                              {t('compPaidUnpaidInline', {
-                                paid: cny(row.paidCompensationAmount ?? 0),
-                                remaining: cny(
-                                  row.remainingCompensationAmount ?? 0,
-                                ),
-                              })}
+                              {t(
+                                'problem.compPaidUnpaidInline',
+                                '已付 {paid} · 待付 {remaining}',
+                                {
+                                  paid: cny(row.paidCompensationAmount ?? 0),
+                                  remaining: cny(
+                                    row.remainingCompensationAmount ?? 0,
+                                  ),
+                                },
+                              )}
                             </div>
                           </>
                         ) : row.compensationProgress === 'NO_COMPENSATION' ? (
                           <span className={styles.muted}>
-                            {t('compNoCompensation')}
+                            {t('problem.compNoCompensation', '无需赔付')}
                           </span>
                         ) : (
                           <span className={styles.muted}>—</span>
@@ -844,7 +890,7 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
                         />
                         {row.hasUnknownTransaction && (
                           <div className="text-xs text-[var(--ant-color-error)]">
-                            {t('compUnknownInline')}
+                            {t('problem.compUnknownInline', '含结果待核对交易')}
                           </div>
                         )}
                       </td>
@@ -853,9 +899,13 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
                         {row.deductionStatus === 'PENDING' &&
                           row.confirmedDeductionAmount != null && (
                             <div className={`${styles.muted} tabular-nums`}>
-                              {t('deductionAmountInline', {
-                                amount: cny(row.confirmedDeductionAmount),
-                              })}
+                              {t(
+                                'problem.deductionAmountInline',
+                                '拟扣 {amount}',
+                                {
+                                  amount: cny(row.confirmedDeductionAmount),
+                                },
+                              )}
                             </div>
                           )}
                       </td>
@@ -868,7 +918,9 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
               </GridTable>
               <footer className={styles.listPager}>
                 <span className={styles.muted}>
-                  {t('recordCount', { count: listQuery.data.total })}
+                  {t('problem.recordCount', '共 {count} 条', {
+                    count: listQuery.data.total,
+                  })}
                 </span>
                 <Paginator
                   page={applied.page}
@@ -883,13 +935,19 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
             <div className="p-8">
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description={t(hasFilters ? 'emptyFiltered' : 'empty')}
+                description={
+                  hasFilters
+                    ? t('problem.emptyFiltered', '未找到符合筛选条件的问题订单')
+                    : t('problem.empty', '暂无问题订单')
+                }
               >
                 {hasFilters ? (
-                  <Button onClick={handleReset}>{t('resetFilters')}</Button>
+                  <Button onClick={handleReset}>
+                    {t('problem.resetFilters', '重置筛选')}
+                  </Button>
                 ) : canCreate ? (
                   <Button type="primary" onClick={() => setFormId('new')}>
-                    {t('newProblem')}
+                    {t('problem.newProblem', '新建问题单')}
                   </Button>
                 ) : null}
               </Empty>

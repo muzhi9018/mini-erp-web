@@ -1,13 +1,9 @@
 import { DownOutlined, RightOutlined } from '@ant-design/icons';
 import { Alert, Button, Checkbox, Empty, Form, Table } from 'antd';
 import { type Key, useEffect, useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import { useStyles } from '../index.style';
-import {
-  SkuFields,
-  StatusTag,
-  useDraftPagination,
-  useProductText,
-} from '../shared';
+import { SkuFields, StatusTag, useDraftPagination } from '../shared';
 import { formatSkuPrice, sameId } from '../utils';
 import ImageEditor from './ImageEditor';
 import SkuImagesField from './SkuImagesField';
@@ -33,7 +29,7 @@ export default function SkuDraftRows({
   compact?: boolean;
   rowError?: { key: string; message: string; nonce: number };
 }) {
-  const t = useProductText();
+  const t = useI18n();
   const { styles } = useStyles();
   const selectedKeys = new Set(selected);
   if (compact)
@@ -49,7 +45,7 @@ export default function SkuDraftRows({
     );
   return rows.map((row, index) => {
     const checked = selectedKeys.has(row.key);
-    const label = row.label || t('defaultSpec');
+    const label = row.label || t('product.defaultSpec', '默认规格');
     return (
       <section
         key={row.key}
@@ -103,7 +99,7 @@ function DraftTable({
   onUploadingChange: (key: string, busy: boolean) => void;
   rowError?: { key: string; message: string; nonce: number };
 }) {
-  const t = useProductText();
+  const t = useI18n();
   const pagination = useDraftPagination();
   const { styles } = useStyles();
   const form = Form.useFormInstance();
@@ -144,8 +140,13 @@ function DraftTable({
             image={Empty.PRESENTED_IMAGE_SIMPLE}
             description={
               <>
-                <strong>{t('emptyDrafts')}</strong>
-                <p className={styles.muted}>{t('emptyDraftsHint')}</p>
+                <strong>{t('product.emptyDrafts', '还没有 SKU')}</strong>
+                <p className={styles.muted}>
+                  {t(
+                    'product.emptyDraftsHint',
+                    '请通过“调整规格组合”添加需要的组合。',
+                  )}
+                </p>
               </>
             }
           />
@@ -158,17 +159,25 @@ function DraftTable({
         disabled,
         onChange: (pageNum) => setCurrentPage(pageNum),
         showTotal: (total, [from, to]) =>
-          t('draftSkuRange', { from, to, total }),
+          t('product.draftSkuRange', '第 {from}–{to} 条 · 共 {total} 条 SKU', {
+            from,
+            to,
+            total,
+          }),
       }}
       footer={
         activeRows.length && activeRows.length <= 12
           ? () => (
               <span className={`text-xs ${styles.muted}`}>
-                {t('draftSkuRange', {
-                  from: 1,
-                  to: activeRows.length,
-                  total: activeRows.length,
-                })}
+                {t(
+                  'product.draftSkuRange',
+                  '第 {from}–{to} 条 · 共 {total} 条 SKU',
+                  {
+                    from: 1,
+                    to: activeRows.length,
+                    total: activeRows.length,
+                  },
+                )}
               </span>
             )
           : undefined
@@ -200,9 +209,15 @@ function DraftTable({
             className={styles.draftCaret}
             disabled={disabled}
             icon={open ? <DownOutlined /> : <RightOutlined />}
-            aria-label={t(open ? 'collapseDraft' : 'expandDraft', {
-              name: record.label,
-            })}
+            aria-label={
+              open
+                ? t('product.collapseDraft', '收起 SKU {name}', {
+                    name: record.label,
+                  })
+                : t('product.expandDraft', '展开 SKU {name}', {
+                    name: record.label,
+                  })
+            }
             aria-expanded={open}
             onClick={(event) => {
               event.stopPropagation();
@@ -213,7 +228,9 @@ function DraftTable({
         expandedRowRender: (row) => (
           <section
             className={styles.draftEditor}
-            aria-label={t('draftEditorRegion', { name: row.label })}
+            aria-label={t('product.draftEditorRegion', '填写 SKU {name}', {
+              name: row.label,
+            })}
           >
             {rowError?.key === row.key && (
               <div className="col-span-full">
@@ -222,9 +239,14 @@ function DraftTable({
             )}
             <SkuFields prefix={['skus', row.index]} units={units} inline />
             <div className={styles.draftImages}>
-              <h3 className="mb-2 font-semibold">{t('skuImages')}</h3>
+              <h3 className="mb-2 font-semibold">
+                {t('product.skuImages', 'SKU 图片')}
+              </h3>
               <p className={`mb-3 text-xs ${styles.muted}`}>
-                {t('skuImageFallback')}
+                {t(
+                  'product.skuImageFallback',
+                  '没有自定义图片时，SKU 缩略图显示商品主图。',
+                )}
               </p>
               <Form.Item name={['skus', row.index, 'images']} initialValue={[]}>
                 <ImageEditor
@@ -240,19 +262,21 @@ function DraftTable({
       columns={[
         Table.EXPAND_COLUMN,
         {
-          title: t('draftSpecification'),
+          title: t('product.draftSpecification', '规格组合'),
           dataIndex: 'label',
           render: (label) => (
-            <span className="font-semibold">{label || t('defaultSpec')}</span>
+            <span className="font-semibold">
+              {label || t('product.defaultSpec', '默认规格')}
+            </span>
           ),
         },
         {
-          title: `${t('skuCode')} / ${t('model')}`,
+          title: `${t('product.skuCode', 'SKU 货号')} / ${t('product.model', '型号')}`,
           key: 'identity',
           render: (_, { sku }) => (
             <div>
               <strong className={styles.mono}>
-                {sku?.code || t('draftPending')}
+                {sku?.code || t('product.draftPending', '待填写')}
               </strong>
               {sku?.model && (
                 <small className={`block text-xs ${styles.muted}`}>
@@ -261,38 +285,42 @@ function DraftTable({
               )}
               {!!sku?.images?.length && (
                 <small className={`block ${styles.muted}`}>
-                  {t('imageCount', { count: sku.images.length })}
+                  {t('product.imageCount', '{count} 张', {
+                    count: sku.images.length,
+                  })}
                 </small>
               )}
             </div>
           ),
         },
         {
-          title: t('draftUnitScale'),
+          title: t('product.draftUnitScale', '单位 / 精度'),
           key: 'unit',
           render: (_, { sku }) => (
             <div>
               {units.find((unit) => sameId(unit.id, sku?.unitId))?.name || '—'}
               <small className={`block text-xs ${styles.muted}`}>
-                {t('quantityScaleShort', { scale: sku?.quantityScale ?? 0 })}
+                {t('product.quantityScaleShort', '{scale} 位小数', {
+                  scale: sku?.quantityScale ?? 0,
+                })}
               </small>
             </div>
           ),
         },
         {
-          title: t('referencePrices'),
+          title: t('product.referencePrices', '参考价格'),
           key: 'price',
           render: (_, { sku }) => (
             <div className="gap-y-[3px] tabular-nums">
               <div>
-                {t('purchaseShort')}{' '}
+                {t('product.purchaseShort', '采购')}{' '}
                 {formatSkuPrice(
                   sku?.referencePurchasePrice,
                   sku?.referencePurchaseCurrency,
                 )}
               </div>
               <div>
-                {t('saleShort')}{' '}
+                {t('product.saleShort', '售价')}{' '}
                 {formatSkuPrice(
                   sku?.referenceSalePrice,
                   sku?.referenceSaleCurrency,
@@ -302,12 +330,12 @@ function DraftTable({
           ),
         },
         {
-          title: t('initialStock'),
+          title: t('product.initialStock', '初始库存'),
           key: 'stock',
           render: (_, { sku }) => sku?.stockQuantity || '0',
         },
         {
-          title: t('status'),
+          title: t('product.status', '状态'),
           key: 'status',
           render: (_, { sku }) => (
             <StatusTag status={sku?.status ?? 'ENABLED'} />

@@ -15,6 +15,8 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useEffect, useRef, useState } from 'react';
 import { useFieldStyles } from '@/components/Field/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
+import orderZh from '@/locales/zh-CN/order';
 import { centsText, toCents } from '@/pages/finance-manager/shared';
 import {
   createPayment,
@@ -33,7 +35,6 @@ import {
   isPaymentOverpayError,
   PaymentStatusTag,
   paymentCategoryKey,
-  useOrderText,
 } from './shared';
 
 const categories: Record<
@@ -58,7 +59,7 @@ export default function SalesOrderPaymentModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { styles: fieldStyles } = useFieldStyles();
   const { message } = App.useApp();
@@ -153,10 +154,18 @@ export default function SalesOrderPaymentModal({
     amountCents != null &&
     amountCents > 0n &&
     amountCents > availableCents
-      ? t('paymentAmountExceeds', { amount: availableText })
+      ? t(
+          'order.paymentAmountExceeds',
+          '本次收款金额超过本次最多可收金额 {amount}，请修改金额后再提交。',
+          { amount: availableText },
+        )
       : undefined;
   const overpayError = overpayRejected
-    ? t('paymentAmountExceeds', { amount: availableText })
+    ? t(
+        'order.paymentAmountExceeds',
+        '本次收款金额超过本次最多可收金额 {amount}，请修改金额后再提交。',
+        { amount: availableText },
+      )
     : undefined;
   const shownError = limitError ?? overpayError ?? error;
   const mutation = useMutation({
@@ -168,11 +177,12 @@ export default function SalesOrderPaymentModal({
     },
     onSuccess: (saved) => {
       message.success(
-        t(
-          saved.status === 'EFFECTIVE'
-            ? 'paymentEffectiveSaved'
-            : 'paymentPendingSaved',
-        ),
+        saved.status === 'EFFECTIVE'
+          ? t('order.paymentEffectiveSaved', '收款已生效，订单进度已更新。')
+          : t(
+              'order.paymentPendingSaved',
+              '已提交财务审核，尚未计入生效收款。',
+            ),
       );
       allowNavigation();
       onSaved();
@@ -190,7 +200,9 @@ export default function SalesOrderPaymentModal({
         return;
       }
       setOverpayRejected(false);
-      setError(errorMessage(cause, t('paymentFailed')));
+      setError(
+        errorMessage(cause, t('order.paymentFailed', '保存收款失败，请重试。')),
+      );
       const unknown =
         !(cause instanceof Error) || cause.name !== 'BusinessError';
       setUncertain(unknown);
@@ -216,10 +228,13 @@ export default function SalesOrderPaymentModal({
     mutation.isPending,
     onCancel,
     {
-      discardTitle: t('discardDraft'),
-      discardDescription: t('discardDraftHint'),
-      confirm: t('confirm'),
-      cancel: t('cancel'),
+      discardTitle: t('order.discardDraft', '放弃未保存的修改？'),
+      discardDescription: t(
+        'order.discardDraftHint',
+        '关闭后将丢失当前输入，提交结果不明时请先核对结果。',
+      ),
+      confirm: t('order.confirm', '确认'),
+      cancel: t('order.cancel', '取消'),
     },
   );
   const reload = () => {
@@ -255,7 +270,7 @@ export default function SalesOrderPaymentModal({
       value <= 0
     ) {
       setOverpayRejected(false);
-      setError(t('amountInvalid'));
+      setError(t('order.amountInvalid', '金额须大于 0，最多两位小数。'));
       return;
     }
     if (limitError) {
@@ -264,11 +279,16 @@ export default function SalesOrderPaymentModal({
       return;
     }
     if (!account && !(editing && accountId === base?.paymentAccountId)) {
-      setError(t('accountRequired'));
+      setError(t('order.accountRequired', '请选择启用的收款账户。'));
       return;
     }
     if (!vouchersReady) {
-      setError(t('voucherRequired'));
+      setError(
+        t(
+          'order.voucherRequired',
+          '请至少上传一份凭证，并等待全部上传成功或移除失败文件。',
+        ),
+      );
       return;
     }
     const input = {
@@ -287,7 +307,12 @@ export default function SalesOrderPaymentModal({
       try {
         requestId = createUuidV4();
       } catch {
-        setError(t('secureRandomUnavailable'));
+        setError(
+          t(
+            'order.secureRandomUnavailable',
+            '当前环境缺少安全随机数能力，无法生成提交标识；请使用 HTTPS 或支持安全随机数的浏览器后重试。',
+          ),
+        );
         return;
       }
       submitted.current = {
@@ -305,15 +330,19 @@ export default function SalesOrderPaymentModal({
       width={640}
       title={
         editing
-          ? t('editPendingPayment')
+          ? t('order.editPendingPayment', '修改待审收款')
           : correct
-            ? t('fixPayment')
-            : t('recordPayment')
+            ? t('order.fixPayment', '补正并重新提交')
+            : t('order.recordPayment', '录入收款')
       }
       onCancel={close}
       onOk={submit}
-      okText={t(uncertain ? 'retrySubmission' : 'savePayment')}
-      cancelText={t('cancel')}
+      okText={
+        uncertain
+          ? t('order.retrySubmission', '重试并核对提交结果')
+          : t('order.savePayment', '保存收款')
+      }
+      cancelText={t('order.cancel', '取消')}
       confirmLoading={mutation.isPending}
       okButtonProps={{
         disabled:
@@ -322,16 +351,28 @@ export default function SalesOrderPaymentModal({
       }}
     >
       {uncertain && (
-        <Alert showIcon type="warning" title={t('submissionUncertain')} />
+        <Alert
+          showIcon
+          type="warning"
+          title={t(
+            'order.submissionUncertain',
+            '提交结果尚未确认，输入已保留并锁定。重试会核对同一次提交，不重复生成单据。',
+          )}
+        />
       )}
       {latest && (
         <Alert
           showIcon
           type="warning"
-          title={t('paymentVersionChanged')}
+          title={t(
+            'order.paymentVersionChanged',
+            '收款资料可能已更新，请重新核对最新金额、账户与凭证。原输入已保留。',
+          )}
           action={
             latest.status === 'PENDING' ? (
-              <Button onClick={reload}>{t('reloadLatest')}</Button>
+              <Button onClick={reload}>
+                {t('order.reloadLatest', '读取最新资料')}
+              </Button>
             ) : undefined
           }
         />
@@ -344,44 +385,78 @@ export default function SalesOrderPaymentModal({
         <Alert
           showIcon
           type="info"
-          title={t('paymentFormHint', {
-            number: order.orderNumber,
-            currency: order.currency,
-          })}
+          title={t(
+            'order.paymentFormHint',
+            '订单 {number} · 固定 {currency}。录入来源与保存结果由服务端按当前账号权限判断。',
+            {
+              number: order.orderNumber,
+              currency: order.currency,
+            },
+          )}
         />
         {receivableCents != null && (
           <Alert
             showIcon
             type="info"
-            title={t(editing ? 'paymentAvailableEditing' : 'paymentAvailable', {
-              available: availableText,
-              receivable: money(
-                centsText(receivableCents),
-                orderSummary.currency,
-              ),
-              effective: money(
-                centsText(effectiveCents),
-                orderSummary.currency,
-              ),
-              pending: money(
-                centsText(pendingOccupiedCents),
-                orderSummary.currency,
-              ),
-            })}
+            title={
+              editing
+                ? t(
+                    'order.paymentAvailableEditing',
+                    '本次最多可收 {available}。含税应收 {receivable}，已生效 {effective}，其他待审占用 {pending}（不含本笔原金额）；本笔待审不计入已收，审核通过后才计入。',
+                    {
+                      available: availableText,
+                      receivable: money(
+                        centsText(receivableCents),
+                        orderSummary.currency,
+                      ),
+                      effective: money(
+                        centsText(effectiveCents),
+                        orderSummary.currency,
+                      ),
+                      pending: money(
+                        centsText(pendingOccupiedCents),
+                        orderSummary.currency,
+                      ),
+                    },
+                  )
+                : t(
+                    'order.paymentAvailable',
+                    '本次最多可收 {available}。含税应收 {receivable}，已生效 {effective}，待审占用 {pending}；待审不计入已收，审核通过后才计入。',
+                    {
+                      available: availableText,
+                      receivable: money(
+                        centsText(receivableCents),
+                        orderSummary.currency,
+                      ),
+                      effective: money(
+                        centsText(effectiveCents),
+                        orderSummary.currency,
+                      ),
+                      pending: money(
+                        centsText(pendingOccupiedCents),
+                        orderSummary.currency,
+                      ),
+                    },
+                  )
+            }
           />
         )}
         {correct?.status === 'REJECTED' && (
           <Alert
             showIcon
             type="warning"
-            title={t('correctHint')}
+            title={t(
+              'order.correctHint',
+              '原驳回记录保留；补正重新提交后仍按规则审核。',
+            )}
             description={
               <div className="grid gap-1">
                 <span>
-                  {t('rejectReasonLabel')}: {correct.rejectReason || '—'}
+                  {t('order.rejectReasonLabel', '驳回原因')}:{' '}
+                  {correct.rejectReason || '—'}
                 </span>
                 <span>
-                  {t('paymentStatus')}:{' '}
+                  {t('order.paymentStatus', '状态')}:{' '}
                   <PaymentStatusTag status={correct.status} />
                 </span>
               </div>
@@ -389,10 +464,17 @@ export default function SalesOrderPaymentModal({
           />
         )}
         {!accounts.length && (
-          <Alert showIcon type="warning" title={t('noAccounts')} />
+          <Alert
+            showIcon
+            type="warning"
+            title={t(
+              'order.noAccounts',
+              '暂无启用账户，请由财务在「收款账户」中配置。',
+            )}
+          />
         )}
         <div className={styles.fields}>
-          <Field label={t('paymentCategory')}>
+          <Field label={t('order.paymentCategory', '收款分类')}>
             {(id) => (
               <Select
                 id={id}
@@ -400,7 +482,12 @@ export default function SalesOrderPaymentModal({
                 value={category}
                 options={categories[order.paymentMethod].map((value) => ({
                   value,
-                  label: t(paymentCategoryKey(value)),
+                  label: t(
+                    `order.${paymentCategoryKey(value)}`,
+                    (orderZh as Record<string, string>)[
+                      paymentCategoryKey(value)
+                    ],
+                  ),
                 }))}
                 onChange={(value) => {
                   setCategory(value);
@@ -410,7 +497,11 @@ export default function SalesOrderPaymentModal({
             )}
           </Field>
           <Field
-            label={t('paymentAmountWithCurrency', { currency: order.currency })}
+            label={t(
+              'order.paymentAmountWithCurrency',
+              '收款金额（{currency}）',
+              { currency: order.currency },
+            )}
           >
             {(id) => (
               <Input
@@ -428,12 +519,12 @@ export default function SalesOrderPaymentModal({
               />
             )}
           </Field>
-          <Field label={t('accountLabel')}>
+          <Field label={t('order.accountLabel', '收款账户')}>
             {(id) => (
               <Select
                 id={id}
                 value={accountId || undefined}
-                placeholder={t('selectAccount')}
+                placeholder={t('order.selectAccount', '请选择启用的账户')}
                 options={[
                   ...(editing &&
                   base &&
@@ -460,7 +551,7 @@ export default function SalesOrderPaymentModal({
               />
             )}
           </Field>
-          <Field label={t('paidAt')}>
+          <Field label={t('order.paidAt', '收款时间')}>
             {(id) => (
               <DatePicker
                 id={id}
@@ -478,17 +569,21 @@ export default function SalesOrderPaymentModal({
           </Field>
           <div className="col-span-2">
             <span className={styles.muted}>
-              {t('accountHint', {
-                title: account?.title ?? '—',
-                name: account?.accountName ?? '—',
-                bank: account?.bankName ?? '—',
-                branch: account?.branchName ?? '—',
-                no: account?.accountNo ?? '—',
-              })}
+              {t(
+                'order.accountHint',
+                '户名：{name} · 银行：{bank} {branch} · 账号：{no}。请核对该账户支持本次订单币种。',
+                {
+                  title: account?.title ?? '—',
+                  name: account?.accountName ?? '—',
+                  bank: account?.bankName ?? '—',
+                  branch: account?.branchName ?? '—',
+                  no: account?.accountNo ?? '—',
+                },
+              )}
             </span>
           </div>
           <div className="col-span-2">
-            <Field label={t('paymentRemark')}>
+            <Field label={t('order.paymentRemark', '收款备注')}>
               {(id) => (
                 <Input.TextArea
                   id={id}
@@ -501,7 +596,7 @@ export default function SalesOrderPaymentModal({
             </Field>
           </div>
           <div className={`${fieldStyles.field} col-span-2`}>
-            <span>{t('voucher')}</span>
+            <span>{t('order.voucher', '收款凭证')}</span>
             <Upload
               multiple
               disabled={mutation.isPending}
@@ -519,16 +614,23 @@ export default function SalesOrderPaymentModal({
                   );
                   onSuccess?.(attachment);
                 } catch (cause) {
-                  setError(errorMessage(cause, t('uploadFailed')));
+                  setError(
+                    errorMessage(
+                      cause,
+                      t('order.uploadFailed', '凭证上传失败，请重试。'),
+                    ),
+                  );
                   onError?.(cause as Error);
                 }
               }}
             >
               <Button icon={<UploadOutlined aria-hidden="true" />}>
-                {t('chooseFile')}
+                {t('order.chooseFile', '选择凭证文件')}
               </Button>
             </Upload>
-            <span className={styles.muted}>{t('voucherHint')}</span>
+            <span className={styles.muted}>
+              {t('order.voucherHint', '至少一份成功上传的图片或 PDF。')}
+            </span>
           </div>
         </div>
         {shownError && <Alert showIcon type="error" title={shownError} />}

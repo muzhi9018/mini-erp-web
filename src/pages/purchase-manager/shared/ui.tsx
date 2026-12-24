@@ -1,8 +1,9 @@
-import { useIntl } from '@umijs/max';
 import { Button, Dropdown, Empty, Modal, Tag, Timeline, Tooltip } from 'antd';
 import { useState } from 'react';
 import { useStyles } from '@/components/WorkspacePage/index.style';
-import zh from '@/locales/zh-CN/purchase';
+import { type TranslateFn, useI18n } from '@/hooks/useI18n';
+import type zh from '@/locales/zh-CN/purchase';
+import purchaseZh from '@/locales/zh-CN/purchase';
 import Voucher from '@/pages/finance-manager/sales-order-payment/Voucher';
 import { cny } from '@/pages/finance-manager/shared';
 import { dateText } from '@/utils/date';
@@ -26,20 +27,13 @@ export const payableDetailPath = (id: Purchase.Id) =>
 
 export type PurchaseTextKey = keyof typeof zh;
 
-export function usePurchaseText() {
-  const intl = useIntl();
-  return (key: PurchaseTextKey, values?: Record<string, string | number>) =>
-    intl.formatMessage(
-      { id: `purchase.${key}`, defaultMessage: zh[key] },
-      values,
-    );
-}
-
 export function SupplierStatusTag({ status }: { status: Purchase.Status }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   return (
     <Tag color={status === 'ENABLED' ? 'green' : 'red'}>
-      {p(status === 'ENABLED' ? 'enabled' : 'disabled')}
+      {status === 'ENABLED'
+        ? t('purchase.enabled', '启用')
+        : t('purchase.disabled', '停用')}
     </Tag>
   );
 }
@@ -52,25 +46,31 @@ export function PurchaseBusinessTag({
     'cancelled' | 'hasPendingChange' | 'currentRevision' | 'receiptStatus'
   >;
 }) {
-  const p = usePurchaseText();
-  if (order.cancelled) return <Tag color="red">{p('revCancelled')}</Tag>;
+  const t = useI18n();
+  if (order.cancelled)
+    return <Tag color="red">{t('purchase.revCancelled', '已取消')}</Tag>;
   if (order.hasPendingChange) {
-    return <Tag color="orange">{p('revPendingChange')}</Tag>;
+    return (
+      <Tag color="orange">{t('purchase.revPendingChange', '变更待审批')}</Tag>
+    );
   }
   const status = order.currentRevision?.status;
   if (status === 'APPROVED') {
     if (order.receiptStatus === 'ACCEPTED') {
-      return <Tag color="green">{p('revFulfilled')}</Tag>;
+      return <Tag color="green">{t('purchase.revFulfilled', '履约完成')}</Tag>;
     }
-    return <Tag color="green">{p('revApproved')}</Tag>;
+    return <Tag color="green">{t('purchase.revApproved', '已通过')}</Tag>;
   }
-  if (status === 'REJECTED') return <Tag color="red">{p('revRejected')}</Tag>;
-  if (status === 'PENDING') return <Tag color="orange">{p('revPending')}</Tag>;
-  if (status === 'VOIDED') return <Tag color="red">{p('revVoided')}</Tag>;
+  if (status === 'REJECTED')
+    return <Tag color="red">{t('purchase.revRejected', '已驳回')}</Tag>;
+  if (status === 'PENDING')
+    return <Tag color="orange">{t('purchase.revPending', '待审批')}</Tag>;
+  if (status === 'VOIDED')
+    return <Tag color="red">{t('purchase.revVoided', '已作废')}</Tag>;
   if (status === 'SUPERSEDED') {
-    return <Tag color="default">{p('revSuperseded')}</Tag>;
+    return <Tag color="default">{t('purchase.revSuperseded', '已替代')}</Tag>;
   }
-  return <Tag color="orange">{p('revDraft')}</Tag>;
+  return <Tag color="orange">{t('purchase.revDraft', '草稿')}</Tag>;
 }
 
 export function WriteoffStatusTag({
@@ -80,28 +80,34 @@ export function WriteoffStatusTag({
   status?: Purchase.WriteoffStatus | null;
   mode?: 'purchase' | 'payable';
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   if (!status) return <Tag color="default">—</Tag>;
   if (status === 'SETTLED') {
     return (
       <Tag color="green">
-        {p(mode === 'payable' ? 'writeoffPayableSettled' : 'writeoffSettled')}
+        {mode === 'payable'
+          ? t('purchase.writeoffPayableSettled', '已结清')
+          : t('purchase.writeoffSettled', '已付清')}
       </Tag>
     );
   }
   if (status === 'VOIDED') {
-    return <Tag color="red">{p('writeoffVoided')}</Tag>;
+    return <Tag color="red">{t('purchase.writeoffVoided', '已作废')}</Tag>;
   }
   if (status === 'PARTIAL') {
     return (
       <Tag color="orange">
-        {p(mode === 'payable' ? 'writeoffPayablePartial' : 'writeoffPartial')}
+        {mode === 'payable'
+          ? t('purchase.writeoffPayablePartial', '部分核销')
+          : t('purchase.writeoffPartial', '部分付款')}
       </Tag>
     );
   }
   return (
     <Tag color="orange">
-      {p(mode === 'payable' ? 'writeoffPayableUnpaid' : 'writeoffUnpaid')}
+      {mode === 'payable'
+        ? t('purchase.writeoffPayableUnpaid', '未核销')
+        : t('purchase.writeoffUnpaid', '未付款')}
     </Tag>
   );
 }
@@ -111,14 +117,14 @@ export function ReceiptStatusTag({
 }: {
   status?: Purchase.ReceiptStatus | null;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   if (!status || status === 'PENDING') {
-    return <Tag color="orange">{p('receiptPending')}</Tag>;
+    return <Tag color="orange">{t('purchase.receiptPending', '待收货')}</Tag>;
   }
   if (status === 'EXCEPTION') {
-    return <Tag color="red">{p('receiptException')}</Tag>;
+    return <Tag color="red">{t('purchase.receiptException', '验收异常')}</Tag>;
   }
-  return <Tag color="green">{p('receiptAccepted')}</Tag>;
+  return <Tag color="green">{t('purchase.receiptAccepted', '验收通过')}</Tag>;
 }
 
 export function InvoiceStatusTag({
@@ -126,20 +132,26 @@ export function InvoiceStatusTag({
 }: {
   status?: Purchase.InvoiceStatus | null;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   if (!status || status === 'MISSING') {
-    return <Tag color="orange">{p('invoiceMissing')}</Tag>;
+    return <Tag color="orange">{t('purchase.invoiceMissing', '待补票')}</Tag>;
   }
   if (status === 'MATCHED') {
-    return <Tag color="green">{p('invoiceMatched')}</Tag>;
+    return <Tag color="green">{t('purchase.invoiceMatched', '核对完成')}</Tag>;
   }
   if (status === 'MISMATCH') {
-    return <Tag color="red">{p('invoiceMismatch')}</Tag>;
+    return <Tag color="red">{t('purchase.invoiceMismatch', '差异待处理')}</Tag>;
   }
   if (status === 'WAIT_RECEIPT') {
-    return <Tag color="orange">{p('invoiceWaitReceipt')}</Tag>;
+    return (
+      <Tag color="orange">
+        {t('purchase.invoiceWaitReceipt', '已到票待匹配')}
+      </Tag>
+    );
   }
-  return <Tag color="orange">{p('invoicePending')}</Tag>;
+  return (
+    <Tag color="orange">{t('purchase.invoicePending', '已登记待核票')}</Tag>
+  );
 }
 
 export function ReimbursementStatusTag({
@@ -147,12 +159,14 @@ export function ReimbursementStatusTag({
 }: {
   status: Finance.ReimbursementStatus;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   if (status === 'APPROVED')
-    return <Tag color="green">{p('reimbApproved')}</Tag>;
-  if (status === 'REJECTED') return <Tag color="red">{p('reimbRejected')}</Tag>;
-  if (status === 'VOIDED') return <Tag color="red">{p('reimbVoided')}</Tag>;
-  return <Tag color="orange">{p('reimbPending')}</Tag>;
+    return <Tag color="green">{t('purchase.reimbApproved', '已核对通过')}</Tag>;
+  if (status === 'REJECTED')
+    return <Tag color="red">{t('purchase.reimbRejected', '已驳回')}</Tag>;
+  if (status === 'VOIDED')
+    return <Tag color="red">{t('purchase.reimbVoided', '已作废')}</Tag>;
+  return <Tag color="orange">{t('purchase.reimbPending', '待报销核对')}</Tag>;
 }
 
 export function PaymentExecutionStatusTag({
@@ -160,14 +174,19 @@ export function PaymentExecutionStatusTag({
 }: {
   status?: Finance.PaymentExecutionStatus | null;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   if (!status) return <Tag color="default">—</Tag>;
-  if (status === 'PAID') return <Tag color="green">{p('payPaid')}</Tag>;
-  if (status === 'VOIDED') return <Tag color="red">{p('payVoided')}</Tag>;
-  if (status === 'PARTIAL') return <Tag color="orange">{p('payPartial')}</Tag>;
-  if (status === 'UNKNOWN') return <Tag color="orange">{p('payUnknown')}</Tag>;
-  if (status === 'PAUSED') return <Tag color="orange">{p('payPaused')}</Tag>;
-  return <Tag color="orange">{p('payPending')}</Tag>;
+  if (status === 'PAID')
+    return <Tag color="green">{t('purchase.payPaid', '已支付')}</Tag>;
+  if (status === 'VOIDED')
+    return <Tag color="red">{t('purchase.payVoided', '已作废')}</Tag>;
+  if (status === 'PARTIAL')
+    return <Tag color="orange">{t('purchase.payPartial', '部分已支付')}</Tag>;
+  if (status === 'UNKNOWN')
+    return <Tag color="orange">{t('purchase.payUnknown', '结果待核对')}</Tag>;
+  if (status === 'PAUSED')
+    return <Tag color="orange">{t('purchase.payPaused', '采购变更暂停')}</Tag>;
+  return <Tag color="orange">{t('purchase.payPending', '待执行')}</Tag>;
 }
 
 export function stageLabelKey(
@@ -180,28 +199,55 @@ export function stageLabelKey(
 
 export function formatPaidProtectionViolation(
   v: PaidProtectionViolation,
-  p: ReturnType<typeof usePurchaseText>,
+  t: TranslateFn,
 ) {
   if (v.code === 'ADVANCE_LOWER') {
-    return p('paidProtectionAdvanceLower', {
-      next: cny(v.next),
-      paid: cny(v.paid),
-    });
+    return t(
+      'purchase.paidProtectionAdvanceLower',
+      '新员工垫付额（{next}）不能低于员工已实付净额（{paid}），请先按原付款处理真实退回',
+      {
+        next: cny(v.next),
+        paid: cny(v.paid),
+      },
+    );
   }
   if (v.code === 'DIRECT_LOWER') {
-    return p('paidProtectionDirectLower', {
+    return t(
+      'purchase.paidProtectionDirectLower',
+      '新公司直付额（{next}）不能低于供应商已实付净额（{paid}），请先按原付款处理真实退回',
+      {
+        next: cny(v.next),
+        paid: cny(v.paid),
+      },
+    );
+  }
+  if (v.code === 'EMPLOYEE_CHANGED')
+    return t(
+      'purchase.paidProtectionEmployeeChanged',
+      '员工报销已有实付，不能变更实际垫付员工',
+    );
+  if (v.code === 'SUPPLIER_CHANGED')
+    return t(
+      'purchase.paidProtectionSupplierChanged',
+      '本采购已有公司实付，不能变更供应商',
+    );
+  if (v.code === 'TERM_CHANGED')
+    return t(
+      'purchase.paidProtectionTermChanged',
+      '供应商付款已有实付，不能切换付款方式，请保留原阶段顺序',
+    );
+  return t(
+    'purchase.paidProtectionStageLower',
+    '阶段「{stage}」新额度（{next}）不能低于该阶段已实付净额（{paid}）',
+    {
+      stage: t(
+        `purchase.${stageLabelKey(v.stage)}`,
+        (purchaseZh as Record<string, string>)[stageLabelKey(v.stage)],
+      ),
       next: cny(v.next),
       paid: cny(v.paid),
-    });
-  }
-  if (v.code === 'EMPLOYEE_CHANGED') return p('paidProtectionEmployeeChanged');
-  if (v.code === 'SUPPLIER_CHANGED') return p('paidProtectionSupplierChanged');
-  if (v.code === 'TERM_CHANGED') return p('paidProtectionTermChanged');
-  return p('paidProtectionStageLower', {
-    stage: p(stageLabelKey(v.stage)),
-    next: cny(v.next),
-    paid: cny(v.paid),
-  });
+    },
+  );
 }
 
 export function paymentTypeLabelKey(
@@ -244,7 +290,7 @@ export type RowActionItem = {
 
 /** 列表操作列统一收纳：超过 3 项时仅直显前 2 项（详情 + 主操作），其余收纳入「更多」菜单；禁用高风险操作保留禁用态与 Tooltip。 */
 export function ActionCell({ actions }: { actions: RowActionItem[] }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { visible, more } = splitRowActions(actions, 2);
 
@@ -297,7 +343,7 @@ export function ActionCell({ actions }: { actions: RowActionItem[] }) {
           }}
         >
           <Button type="link" size="small">
-            {p('more')}
+            {t('purchase.more', '更多')}
           </Button>
         </Dropdown>
       )}
@@ -313,14 +359,14 @@ export function VoucherPreviewTrigger({
   attachments?: Purchase.Attachment[] | null;
   label?: string;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const [open, setOpen] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
   const files = attachments ?? [];
   if (!files.length) {
     return (
       <span className="text-[var(--ant-color-text-tertiary)]">
-        {p('noVouchers')}
+        {t('purchase.noVouchers', '暂无凭证')}
       </span>
     );
   }
@@ -332,15 +378,22 @@ export function VoucherPreviewTrigger({
         className="!p-0"
         onClick={() => setOpen(true)}
       >
-        {label ?? p('vouchersCount', { count: files.length })}
+        {label ??
+          t('purchase.vouchersCount', '{count} 份凭证', {
+            count: files.length,
+          })}
       </Button>
       <Modal
         open={open}
         destroyOnHidden
         width={680}
-        title={p('viewVouchers')}
+        title={t('purchase.viewVouchers', '查看凭证')}
         onCancel={() => setOpen(false)}
-        footer={<Button onClick={() => setOpen(false)}>{p('close')}</Button>}
+        footer={
+          <Button onClick={() => setOpen(false)}>
+            {t('purchase.close', '关闭')}
+          </Button>
+        }
       >
         <div className="grid gap-3">
           {files.map((file) => (
@@ -393,10 +446,13 @@ export function ChangeTimeline({
 }: {
   changes?: Purchase.PurchaseChange[];
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   if (!changes?.length) {
     return (
-      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={p('empty')} />
+      <Empty
+        image={Empty.PRESENTED_IMAGE_SIMPLE}
+        description={t('purchase.empty', '暂无数据')}
+      />
     );
   }
   return (
@@ -418,8 +474,22 @@ export function ChangeTimeline({
           content: (
             <div className="grid gap-0.5 text-[13px]">
               <div className="flex flex-wrap items-center gap-2">
-                <strong>{actionKey ? p(actionKey) : entry.action}</strong>
-                <Tag>{targetKey ? p(targetKey) : entry.targetType}</Tag>
+                <strong>
+                  {actionKey
+                    ? t(
+                        `purchase.${actionKey}`,
+                        (purchaseZh as Record<string, string>)[actionKey],
+                      )
+                    : entry.action}
+                </strong>
+                <Tag>
+                  {targetKey
+                    ? t(
+                        `purchase.${targetKey}`,
+                        (purchaseZh as Record<string, string>)[targetKey],
+                      )
+                    : entry.targetType}
+                </Tag>
                 <span className="text-xs text-[var(--ant-color-text-tertiary)]">
                   {entry.operatorName || '—'}
                   {entry.operatorRoleCode ? ` · ${entry.operatorRoleCode}` : ''}

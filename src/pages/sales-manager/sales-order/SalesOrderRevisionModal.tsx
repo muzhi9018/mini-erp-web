@@ -4,6 +4,8 @@ import { Alert, App, Button, Input, Modal, type UploadFile } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useEffect, useRef, useState } from 'react';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
+import orderZh from '@/locales/zh-CN/order';
 import {
   cny,
   cny6,
@@ -40,7 +42,6 @@ import {
   RevisionCostsEditor,
 } from './RevisionCostsEditor';
 import { SalesOrderRevisionPreview } from './SalesOrderRevisionPreview';
-import { useOrderText } from './shared';
 
 function sameTime(a?: string | null, b?: string | null) {
   if (!a && !b) return true;
@@ -66,7 +67,7 @@ export default function SalesOrderRevisionModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const { hasPermission } = useAccess();
@@ -209,10 +210,13 @@ export default function SalesOrderRevisionModal({
     costsKey !== initialCostsKey.current;
   const busy = previewing || submitting || rechecking;
   const { allowNavigation, close } = useDirtyClose(dirty, busy, onCancel, {
-    discardTitle: t('discardDraft'),
-    discardDescription: t('discardDraftHint'),
-    confirm: t('confirm'),
-    cancel: t('cancel'),
+    discardTitle: t('order.discardDraft', '放弃未保存的修改？'),
+    discardDescription: t(
+      'order.discardDraftHint',
+      '关闭后将丢失当前输入，提交结果不明时请先核对结果。',
+    ),
+    confirm: t('order.confirm', '确认'),
+    cancel: t('order.cancel', '取消'),
   });
   const revisionBlocked = uncertain && !sameVersion;
 
@@ -304,16 +308,39 @@ export default function SalesOrderRevisionModal({
       settlementRemark,
       files,
     });
-    if (!settlement.form) return { error: t(settlement.error) };
+    if (!settlement.form)
+      return {
+        error: t(
+          `order.${settlement.error}`,
+          (orderZh as Record<string, string>)[settlement.error],
+        ),
+      };
     let manualCosts: Finance.CompletionManualCostInput[] | null = null;
     if (canReadCostItems) {
       const built: Finance.CompletionManualCostInput[] = [];
       for (const row of costRows) {
-        if (!row.costItemId) return { error: t('revisionCostInvalid') };
+        if (!row.costItemId)
+          return {
+            error: t(
+              'order.revisionCostInvalid',
+              '请检查人工成本项、金额（大于 0，最多两位小数）与发生时间。',
+            ),
+          };
         const amount = parseAmountResult(row.amount, { positive: true });
-        if (amount.value == null) return { error: t('revisionCostInvalid') };
+        if (amount.value == null)
+          return {
+            error: t(
+              'order.revisionCostInvalid',
+              '请检查人工成本项、金额（大于 0，最多两位小数）与发生时间。',
+            ),
+          };
         if (!row.occurredAt.isValid()) {
-          return { error: t('revisionCostInvalid') };
+          return {
+            error: t(
+              'order.revisionCostInvalid',
+              '请检查人工成本项、金额（大于 0，最多两位小数）与发生时间。',
+            ),
+          };
         }
         built.push({
           ...(row.id ? { id: row.id } : {}),
@@ -351,7 +378,12 @@ export default function SalesOrderRevisionModal({
     } catch (cause) {
       if (current !== sequence.current) return;
       setPreview(undefined);
-      setPreviewError(errorMessage(cause, t('revisionPreviewFailed')));
+      setPreviewError(
+        errorMessage(
+          cause,
+          t('order.revisionPreviewFailed', '修订预览失败，请核对输入。'),
+        ),
+      );
       const code = errorCode(cause);
       if (
         code === 'order.completion.version-conflict' ||
@@ -374,11 +406,12 @@ export default function SalesOrderRevisionModal({
   const startPreview = () => {
     if (locked) {
       setError(
-        t(
-          lockedStatus === 'LEGACY'
-            ? 'revisionLockedLegacy'
-            : 'revisionLockedPosted',
-        ),
+        lockedStatus === 'LEGACY'
+          ? t('order.revisionLockedLegacy', '历史完结记录只读，不能修订。')
+          : t(
+              'order.revisionLockedPosted',
+              '订单已入账，财务字段已锁定，不能再修订。',
+            ),
       );
       return;
     }
@@ -395,16 +428,17 @@ export default function SalesOrderRevisionModal({
     if (submittingRef.current) return;
     if (locked) {
       setError(
-        t(
-          lockedStatus === 'LEGACY'
-            ? 'revisionLockedLegacy'
-            : 'revisionLockedPosted',
-        ),
+        lockedStatus === 'LEGACY'
+          ? t('order.revisionLockedLegacy', '历史完结记录只读，不能修订。')
+          : t(
+              'order.revisionLockedPosted',
+              '订单已入账，财务字段已锁定，不能再修订。',
+            ),
       );
       return;
     }
     if (!reason.trim()) {
-      setError(t('revisionReasonRequired'));
+      setError(t('order.revisionReasonRequired', '请填写修订原因。'));
       return;
     }
     const result = buildPayload();
@@ -413,7 +447,9 @@ export default function SalesOrderRevisionModal({
       return;
     }
     if (!preview?.previewVersion) {
-      setError(t('completionPreviewRequired'));
+      setError(
+        t('order.completionPreviewRequired', '请先获取并核对后端预览结果。'),
+      );
       return;
     }
     submittingRef.current = true;
@@ -427,7 +463,12 @@ export default function SalesOrderRevisionModal({
         revisionReason,
       });
       allowNavigation();
-      message.success(t('revisionSuccess'));
+      message.success(
+        t(
+          'order.revisionSuccess',
+          '修订已保存，原完结时间与计划入账时间保持不变。',
+        ),
+      );
       onSaved();
     } catch (cause) {
       if (isUncertainError(cause)) {
@@ -439,7 +480,12 @@ export default function SalesOrderRevisionModal({
         return;
       }
       const code = errorCode(cause);
-      setError(errorMessage(cause, t('revisionSubmitFailed')));
+      setError(
+        errorMessage(
+          cause,
+          t('order.revisionSubmitFailed', '修订保存失败，输入已保留。'),
+        ),
+      );
       invalidatePreview(true);
       if (
         code === 'order.completion.version-conflict' ||
@@ -514,45 +560,49 @@ export default function SalesOrderRevisionModal({
     value?: number | null,
     source?: Finance.RateSource | null,
   ) => {
-    if (value == null) return t('rateNotApplicable');
+    if (value == null) return t('order.rateNotApplicable', '不适用');
     const sourceKey =
       source === 'MANUAL'
         ? 'rateManual'
         : source === 'DERIVED'
           ? 'rateDerived'
           : 'rateNotApplicable';
-    return `${value} · ${t(sourceKey)}`;
+    return `${value} · ${t(`order.${sourceKey}`, (orderZh as Record<string, string>)[sourceKey])}`;
   };
   const latestDetails = (value: Finance.SalesOrderCompletion) => (
     <div className="grid gap-3">
       <div className="grid gap-1">
         <span>
-          {t('completionCompanyAccount')}: {accountLabel(value)}
+          {t('order.completionCompanyAccount', '公司入账账户')}:{' '}
+          {accountLabel(value)}
         </span>
         <span>
-          {t('settledAt')}: {revisionTime(value.settledAt)}
+          {t('order.settledAt', '实际结算时间')}:{' '}
+          {revisionTime(value.settledAt)}
         </span>
         <span>
-          {t('referenceRateLabel')}:{' '}
+          {t('order.referenceRateLabel', '结算参考汇率')}:{' '}
           {currentRate(value.referenceRate, value.referenceRateSource)}
         </span>
         <span>
-          {t('settlementRemark')}: {value.settlementRemark || '—'}
+          {t('order.settlementRemark', '结算说明')}:{' '}
+          {value.settlementRemark || '—'}
         </span>
         <div>
-          {t('settlementVoucher')}:{' '}
+          {t('order.settlementVoucher', '结算凭证')}:{' '}
           <VoucherLinks
             attachments={value.attachments}
             empty={
               value.attachmentIds?.length
                 ? value.attachmentIds.map(String).join(', ')
-                : t('revisionNoVoucher')
+                : t('order.revisionNoVoucher', '无凭证')
             }
           />
         </div>
         {value.postingStatus === 'POSTED' && (
           <span>
-            {t('postingStatusLabel')}: {t('postingPosted')}
+            {t('order.postingStatusLabel', '入账状态')}:{' '}
+            {t('order.postingPosted', '已入账')}
             {value.postedAt ? ` · ${revisionTime(value.postedAt)}` : ''}
           </span>
         )}
@@ -569,14 +619,14 @@ export default function SalesOrderRevisionModal({
     ? [
         {
           key: 'settlement',
-          label: t('settlementAmount'),
+          label: t('order.settlementAmount', '实际人民币结算金额（CNY）'),
           before: cny(base.settlementAmount),
           after: cny(preview.settlementAmount),
           changed: cny(base.settlementAmount) !== cny(preview.settlementAmount),
         },
         {
           key: 'account',
-          label: t('completionCompanyAccount'),
+          label: t('order.completionCompanyAccount', '公司入账账户'),
           before: accountLabel(base),
           after: accountLabel(preview),
           changed:
@@ -585,14 +635,14 @@ export default function SalesOrderRevisionModal({
         },
         {
           key: 'settledAt',
-          label: t('settledAt'),
+          label: t('order.settledAt', '实际结算时间'),
           before: revisionTime(base.settledAt),
           after: revisionTime(preview.settledAt),
           changed: !sameTime(base.settledAt, preview.settledAt),
         },
         {
           key: 'rate',
-          label: t('referenceRateLabel'),
+          label: t('order.referenceRateLabel', '结算参考汇率'),
           before: currentRate(base.referenceRate, base.referenceRateSource),
           after: currentRate(
             preview.referenceRate,
@@ -605,7 +655,7 @@ export default function SalesOrderRevisionModal({
         },
         {
           key: 'remark',
-          label: t('settlementRemark'),
+          label: t('order.settlementRemark', '结算说明'),
           before: base.settlementRemark || '—',
           after: preview.settlementRemark || '—',
           changed:
@@ -613,7 +663,7 @@ export default function SalesOrderRevisionModal({
         },
         {
           key: 'purchaseCost',
-          label: t('purchaseCost'),
+          label: t('order.purchaseCost', '采购成本'),
           before: cny(base.purchaseCostAmount),
           after: cny(preview.purchaseCostAmount),
           changed:
@@ -621,35 +671,35 @@ export default function SalesOrderRevisionModal({
         },
         {
           key: 'otherCost',
-          label: t('otherCost'),
+          label: t('order.otherCost', '其他成本'),
           before: cny(base.otherCostAmount),
           after: cny(preview.otherCostAmount),
           changed: cny(base.otherCostAmount) !== cny(preview.otherCostAmount),
         },
         {
           key: 'totalCost',
-          label: t('totalCost'),
+          label: t('order.totalCost', '总成本'),
           before: cny(base.totalCostAmount),
           after: cny(preview.totalCostAmount),
           changed: cny(base.totalCostAmount) !== cny(preview.totalCostAmount),
         },
         {
           key: 'profit',
-          label: t('profit'),
+          label: t('order.profit', '利润'),
           before: cny(base.profitAmount),
           after: cny(preview.profitAmount),
           changed: cny(base.profitAmount) !== cny(preview.profitAmount),
         },
         {
           key: 'gross',
-          label: t('grossCommission'),
+          label: t('order.grossCommission', '原始销售提成 S'),
           before: cny6(base.grossCommission),
           after: cny6(preview.grossCommission),
           changed: cny6(base.grossCommission) !== cny6(preview.grossCommission),
         },
         {
           key: 'a1',
-          label: t('agentCommissionShare'),
+          label: t('order.agentCommissionShare', '代理销售分配 A1'),
           before: cny6(base.agentCommissionShare),
           after: cny6(preview.agentCommissionShare),
           changed:
@@ -658,7 +708,7 @@ export default function SalesOrderRevisionModal({
         },
         {
           key: 'a2',
-          label: t('agentProfitShare'),
+          label: t('order.agentProfitShare', '代理公司分配 A2'),
           before: cny6(base.agentProfitShare),
           after: cny6(preview.agentProfitShare),
           changed:
@@ -666,7 +716,7 @@ export default function SalesOrderRevisionModal({
         },
         {
           key: 'sales',
-          label: t('salesNetCommission'),
+          label: t('order.salesNetCommission', '销售净提成'),
           before: cny(base.salespersonAmount),
           after: cny(preview.salespersonAmount),
           changed:
@@ -674,14 +724,14 @@ export default function SalesOrderRevisionModal({
         },
         {
           key: 'agent',
-          label: t('agentCommission'),
+          label: t('order.agentCommission', '代理佣金'),
           before: cny(base.agentAmount),
           after: cny(preview.agentAmount),
           changed: cny(base.agentAmount) !== cny(preview.agentAmount),
         },
         {
           key: 'final',
-          label: t('finalProfit'),
+          label: t('order.finalProfit', '公司最终利润'),
           before: cny(base.finalProfitAmount),
           after: cny(preview.finalProfitAmount),
           changed:
@@ -689,14 +739,14 @@ export default function SalesOrderRevisionModal({
         },
         {
           key: 'voucher',
-          label: t('revisionVoucher'),
+          label: t('order.revisionVoucher', '结算凭证变化'),
           before: (
             <VoucherLinks
               attachments={base.attachments}
               empty={
                 base.attachmentIds?.length
                   ? base.attachmentIds.map(String).join(', ')
-                  : t('revisionNoVoucher')
+                  : t('order.revisionNoVoucher', '无凭证')
               }
             />
           ),
@@ -706,7 +756,7 @@ export default function SalesOrderRevisionModal({
               empty={
                 preview.attachmentIds?.length
                   ? preview.attachmentIds.map(String).join(', ')
-                  : t('revisionNoVoucher')
+                  : t('order.revisionNoVoucher', '无凭证')
               }
             />
           ),
@@ -722,17 +772,17 @@ export default function SalesOrderRevisionModal({
     <Modal
       open
       width={900}
-      title={`${t('revisionTitle')} · ${order.orderNumber} · V${base.version}`}
+      title={`${t('order.revisionTitle', '入账前财务修订')} · ${order.orderNumber} · V${base.version}`}
       onCancel={close}
       footer={
         <div className="flex flex-wrap justify-end gap-2">
-          <Button onClick={close}>{t('cancel')}</Button>
+          <Button onClick={close}>{t('order.cancel', '取消')}</Button>
           <Button
             disabled={busy || locked || revisionBlocked}
             loading={previewing}
             onClick={startPreview}
           >
-            {t('revisionPreview')}
+            {t('order.revisionPreview', '预览修订结果')}
           </Button>
           <Button
             type="primary"
@@ -748,18 +798,28 @@ export default function SalesOrderRevisionModal({
             loading={submitting}
             onClick={() => void submit()}
           >
-            {t('revisionSubmit')}
+            {t('order.revisionSubmit', '保存修订')}
           </Button>
         </div>
       }
     >
       <div className={styles.stack} inert={busy}>
-        <Alert showIcon type="info" title={t('revisionNotice')} />
+        <Alert
+          showIcon
+          type="info"
+          title={t(
+            'order.revisionNotice',
+            '修订仅更新待入账财务资料，不改变余额或正式计提，也不会重置计划自动入账时间。',
+          )}
+        />
         <Alert
           showIcon
           type="warning"
-          title={`${t('revisionCurrentVersion')}: V${base.version} · ${t('revisionNextVersion')}: V${base.version + 1} · ${t('postingPlanAt')}: ${revisionTime(base.autoPostAt || order.autoPostAt)}`}
-          description={t('revisionReasonHint')}
+          title={`${t('order.revisionCurrentVersion', '当前版本')}: V${base.version} · ${t('order.revisionNextVersion', '修订后版本')}: V${base.version + 1} · ${t('order.postingPlanAt', '计划自动入账时间')}: ${revisionTime(base.autoPostAt || order.autoPostAt)}`}
+          description={t(
+            'order.revisionReasonHint',
+            '修订将保留前后值、操作人与版本；原完结时间及计划自动入账时间不重置。',
+          )}
         />
         {(lockedStatus || latest || uncertain) && (
           <div ref={resultRef} className="grid gap-3">
@@ -767,11 +827,17 @@ export default function SalesOrderRevisionModal({
               <Alert
                 showIcon
                 type="warning"
-                title={t(
+                title={
                   lockedStatus === 'LEGACY'
-                    ? 'revisionLockedLegacy'
-                    : 'revisionLockedPosted',
-                )}
+                    ? t(
+                        'order.revisionLockedLegacy',
+                        '历史完结记录只读，不能修订。',
+                      )
+                    : t(
+                        'order.revisionLockedPosted',
+                        '订单已入账，财务字段已锁定，不能再修订。',
+                      )
+                }
               />
             )}
             {latest && (
@@ -782,29 +848,41 @@ export default function SalesOrderRevisionModal({
                   latest.postingStatus === 'POSTED' ||
                   latest.postingStatus === 'LEGACY'
                     ? latest.postingStatus === 'LEGACY'
-                      ? t('revisionLockedLegacy')
-                      : t(
-                          uncertain
-                            ? 'revisionPostedAfterUncertain'
-                            : 'revisionLockedPosted',
+                      ? t(
+                          'order.revisionLockedLegacy',
+                          '历史完结记录只读，不能修订。',
                         )
-                    : t(
-                        uncertain
-                          ? 'revisionConflictAfterUncertain'
-                          : 'revisionLatestConflict',
-                        { version: latest.version },
-                      )
+                      : uncertain
+                        ? t(
+                            'order.revisionPostedAfterUncertain',
+                            '订单已入账，财务数据已锁定；入账成功不代表本次修订已保存。请核对以下实际入账结果。',
+                          )
+                        : t(
+                            'order.revisionLockedPosted',
+                            '订单已入账，财务字段已锁定，不能再修订。',
+                          )
+                    : uncertain
+                      ? t(
+                          'order.revisionConflictAfterUncertain',
+                          '本次提交结果尚未确认。财务数据已被更新（最新版本 V{version}），输入已保留；请核对最新已保存数据后手动加载最新版本并重新预览。',
+                          { version: latest.version },
+                        )
+                      : t(
+                          'order.revisionLatestConflict',
+                          '完结资料已更新（当前版本 V{version}），输入已保留；请核对最新资料后重新预览。',
+                          { version: latest.version },
+                        )
                 }
                 description={latestDetails(latest)}
                 action={
                   latest.postingStatus === 'POSTED' ||
                   latest.postingStatus === 'LEGACY' ? (
                     <Button size="small" disabled={busy} onClick={close}>
-                      {t('close')}
+                      {t('order.close', '关闭')}
                     </Button>
                   ) : (
                     <Button size="small" disabled={busy} onClick={applyLatest}>
-                      {t('revisionApplyLatest')}
+                      {t('order.revisionApplyLatest', '应用最新版本并保留输入')}
                     </Button>
                   )
                 }
@@ -814,13 +892,22 @@ export default function SalesOrderRevisionModal({
               <Alert
                 showIcon
                 type="warning"
-                title={t(
+                title={
                   recheckFailed
-                    ? 'revisionRecheckFailed'
+                    ? t(
+                        'order.revisionRecheckFailed',
+                        '当前无法确认提交结果。输入已保留，请重新查询最新结果后再操作，系统不会自动重复提交。',
+                      )
                     : sameVersion
-                      ? 'revisionSubmittedUncertain'
-                      : 'revisionCheckingResult',
-                )}
+                      ? t(
+                          'order.revisionSubmittedUncertain',
+                          '提交结果尚未确认：最新记录仍为待入账且版本未变化，输入已保留；请重新查询核对后再操作，系统不会自动重复提交。',
+                        )
+                      : t(
+                          'order.revisionCheckingResult',
+                          '提交结果尚未确认，正在重新查询最新完结记录…',
+                        )
+                }
                 action={
                   <Button
                     size="small"
@@ -828,7 +915,7 @@ export default function SalesOrderRevisionModal({
                     disabled={rechecking || submitting}
                     onClick={() => void checkLatest()}
                   >
-                    {t('revisionRecheck')}
+                    {t('order.revisionRecheck', '重新查询最新结果')}
                   </Button>
                 }
               />
@@ -839,7 +926,10 @@ export default function SalesOrderRevisionModal({
           <Alert
             showIcon
             type="warning"
-            title={t('revisionAccountUnavailable')}
+            title={t(
+              'order.revisionAccountUnavailable',
+              '原公司入账账户当前不可用，请重新选择启用且已启账的账户。',
+            )}
           />
         )}
         <SettlementAccountStatus
@@ -876,7 +966,7 @@ export default function SalesOrderRevisionModal({
           onRemoveCost={removeCost}
           onAddCost={addCost}
         />
-        <Field label={t('revisionReason')} required>
+        <Field label={t('order.revisionReason', '修订原因')} required>
           {(id) => (
             <Input.TextArea
               id={id}
@@ -892,9 +982,21 @@ export default function SalesOrderRevisionModal({
             />
           )}
         </Field>
-        <p className={styles.muted}>{t('revisionReasonHint')}</p>
+        <p className={styles.muted}>
+          {t(
+            'order.revisionReasonHint',
+            '修订将保留前后值、操作人与版本；原完结时间及计划自动入账时间不重置。',
+          )}
+        </p>
         {stalePreview && !preview && !previewing && (
-          <Alert showIcon type="warning" title={t('settlementPreviewStale')} />
+          <Alert
+            showIcon
+            type="warning"
+            title={t(
+              'order.settlementPreviewStale',
+              '输入已变化，原预览已失效，请重新预览。',
+            )}
+          />
         )}
         {previewError && <Alert showIcon type="error" title={previewError} />}
         {preview && (

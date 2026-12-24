@@ -2,6 +2,7 @@ import { Alert, App, Button, Form, Input, Modal } from 'antd';
 import { useRef, useState } from 'react';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { reverseFundTransaction } from '@/services/finance/fundTransaction';
 import { errorMessage } from '@/utils/error';
@@ -11,7 +12,6 @@ import {
   type IdempotentSubmission,
   isUncertainError,
   nextSubmissionSafely,
-  useFinanceText,
 } from '../shared';
 import { findSubmittedBySourceNumber } from './fundActionHelpers';
 
@@ -24,7 +24,7 @@ export function ReverseModal({
   onClose: () => void;
   onDone: () => void;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const refresh = useFinanceRefresh();
@@ -42,7 +42,11 @@ export function ReverseModal({
   );
   useRestoreFocus();
   const finish = (ledger: string) => {
-    message.success(f('reverseSuccess', { ledger }));
+    message.success(
+      t('finance.reverseSuccess', '记账冲正已入账，流水 {ledger}。', {
+        ledger,
+      }),
+    );
     allowNavigation();
     refresh(['account', 'ledger', 'purchase', 'problem']);
     onDone();
@@ -61,10 +65,17 @@ export function ReverseModal({
         finish(found.hit.ledgerNumber ?? '—');
       } else {
         setUncertain(false);
-        message.info(f('verifyResultNotFound'));
+        message.info(
+          t(
+            'finance.verifyResultNotFound',
+            '未核对到原提交结果，表单已解锁；修改内容将作为新业务提交，原内容重试仍沿用原请求标识。',
+          ),
+        );
       }
     } catch (cause) {
-      setError(errorMessage(cause, f('actionFailed')));
+      setError(
+        errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。')),
+      );
     }
   };
   const submit = async () => {
@@ -82,7 +93,12 @@ export function ReverseModal({
     };
     const next = nextSubmissionSafely(submission.current, body);
     if (!next) {
-      setError(f('secureRandomUnavailable'));
+      setError(
+        t(
+          'finance.secureRandomUnavailable',
+          '当前环境缺少安全随机数能力，无法生成提交标识；请使用 HTTPS 或支持安全随机数的浏览器后重试。',
+        ),
+      );
       return;
     }
     submission.current = next;
@@ -96,7 +112,9 @@ export function ReverseModal({
       });
       finish(result.reversal.ledgerNumber ?? '—');
     } catch (cause) {
-      setError(errorMessage(cause, f('actionFailed')));
+      setError(
+        errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。')),
+      );
       if (isUncertainError(cause)) setUncertain(true);
     } finally {
       inFlight.current = false;
@@ -113,11 +131,11 @@ export function ReverseModal({
           overflowY: 'auto',
         },
       }}
-      title={f('reverseTitle')}
+      title={t('finance.reverseTitle', '记账冲正')}
       onCancel={close}
       onOk={() => void submit()}
-      okText={f('confirmReverse')}
-      cancelText={f('cancel')}
+      okText={t('finance.confirmReverse', '确认冲正')}
+      cancelText={t('finance.cancel', '取消')}
       confirmLoading={submitting}
       okButtonProps={{ disabled: uncertain }}
       cancelButtonProps={{ disabled: submitting }}
@@ -126,20 +144,30 @@ export function ReverseModal({
         <Alert
           showIcon
           type="warning"
-          title={f('correctionNoBankFlowHint')}
-          description={f('reverseHint', {
-            amount: cny(record.amount),
-            ledger: record.ledgerNumber ?? '—',
-          })}
+          title={t(
+            'finance.correctionNoBankFlowHint',
+            '记账更正不代表新增银行收付，原流水及其更正链会完整保留。',
+          )}
+          description={t(
+            'finance.reverseHint',
+            '将为流水 {ledger} 追加等额反向流水（{amount}），原记录保留。',
+            {
+              amount: cny(record.amount),
+              ledger: record.ledgerNumber ?? '—',
+            },
+          )}
         />
         {uncertain && (
           <Alert
             showIcon
             type="warning"
-            title={f('submissionUncertain')}
+            title={t(
+              'finance.submissionUncertain',
+              '提交结果不确定，表单已锁定；请先核对原结果，或按原内容重试并沿用原请求标识，避免重复处理。',
+            )}
             action={
               <Button onClick={() => void verifyReverse()}>
-                {f('verifyOriginalResult')}
+                {t('finance.verifyOriginalResult', '核对原结果')}
               </Button>
             }
           />
@@ -154,20 +182,31 @@ export function ReverseModal({
         >
           <Form.Item
             className="col-span-2"
-            label={f('reason')}
+            label={t('finance.reason', '原因')}
             name="reason"
             rules={[
-              { required: true, message: f('required') },
-              { max: 1024, message: f('tooLong') },
+              {
+                required: true,
+                message: t('finance.required', '此项为必填项'),
+              },
+              {
+                max: 1024,
+                message: t('finance.tooLong', '文本超出允许长度'),
+              },
             ]}
           >
             <Input.TextArea rows={2} maxLength={1024} />
           </Form.Item>
           <Form.Item
             className="col-span-2"
-            label={f('remark')}
+            label={t('finance.remark', '备注')}
             name="remark"
-            rules={[{ max: 1024, message: f('tooLong') }]}
+            rules={[
+              {
+                max: 1024,
+                message: t('finance.tooLong', '文本超出允许长度'),
+              },
+            ]}
           >
             <Input.TextArea rows={2} maxLength={1024} />
           </Form.Item>

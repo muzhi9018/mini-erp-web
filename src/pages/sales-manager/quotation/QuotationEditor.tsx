@@ -25,7 +25,9 @@ import {
 import { useRef, useState } from 'react';
 import { useFieldStyles } from '@/components/Field/index.style';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
+import quotationZh from '@/locales/zh-CN/quotation';
 import {
   createQuotation,
   listQuotationSkus,
@@ -67,7 +69,6 @@ import {
   taipei,
   templatePermission,
   useLeave,
-  useText,
 } from '../shared/ui';
 import QuotationPaper from './QuotationPaper';
 
@@ -90,7 +91,7 @@ export default function QuotationEditor({
   initialError?: unknown;
   canQuery: boolean;
 }) {
-  const t = useText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { styles: fieldStyles } = useFieldStyles();
   const { modal, message } = App.useApp();
@@ -102,7 +103,9 @@ export default function QuotationEditor({
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState<'preview' | 'save' | 'apply'>();
   const [error, setError] = useState(
-    initialError ? errorMessage(initialError, t('operationFailed')) : '',
+    initialError
+      ? errorMessage(initialError, t('quotation.operationFailed', '操作失败'))
+      : '',
   );
   const [conflicts, setConflicts] = useState<string[]>([]);
   const [paper, setPaper] = useState<Sales.Document>();
@@ -155,46 +158,61 @@ export default function QuotationEditor({
       ).records[0];
       if (!current || current.referenceSaleCurrency !== currency) {
         modal.warning({
-          title: t('refreshLine'),
+          title: t('quotation.refreshLine', '刷新此行'),
           width: 520,
           content: current
-            ? t('skuCurrencyChanged', {
-                currency: current.referenceSaleCurrency,
-              })
-            : t('skuUnavailable'),
-          okText: t('replaceSku'),
+            ? t(
+                'quotation.skuCurrencyChanged',
+                '最新售价币种为 {currency}，请选择本单币种的商品或移除此行。',
+                {
+                  currency: current.referenceSaleCurrency,
+                },
+              )
+            : t(
+                'quotation.skuUnavailable',
+                '该 SKU 当前不可用，请替换商品或移除此行。',
+              ),
+          okText: t('quotation.replaceSku', '替换商品'),
           onOk: () => setPicker({ replace: line.key }),
         });
         return;
       }
       const rows = [
         [
-          t('referencePrice'),
+          t('quotation.referencePrice', '参考售价'),
           money(line.price, line.currency),
           money(current.referenceSalePrice, current.referenceSaleCurrency),
         ],
-        [t('currency'), line.currency, current.referenceSaleCurrency],
         [
-          t('skuSpec'),
+          t('quotation.currency', '售价币种'),
+          line.currency,
+          current.referenceSaleCurrency,
+        ],
+        [
+          t('quotation.skuSpec', '商品 / 型号规格'),
           [line.model, line.specification].filter(Boolean).join(' · '),
           [current.model, current.specificationText]
             .filter(Boolean)
             .join(' · '),
         ],
         [
-          t('unitPrecision'),
+          t('quotation.unitPrecision', '单位 / 精度'),
           `${line.unit} / ${line.scale}`,
           `${current.unitName} / ${current.quantityScale}`,
         ],
       ];
       modal.confirm({
-        title: t('refreshTitle'),
+        title: t('quotation.refreshTitle', '确认使用最新商品资料'),
         width: 520,
-        okText: t('refreshConfirm'),
-        cancelText: t('cancel'),
+        okText: t('quotation.refreshConfirm', '确认刷新'),
+        cancelText: t('quotation.cancel', '取消'),
         content: (
           <GridTable
-            headers={[t('changedField'), t('draftValue'), t('latestValue')]}
+            headers={[
+              t('quotation.changedField', '变更项'),
+              t('quotation.draftValue', '当前草稿'),
+              t('quotation.latestValue', '最新商品资料'),
+            ]}
           >
             {rows.map(([label, before, after]) => (
               <tr key={label}>
@@ -215,7 +233,9 @@ export default function QuotationEditor({
         },
       });
     } catch (reason) {
-      setError(errorMessage(reason, t('operationFailed')));
+      setError(
+        errorMessage(reason, t('quotation.operationFailed', '操作失败')),
+      );
     }
   };
 
@@ -230,15 +250,13 @@ export default function QuotationEditor({
       draft.lines.some((line) => line.currency !== currency)
     ) {
       setError(
-        t(
-          !draft.lines.length
-            ? 'linesRequired'
-            : conflicts.length
-              ? 'skuChanged'
-              : draft.lines.some((line) => line.currency !== currency)
-                ? 'currencyConflict'
-                : 'checkFields',
-        ),
+        !draft.lines.length
+          ? t('quotation.linesRequired', '请至少添加一行可报价商品。')
+          : conflicts.length
+            ? t('quotation.skuChanged', '商品资料已变化')
+            : draft.lines.some((line) => line.currency !== currency)
+              ? t('quotation.currencyConflict', '所有商品须使用同一售价币种。')
+              : t('quotation.checkFields', '请检查表单中标记的字段。'),
       );
       return;
     }
@@ -258,12 +276,19 @@ export default function QuotationEditor({
       setDirty(false);
       allowNavigation();
       void client.invalidateQueries({ queryKey: ['quotations'] });
-      message.success(t('quoteSaved', { number: number ?? '' }));
+      message.success(
+        t('quotation.quoteSaved', '报价单已保存 · {number}', {
+          number: number ?? '',
+        }),
+      );
       if (canQuery) history.replace(quoteDetailPath(String(result.id)));
       else setPaper(result);
     } catch (reason) {
       setPaper(undefined);
-      const serverMessage = errorMessage(reason, t('operationFailed'));
+      const serverMessage = errorMessage(
+        reason,
+        t('quotation.operationFailed', '操作失败'),
+      );
       const position = serverMessage.match(
         /第\s*(\d+)\s*行|(?:line|row)\s*#?\s*(\d+)/i,
       );
@@ -294,9 +319,11 @@ export default function QuotationEditor({
       );
       setConflicts([]);
       setSubmitted(false);
-      message.success(t('applied'));
+      message.success(t('quotation.applied', '已套用模板'));
     } catch (reason) {
-      setError(errorMessage(reason, t('operationFailed')));
+      setError(
+        errorMessage(reason, t('quotation.operationFailed', '操作失败')),
+      );
     } finally {
       setTemplateDialog(undefined);
       setBusy(undefined);
@@ -314,13 +341,11 @@ export default function QuotationEditor({
     ) {
       setSubmitted(true);
       setError(
-        t(
-          !draft.lines.length
-            ? 'linesRequired'
-            : !draft.title.trim()
-              ? 'titleRequired'
-              : 'foldInvalid',
-        ),
+        !draft.lines.length
+          ? t('quotation.linesRequired', '请至少添加一行可报价商品。')
+          : !draft.title.trim()
+            ? t('quotation.titleRequired', '请输入报价标题。')
+            : t('quotation.foldInvalid', '请输入 0 至 10 折，最多三位小数。'),
       );
       setPaper(undefined);
       return;
@@ -334,18 +359,26 @@ export default function QuotationEditor({
   return (
     <>
       <WorkspacePage
-        title={t(editing ? 'editQuote' : 'newQuote')}
+        title={
+          editing
+            ? t('quotation.editQuote', '修改报价单')
+            : t('quotation.newQuote', '新建报价单')
+        }
         subtitle={
           quoteNumber
-            ? `${t('quoteNumber')} ${quoteNumber}`
+            ? `${t('quotation.quoteNumber', '单号')} ${quoteNumber}`
             : mode === 'copy' && sourceQuoteNumber
-              ? t('copySubtitle', { number: sourceQuoteNumber })
-              : t('numberPending')
+              ? t('quotation.copySubtitle', '复制自 {number} · 未编号', {
+                  number: sourceQuoteNumber,
+                })
+              : t('quotation.numberPending', '未编号 · 保存后生成正式单号')
         }
         actions={
           <>
             <Button onClick={cancel} disabled={Boolean(busy)}>
-              {t(saved ? 'back' : 'cancel')}
+              {saved
+                ? t('quotation.back', '返回')
+                : t('quotation.cancel', '取消')}
             </Button>
             <Button
               icon={<Eye size={iconSize} />}
@@ -353,7 +386,7 @@ export default function QuotationEditor({
               disabled={saved || Boolean(busy && busy !== 'preview')}
               onClick={() => void submit(false)}
             >
-              {t('preview')}
+              {t('quotation.preview', '预览客户版')}
             </Button>
             <Button
               type="primary"
@@ -362,25 +395,32 @@ export default function QuotationEditor({
               disabled={saved || Boolean(busy && busy !== 'save')}
               onClick={() => void submit(true)}
             >
-              {t('saveQuote')}
+              {t('quotation.saveQuote', '保存报价单')}
             </Button>
           </>
         }
       >
         {mode === 'copy' && (
-          <Alert showIcon type="info" title={t('copyHint')} />
+          <Alert
+            showIcon
+            type="info"
+            title={t(
+              'quotation.copyHint',
+              '带入原报价的商品快照、单价和交易条件。替换商品时将读取当前资料。',
+            )}
+          />
         )}
         {error && <Alert showIcon type="error" title={error} />}
         <div className={styles.quoteColumns}>
           <div className={styles.stack}>
-            <Panel title={t('info')}>
+            <Panel title={t('quotation.info', '报价信息')}>
               <div className={styles.fields}>
                 <Field
                   required
-                  label={t('title')}
+                  label={t('quotation.title', '报价标题')}
                   error={
                     submitted && !draft.title.trim()
-                      ? t('titleRequired')
+                      ? t('quotation.titleRequired', '请输入报价标题。')
                       : undefined
                   }
                 >
@@ -404,9 +444,11 @@ export default function QuotationEditor({
                 </Field>
                 <Field
                   required
-                  label={t('date')}
+                  label={t('quotation.date', '报价时间')}
                   error={
-                    submitted && !draft.quotedAt ? t('dateRequired') : undefined
+                    submitted && !draft.quotedAt
+                      ? t('quotation.dateRequired', '请选择报价时间。')
+                      : undefined
                   }
                 >
                   {(id) => (
@@ -433,11 +475,20 @@ export default function QuotationEditor({
                 </Field>
               </div>
             </Panel>
-            <Panel title={t('customer')} hint={t('customerHint')}>
+            <Panel
+              title={t('quotation.customer', '客户资料')}
+              hint={t('quotation.customerHint', '选填 · 客户版可见')}
+            >
               <div className={`${styles.fields} ${styles.customers}`}>
                 {(Object.keys(customerFields) as (keyof Sales.Customer)[]).map(
                   (field) => (
-                    <Field key={field} label={t(field)}>
+                    <Field
+                      key={field}
+                      label={t(
+                        `quotation.${field}`,
+                        (quotationZh as Record<string, string>)[field],
+                      )}
+                    >
                       {(id) => (
                         <Input
                           id={id}
@@ -463,21 +514,31 @@ export default function QuotationEditor({
             <section className={styles.panel}>
               <div className={styles.section}>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2>{t('lines')}</h2>
+                  <h2>{t('quotation.lines', '商品明细')}</h2>
                   {currency ? (
                     <Tag color="blue">
-                      {t(editing ? 'lockedCurrency' : 'quoteCurrency', {
-                        currency,
-                      })}
+                      {editing
+                        ? t('quotation.lockedCurrency', '{currency} 原单币种', {
+                            currency,
+                          })
+                        : t('quotation.quoteCurrency', '{currency} 报价币种', {
+                            currency,
+                          })}
                     </Tag>
                   ) : (
-                    <span className={styles.muted}>{t('firstCurrency')}</span>
+                    <span className={styles.muted}>
+                      {t('quotation.firstCurrency', '首条商品确定币种')}
+                    </span>
                   )}
                   <span className={styles.muted}>
-                    {t('lineCount', { count: draft.lines.length })}
+                    {t('quotation.lineCount', '{count} 行', {
+                      count: draft.lines.length,
+                    })}
                   </span>
                   {draft.lines.length > 0 && (
-                    <span className={styles.muted}>{t('noteVisibleHint')}</span>
+                    <span className={styles.muted}>
+                      {t('quotation.noteVisibleHint', '备注在客户版可见')}
+                    </span>
                   )}
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -490,7 +551,7 @@ export default function QuotationEditor({
                         setTemplateDialog('chooser');
                       }}
                     >
-                      {t('apply')}
+                      {t('quotation.apply', '套用模板')}
                     </Button>
                   )}
                   <Button
@@ -498,7 +559,7 @@ export default function QuotationEditor({
                     disabled={saved}
                     onClick={() => setPicker({})}
                   >
-                    {t('addSku')}
+                    {t('quotation.addSku', '添加商品')}
                   </Button>
                 </div>
               </div>
@@ -506,14 +567,14 @@ export default function QuotationEditor({
                 <div className={styles.quoteLines}>
                   <div className={styles.quoteEditHead} aria-hidden="true">
                     <span>#</span>
-                    <span>{t('productInfo')}</span>
+                    <span>{t('quotation.productInfo', '商品信息')}</span>
                     <span>
-                      {t('price')} ({currency || '—'})
+                      {t('quotation.price', '单价')} ({currency || '—'})
                     </span>
-                    <span>{t('quantity')}</span>
-                    <span>{t('discount')}</span>
-                    <span>{t('amount')}</span>
-                    <span>{t('actions')}</span>
+                    <span>{t('quotation.quantity', '数量')}</span>
+                    <span>{t('quotation.discount', '优惠')}</span>
+                    <span>{t('quotation.amount', '金额')}</span>
+                    <span>{t('quotation.actions', '操作')}</span>
                   </div>
                   {draft.lines.map((line, index) => {
                     const result = computed.lines[index];
@@ -521,17 +582,29 @@ export default function QuotationEditor({
                     const quantityError =
                       !result.quantityValid &&
                       (submitted || line.quantity !== '')
-                        ? t('quantityInvalid')
+                        ? t(
+                            'quotation.quantityInvalid',
+                            '数量须大于 0，最多 14 位整数，并符合 SKU 的小数精度。',
+                          )
                         : undefined;
                     const discountError =
                       result.error && (submitted || line.discount.value)
-                        ? t(result.error)
+                        ? t(
+                            `quotation.${result.error}`,
+                            (quotationZh as Record<string, string>)[
+                              result.error
+                            ],
+                          )
                         : undefined;
                     return (
                       <article
                         key={line.key}
                         className={styles.quoteEditLine}
-                        aria-label={t('lineItem', { line: position })}
+                        aria-label={t(
+                          'quotation.lineItem',
+                          '第 {line} 项商品',
+                          { line: position },
+                        )}
                       >
                         <span className={styles.quoteEditIndex}>
                           {String(position).padStart(2, '0')}
@@ -556,7 +629,8 @@ export default function QuotationEditor({
                               <span className={styles.muted}>
                                 {[
                                   line.specification,
-                                  line.sourceItemId && t('historical'),
+                                  line.sourceItemId &&
+                                    t('quotation.historical', '原报价快照'),
                                 ]
                                   .filter(Boolean)
                                   .join(' · ')}
@@ -566,7 +640,7 @@ export default function QuotationEditor({
                         </div>
                         <div className={styles.quoteEditPrice}>
                           <span className={styles.quoteEditLabel}>
-                            {t('price')}
+                            {t('quotation.price', '单价')}
                           </span>
                           <div>{money(line.price, line.currency)}</div>
                         </div>
@@ -575,7 +649,7 @@ export default function QuotationEditor({
                             className={styles.quoteEditLabel}
                             htmlFor={`qty-${line.key}`}
                           >
-                            {t('quantity')}
+                            {t('quotation.quantity', '数量')}
                           </label>
                           <div
                             className={styles.quoteQtyControl}
@@ -583,13 +657,21 @@ export default function QuotationEditor({
                           >
                             <Input
                               id={`qty-${line.key}`}
-                              aria-label={t('lineQuantity', { line: position })}
+                              aria-label={t(
+                                'quotation.lineQuantity',
+                                '第 {line} 行数量',
+                                { line: position },
+                              )}
                               inputMode="decimal"
                               maxLength={32}
                               title={
                                 line.scale
-                                  ? t('scale', { count: line.scale })
-                                  : t('integer')
+                                  ? t(
+                                      'quotation.scale',
+                                      '最多 {count} 位小数',
+                                      { count: line.scale },
+                                    )
+                                  : t('quotation.integer', '整数')
                               }
                               value={line.quantity}
                               status={quantityError ? 'error' : undefined}
@@ -615,7 +697,7 @@ export default function QuotationEditor({
                         </div>
                         <div className={styles.quoteEditDiscount}>
                           <span className={styles.quoteEditLabel}>
-                            {t('discount')}
+                            {t('quotation.discount', '优惠')}
                           </span>
                           <DiscountControl
                             value={line.discount}
@@ -632,7 +714,7 @@ export default function QuotationEditor({
                         </div>
                         <div className={styles.quoteEditAmount}>
                           <span className={styles.quoteEditLabel}>
-                            {t('amount')}
+                            {t('quotation.amount', '金额')}
                           </span>
                           <strong>
                             {money(
@@ -646,7 +728,7 @@ export default function QuotationEditor({
                             result.amount !== undefined &&
                             result.original !== result.amount && (
                               <span className={styles.quoteAmountSub}>
-                                {t('originalShort', {
+                                {t('quotation.originalShort', '原价 {amount}', {
                                   amount: money(
                                     decimalText(result.original),
                                     line.currency,
@@ -657,23 +739,43 @@ export default function QuotationEditor({
                         </div>
                         <div className={styles.quoteEditActions}>
                           <Button
-                            aria-label={t('replace', { line: position })}
-                            title={t('replace', { line: position })}
+                            aria-label={t(
+                              'quotation.replace',
+                              '替换第 {line} 行商品',
+                              { line: position },
+                            )}
+                            title={t(
+                              'quotation.replace',
+                              '替换第 {line} 行商品',
+                              { line: position },
+                            )}
                             icon={<Repeat2 size={iconSize} />}
                             onClick={() => setPicker({ replace: line.key })}
                           />
                           <Button
-                            aria-label={t('remove', { line: position })}
-                            title={t('remove', { line: position })}
+                            aria-label={t(
+                              'quotation.remove',
+                              '移除第 {line} 行',
+                              { line: position },
+                            )}
+                            title={t('quotation.remove', '移除第 {line} 行', {
+                              line: position,
+                            })}
                             danger
                             icon={<Trash2 size={iconSize} />}
                             onClick={() => remove(line.key)}
                           />
                         </div>
                         <div className={styles.quoteEditNote}>
-                          <span>{t('lineRemarkLabel')}</span>
+                          <span>
+                            {t('quotation.lineRemarkLabel', '行备注')}
+                          </span>
                           <Input.TextArea
-                            aria-label={t('lineRemark', { line: position })}
+                            aria-label={t(
+                              'quotation.lineRemark',
+                              '第 {line} 行备注',
+                              { line: position },
+                            )}
                             value={line.remark}
                             rows={1}
                             style={{
@@ -682,7 +784,10 @@ export default function QuotationEditor({
                               resize: 'vertical',
                             }}
                             maxLength={1024}
-                            placeholder={t('lineRemarkPlaceholder')}
+                            placeholder={t(
+                              'quotation.lineRemarkPlaceholder',
+                              '添加行备注（客户版可见）',
+                            )}
                             onChange={(event) =>
                               changeLine(line.key, (previous) => ({
                                 ...previous,
@@ -694,14 +799,14 @@ export default function QuotationEditor({
                         {conflicts.includes(line.key) && (
                           <div className={styles.quoteEditConflict}>
                             <span className={fieldStyles.error}>
-                              {t('skuChanged')}
+                              {t('quotation.skuChanged', '商品资料已变化')}
                             </span>
                             <Button
                               size="small"
                               type="link"
                               onClick={() => void refresh(line)}
                             >
-                              {t('refreshLine')}
+                              {t('quotation.refreshLine', '刷新此行')}
                             </Button>
                           </div>
                         )}
@@ -714,8 +819,13 @@ export default function QuotationEditor({
                   image={Empty.PRESENTED_IMAGE_SIMPLE}
                   description={
                     <>
-                      {t('noLines')}
-                      <div className={styles.muted}>{t('noLinesHint')}</div>
+                      {t('quotation.noLines', '还没有商品明细')}
+                      <div className={styles.muted}>
+                        {t(
+                          'quotation.noLinesHint',
+                          '添加同币种 SKU，或套用已有报价模板。',
+                        )}
+                      </div>
                     </>
                   }
                 />
@@ -723,15 +833,20 @@ export default function QuotationEditor({
             </section>
           </div>
           <aside className={`${styles.stack} ${styles.quoteSummary}`}>
-            <Panel title={t('summary')}>
+            <Panel title={t('quotation.summary', '报价汇总')}>
               <div className="mt-4 grid gap-1.5">
-                <strong>{t('orderDiscount')}</strong>
+                <strong>{t('quotation.orderDiscount', '整单优惠')}</strong>
                 <DiscountControl
                   value={draft.discount}
                   currency={currency}
                   error={
                     computed.orderError && (submitted || draft.discount.value)
-                      ? t(computed.orderError)
+                      ? t(
+                          `quotation.${computed.orderError}`,
+                          (quotationZh as Record<string, string>)[
+                            computed.orderError
+                          ],
+                        )
                       : undefined
                   }
                   onChange={(discount) =>
@@ -746,18 +861,23 @@ export default function QuotationEditor({
                   icon={<Bookmark size={iconSize} />}
                   onClick={openTemplateSave}
                 >
-                  {t('saveAs')}
+                  {t('quotation.saveAs', '另存为模板')}
                 </Button>
               )}
             </Panel>
-            <Panel title={t('orderRemark')}>
-              <div className={`mt-2 ${styles.muted}`}>{t('remarkHint')}</div>
+            <Panel title={t('quotation.orderRemark', '整单备注')}>
+              <div className={`mt-2 ${styles.muted}`}>
+                {t('quotation.remarkHint', '客户版可见 · 最多 1024 字')}
+              </div>
               <Input.TextArea
                 className="mt-2"
-                aria-label={t('orderRemark')}
+                aria-label={t('quotation.orderRemark', '整单备注')}
                 rows={3}
                 style={{ height: 75 }}
-                placeholder={t('remarkPlaceholder')}
+                placeholder={t(
+                  'quotation.remarkPlaceholder',
+                  '交付安排、补充说明等',
+                )}
                 maxLength={1024}
                 value={draft.remark}
                 onChange={(event) => {
@@ -823,7 +943,11 @@ export default function QuotationEditor({
       {paper && (
         <QuotationPaper
           document={paper}
-          backLabel={t(saved ? 'backList' : 'backEdit')}
+          backLabel={
+            saved
+              ? t('quotation.backList', '返回报价单列表')
+              : t('quotation.backEdit', '返回编辑')
+          }
           onBack={() => {
             if (saved) history.replace(quotePath);
             else setPaper(undefined);
@@ -853,7 +977,7 @@ function QuoteLineImage({
   images?: Sales.SkuOption['images'];
   name: string;
 }) {
-  const t = useText();
+  const t = useI18n();
   const ordered = [...(images ?? [])].sort(
     (left, right) =>
       Number(Boolean(right.isCover)) - Number(Boolean(left.isCover)),
@@ -878,9 +1002,9 @@ function QuoteLineImage({
       />
     );
   return (
-    <span role="img" aria-label={t('noImage')}>
+    <span role="img" aria-label={t('quotation.noImage', '暂无图片')}>
       <PictureOutlined aria-hidden="true" />
-      <span aria-hidden="true">{t('noImage')}</span>
+      <span aria-hidden="true">{t('quotation.noImage', '暂无图片')}</span>
     </span>
   );
 }
@@ -896,7 +1020,7 @@ function TemplateReplaceModal({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
-  const t = useText();
+  const t = useI18n();
   const { styles } = useStyles();
   useRestoreFocus(undefined, trigger);
   return (
@@ -904,9 +1028,9 @@ function TemplateReplaceModal({
       open
       width={520}
       className={styles.templateConfirm}
-      title={t('applyConfirm')}
-      cancelText={t('cancel')}
-      okText={t('applyConfirmAction')}
+      title={t('quotation.applyConfirm', '替换报价内容')}
+      cancelText={t('quotation.cancel', '取消')}
+      okText={t('quotation.applyConfirmAction', '确认套用')}
       closable={{ disabled: applying }}
       mask={{ closable: false }}
       confirmLoading={applying}
@@ -914,7 +1038,10 @@ function TemplateReplaceModal({
       onCancel={onCancel}
       onOk={onConfirm}
     >
-      {t('applyHint')}
+      {t(
+        'quotation.applyHint',
+        '套用后将替换报价标题、商品行及两级优惠。报价时间、客户资料和整单备注会保留。',
+      )}
     </Modal>
   );
 }
@@ -928,7 +1055,7 @@ function SaveAsModal({
   scopes: Sales.Scope[];
   onClose: () => void;
 }) {
-  const t = useText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const client = useQueryClient();
@@ -943,16 +1070,16 @@ function SaveAsModal({
   return (
     <Modal
       open
-      title={t('saveAs')}
+      title={t('quotation.saveAs', '另存为模板')}
       width={520}
-      okText={t('saveTemplate')}
+      okText={t('quotation.saveTemplate', '保存模板')}
       confirmLoading={loading}
       zIndex={1300}
       onCancel={loading ? undefined : onClose}
       onOk={async () => {
         if (loading) return;
         if (!name.trim()) {
-          setError(t('templateNameRequired'));
+          setError(t('quotation.templateNameRequired', '请输入模板名称。'));
           return;
         }
         setLoading(true);
@@ -962,17 +1089,19 @@ function SaveAsModal({
           void client.invalidateQueries({
             queryKey: ['quotation-templates', scope],
           });
-          message.success(t('templateSaved'));
+          message.success(t('quotation.templateSaved', '模板已保存'));
           onClose();
         } catch (reason) {
-          setError(errorMessage(reason, t('operationFailed')));
+          setError(
+            errorMessage(reason, t('quotation.operationFailed', '操作失败')),
+          );
         } finally {
           setLoading(false);
         }
       }}
     >
       <div className={styles.stack}>
-        <Field label={t('templateName')} required>
+        <Field label={t('quotation.templateName', '模板名称')} required>
           {(id) => (
             <Input
               id={id}
@@ -982,7 +1111,7 @@ function SaveAsModal({
             />
           )}
         </Field>
-        <Field label={t('templateScope')}>
+        <Field label={t('quotation.templateScope', '模板范围')}>
           {(id) => (
             <Radio.Group
               id={id}
@@ -998,21 +1127,36 @@ function SaveAsModal({
                     scope === value ? styles.saveScopeChoiceSelected : ''
                   }`}
                 >
-                  {t(value)}
+                  {t(
+                    `quotation.${value}`,
+                    (quotationZh as Record<string, string>)[value],
+                  )}
                 </Radio>
               ))}
             </Radio.Group>
           )}
         </Field>
         <div className={styles.muted}>
-          {t('saveAsSummary', {
+          {t('quotation.saveAsSummary', '报价标题 · {title}　{count} 行', {
             title: draft.title || '—',
             count: draft.lines.length,
           })}
         </div>
-        <div className={styles.muted}>{t('saveAsHint')}</div>
+        <div className={styles.muted}>
+          {t(
+            'quotation.saveAsHint',
+            '模板保存 SKU 顺序、折扣和备注。套用时每行数量为 1，读取当前参考售价。',
+          )}
+        </div>
         {hasFixedDiscount && (
-          <Alert showIcon type="info" title={t('saveAsFixedExcluded')} />
+          <Alert
+            showIcon
+            type="info"
+            title={t(
+              'quotation.saveAsFixedExcluded',
+              '模板只保存折扣比例，本单的固定优惠后金额不会写入模板。',
+            )}
+          />
         )}
         {error && <Alert showIcon type="error" title={error} />}
       </div>

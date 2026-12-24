@@ -13,6 +13,7 @@ import {
   Table,
 } from 'antd';
 import { type ReactNode, useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import {
   changeSkuStatus,
   deleteSku,
@@ -24,7 +25,6 @@ import {
   DecimalField,
   LoadError,
   StatusTag,
-  useProductText,
   useProductUnits,
   useRefreshProduct,
   useRestoreFocus,
@@ -50,7 +50,7 @@ export default function SkuTable({
   actions?: ReactNode;
   notice?: ReactNode;
 }) {
-  const t = useProductText();
+  const t = useI18n();
   const { styles } = useStyles();
   const [form] = Form.useForm<Filters>();
   const [filterOpen, setFilterOpen] = useState(false);
@@ -78,7 +78,7 @@ export default function SkuTable({
             type="text"
             className={styles.quiet}
             icon={<FilterOutlined />}
-            aria-label={t('skuFilters')}
+            aria-label={t('product.skuFilters', '筛选 SKU')}
             aria-expanded={filterOpen}
             onClick={() => setFilterOpen((open) => !open)}
           />
@@ -145,8 +145,8 @@ export default function SkuTable({
               style={{ marginBottom: 0 }}
             >
               <Input
-                placeholder={t('searchSku')}
-                aria-label={t('searchSku')}
+                placeholder={t('product.searchSku', '搜索货号或型号')}
+                aria-label={t('product.searchSku', '搜索货号或型号')}
                 allowClear
               />
             </Form.Item>
@@ -156,23 +156,23 @@ export default function SkuTable({
               style={{ marginBottom: 0 }}
             >
               <Select
-                placeholder={t('allStatuses')}
-                aria-label={t('status')}
+                placeholder={t('product.allStatuses', '全部状态')}
+                aria-label={t('product.status', '状态')}
                 allowClear
                 options={[
                   {
                     value: 'ENABLED',
-                    label: t('enabled'),
+                    label: t('product.enabled', '启用'),
                   },
                   {
                     value: 'DISABLED',
-                    label: t('disabled'),
+                    label: t('product.disabled', '停用'),
                   },
                 ]}
               />
             </Form.Item>
             <Button htmlType="submit" type="primary">
-              {t('applyFilters')}
+              {t('product.applyFilters', '查询')}
             </Button>
             <Button
               onClick={() => {
@@ -184,12 +184,14 @@ export default function SkuTable({
                 });
               }}
             >
-              {t('reset')}
+              {t('product.reset', '清除筛选')}
             </Button>
           </div>
           {!!product.specs.length && (
             <details className="mt-3">
-              <summary className="cursor-pointer">{t('filterBySpec')}</summary>
+              <summary className="cursor-pointer">
+                {t('product.filterBySpec', '按规格筛选')}
+              </summary>
               <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
                 {product.specs.map((spec, index) => (
                   <div key={spec.id}>
@@ -216,13 +218,13 @@ export default function SkuTable({
                       <div className="grid grid-cols-2 gap-2">
                         <DecimalField
                           name={['specs', index, 'minimum']}
-                          label={t('min')}
+                          label={t('product.min', '最小值')}
                           signed
                           disabled={filters[index]?.specValueId != null}
                         />
                         <DecimalField
                           name={['specs', index, 'maximum']}
-                          label={t('max')}
+                          label={t('product.max', '最大值')}
                           signed
                           disabled={filters[index]?.specValueId != null}
                         />
@@ -249,7 +251,7 @@ export default function SkuTable({
             total: result.data?.total ?? 0,
             showSizeChanger: true,
             showTotal: (total) =>
-              t('total', {
+              t('product.total', '共 {total} 条', {
                 total,
               }),
             onChange: (pageNum, pageSize) =>
@@ -265,14 +267,18 @@ export default function SkuTable({
 }
 
 export function InlineSkuTable({ product }: { product: Product.Item }) {
-  const t = useProductText();
+  const t = useI18n();
   const id = String(product.id);
   const result = useQuery({
     queryKey: ['productDetail', id],
     queryFn: () => getProduct(id),
   });
   return (
-    <section aria-label={t('inlineSkuList', { name: product.name })}>
+    <section
+      aria-label={t('product.inlineSkuList', '{name} 的 SKU 子列表', {
+        name: product.name,
+      })}
+    >
       {result.isError && !result.data ? (
         <LoadError retry={() => void result.refetch()} />
       ) : (
@@ -302,7 +308,7 @@ function SkuRows({
   productCover?: string;
   inline?: boolean;
 }) {
-  const t = useProductText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const { hasPermission } = useAccess();
@@ -317,7 +323,7 @@ function SkuRows({
   const mutate = async (operation: () => Promise<unknown>) => {
     try {
       await operation();
-      message.success(t('saved'));
+      message.success(t('product.saved', '保存成功'));
       await refresh();
     } catch {
       /* The request handler reports failures. */
@@ -333,7 +339,7 @@ function SkuRows({
         className={`${styles.table} ${styles.skuTable}`}
         columns={[
           {
-            title: t('skuIdentity'),
+            title: t('product.skuIdentity', '图片 / 货号 / 型号'),
             key: 'identity',
             className: 'sku-col-id',
             width: inline ? '19%' : '18%',
@@ -349,7 +355,11 @@ function SkuRows({
                   <button
                     type="button"
                     className={`block shrink-0 cursor-pointer border-0 bg-transparent rounded-[6px] p-0 ${inline ? 'w-[42px]' : ''}`}
-                    aria-label={t('viewSkuImages', { code: sku.code })}
+                    aria-label={t(
+                      'product.viewSkuImages',
+                      '查看 {code} 的图片',
+                      { code: sku.code },
+                    )}
                     onClick={() => setImageSku(sku)}
                   >
                     <span
@@ -373,7 +383,7 @@ function SkuRows({
             },
           },
           {
-            title: t('specification'),
+            title: t('product.specification', '规格'),
             key: 'specification',
             className: 'sku-col-spec',
             width: '24%',
@@ -389,19 +399,22 @@ function SkuRows({
                 </div>
               ) : (
                 <span className="wrap-anywhere">
-                  {sku.specificationText || t('defaultSpec')}
+                  {sku.specificationText ||
+                    t('product.defaultSpec', '默认规格')}
                 </span>
               ),
           },
           {
-            title: t('referencePrices'),
+            title: t('product.referencePrices', '参考价格'),
             key: 'price',
             className: 'sku-col-price',
             width: inline ? '15%' : '15%',
             render: (_, sku) => (
               <div>
                 <div className="sku-price-line">
-                  <span className="sku-price-label">{t('purchaseShort')}</span>
+                  <span className="sku-price-label">
+                    {t('product.purchaseShort', '采购')}
+                  </span>
                   <span>
                     {formatSkuPrice(
                       sku.referencePurchasePrice,
@@ -410,7 +423,9 @@ function SkuRows({
                   </span>
                 </div>
                 <div className="sku-price-line">
-                  <span className="sku-price-label">{t('saleShort')}</span>
+                  <span className="sku-price-label">
+                    {t('product.saleShort', '售价')}
+                  </span>
                   <span>
                     {formatSkuPrice(
                       sku.referenceSalePrice,
@@ -422,41 +437,46 @@ function SkuRows({
             ),
           },
           {
-            title: t('currentStock'),
+            title: t('product.currentStock', '当前库存'),
             key: 'stock',
             className: 'sku-col-stock',
             width: '10%',
             render: (_, sku) => (
               <>
-                <span className="sku-stock-label">{t('stock')}</span>
+                <span className="sku-stock-label">
+                  {t('product.stock', '库存')}
+                </span>
                 <span className="whitespace-nowrap tabular-nums">
                   {normalizeDecimal(sku.stockQuantity)}{' '}
                   <span className={styles.muted}>{sku.unitName}</span>
                 </span>
                 <small className={`block text-xs ${styles.muted}`}>
-                  {t('quantityScaleShort', { scale: sku.quantityScale })}
+                  {t('product.quantityScaleShort', '{scale} 位小数', {
+                    scale: sku.quantityScale,
+                  })}
                 </small>
               </>
             ),
           },
           {
-            title: t('status'),
+            title: t('product.status', '状态'),
             dataIndex: 'status',
             className: 'sku-col-state',
             render: (value) => <StatusTag status={value} />,
             width: '8%',
           },
           {
-            title: t('actions'),
+            title: t('product.actions', '操作'),
             key: 'actions',
             className: 'sku-col-actions',
             align: 'right',
             render: (_, sku) => {
               const nextStatus =
                 sku.status === 'ENABLED' ? 'DISABLED' : 'ENABLED';
-              const statusLabel = t(
-                nextStatus === 'ENABLED' ? 'enabled' : 'disabled',
-              );
+              const statusLabel =
+                nextStatus === 'ENABLED'
+                  ? t('product.enabled', '启用')
+                  : t('product.disabled', '停用');
               const cannotDelete = normalizeDecimal(sku.stockQuantity) !== '0';
               const stock = hasPermission(
                 'product-manager:product:stock:set',
@@ -467,7 +487,7 @@ function SkuRows({
                   size="small"
                   onClick={() => setStockSku(sku.id)}
                 >
-                  {t('stock')}
+                  {t('product.stock', '库存')}
                 </Button>
               );
               const actions = (
@@ -481,7 +501,7 @@ function SkuRows({
                         setEditor({ type: 'sku', sku });
                       }}
                     >
-                      {t('edit')}
+                      {t('product.edit', '编辑')}
                     </Button>
                   )}
                   {stock}
@@ -494,15 +514,19 @@ function SkuRows({
                         setEditor({ type: 'skuImages', sku });
                       }}
                     >
-                      {t('skuImagesAction')}
+                      {t('product.skuImagesAction', '图片')}
                     </Button>
                   )}
                   {hasPermission('product-manager:product:change-status') && (
                     <Popconfirm
-                      title={t('statusConfirm', {
-                        name: sku.code,
-                        status: statusLabel,
-                      })}
+                      title={t(
+                        'product.statusConfirm',
+                        '确认将“{name}”设为{status}？',
+                        {
+                          name: sku.code,
+                          status: statusLabel,
+                        },
+                      )}
                       onConfirm={() =>
                         mutate(() =>
                           changeSkuStatus({
@@ -524,8 +548,12 @@ function SkuRows({
                   )}
                   {hasPermission('product-manager:product:delete') && (
                     <Popconfirm
-                      title={t('delete')}
-                      description={t('deleteConfirm', { name: sku.code })}
+                      title={t('product.delete', '删除')}
+                      description={t(
+                        'product.deleteConfirm',
+                        '确认删除“{name}”？库存必须为零，历史快照将保留。',
+                        { name: sku.code },
+                      )}
                       onConfirm={() =>
                         mutate(() =>
                           deleteSku({
@@ -541,9 +569,16 @@ function SkuRows({
                         className={styles.recordAction}
                         size="small"
                         disabled={cannotDelete}
-                        title={cannotDelete ? t('nonzeroStock') : undefined}
+                        title={
+                          cannotDelete
+                            ? t(
+                                'product.nonzeroStock',
+                                '库存不为零，不能删除。',
+                              )
+                            : undefined
+                        }
                       >
-                        {t('delete')}
+                        {t('product.delete', '删除')}
                       </Button>
                     </Popconfirm>
                   )}
@@ -602,13 +637,13 @@ function SkuImagePreviewModal({
   onManage: () => void;
 }) {
   useRestoreFocus();
-  const t = useProductText();
+  const t = useI18n();
   const { styles } = useStyles();
   const hasOwn = Boolean(sku.images?.length);
   return (
     <Modal
       open
-      title={t('skuImages')}
+      title={t('product.skuImages', 'SKU 图片')}
       width={(sku.images?.length ?? 0) > 1 ? 850 : 520}
       onCancel={onClose}
       footer={
@@ -619,10 +654,10 @@ function SkuImagePreviewModal({
               className={styles.recordAction}
               onClick={onManage}
             >
-              {t('manageSkuImages')}
+              {t('product.manageSkuImages', '管理 SKU 图片')}
             </Button>
           )}
-          <Button onClick={onClose}>{t('close')}</Button>
+          <Button onClick={onClose}>{t('product.close', '关闭')}</Button>
         </div>
       }
     >
@@ -637,7 +672,10 @@ function SkuImagePreviewModal({
         </div>
         {!hasOwn && fallbackImage && (
           <p className={`m-0 text-xs ${styles.muted}`}>
-            {t('skuImageFallback')}
+            {t(
+              'product.skuImageFallback',
+              '没有自定义图片时，SKU 缩略图显示商品主图。',
+            )}
           </p>
         )}
         <div className={!hasOwn && fallbackImage ? 'max-w-[140px]' : undefined}>

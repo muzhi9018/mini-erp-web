@@ -1,7 +1,7 @@
 import { CalendarOutlined } from '@ant-design/icons';
 import { createStyles } from 'antd-style';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { useText } from '../shared/ui';
+import { useI18n } from '@/hooks/useI18n';
 
 const useStyles = createStyles(({ css, token }) => ({
   range: css`
@@ -121,13 +121,12 @@ export default function DateRangeFilter({
   from,
   to,
   onChange,
-  t,
 }: {
   from?: string;
   to?: string;
   onChange: (from?: string, to?: string) => void;
-  t: ReturnType<typeof useText>;
 }) {
+  const t = useI18n();
   const { styles } = useStyles();
   const [draft, setDraft] = useState({
     from: from ?? '',
@@ -193,9 +192,9 @@ export default function DateRangeFilter({
 
   const formatError = (start: string, end: string) =>
     [start, end].some((value) => value && !parseDate(value))
-      ? t('dateFormatInvalid')
+      ? t('quotation.dateFormatInvalid', '请输入有效日期，格式为 YYYY-MM-DD。')
       : start && end && start > end
-        ? t('dateInvalid')
+        ? t('quotation.dateInvalid', '报价开始日期须早于或等于结束日期。')
         : '';
   const error = formatError(draft.from, draft.to);
 
@@ -291,7 +290,7 @@ export default function DateRangeFilter({
   };
 
   const months = compact ? 1 : 2;
-  const weekdays = t('weekdays').split(',');
+  const weekdays = t('quotation.weekdays', '一,二,三,四,五,六,日').split(',');
   const calendar = Array.from({ length: months }, (_, index) => {
     const current = shiftMonth(month, index);
     const [year, monthPart] = current.split('-').map(Number);
@@ -303,14 +302,14 @@ export default function DateRangeFilter({
               <>
                 <button
                   type="button"
-                  aria-label={t('prevYear')}
+                  aria-label={t('quotation.prevYear', '上一年')}
                   onClick={() => setMonth(shiftMonth(month, -12))}
                 >
                   «
                 </button>
                 <button
                   type="button"
-                  aria-label={t('prevMonth')}
+                  aria-label={t('quotation.prevMonth', '上个月')}
                   onClick={() => setMonth(shiftMonth(month, -1))}
                 >
                   ‹
@@ -318,20 +317,25 @@ export default function DateRangeFilter({
               </>
             )}
           </div>
-          <strong>{t('monthLabel', { year, month: monthPart })}</strong>
+          <strong>
+            {t('quotation.monthLabel', '{year}年 {month}月', {
+              year,
+              month: monthPart,
+            })}
+          </strong>
           <div>
             {index === months - 1 && (
               <>
                 <button
                   type="button"
-                  aria-label={t('nextMonth')}
+                  aria-label={t('quotation.nextMonth', '下个月')}
                   onClick={() => setMonth(shiftMonth(month, 1))}
                 >
                   ›
                 </button>
                 <button
                   type="button"
-                  aria-label={t('nextYear')}
+                  aria-label={t('quotation.nextYear', '下一年')}
                   onClick={() => setMonth(shiftMonth(month, 12))}
                 >
                   »
@@ -388,7 +392,9 @@ export default function DateRangeFilter({
                         <button
                           type="button"
                           data-day={day}
-                          aria-label={t('selectDate', { date: day })}
+                          aria-label={t('quotation.selectDate', '选择 {date}', {
+                            date: day,
+                          })}
                           aria-pressed={selected}
                           aria-current={
                             day === todayText() ? 'date' : undefined
@@ -422,20 +428,22 @@ export default function DateRangeFilter({
     <div
       className={styles.range}
       data-date-range
-      data-range-label={t('quoteDates')}
+      data-range-label={t('quotation.quoteDates', '报价日期')}
     >
-      <span className={styles.caption}>{t('quoteDates')}</span>
+      <span className={styles.caption}>
+        {t('quotation.quoteDates', '报价日期')}
+      </span>
       <fieldset
         className={styles.control}
-        aria-label={t('quoteDates')}
+        aria-label={t('quotation.quoteDates', '报价日期')}
         data-invalid={Boolean(error)}
       >
         <input
           ref={firstInput}
           type="text"
           name="start"
-          aria-label={t('dateStart')}
-          placeholder={t('dateStartPlaceholder')}
+          aria-label={t('quotation.dateStart', '报价开始日期')}
+          placeholder={t('quotation.dateStartPlaceholder', '开始日期')}
           value={draft.from}
           maxLength={10}
           autoComplete="off"
@@ -475,8 +483,8 @@ export default function DateRangeFilter({
         <input
           type="text"
           name="end"
-          aria-label={t('dateEnd')}
-          placeholder={t('dateEndPlaceholder')}
+          aria-label={t('quotation.dateEnd', '报价结束日期')}
+          placeholder={t('quotation.dateEndPlaceholder', '结束日期')}
           value={draft.to}
           maxLength={10}
           autoComplete="off"
@@ -510,7 +518,7 @@ export default function DateRangeFilter({
         {(draft.from || draft.to) && (
           <button
             type="button"
-            aria-label={t('dateClear')}
+            aria-label={t('quotation.dateClear', '清除报价日期')}
             onClick={() => {
               close(false);
               setDraft({ from: '', to: '' });
@@ -523,7 +531,7 @@ export default function DateRangeFilter({
         )}
         <button
           type="button"
-          aria-label={t('datePanel')}
+          aria-label={t('quotation.datePanel', '选择报价日期')}
           aria-haspopup="dialog"
           aria-expanded={open}
           onClick={() => (open ? close(true) : openPopup('start'))}
@@ -541,11 +549,13 @@ export default function DateRangeFilter({
           open
           ref={popupRef}
           className={styles.popup}
-          aria-label={t('datePanel')}
+          aria-label={t('quotation.datePanel', '选择报价日期')}
         >
           <div className={styles.months}>{calendar}</div>
           <p className={styles.message} role="status">
-            {t(stage === 'start' ? 'datePickStart' : 'datePickEnd')}
+            {stage === 'start'
+              ? t('quotation.datePickStart', '请选择开始日期')
+              : t('quotation.datePickEnd', '请选择结束日期')}
           </p>
         </dialog>
       )}

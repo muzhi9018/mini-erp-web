@@ -2,6 +2,11 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { history, useModel } from '@umijs/max';
 import { Alert, App, Button, Modal } from 'antd';
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
+import teamZhBase from '@/locales/zh-CN/team';
+import teamAgentZh from '@/locales/zh-CN/teamAgent';
+import teamMineZh from '@/locales/zh-CN/teamMySalespeople';
+import teamSalesZh from '@/locales/zh-CN/teamSalesperson';
 import { ProfileDiff } from './ChangeHistory';
 import Filters from './Filters';
 import { teamModalStyles, useStyles } from './index.style';
@@ -21,14 +26,20 @@ import {
   teamPath,
   useTeamIdentity,
   useTeamPermissions,
-  useTeamText,
 } from './shared';
+
+const teamZh: Record<string, string> = {
+  ...teamZhBase,
+  ...teamAgentZh,
+  ...teamMineZh,
+  ...teamSalesZh,
+};
 
 type View =
   | { mode: 'list' | 'create' }
   | (ProfileView & { operation?: Operation; relations?: boolean });
 function Profiles({ kind, identity }: { kind: Team.Kind; identity: string }) {
-  const t = useTeamText();
+  const t = useI18n();
   const { styles } = useStyles();
   const permissions = useTeamPermissions(kind);
   const { message } = App.useApp();
@@ -114,7 +125,12 @@ function Profiles({ kind, identity }: { kind: Team.Kind; identity: string }) {
         if (!mounted.current) return;
         if (latest.status !== targetStatus) {
           setStatusLatest(latest);
-          setStatusError(t('resultUnconfirmed'));
+          setStatusError(
+            t(
+              'team.resultUnconfirmed',
+              '尚无法确认保存结果。请保留草稿，联系管理员核对后再操作。',
+            ),
+          );
           return;
         }
       } else
@@ -126,11 +142,13 @@ function Profiles({ kind, identity }: { kind: Team.Kind; identity: string }) {
       if (!mounted.current) return;
       setStatusTarget(undefined);
       restoreStatusFocus();
-      message.success(t('statusSaved'));
+      message.success(t('team.statusSaved', '档案状态已更新'));
       await refresh();
     } catch (error) {
       if (!mounted.current) return;
-      setStatusError(errorMessage(error, t('saveFailed')));
+      setStatusError(
+        errorMessage(error, t('team.saveFailed', '保存失败，输入已保留。')),
+      );
       if (uncertainWrite(error)) setStatusUnknown(true);
       else {
         try {
@@ -152,14 +170,21 @@ function Profiles({ kind, identity }: { kind: Team.Kind; identity: string }) {
       styles={teamModalStyles}
       centered
       open
-      title={t('statusConfirm', {
+      title={t('team.statusConfirm', '确认将「{name}」（{id}）设为{status}？', {
         name: statusTarget.name,
         id: statusTarget.id,
-        status: t(targetStatus === 'ENABLED' ? 'enabled' : 'disabled'),
+        status:
+          targetStatus === 'ENABLED'
+            ? t('team.enabled', '启用')
+            : t('team.disabled', '停用'),
       })}
       onCancel={closeStatusDialog}
-      cancelText={t('cancel')}
-      okText={t(statusUnknown ? 'checkResult' : 'confirm')}
+      cancelText={t('team.cancel', '取消')}
+      okText={
+        statusUnknown
+          ? t('team.checkResult', '查询保存结果')
+          : t('team.confirm', '确认')
+      }
       confirmLoading={statusBusy}
       okButtonProps={{
         danger: targetStatus === 'DISABLED',
@@ -168,25 +193,45 @@ function Profiles({ kind, identity }: { kind: Team.Kind; identity: string }) {
       onOk={() => void changeStatus(statusUnknown)}
       width={520}
     >
-      <p>{t('statusHint')}</p>
+      <p>
+        {t(
+          'team.statusHint',
+          '本次仅修改该业务档案状态，不修改账号、代理或销售员的其他状态。',
+        )}
+      </p>
       {kind === 'agent' && (
         <p className="mt-3">
-          {t('agentStatusHint', {
-            count: statusTarget.salespersonCount ?? t('missing'),
-          })}
+          {t(
+            'team.agentStatusHint',
+            '当前关联 {count} 位销售员，包含停用档案。已有关系将保留。',
+            {
+              count:
+                statusTarget.salespersonCount ?? t('team.missing', '数据缺失'),
+            },
+          )}
         </p>
       )}
       {statusError && (
         <Alert className="mt-4" role="alert" type="error" title={statusError} />
       )}
       {statusUnknown && (
-        <Alert className="mt-4" type="warning" title={t('unknown')} />
+        <Alert
+          className="mt-4"
+          type="warning"
+          title={t(
+            'team.unknown',
+            '保存结果尚未确认，已暂停重复提交。请先查询核对结果。',
+          )}
+        />
       )}
       {statusLatest && (
         <Alert
           className="mt-4"
           type="warning"
-          title={t('conflict')}
+          title={t(
+            'team.conflict',
+            '档案已被修改。请核对原值与当前值；重新读取会放弃当前草稿。',
+          )}
           description={
             <ProfileDiff
               kind={kind}
@@ -201,7 +246,7 @@ function Profiles({ kind, identity }: { kind: Team.Kind; identity: string }) {
                 void refresh();
               }}
             >
-              {t('reload')}
+              {t('team.reload', '重新读取')}
             </Button>
           }
         />
@@ -311,7 +356,7 @@ function Profiles({ kind, identity }: { kind: Team.Kind; identity: string }) {
       actions={
         permissions.create && (
           <Button type="primary" onClick={() => setView({ mode: 'create' })}>
-            {`+ ${t(`${kind}.create`)}`}
+            {`+ ${t(`team.${`${kind}.create`}`, teamZh[`team.${`${kind}.create`}`])}`}
           </Button>
         )
       }
@@ -326,8 +371,18 @@ function Profiles({ kind, identity }: { kind: Team.Kind; identity: string }) {
       />
       <section className={styles.panel}>
         <div className={styles.listTitle}>
-          <h2>{t(`${kind}.listTitle`)}</h2>
-          <span>{t(`${kind}.listHint`)}</span>
+          <h2>
+            {t(
+              `team.${`${kind}.listTitle`}`,
+              teamZh[`team.${`${kind}.listTitle`}`],
+            )}
+          </h2>
+          <span>
+            {t(
+              `team.${`${kind}.listHint`}`,
+              teamZh[`team.${`${kind}.listHint`}`],
+            )}
+          </span>
         </div>
         {list.isPending || list.isError ? (
           <div className="p-6">
@@ -355,21 +410,36 @@ function Profiles({ kind, identity }: { kind: Team.Kind; identity: string }) {
             ) : (
               <QueryFeedback
                 empty={t(
-                  query.keyword ||
+                  `team.${
+                    query.keyword ||
                     query.status ||
                     query.agentId ||
                     query.accountBound !== undefined
-                    ? 'noResults'
-                    : `${kind}.empty`,
+                      ? 'noResults'
+                      : `${kind}.empty`
+                  }`,
+                  teamZh[
+                    `team.${
+                      query.keyword ||
+                      query.status ||
+                      query.agentId ||
+                      query.accountBound !== undefined
+                        ? 'noResults'
+                        : `${kind}.empty`
+                    }`
+                  ],
                 )}
-                hint={t(
+                hint={
                   query.keyword ||
-                    query.status ||
-                    query.agentId ||
-                    query.accountBound !== undefined
-                    ? 'noResultsHint'
-                    : 'emptyHint',
-                )}
+                  query.status ||
+                  query.agentId ||
+                  query.accountBound !== undefined
+                    ? t('team.noResultsHint', '调整筛选条件后重新查询。')
+                    : t(
+                        'team.emptyHint',
+                        '建立第一份档案，账号与代理关系可稍后配置。',
+                      )
+                }
                 action={
                   query.keyword ||
                   query.status ||
@@ -383,14 +453,17 @@ function Profiles({ kind, identity }: { kind: Team.Kind; identity: string }) {
                         })
                       }
                     >
-                      {t('resetFilters')}
+                      {t('team.resetFilters', '重置筛选')}
                     </Button>
                   ) : permissions.create ? (
                     <Button
                       type="primary"
                       onClick={() => setView({ mode: 'create' })}
                     >
-                      {t(`${kind}.create`)}
+                      {t(
+                        `team.${`${kind}.create`}`,
+                        teamZh[`team.${`${kind}.create`}`],
+                      )}
                     </Button>
                   ) : undefined
                 }
@@ -411,7 +484,9 @@ function Profiles({ kind, identity }: { kind: Team.Kind; identity: string }) {
         )}
       </section>
       {statusDialog}
-      <p className={styles.muted}>{t(`${kind}.footnote`)}</p>
+      <p className={styles.muted}>
+        {t(`team.${`${kind}.footnote`}`, teamZh[`team.${`${kind}.footnote`}`])}
+      </p>
     </TeamPage>
   );
 }

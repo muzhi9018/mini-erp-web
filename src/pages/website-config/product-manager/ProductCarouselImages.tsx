@@ -8,12 +8,12 @@ import {
   PlusOutlined,
   RightOutlined,
 } from '@ant-design/icons';
-import { useIntl } from '@umijs/max';
 import { Button, Card, Carousel, Form, Input, Upload } from 'antd';
 import type { CarouselRef } from 'antd/es/carousel';
 import type { FormInstance } from 'antd/es/form';
 import type { RcFile } from 'antd/es/upload/interface';
 import { useRef, useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import type { ProductFormValues } from './formValues';
 import { useStyles } from './index.style';
 import {
@@ -33,13 +33,7 @@ export default function ProductCarouselImages({
   showError: (content: string) => void;
   onUploadingChange: (uploading: boolean) => void;
 }) {
-  const intl = useIntl();
-  const t = (
-    key: string,
-    defaultMessage: string,
-    values?: Record<string, string | number>,
-  ) =>
-    intl.formatMessage({ id: `productManager.${key}`, defaultMessage }, values);
+  const t = useI18n();
   const { styles } = useStyles();
   const images: NonNullable<ProductFormValues['carouselImages']> =
     Form.useWatch('carouselImages', form) ??
@@ -56,16 +50,19 @@ export default function ProductCarouselImages({
   return (
     <Card
       size="small"
-      title={t('carouselImages', '商品轮播图')}
+      title={t('productManager.carouselImages', '商品轮播图')}
       className={styles.imageSection}
     >
       <p className={styles.sectionHint}>
         {t(
-          'carouselEditorHint',
+          'productManager.carouselEditorHint',
           '至少上传 1 张图片，拖动下方图片调整顺序，点击缩略图预览。支持 JPG、PNG 格式，每张不超过 5 MB。',
         )}
         <br />
-        {t('carouselImageSizeHint', '图片比例 1:1，建议尺寸 1200px × 1200px。')}
+        {t(
+          'productManager.carouselImageSizeHint',
+          '图片比例 1:1，建议尺寸 1200px × 1200px。',
+        )}
       </p>
       <Form.List
         name="carouselImages"
@@ -76,7 +73,9 @@ export default function ProductCarouselImages({
               items?: ProductFormValues['carouselImages'],
             ) => {
               if (!items?.some((item) => item?.imageAttachmentId != null)) {
-                throw new Error(t('minimumImages', '至少上传 1 张图片'));
+                throw new Error(
+                  t('productManager.minimumImages', '至少上传 1 张图片'),
+                );
               }
             },
           },
@@ -114,7 +113,7 @@ export default function ProductCarouselImages({
               <div className={styles.carouselEditor}>
                 <section
                   className={styles.carouselPreview}
-                  aria-label={t('carouselPreview', '轮播预览')}
+                  aria-label={t('productManager.carouselPreview', '轮播预览')}
                 >
                   {previews.length ? (
                     <>
@@ -131,7 +130,7 @@ export default function ProductCarouselImages({
                             <img
                               src={url}
                               alt={t(
-                                'carouselPreviewImage',
+                                'productManager.carouselPreviewImage',
                                 '轮播预览图片 {index}',
                                 {
                                   index: index + 1,
@@ -148,14 +147,20 @@ export default function ProductCarouselImages({
                             shape="circle"
                             className={styles.carouselPrevious}
                             icon={<LeftOutlined />}
-                            aria-label={t('previousImage', '上一张图片')}
+                            aria-label={t(
+                              'productManager.previousImage',
+                              '上一张图片',
+                            )}
                             onClick={() => carousel.current?.prev()}
                           />
                           <Button
                             shape="circle"
                             className={styles.carouselNext}
                             icon={<RightOutlined />}
-                            aria-label={t('nextImage', '下一张图片')}
+                            aria-label={t(
+                              'productManager.nextImage',
+                              '下一张图片',
+                            )}
                             onClick={() => carousel.current?.next()}
                           />
                         </>
@@ -171,10 +176,12 @@ export default function ProductCarouselImages({
                   ) : (
                     <div className={styles.carouselEmpty}>
                       <PictureOutlined />
-                      <strong>{t('carouselPreview', '轮播预览')}</strong>
+                      <strong>
+                        {t('productManager.carouselPreview', '轮播预览')}
+                      </strong>
                       <span>
                         {t(
-                          'carouselPreviewEmpty',
+                          'productManager.carouselPreviewEmpty',
                           '上传图片后，在这里实时预览轮播效果',
                         )}
                       </span>
@@ -183,7 +190,10 @@ export default function ProductCarouselImages({
                 </section>
                 <ul
                   className={styles.carouselThumbnails}
-                  aria-label={t('carouselImageOrder', '轮播图片顺序')}
+                  aria-label={t(
+                    'productManager.carouselImageOrder',
+                    '轮播图片顺序',
+                  )}
                 >
                   {fields.map((field, index) => (
                     <li
@@ -207,7 +217,7 @@ export default function ProductCarouselImages({
                         type="button"
                         className={styles.carouselThumbnailImage}
                         aria-label={t(
-                          'selectCarouselImage',
+                          'productManager.selectCarouselImage',
                           '预览第 {index} 张轮播图',
                           { index: index + 1 },
                         )}
@@ -222,7 +232,7 @@ export default function ProductCarouselImages({
                         {images[field.name]?.imageUrl ? (
                           <img
                             src={images[field.name].imageUrl}
-                            alt={t('itemImage', '上传图片')}
+                            alt={t('productManager.itemImage', '上传图片')}
                             draggable={false}
                           />
                         ) : (
@@ -232,7 +242,10 @@ export default function ProductCarouselImages({
                       <div className={styles.carouselThumbnailToolbar}>
                         <span
                           className={styles.carouselDragHandle}
-                          title={t('carouselDragHint', '拖动调整顺序')}
+                          title={t(
+                            'productManager.carouselDragHint',
+                            '拖动调整顺序',
+                          )}
                         >
                           <HolderOutlined />
                           {String(index + 1).padStart(2, '0')}
@@ -241,16 +254,16 @@ export default function ProductCarouselImages({
                           <Button
                             size="small"
                             icon={<ArrowUpOutlined />}
-                            aria-label={t('moveUp', '上移')}
-                            title={t('moveUp', '上移')}
+                            aria-label={t('productManager.moveUp', '上移')}
+                            title={t('productManager.moveUp', '上移')}
                             disabled={disabled || index === 0}
                             onClick={() => reorder(index, index - 1)}
                           />
                           <Button
                             size="small"
                             icon={<ArrowDownOutlined />}
-                            aria-label={t('moveDown', '下移')}
-                            title={t('moveDown', '下移')}
+                            aria-label={t('productManager.moveDown', '下移')}
+                            title={t('productManager.moveDown', '下移')}
                             disabled={disabled || index === fields.length - 1}
                             onClick={() => reorder(index, index + 1)}
                           />
@@ -258,8 +271,8 @@ export default function ProductCarouselImages({
                             size="small"
                             danger
                             icon={<DeleteOutlined />}
-                            aria-label={t('remove', '删除')}
-                            title={t('remove', '删除')}
+                            aria-label={t('productManager.remove', '删除')}
+                            title={t('productManager.remove', '删除')}
                             disabled={disabled}
                             onClick={() => {
                               setActiveSlide(0);
@@ -284,9 +297,9 @@ export default function ProductCarouselImages({
                         loading={uploading}
                         icon={<PlusOutlined />}
                         className={styles.carouselAddButton}
-                        aria-label={t('addImage', '添加图片')}
+                        aria-label={t('productManager.addImage', '添加图片')}
                       >
-                        {t('addImage', '添加图片')}
+                        {t('productManager.addImage', '添加图片')}
                       </Button>
                     </Upload>
                   </li>

@@ -3,8 +3,10 @@ import { history, useAccess, useIntl, useParams } from '@umijs/max';
 import { Alert, Button, Descriptions, Tag } from 'antd';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
+import orderZh from '@/locales/zh-CN/order';
 import { ReviewModal } from '@/pages/finance-manager/sales-order-payment';
-import { toCents, useFinanceText } from '@/pages/finance-manager/shared';
+import { toCents } from '@/pages/finance-manager/shared';
 import { listCostItemOptions } from '@/services/finance/costItem';
 import { listPaymentAccountOptions } from '@/services/finance/paymentAccount';
 import {
@@ -39,7 +41,6 @@ import {
   paymentCategoryKey,
   statusKey,
   Thumbnail,
-  useOrderText,
 } from '../shared';
 import { SalesOrderBasicInfo } from './SalesOrderBasicInfo';
 
@@ -57,9 +58,8 @@ function normalizeTab(raw: string | null) {
 }
 
 export default function OrderDetail() {
-  const t = useOrderText();
-  const f = useFinanceText();
   const intl = useIntl();
+  const t = useI18n();
   const permissions = useOrderPermissions();
   const { hasPermission } = useAccess();
   const { styles } = useStyles();
@@ -156,9 +156,11 @@ export default function OrderDetail() {
   if (!order) {
     return (
       <WorkspacePage
-        title={t('orderDetail')}
+        title={t('order.orderDetail', '订单详情')}
         actions={
-          <Button onClick={() => history.push(orderPath)}>{t('back')}</Button>
+          <Button onClick={() => history.push(orderPath)}>
+            {t('order.back', '返回列表')}
+          </Button>
         }
       >
         <QueryStatus
@@ -177,18 +179,21 @@ export default function OrderDetail() {
   const cancelled = order.status === 'CANCELLED';
   const closed = order.status === 'COMPLETED' || cancelled;
   const differenceLabel = cancelled
-    ? t('confirmedBeforeCancel')
+    ? t('order.confirmedBeforeCancel', '取消前已确认收款')
     : effective > receivable
-      ? t('overpaid')
-      : t('uncollected');
+      ? t('order.overpaid', '超收金额')
+      : t('order.uncollected', '未收金额');
   const differenceValue = cancelled
     ? (order.confirmedBeforeCancel ?? 0)
     : Math.round(Math.abs(difference) * 100) / 100;
   const differenceNote = cancelled
-    ? t('cancelled')
+    ? t('order.cancelled', '已取消')
     : effective === receivable
-      ? t('settled')
-      : t(statusKey(order.status));
+      ? t('order.settled', '已收齐')
+      : t(
+          `order.${statusKey(order.status)}`,
+          (orderZh as Record<string, string>)[statusKey(order.status)],
+        );
   const cents = (
     costs: Finance.SalesOrderCost[] | undefined,
     purchase: boolean,
@@ -201,13 +206,13 @@ export default function OrderDetail() {
   return (
     <WorkspacePage
       title={order.orderNumber}
-      subtitle={`${order.customerName || '—'} · ${t(
-        order.source === 'QUOTATION' ? 'sourceQuotation' : 'sourceDirect',
-      )} · ${t(statusKey(order.status))}`}
+      subtitle={`${order.customerName || '—'} · ${order.source === 'QUOTATION' ? t('order.sourceQuotation', '报价转入') : t('order.sourceDirect', '直接创建')} · ${t(`order.${statusKey(order.status)}`, (orderZh as Record<string, string>)[statusKey(order.status)])}`}
       badge={<OrderStatusTag status={order.status} />}
       actions={
         <>
-          <Button onClick={() => history.push(orderPath)}>{t('back')}</Button>
+          <Button onClick={() => history.push(orderPath)}>
+            {t('order.back', '返回列表')}
+          </Button>
           <SalesOrderActions
             order={order}
             detail
@@ -223,17 +228,25 @@ export default function OrderDetail() {
             <Alert
               showIcon
               type="info"
-              title={t('postingPendingAlert')}
+              title={t(
+                'order.postingPendingAlert',
+                '订单已完结，当前为待入账状态；尚未增加公司账户余额，也未生成正式计提。',
+              )}
               description={
                 completion.data
-                  ? t('postingPendingDescription', {
-                      version: completion.data.version,
-                      planAt: completion.data.autoPostAt
-                        ? dateText(completion.data.autoPostAt)
-                        : '—',
-                      error:
-                        completion.data.lastPostingFailure?.failureReason ?? '',
-                    })
+                  ? t(
+                      'order.postingPendingDescription',
+                      '当前版本 V{version}；计划入账时间 {planAt}，满 10 个自然日自动入账或由财务手动入账。{error}',
+                      {
+                        version: completion.data.version,
+                        planAt: completion.data.autoPostAt
+                          ? dateText(completion.data.autoPostAt)
+                          : '—',
+                        error:
+                          completion.data.lastPostingFailure?.failureReason ??
+                          '',
+                      },
+                    )
                   : undefined
               }
             />
@@ -242,47 +255,74 @@ export default function OrderDetail() {
           <Alert
             showIcon
             type="success"
-            title={t('postingPostedAlert')}
-            description={t('postingPostedDescription', {
-              source: t(
-                order.postingSource === 'AUTO'
-                  ? 'postingSourceAuto'
-                  : 'postingSourceManual',
-              ),
-              time: order.postedAt ? dateText(order.postedAt) : '—',
-              version:
-                completion.data?.version ?? order.completionVersion ?? '—',
-            })}
+            title={t(
+              'order.postingPostedAlert',
+              '订单已入账，收入流水、销售提成、代理佣金与公司最终利润已冻结。',
+            )}
+            description={t(
+              'order.postingPostedDescription',
+              '{source} · {time} · V{version}，财务结果与正式商品字段已锁定。',
+              {
+                source:
+                  order.postingSource === 'AUTO'
+                    ? t('order.postingSourceAuto', '自动入账')
+                    : t('order.postingSourceManual', '手动入账'),
+                time: order.postedAt ? dateText(order.postedAt) : '—',
+                version:
+                  completion.data?.version ?? order.completionVersion ?? '—',
+              },
+            )}
           />
         )}
         {order.status === 'COMPLETED' && order.postingStatus === 'LEGACY' && (
-          <Alert showIcon type="info" title={t('postingLegacyAlert')} />
+          <Alert
+            showIcon
+            type="info"
+            title={t(
+              'order.postingLegacyAlert',
+              '历史完结记录只读；不参与自动入账和正式计提。',
+            )}
+          />
         )}
         {cancelled && (
           <Alert
             showIcon
             type="warning"
-            title={t('cancelledNotice')}
+            title={t(
+              'order.cancelledNotice',
+              '订单已永久取消，收款及审批已作废；不自动退款，报价保持锁定。',
+            )}
             description={
               <div className="grid gap-1">
                 <p>
-                  {t('cancelReason')}: {order.cancelReason}
+                  {t('order.cancelReason', '取消原因')}: {order.cancelReason}
                 </p>
                 <p>
-                  {t('cancelledBy')}: {order.cancelledBy} ·{' '}
-                  {order.cancelRoleCode} · {dateText(order.cancelledAt ?? '')}
+                  {t('order.cancelledBy', '取消人员 / 角色 / 时间')}:{' '}
+                  {order.cancelledBy} · {order.cancelRoleCode} ·{' '}
+                  {dateText(order.cancelledAt ?? '')}
                 </p>
                 <p>
-                  {t('confirmedBeforeCancel')}:{' '}
+                  {t('order.confirmedBeforeCancel', '取消前已确认收款')}:{' '}
                   {money(order.confirmedBeforeCancel ?? 0, order.currency)}
                 </p>
                 {order.statusBeforeCancel && (
                   <p>
-                    {t('statusBeforeCancelLabel')}:{' '}
-                    {t(statusKey(order.statusBeforeCancel))}
+                    {t('order.statusBeforeCancelLabel', '取消前状态')}:{' '}
+                    {t(
+                      `order.${statusKey(order.statusBeforeCancel)}`,
+                      (orderZh as Record<string, string>)[
+                        statusKey(order.statusBeforeCancel)
+                      ],
+                    )}
                   </p>
                 )}
-                <p>{t('cancelledReceiptBoundary')}</p>
+                <p>
+                  {t(
+                    'order.cancelledReceiptBoundary',
+                    '本单全部销售收款已作废并留痕，不生成退款或公司资金冲销；原报价保持锁定，关联采购独立跟进。',
+                  )}
+                </p>
               </div>
             }
           />
@@ -290,21 +330,23 @@ export default function OrderDetail() {
         <section className={styles.stats}>
           {[
             {
-              label: t('totalSale'),
+              label: t('order.totalSale', '总售价'),
               value: money(order.totalAmount, order.currency),
-              note: `${t('tax')} ${money(order.taxAmount, order.currency)}`,
+              note: `${t('order.tax', '税金')} ${money(order.taxAmount, order.currency)}`,
             },
             {
-              label: t('receivableTaxIncluded'),
+              label: t('order.receivableTaxIncluded', '含税订单应收'),
               value: money(receivable, order.currency),
-              note: `${t('totalSale')} + ${t('tax')}`,
+              note: `${t('order.totalSale', '总售价')} + ${t('order.tax', '税金')}`,
             },
             {
-              label: cancelled ? t('cancelledEffective') : t('effectivePaid'),
+              label: cancelled
+                ? t('order.cancelledEffective', '当前有效收款')
+                : t('order.effectivePaid', '生效收款'),
               value: money(effective, order.currency),
               note: cancelled
-                ? t('allReceiptsVoidedNote')
-                : `${t('pendingPaid')} ${money(pending, order.currency)}`,
+                ? t('order.allReceiptsVoidedNote', '订单取消后全部作废')
+                : `${t('order.pendingPaid', '待审核')} ${money(pending, order.currency)}`,
             },
             {
               label: differenceLabel,
@@ -320,22 +362,25 @@ export default function OrderDetail() {
           ))}
         </section>
         <SalesOrderBasicInfo order={order} />
-        <nav className={styles.orderTabs} aria-label={t('sections')}>
+        <nav
+          className={styles.orderTabs}
+          aria-label={t('order.sections', '订单详情分区')}
+        >
           {[
-            ['goods', t('goodsDetail')],
+            ['goods', t('order.goodsDetail', '商品与客户')],
             ...(permissions.receipt
               ? [
                   [
                     'payments',
                     payments.data
-                      ? `${t('paymentRecords')} (${payments.data.total})`
-                      : t('paymentRecords'),
+                      ? `${t('order.paymentRecords', '收款记录')} (${payments.data.total})`
+                      : t('order.paymentRecords', '收款记录'),
                   ],
                 ]
               : []),
-            ['costs', t('costRecords')],
-            ['purchases', t('purchaseTab')],
-            ['closing', t('closingTab')],
+            ['costs', t('order.costRecords', '订单成本')],
+            ['purchases', t('order.purchaseTab', '关联采购')],
+            ['closing', t('order.closingTab', '完结与入账')],
           ].map(([value, label]) => (
             <button
               key={value}
@@ -350,10 +395,10 @@ export default function OrderDetail() {
         </nav>
         {tab === 'goods' && (
           <>
-            <Panel title={t('goodsDetail')}>
+            <Panel title={t('order.goodsDetail', '商品与客户')}>
               <GoodsTable order={order} />
             </Panel>
-            <Panel title={t('customerShipping')}>
+            <Panel title={t('order.customerShipping', '客户与收货')}>
               <Descriptions
                 layout="vertical"
                 colon={false}
@@ -362,27 +407,27 @@ export default function OrderDetail() {
                 styles={{ content: { overflowWrap: 'anywhere' } }}
                 items={[
                   {
-                    label: t('customerName'),
+                    label: t('order.customerName', '客户名称'),
                     children: order.customerName,
                   },
                   {
-                    label: t('contactName'),
+                    label: t('order.contactName', '客户联系人'),
                     children: order.contactName || '—',
                   },
                   {
-                    label: t('contactPhone'),
+                    label: t('order.contactPhone', '客户联系电话'),
                     children: order.contactPhone || '—',
                   },
                   {
-                    label: t('recipient'),
+                    label: t('order.recipient', '收货人'),
                     children: order.shippingRecipient || '—',
                   },
                   {
-                    label: t('recipientPhone'),
+                    label: t('order.recipientPhone', '收货电话'),
                     children: order.shippingPhone || '—',
                   },
                   {
-                    label: t('address'),
+                    label: t('order.address', '收货地址'),
                     children: order.shippingAddress || '—',
                   },
                 ]}
@@ -392,11 +437,11 @@ export default function OrderDetail() {
         )}
         {tab === 'payments' && permissions.receipt && (
           <Panel
-            title={t('paymentRecords')}
+            title={t('order.paymentRecords', '收款记录')}
             action={
               canPay && !closed ? (
                 <Button type="primary" onClick={() => setPaying(true)}>
-                  {t('recordPayment')}
+                  {t('order.recordPayment', '录入收款')}
                 </Button>
               ) : undefined
             }
@@ -406,17 +451,25 @@ export default function OrderDetail() {
               type="info"
               title={
                 cancelled
-                  ? t('cancelledReceiptSummary', {
-                      confirmed: money(
-                        order.confirmedBeforeCancel ?? 0,
-                        order.currency,
-                      ),
-                    })
-                  : t('paymentSummary', {
-                      receivable: money(receivable, order.currency),
-                      effective: money(effective, order.currency),
-                      pending: money(pending, order.currency),
-                    })
+                  ? t(
+                      'order.cancelledReceiptSummary',
+                      '已取消，全部收款已作废。取消前已确认收款 {confirmed}，不代表已退款。',
+                      {
+                        confirmed: money(
+                          order.confirmedBeforeCancel ?? 0,
+                          order.currency,
+                        ),
+                      },
+                    )
+                  : t(
+                      'order.paymentSummary',
+                      '含税应收 {receivable} · 生效 {effective} · 待审 {pending}。待审及驳回金额不计入收齐。',
+                      {
+                        receivable: money(receivable, order.currency),
+                        effective: money(effective, order.currency),
+                        pending: money(pending, order.currency),
+                      },
+                    )
               }
             />
             {payments.data?.records.length ? (
@@ -425,18 +478,25 @@ export default function OrderDetail() {
                   minimum={920}
                   alignRight={[1]}
                   headers={[
-                    t('paymentCategory'),
-                    t('amount'),
-                    t('account'),
-                    t('paymentSource'),
-                    t('paymentStatus'),
-                    t('paidAt'),
-                    t('actions'),
+                    t('order.paymentCategory', '收款分类'),
+                    t('order.amount', '金额'),
+                    t('order.account', '收款账户'),
+                    t('order.paymentSource', '来源 / 录入人'),
+                    t('order.paymentStatus', '状态'),
+                    t('order.paidAt', '收款时间'),
+                    t('order.actions', '操作'),
                   ]}
                 >
                   {payments.data.records.map((payment) => (
                     <tr key={String(payment.id)}>
-                      <td>{t(paymentCategoryKey(payment.category))}</td>
+                      <td>
+                        {t(
+                          `order.${paymentCategoryKey(payment.category)}`,
+                          (orderZh as Record<string, string>)[
+                            paymentCategoryKey(payment.category)
+                          ],
+                        )}
+                      </td>
                       <td className="quote-right">
                         {money(payment.amount, order.currency)}
                       </td>
@@ -445,11 +505,9 @@ export default function OrderDetail() {
                         <div className={styles.muted}>{payment.accountNo}</div>
                       </td>
                       <td>
-                        {t(
-                          payment.source === 'FINANCE'
-                            ? 'paymentSourceFinance'
-                            : 'paymentSourceSales',
-                        )}
+                        {payment.source === 'FINANCE'
+                          ? t('order.paymentSourceFinance', '财务直接录入')
+                          : t('order.paymentSourceSales', '销售提交')}
                         <div className={styles.muted}>
                           {payment.recorderName || '—'}
                         </div>
@@ -458,19 +516,23 @@ export default function OrderDetail() {
                         <PaymentStatusTag status={payment.status} />
                         <div className={styles.muted}>
                           {payment.status === 'VOIDED'
-                            ? t('orderStatusCancelled')
+                            ? t('order.orderStatusCancelled', '订单已取消')
                             : `V${payment.version}`}
                         </div>
                         {payment.status === 'EFFECTIVE' &&
                           (toCents(payment.providerRefundedAmount ?? 0) ?? 0n) >
                             0n && (
                             <div className="mt-1 text-xs tabular-nums text-[var(--ant-color-warning-text-active)]">
-                              {f('providerRefundInlineTag', {
-                                amount: money(
-                                  payment.providerRefundedAmount ?? 0,
-                                  order.currency,
-                                ),
-                              })}
+                              {t(
+                                'finance.providerRefundInlineTag',
+                                '服务商侧已退 {amount}',
+                                {
+                                  amount: money(
+                                    payment.providerRefundedAmount ?? 0,
+                                    order.currency,
+                                  ),
+                                },
+                              )}
                             </div>
                           )}
                         {payment.rejectReason && (
@@ -494,8 +556,11 @@ export default function OrderDetail() {
                             (toCents(
                               payment.providerRemainingRefundableAmount ?? 0,
                             ) ?? 0n) > 0n
-                              ? f('providerRefundViewOrRecord')
-                              : t('view')}
+                              ? t(
+                                  'finance.providerRefundViewOrRecord',
+                                  '查看 / 核对退款',
+                                )
+                              : t('order.view', '查看详情')}
                           </Button>
                           {canPay &&
                             !closed &&
@@ -512,11 +577,12 @@ export default function OrderDetail() {
                                   setCorrecting(payment);
                                 }}
                               >
-                                {t(
-                                  payment.status === 'PENDING'
-                                    ? 'editPendingPayment'
-                                    : 'correctPayment',
-                                )}
+                                {payment.status === 'PENDING'
+                                  ? t(
+                                      'order.editPendingPayment',
+                                      '修改待审收款',
+                                    )
+                                  : t('order.correctPayment', '补正重提')}
                               </Button>
                             )}
                         </div>
@@ -526,7 +592,9 @@ export default function OrderDetail() {
                 </GridTable>
                 <footer className={styles.listPager}>
                   <span className={styles.muted}>
-                    {t('recordCount', { count: payments.data.total })}
+                    {t('order.recordCount', '共 {count} 条', {
+                      count: payments.data.total,
+                    })}
                   </span>
                   <Paginator
                     page={paymentPage}
@@ -536,7 +604,12 @@ export default function OrderDetail() {
                 </footer>
               </>
             ) : payments.data ? (
-              <p className={`${styles.muted} py-6`}>{t('paymentsEmptyHint')}</p>
+              <p className={`${styles.muted} py-6`}>
+                {t(
+                  'order.paymentsEmptyHint',
+                  '暂无收款。每次收款须选择账户并上传至少一份凭证。',
+                )}
+              </p>
             ) : (
               <QueryStatus
                 pending={payments.isPending}
@@ -549,23 +622,36 @@ export default function OrderDetail() {
                 <div className="mt-4 grid gap-2 border-t border-[var(--ant-color-border-secondary)] pt-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="m-0 text-sm font-semibold">
-                      {f('providerRefundSectionTitle')}
+                      {t(
+                        'finance.providerRefundSectionTitle',
+                        '服务商侧原币退款核对',
+                      )}
                     </h3>
                     <span className={styles.muted}>
-                      {f('providerRefundOrderNoLedgerHint', {
-                        currency: order.currency,
-                      })}
+                      {t(
+                        'finance.providerRefundOrderNoLedgerHint',
+                        '原币（{currency}）独立核对记录，不产生公司 CNY 资金流水',
+                        {
+                          currency: order.currency,
+                        },
+                      )}
                     </span>
                   </div>
                   <GridTable
                     minimum={840}
                     alignRight={[1]}
                     headers={[
-                      f('providerRefundTimeLabel'),
-                      `${f('providerRefundAmountLabel')} (${order.currency})`,
-                      f('account'),
-                      f('providerRefundReasonLabel'),
-                      f('recorder'),
+                      t(
+                        'finance.providerRefundTimeLabel',
+                        '服务商侧实际退款时间',
+                      ),
+                      `${t('finance.providerRefundAmountLabel', '服务商侧原币退款金额')} (${order.currency})`,
+                      t('finance.account', '收款账户'),
+                      t(
+                        'finance.providerRefundReasonLabel',
+                        '退款原因及核对依据',
+                      ),
+                      t('finance.recorder', '录入人'),
                     ]}
                   >
                     {providerRefundsQuery.data.map((ref) => (
@@ -604,48 +690,58 @@ export default function OrderDetail() {
         {tab === 'costs' &&
           (!canCost ? (
             <Panel
-              title={t('costRecords')}
+              title={t('order.costRecords', '订单成本')}
               action={
                 canCostCreate && !closed ? (
                   <Button onClick={() => setCosting(true)}>
-                    {t('addCost')}
+                    {t('order.addCost', '录入成本')}
                   </Button>
                 ) : undefined
               }
             >
-              <Alert showIcon type="warning" title={t('noCostPermission')} />
+              <Alert
+                showIcon
+                type="warning"
+                title={t('order.noCostPermission', '无成本及利润查看权限。')}
+              />
             </Panel>
           ) : (
             <>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 {[
                   {
-                    label: t('purchaseCost'),
+                    label: t('order.purchaseCost', '采购成本'),
                     value: money(purchaseCost, 'CNY'),
-                    note: t('purchaseCostHint'),
+                    note: t('order.purchaseCostHint', '按已完成采购来源归集'),
                   },
                   {
-                    label: t('otherCost'),
+                    label: t('order.otherCost', '其他成本'),
                     value: money(otherCost, 'CNY'),
-                    note: t('otherCostHint'),
+                    note: t('order.otherCostHint', '人工成本项'),
                   },
                   {
-                    label: t('totalCost'),
+                    label: t('order.totalCost', '总成本'),
                     value: money(purchaseCost + otherCost, 'CNY'),
-                    note: t('totalCostHint'),
+                    note: t('order.totalCostHint', '采购成本仅计入一次'),
                   },
                   {
-                    label: t('profit'),
+                    label: t('order.profit', '利润'),
                     value: cancelled
                       ? '—'
                       : closed
                         ? money(completion.data?.profitAmount ?? 0, 'CNY')
                         : '—',
                     note: cancelled
-                      ? t('profitCancelledHint')
+                      ? t(
+                          'order.profitCancelledHint',
+                          '取消订单不再新增成本或提成',
+                        )
                       : closed
-                        ? t('profitHint')
-                        : t('profitPendingHint'),
+                        ? t('order.profitHint', '财务完结后确认')
+                        : t(
+                            'order.profitPendingHint',
+                            '财务完结后预览，入账后锁定',
+                          ),
                   },
                 ].map((item) => (
                   <div key={item.label} className={styles.stat}>
@@ -656,11 +752,11 @@ export default function OrderDetail() {
                 ))}
               </div>
               <Panel
-                title={t('costRecords')}
+                title={t('order.costRecords', '订单成本')}
                 action={
                   canCostCreate && !closed ? (
                     <Button onClick={() => setCosting(true)}>
-                      {t('addCost')}
+                      {t('order.addCost', '录入成本')}
                     </Button>
                   ) : undefined
                 }
@@ -670,11 +766,11 @@ export default function OrderDetail() {
                     minimum={760}
                     alignRight={[1]}
                     headers={[
-                      t('costItem'),
-                      t('costAmountCny'),
-                      t('costSource'),
-                      t('occurredAt'),
-                      t('costRecorder'),
+                      t('order.costItem', '成本项'),
+                      t('order.costAmountCny', '金额 · CNY'),
+                      t('order.costSource', '来源'),
+                      t('order.occurredAt', '发生时间'),
+                      t('order.costRecorder', '记录人 / 备注'),
                     ]}
                   >
                     {costs.data.map((cost) => (
@@ -684,11 +780,9 @@ export default function OrderDetail() {
                           {money(cost.amount, 'CNY')}
                         </td>
                         <td>
-                          {t(
-                            cost.source === 'PURCHASE'
-                              ? 'costSourcePurchase'
-                              : 'costSourceManual',
-                          )}
+                          {cost.source === 'PURCHASE'
+                            ? t('order.costSourcePurchase', '采购归集')
+                            : t('order.costSourceManual', '人工录入')}
                         </td>
                         <td className={styles.muted}>
                           {dateText(cost.occurredAt)}
@@ -704,7 +798,10 @@ export default function OrderDetail() {
                   </GridTable>
                 ) : costs.data ? (
                   <p className={`${styles.muted} py-6`}>
-                    {t('costsEmptyHint')}
+                    {t(
+                      'order.costsEmptyHint',
+                      '暂无成本；从启用的成本项中选择。',
+                    )}
                   </p>
                 ) : (
                   <QueryStatus
@@ -720,18 +817,25 @@ export default function OrderDetail() {
           (canPurchaseQuery ? (
             <SalesOrderPurchasePanel order={order} onSaved={refresh} />
           ) : (
-            <Panel title={t('purchaseTab')}>
+            <Panel title={t('order.purchaseTab', '关联采购')}>
               <Alert
                 showIcon
                 type="warning"
-                title={t('purchaseNoPermission')}
+                title={t(
+                  'order.purchaseNoPermission',
+                  '当前账号无权查看关联采购。',
+                )}
               />
             </Panel>
           ))}
         {tab === 'closing' &&
           (!canCost ? (
             <>
-              <Alert showIcon type="warning" title={t('noCostPermission')} />
+              <Alert
+                showIcon
+                type="warning"
+                title={t('order.noCostPermission', '无成本及利润查看权限。')}
+              />
               <SalesOrderProblemPanel order={order} />
               <SalesOrderHistory order={order} />
             </>
@@ -798,20 +902,20 @@ export default function OrderDetail() {
 }
 
 function GoodsTable({ order }: { order: Sales.Order }) {
-  const t = useOrderText();
+  const t = useI18n();
   const { styles } = useStyles();
   return (
     <GridTable
       minimum={980}
       alignRight={[3, 4, 5]}
       headers={[
-        t('productImage'),
-        t('detailSourceProduct'),
-        t('detailSpecSnapshot'),
-        t('detailUnitPrice'),
-        t('quantity'),
-        t('dealAmount'),
-        t('lineRemark'),
+        t('order.productImage', '商品图片'),
+        t('order.detailSourceProduct', '来源 / 商品'),
+        t('order.detailSpecSnapshot', '规格 / 快照'),
+        t('order.detailUnitPrice', '单价'),
+        t('order.quantity', '数量'),
+        t('order.dealAmount', '成交金额'),
+        t('order.lineRemark', '行备注'),
       ]}
     >
       {(order.items ?? []).map((line, index) => (
@@ -821,13 +925,15 @@ function GoodsTable({ order }: { order: Sales.Order }) {
               images={
                 line.itemSource === 'SKU' ? line.snapshot?.images : undefined
               }
-              label={t('noImage')}
+              label={t('order.noImage', '暂无图片')}
               size={48}
             />
           </td>
           <td>
             <Tag className="!me-0 mb-1">
-              {t(line.itemSource === 'SKU' ? 'systemItem' : 'manualItem')}
+              {line.itemSource === 'SKU'
+                ? t('order.systemItem', '系统商品')
+                : t('order.manualItem', '手动录入')}
             </Tag>
             <strong className="block">
               {line.itemSource === 'SKU'
@@ -837,7 +943,7 @@ function GoodsTable({ order }: { order: Sales.Order }) {
             <div className={`${styles.muted} font-mono`}>
               {line.itemSource === 'SKU'
                 ? line.snapshot?.skuCode || '—'
-                : t('onlyForThisOrder')}
+                : t('order.onlyForThisOrder', '仅用于本订单')}
             </div>
           </td>
           <td>
@@ -848,20 +954,28 @@ function GoodsTable({ order }: { order: Sales.Order }) {
               {line.itemSource === 'SKU'
                 ? [
                     line.snapshot?.version != null
-                      ? t('snapshotVersion', {
-                          product: line.snapshot.version,
-                          sku: line.snapshot.sourceSkuVersion ?? '—',
-                        })
+                      ? t(
+                          'order.snapshotVersion',
+                          '商品 V{product} / SKU V{sku}',
+                          {
+                            product: line.snapshot.version,
+                            sku: line.snapshot.sourceSkuVersion ?? '—',
+                          },
+                        )
                       : null,
                     line.snapshot?.quantityScale != null
-                      ? t('quantityScaleSnapshot', {
-                          scale: line.snapshot.quantityScale,
-                        })
-                      : t('snapshotLocked'),
+                      ? t(
+                          'order.quantityScaleSnapshot',
+                          '快照锁定 · 精度 {scale} 位',
+                          {
+                            scale: line.snapshot.quantityScale,
+                          },
+                        )
+                      : t('order.snapshotLocked', '快照锁定'),
                   ]
                     .filter(Boolean)
                     .join(' · ')
-                : t('manualFilled')}
+                : t('order.manualFilled', '手动填写')}
             </div>
           </td>
           <td className="quote-right whitespace-nowrap">
@@ -877,7 +991,7 @@ function GoodsTable({ order }: { order: Sales.Order }) {
             {money(line.lineAmount ?? line.originalAmount, order.currency)}
             {(line.discountRate != null || line.discountedAmount != null) && (
               <div className={styles.muted}>
-                {t('lineDiscountLabel')}{' '}
+                {t('order.lineDiscountLabel', '行优惠')}{' '}
                 {line.discountRate != null
                   ? line.discountRate / 10
                   : money(line.discountedAmount, order.currency)}

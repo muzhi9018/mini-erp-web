@@ -1,10 +1,7 @@
-import { useIntl } from '@umijs/max';
 import { Alert, Button, Empty, Spin } from 'antd';
 import type { ReactNode } from 'react';
-import zh from '@/locales/zh-CN/component';
+import { useI18n } from '@/hooks/useI18n';
 import { errorMessage } from '@/utils/error';
-
-type TextKey = 'loadFailed' | 'retry';
 
 export function QueryStatus({
   pending,
@@ -19,12 +16,7 @@ export function QueryStatus({
   empty?: string;
   emptyAction?: ReactNode;
 }) {
-  const intl = useIntl();
-  const t = (key: TextKey) =>
-    intl.formatMessage({
-      id: `component.${key}`,
-      defaultMessage: zh[`component.${key}`],
-    });
+  const t = useI18n();
   if (pending)
     return (
       <div className="p-8 text-center">
@@ -36,11 +28,14 @@ export function QueryStatus({
       <Alert
         type="error"
         showIcon
-        title={errorMessage(error, t('loadFailed'))}
+        title={errorMessage(
+          error,
+          t('component.loadFailed', '加载失败，请重试'),
+        )}
         action={
           retry && (
             <Button type="link" onClick={retry}>
-              {t('retry')}
+              {t('component.retry', '重试')}
             </Button>
           )
         }

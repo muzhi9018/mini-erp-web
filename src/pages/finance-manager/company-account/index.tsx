@@ -8,6 +8,8 @@ import { Paginator } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
+import financeZh from '@/locales/zh-CN/finance';
 import {
   changeCompanyAccountStatus,
   getCompanyAccountBalanceSummary,
@@ -18,12 +20,7 @@ import { dateText } from '@/utils/date';
 import { errorMessage } from '@/utils/error';
 import { useFinanceRefresh } from '../refresh';
 import { useFinanceScopeKey, useFinanceWriter } from '../role';
-import {
-  accountStatusKey,
-  cny,
-  isVersionConflict,
-  useFinanceText,
-} from '../shared';
+import { accountStatusKey, cny, isVersionConflict } from '../shared';
 import AccountFormModal from './AccountFormModal';
 import { ConfirmOpeningModal } from './OpeningModals';
 import { companyAccountDetailPath } from './path';
@@ -66,7 +63,7 @@ export default function CompanyAccountsPage() {
 function CompanyAccounts() {
   const scopeKey = useFinanceScopeKey();
   const cached = listCache?.scopeKey === scopeKey ? listCache : undefined;
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const writer = useFinanceWriter();
@@ -218,21 +215,28 @@ function CompanyAccounts() {
     };
     const target = account.status === 'ENABLED' ? 'DISABLED' : 'ENABLED';
     modal.confirm({
-      title: f(
-        target === 'DISABLED' ? 'disableAccountTitle' : 'enableAccountTitle',
-      ),
+      title:
+        target === 'DISABLED'
+          ? t('finance.disableAccountTitle', '停用公司账户？')
+          : t('finance.enableAccountTitle', '启用公司账户？'),
       content: (
         <div className="space-y-1">
           <div className="font-medium">{account.title}</div>
           <div>
-            {f(
-              target === 'DISABLED' ? 'accountStatusHint' : 'accountEnableHint',
-            )}
+            {target === 'DISABLED'
+              ? t(
+                  'finance.accountStatusHint',
+                  '停用后不可用于新的入账或付款选择；历史流水、凭证及原账户归属保持不变。',
+                )
+              : t(
+                  'finance.accountEnableHint',
+                  '启用后可用于新的入账或付款选择；历史流水及原账户归属保持不变。',
+                )}
           </div>
         </div>
       ),
-      okText: f('confirm'),
-      cancelText: f('cancel'),
+      okText: t('finance.confirm', '确认'),
+      cancelText: t('finance.cancel', '取消'),
       okButtonProps: target === 'DISABLED' ? { danger: true } : undefined,
       afterClose: restore,
       onOk: async () => {
@@ -242,13 +246,18 @@ function CompanyAccounts() {
             version: account.version,
             status: target,
           });
-          message.success(f('accountStatusUpdated'));
+          message.success(
+            t('finance.accountStatusUpdated', '公司账户状态已更新。'),
+          );
           refreshAccount();
         } catch (cause) {
           message.error(
             isVersionConflict(cause)
-              ? `${f('versionConflict')} ${f('versionReloadHint')}`
-              : errorMessage(cause, f('actionFailed')),
+              ? `${t('finance.versionConflict', '数据已被更新，请重新读取最新资料后核对。')} ${t('finance.versionReloadHint', '请重新读取最新资料后核对，未保存的输入会保留。')}`
+              : errorMessage(
+                  cause,
+                  t('finance.actionFailed', '操作失败，请重试。'),
+                ),
           );
           refreshAccount();
         }
@@ -258,48 +267,59 @@ function CompanyAccounts() {
   const flowSteps = [
     {
       key: 'reviews',
-      label: f('reviewTitle'),
-      hint: f('flowReviewHint'),
+      label: t('finance.reviewTitle', '收款审核'),
+      hint: t('finance.flowReviewHint', '确认客户付款 · 不入公司账'),
       to: '/finance-manager/sales-order-payment',
       enabled: canReview,
       delivered: true,
     },
     {
       key: 'completion',
-      label: f('flowOrderCompletion'),
-      hint: f('flowOrderCompletionHint'),
+      label: t('finance.flowOrderCompletion', '订单完结'),
+      hint: t(
+        'finance.flowOrderCompletionHint',
+        '确认结算与成本 · 独立入账才增加余额',
+      ),
       to: '/sales-manager/sales-order',
       enabled: canCompletion,
       delivered: true,
     },
     {
       key: 'payments',
-      label: f('flowPayments'),
-      hint: f('flowPaymentsHint'),
+      label: t('finance.flowPayments', '付款管理'),
+      hint: t('finance.flowPaymentsHint', '统一付款单 · 财务执行'),
       to: '/finance-manager/payment-order',
       enabled: canPurchasePayment,
       delivered: true,
     },
     {
       key: 'ledger',
-      label: f('flowLedger'),
-      hint: f('flowLedgerHint'),
+      label: t('finance.flowLedger', '资金流水'),
+      hint: t('finance.flowLedgerHint', '追溯收支与余额'),
       to: '/finance-manager/fund-transaction',
       enabled: canLedgerQuery,
       delivered: true,
     },
   ];
   const headers = [
-    f('accountNameAndBank'),
-    f('accountNoAndName'),
-    ...(canBalance ? [f('openingBalance'), f('bookBalance')] : []),
-    f('openingAndStatus'),
-    f('actions'),
+    t('finance.accountNameAndBank', '账户名称 / 银行'),
+    t('finance.accountNoAndName', '账号 / 户名'),
+    ...(canBalance
+      ? [
+          t('finance.openingBalance', '期初余额'),
+          t('finance.bookBalance', '账面余额'),
+        ]
+      : []),
+    t('finance.openingAndStatus', '启账 / 状态'),
+    t('finance.actions', '操作'),
   ];
   return (
     <WorkspacePage
-      title={f('companyAccountsTitle')}
-      subtitle={f('companyAccountsSubtitle')}
+      title={t('finance.companyAccountsTitle', '公司账户')}
+      subtitle={t(
+        'finance.companyAccountsSubtitle',
+        '管理公司 CNY 资金账户，按已登记收支核对账面余额。',
+      )}
       actions={
         canCreate && (
           <Button
@@ -307,13 +327,16 @@ function CompanyAccounts() {
             icon={<PlusOutlined aria-hidden="true" />}
             onClick={() => setCreating(true)}
           >
-            {f('companyAccountNew')}
+            {t('finance.companyAccountNew', '新增公司账户')}
           </Button>
         )
       }
     >
       <div className={styles.stack}>
-        <nav className={styles.flowBar} aria-label={f('financeFlowTitle')}>
+        <nav
+          className={styles.flowBar}
+          aria-label={t('finance.financeFlowTitle', '财务业务流程')}
+        >
           {flowSteps.map((step, index) => (
             <div key={step.key} className={styles.flowStep}>
               <span className={styles.flowStepNumber}>{index + 1}</span>
@@ -333,9 +356,9 @@ function CompanyAccounts() {
                 <div className={styles.muted}>
                   {step.hint}
                   {!step.delivered
-                    ? ` · ${f('flowPendingDelivery')}`
+                    ? ` · ${t('finance.flowPendingDelivery', '后续阶段交付')}`
                     : !step.enabled
-                      ? ` · ${f('flowNoPermission')}`
+                      ? ` · ${t('finance.flowNoPermission', '无权限访问')}`
                       : ''}
                 </div>
               </div>
@@ -346,17 +369,21 @@ function CompanyAccounts() {
           <Alert
             showIcon
             type="error"
-            title={f('statLoadFailed')}
+            title={t('finance.statLoadFailed', '统计加载失败，请重试。')}
             description={
               <div className="flex flex-wrap gap-2">
                 {summary.isError && (
                   <Button size="small" onClick={() => summary.refetch()}>
-                    {f('retryStat', { name: f('totalBookBalance') })}
+                    {t('finance.retryStat', '重试{name}', {
+                      name: t('finance.totalBookBalance', '账面总余额'),
+                    })}
                   </Button>
                 )}
                 {inflow.isError && (
                   <Button size="small" onClick={() => inflow.refetch()}>
-                    {f('retryStat', { name: f('statInflow') })}
+                    {t('finance.retryStat', '重试{name}', {
+                      name: t('finance.statInflow', '登记流入（含更正）'),
+                    })}
                   </Button>
                 )}
               </div>
@@ -368,46 +395,81 @@ function CompanyAccounts() {
             {canBalance && (
               <>
                 <div className={styles.stat}>
-                  <span>{f('totalBookBalance')}</span>
+                  <span>{t('finance.totalBookBalance', '账面总余额')}</span>
                   <strong>
                     {summary.data ? cny(summary.data.totalBalance) : '—'}
                   </strong>
-                  <small>{f('totalBookBalanceHint')}</small>
+                  <small>
+                    {t('finance.totalBookBalanceHint', '仅公司 CNY 账户')}
+                  </small>
                 </div>
                 <div className={styles.stat}>
-                  <span>{f('openedAccounts')}</span>
+                  <span>{t('finance.openedAccounts', '已启账账户')}</span>
                   <strong>{summary.data?.openedCount ?? '—'}</strong>
-                  <small>{f('openedAccountsHint')}</small>
+                  <small>
+                    {t('finance.openedAccountsHint', '期初不计经营收入')}
+                  </small>
                 </div>
               </>
             )}
             {canLedgerQuery && (
               <div className={styles.stat}>
-                <span>{f('statInflow')}</span>
+                <span>{t('finance.statInflow', '登记流入（含更正）')}</span>
                 <strong>{inflow.data ? cny(inflow.data.income) : '—'}</strong>
-                <small>{f('statInflowHint')}</small>
+                <small>
+                  {t('finance.statInflowHint', '含退款与更正，不含期初')}
+                </small>
               </div>
             )}
             {canComputeDifference && (
               <div className={styles.stat}>
-                <span>{f('statDifference')}</span>
+                <span>{t('finance.statDifference', '待核对差异')}</span>
                 <strong>—</strong>
-                <small>{f('statDifferenceBlockedHint')}</small>
+                <small>
+                  {t(
+                    'finance.statDifferenceBlockedHint',
+                    '暂不可用 · 回来源补录或更正',
+                  )}
+                </small>
               </div>
             )}
           </div>
         )}
         <div className={`${styles.groupHint} !mb-0`} role="note">
-          {f('companyAccountsHint')}
+          {t(
+            'finance.companyAccountsHint',
+            '公司账户与服务商收款账户分别维护。账面余额不是实时银行余额；待复核及待付款金额不提前扣账。',
+          )}
         </div>
         {canBalance && !canQuery && (
-          <Alert showIcon type="warning" title={f('balanceQueryOnlyHint')} />
+          <Alert
+            showIcon
+            type="warning"
+            title={t(
+              'finance.balanceQueryOnlyHint',
+              '当前仅获公司账户余额查询授权，可查看账户余额，不展示账户资料变更历史及资金流水、凭证、来源；余额核对按独立授权展示。',
+            )}
+          />
         )}
         {canQuery && !canBalance && (
-          <Alert showIcon type="warning" title={f('noBalanceQueryHint')} />
+          <Alert
+            showIcon
+            type="warning"
+            title={t(
+              'finance.noBalanceQueryHint',
+              '当前仅获账户资料查询授权，不展示账户余额。',
+            )}
+          />
         )}
         {canQuery && canBalance && !canLedgerQuery && (
-          <Alert showIcon type="warning" title={f('noLedgerQueryHint')} />
+          <Alert
+            showIcon
+            type="warning"
+            title={t(
+              'finance.noLedgerQueryHint',
+              '当前未获资金流水查询授权，不展示账户流水明细。',
+            )}
+          />
         )}
         <section
           className={`${styles.panel} ${styles.listRows} ${styles.protoTableRows}`}
@@ -420,10 +482,10 @@ function CompanyAccounts() {
             }}
           >
             <div className="erp-query-field">
-              <span>{f('companyAccountName')}</span>
+              <span>{t('finance.companyAccountName', '账户名称')}</span>
               <Input
-                aria-label={f('companyAccountName')}
-                placeholder={f('companyAccountName')}
+                aria-label={t('finance.companyAccountName', '账户名称')}
+                placeholder={t('finance.companyAccountName', '账户名称')}
                 maxLength={128}
                 allowClear
                 value={draft.title}
@@ -436,10 +498,10 @@ function CompanyAccounts() {
               />
             </div>
             <div className="erp-query-field">
-              <span>{f('accountNo')}</span>
+              <span>{t('finance.accountNo', '账号')}</span>
               <Input
-                aria-label={f('accountNo')}
-                placeholder={f('accountNo')}
+                aria-label={t('finance.accountNo', '账号')}
+                placeholder={t('finance.accountNo', '账号')}
                 maxLength={64}
                 allowClear
                 value={draft.accountNo}
@@ -452,10 +514,10 @@ function CompanyAccounts() {
               />
             </div>
             <div className="erp-query-field">
-              <span>{f('counterpartyContact')}</span>
+              <span>{t('finance.counterpartyContact', '往来对象 / 人员')}</span>
               <Input
-                aria-label={f('accountName')}
-                placeholder={f('accountName')}
+                aria-label={t('finance.accountName', '户名')}
+                placeholder={t('finance.accountName', '户名')}
                 maxLength={128}
                 allowClear
                 value={draft.accountName}
@@ -469,10 +531,10 @@ function CompanyAccounts() {
             </div>
             <div className="erp-query-actions">
               <Button type="primary" htmlType="submit">
-                {f('query')}
+                {t('finance.query', '查询')}
               </Button>
               <Button htmlType="button" onClick={reset}>
-                {f('reset')}
+                {t('finance.reset', '重置')}
               </Button>
               <Button
                 type="link"
@@ -480,16 +542,18 @@ function CompanyAccounts() {
                 aria-expanded={moreOpen}
                 onClick={() => setMoreOpen((open) => !open)}
               >
-                {f(moreOpen ? 'collapseMoreFilters' : 'moreFiltersLabel')}
+                {moreOpen
+                  ? t('finance.collapseMoreFilters', '收起精确条件')
+                  : t('finance.moreFiltersLabel', '更多精确条件')}
               </Button>
             </div>
             {moreOpen && (
               <div className="flex basis-full flex-wrap items-end gap-4 border-t border-[var(--ant-color-border-secondary)] pt-3">
                 <div className="erp-query-field !max-w-none">
-                  <span>{f('bankName')}</span>
+                  <span>{t('finance.bankName', '银行')}</span>
                   <Input
-                    aria-label={f('bankName')}
-                    placeholder={f('bankName')}
+                    aria-label={t('finance.bankName', '银行')}
+                    placeholder={t('finance.bankName', '银行')}
                     maxLength={128}
                     allowClear
                     style={{ width: 170 }}
@@ -503,12 +567,12 @@ function CompanyAccounts() {
                   />
                 </div>
                 <div className="erp-query-field !max-w-none">
-                  <span>{f('purpose')}</span>
+                  <span>{t('finance.purpose', '用途')}</span>
                   <Select
-                    aria-label={f('purpose')}
+                    aria-label={t('finance.purpose', '用途')}
                     style={{ width: 130 }}
                     allowClear
-                    placeholder={f('allPurposes')}
+                    placeholder={t('finance.allPurposes', '全部用途')}
                     value={draft.purpose}
                     options={(
                       [
@@ -516,24 +580,35 @@ function CompanyAccounts() {
                         ['PAYMENT', 'purposePayment'],
                         ['BOTH', 'purposeBoth'],
                       ] as const
-                    ).map(([value, key]) => ({ value, label: f(key) }))}
+                    ).map(([value, key]) => ({
+                      value,
+                      label: t(
+                        `finance.${key}`,
+                        (financeZh as Record<string, string>)[key],
+                      ),
+                    }))}
                     onChange={(value) =>
                       setDraft((current) => ({ ...current, purpose: value }))
                     }
                   />
                 </div>
                 <div className="erp-query-field !max-w-none">
-                  <span>{f('status')}</span>
+                  <span>{t('finance.status', '状态')}</span>
                   <Select
-                    aria-label={f('status')}
+                    aria-label={t('finance.status', '状态')}
                     style={{ width: 120 }}
                     allowClear
-                    placeholder={f('allStatuses')}
+                    placeholder={t('finance.allStatuses', '全部状态')}
                     value={draft.status}
                     options={(['ENABLED', 'DISABLED'] as const).map(
                       (value) => ({
                         value,
-                        label: f(accountStatusKey(value)),
+                        label: t(
+                          `finance.${accountStatusKey(value)}`,
+                          (financeZh as Record<string, string>)[
+                            accountStatusKey(value)
+                          ],
+                        ),
                       }),
                     )}
                     onChange={(value) =>
@@ -542,16 +617,22 @@ function CompanyAccounts() {
                   />
                 </div>
                 <div className="erp-query-field !max-w-none">
-                  <span>{f('opened')}</span>
+                  <span>{t('finance.opened', '已启账')}</span>
                   <Select
-                    aria-label={f('opened')}
+                    aria-label={t('finance.opened', '已启账')}
                     style={{ width: 140 }}
                     allowClear
-                    placeholder={f('allOpeningStates')}
+                    placeholder={t('finance.allOpeningStates', '全部启账状态')}
                     value={draft.opened}
                     options={[
-                      { value: true, label: f('opened') },
-                      { value: false, label: f('notOpened') },
+                      {
+                        value: true,
+                        label: t('finance.opened', '已启账'),
+                      },
+                      {
+                        value: false,
+                        label: t('finance.notOpened', '尚未启账'),
+                      },
                     ]}
                     onChange={(value) =>
                       setDraft((current) => ({ ...current, opened: value }))
@@ -599,23 +680,30 @@ function CompanyAccounts() {
                     )}
                     <td>
                       <Tag color={account.opened ? 'green' : 'default'}>
-                        {f(account.opened ? 'opened' : 'notOpened')}
+                        {account.opened
+                          ? t('finance.opened', '已启账')
+                          : t('finance.notOpened', '尚未启账')}
                       </Tag>
                       <Tag
                         color={
                           account.status === 'ENABLED' ? 'green' : 'default'
                         }
                       >
-                        {f(accountStatusKey(account.status))}
+                        {t(
+                          `finance.${accountStatusKey(account.status)}`,
+                          (financeZh as Record<string, string>)[
+                            accountStatusKey(account.status)
+                          ],
+                        )}
                       </Tag>
                       <div className={styles.muted}>
                         {account.opened
-                          ? f('cutoffValue', {
+                          ? t('finance.cutoffValue', '启账于 {value}', {
                               value: account.cutoffAt
                                 ? dateText(account.cutoffAt)
                                 : '—',
                             })
-                          : f('notOpened')}
+                          : t('finance.notOpened', '尚未启账')}
                       </div>
                     </td>
                     <td>
@@ -628,7 +716,7 @@ function CompanyAccounts() {
                             rememberListPosition(String(account.id))
                           }
                         >
-                          {f('detail')}
+                          {t('finance.detail', '详情')}
                         </Link>
                         {canUpdate && account.opened && (
                           <Button
@@ -636,7 +724,7 @@ function CompanyAccounts() {
                             size="small"
                             onClick={() => setEditing(account)}
                           >
-                            {f('edit')}
+                            {t('finance.edit', '编辑')}
                           </Button>
                         )}
                         {canOpening && !account.opened && (
@@ -645,7 +733,7 @@ function CompanyAccounts() {
                             size="small"
                             onClick={() => setOpening(account)}
                           >
-                            {f('confirmOpening')}
+                            {t('finance.confirmOpening', '确认期初')}
                           </Button>
                         )}
                         {canStatus && (
@@ -655,11 +743,9 @@ function CompanyAccounts() {
                             danger={account.status === 'ENABLED'}
                             onClick={() => toggleStatus(account)}
                           >
-                            {f(
-                              account.status === 'ENABLED'
-                                ? 'disable'
-                                : 'enable',
-                            )}
+                            {account.status === 'ENABLED'
+                              ? t('finance.disable', '停用')
+                              : t('finance.enable', '启用')}
                           </Button>
                         )}
                       </div>
@@ -669,7 +755,9 @@ function CompanyAccounts() {
               </GridTable>
               <footer className={styles.listPager}>
                 <span className={styles.muted}>
-                  {f('recordCount', { count: query.data.total })}
+                  {t('finance.recordCount', '共 {count} 条', {
+                    count: query.data.total,
+                  })}
                 </span>
                 <Paginator
                   page={page}
@@ -688,8 +776,14 @@ function CompanyAccounts() {
                   ? Object.values(applied).some(
                       (value) => value !== undefined && value !== '',
                     )
-                    ? f('companyAccountsNoMatch')
-                    : f('companyAccountsEmpty')
+                    ? t(
+                        'finance.companyAccountsNoMatch',
+                        '没有符合条件的公司账户。',
+                      )
+                    : t(
+                        'finance.companyAccountsEmpty',
+                        '暂无公司账户，新增并启账后可用于实际收付款。',
+                      )
                   : undefined
               }
               emptyAction={
@@ -697,7 +791,7 @@ function CompanyAccounts() {
                 Object.values(applied).some(
                   (value) => value !== undefined && value !== '',
                 ) ? (
-                  <Button onClick={reset}>{f('reset')}</Button>
+                  <Button onClick={reset}>{t('finance.reset', '重置')}</Button>
                 ) : undefined
               }
             />

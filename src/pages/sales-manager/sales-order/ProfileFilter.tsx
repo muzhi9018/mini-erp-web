@@ -1,9 +1,9 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Button, Select } from 'antd';
 import { useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import { listAgents } from '@/services/team/agent';
 import { listSalespeople } from '@/services/team/salesperson';
-import { useOrderText } from './shared';
 
 export default function ProfileFilter({
   kind,
@@ -14,7 +14,7 @@ export default function ProfileFilter({
   value?: string;
   onChange?: (id?: string) => void;
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   const [keyword, setKeyword] = useState('');
   const [selected, setSelected] = useState<{ value: string; label?: string }>();
   const query = useInfiniteQuery({
@@ -44,12 +44,15 @@ export default function ProfileFilter({
       ? [
           {
             value: '__agent-linked',
-            label: t('list.agentLinkedUnavailable'),
+            label: t(
+              'order.list.agentLinkedUnavailable',
+              '已关联代理（暂不可用）',
+            ),
             disabled: true,
           },
           {
             value: '__agent-none',
-            label: t('list.agentNoneUnavailable'),
+            label: t('order.list.agentNoneUnavailable', '无代理（暂不可用）'),
             disabled: true,
           },
         ]
@@ -63,10 +66,16 @@ export default function ProfileFilter({
   return (
     <div className="grid w-full gap-1 sm:w-[180px]">
       <Select
-        aria-label={t(kind === 'agent' ? 'agentFilter' : 'salespersonFilter')}
-        placeholder={t(
-          kind === 'agent' ? 'list.allAgent' : 'list.allSalesperson',
-        )}
+        aria-label={
+          kind === 'agent'
+            ? t('order.agentFilter', '筛选代理')
+            : t('order.salespersonFilter', '筛选销售员')
+        }
+        placeholder={
+          kind === 'agent'
+            ? t('order.list.allAgent', '全部归属')
+            : t('order.list.allSalesperson', '全部销售员')
+        }
         showSearch={{ filterOption: false, onSearch: setKeyword }}
         allowClear
         labelInValue
@@ -84,12 +93,12 @@ export default function ProfileFilter({
           loading={query.isFetchingNextPage}
           onClick={() => query.fetchNextPage()}
         >
-          {t('moreOptions')}
+          {t('order.moreOptions', '加载更多选项')}
         </Button>
       )}
       {query.isError && (
         <Button size="small" onClick={() => query.refetch()}>
-          {t('retryOptions')}
+          {t('order.retryOptions', '选项加载失败，重试')}
         </Button>
       )}
     </div>

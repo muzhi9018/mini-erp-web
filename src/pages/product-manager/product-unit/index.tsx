@@ -6,6 +6,7 @@ import { App, Button, Empty, Input, type InputRef, Modal, Table } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useRef, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
 import {
   createUnit,
   deleteUnit,
@@ -13,12 +14,7 @@ import {
   updateUnit,
 } from '@/services/product/unit';
 import { useStyles } from '../index.style';
-import {
-  LoadError,
-  ProductRecordModal,
-  useProductText,
-  useRestoreFocus,
-} from '../shared';
+import { LoadError, ProductRecordModal, useRestoreFocus } from '../shared';
 import { sameId } from '../utils';
 
 type UnitFormValues = {
@@ -50,25 +46,31 @@ function BlockedUnitDeleteModal({
   counts: UnitUsageCounts;
   onClose: () => void;
 }) {
-  const t = useProductText();
+  const t = useI18n();
   const { styles } = useStyles();
   useRestoreFocus();
   return (
     <Modal
       open
       width={520}
-      title={t('unit.inUseTitle')}
+      title={t('product.unit.inUseTitle', '此单位仍在使用')}
       destroyOnHidden
       mask={{ closable: false }}
       onCancel={onClose}
-      footer={<Button onClick={onClose}>{t('unit.gotIt')}</Button>}
+      footer={
+        <Button onClick={onClose}>{t('product.unit.gotIt', '知道了')}</Button>
+      }
     >
       <div className={styles.warn}>
-        {t('unit.inUseDetail', {
-          name: unit.name,
-          sku: counts.sku,
-          spec: counts.spec,
-        })}
+        {t(
+          'product.unit.inUseDetail',
+          '「{name}」被 {sku} 条 SKU 和 {spec} 个规格引用。',
+          {
+            name: unit.name,
+            sku: counts.sku,
+            spec: counts.spec,
+          },
+        )}
       </div>
     </Modal>
   );
@@ -89,19 +91,19 @@ function ConfirmUnitDeleteModal({
   onClose: () => void;
   onConfirm: () => void;
 }) {
-  const t = useProductText();
+  const t = useI18n();
   useRestoreFocus(fallbackFocus);
   return (
     <Modal
       open
       width={520}
-      title={t('unit.deleteTitle')}
+      title={t('product.unit.deleteTitle', '删除计量单位？')}
       destroyOnHidden
       closable={!deleting}
       keyboard={!deleting}
       mask={{ closable: false }}
-      okText={t('unit.confirmDelete')}
-      cancelText={t('cancel')}
+      okText={t('product.unit.confirmDelete', '确认删除')}
+      cancelText={t('product.cancel', '取消')}
       okButtonProps={{ danger: true, loading: deleting, disabled: deleting }}
       cancelButtonProps={{ disabled: deleting }}
       onCancel={() => {
@@ -110,19 +112,22 @@ function ConfirmUnitDeleteModal({
       onOk={onConfirm}
     >
       <p className="m-0">
-        {t(
-          hasKnownZeroCounts
-            ? 'unit.deleteConfirm'
-            : 'unit.deleteConfirmUnknown',
-          { name: unit.name },
-        )}
+        {hasKnownZeroCounts
+          ? t('product.unit.deleteConfirm', '确认删除「{name}」？', {
+              name: unit.name,
+            })
+          : t(
+              'product.unit.deleteConfirmUnknown',
+              '确认删除「{name}」？若已被 SKU 或规格引用，系统将拒绝删除。',
+              { name: unit.name },
+            )}
       </p>
     </Modal>
   );
 }
 
 export default function ProductUnits() {
-  const t = useProductText();
+  const t = useI18n();
   const { hasPermission } = useAccess();
   const { styles } = useStyles();
   const { message } = App.useApp();
@@ -172,7 +177,7 @@ export default function ProductUnits() {
       else await createUnit({ ...data, code: values.code.trim() });
     },
     onSuccess: async () => {
-      message.success(t('saved'));
+      message.success(t('product.saved', '保存成功'));
       setEditor(undefined);
       await reload();
     },
@@ -184,7 +189,7 @@ export default function ProductUnits() {
     },
     onSuccess: async () => {
       setDeleteDialog(undefined);
-      message.success(t('deleted'));
+      message.success(t('product.deleted', '删除成功'));
       await reload();
     },
     onError: () => {
@@ -230,27 +235,27 @@ export default function ProductUnits() {
 
   const columns: ColumnsType<Product.Unit> = [
     {
-      title: t('unit.name'),
+      title: t('product.unit.name', '单位名称'),
       dataIndex: 'name',
       render: (name: string) => (
         <strong className="unit-name-cell">{name}</strong>
       ),
     },
     {
-      title: t('unit.codeColumn'),
+      title: t('product.unit.codeColumn', '编码'),
       dataIndex: 'code',
       render: (code: string) => (
         <span className={`${styles.mono} unit-code-cell`}>{code}</span>
       ),
     },
     {
-      title: t('sortOrder'),
+      title: t('product.sortOrder', '排序'),
       dataIndex: 'sortOrder',
       className: 'unit-sort-cell',
       render: (value: number) => <span className="tabular-nums">{value}</span>,
     },
     {
-      title: t('unit.usage'),
+      title: t('product.unit.usage', '使用情况'),
       key: 'usage',
       className: 'unit-usage-col unit-usage-cell',
       render: (_, unit) => {
@@ -258,13 +263,22 @@ export default function ProductUnits() {
         if (counts) {
           return (
             <span className="tabular-nums">
-              {t('unit.usageCount', { sku: counts.sku, spec: counts.spec })}
+              {t('product.unit.usageCount', '{sku} 条 SKU · {spec} 个规格', {
+                sku: counts.sku,
+                spec: counts.spec,
+              })}
             </span>
           );
         }
         return (
-          <span className={styles.muted} title={t('unit.usageHint')}>
-            {t('unit.usageUnavailable')}
+          <span
+            className={styles.muted}
+            title={t(
+              'product.unit.usageHint',
+              '暂未同步使用统计，删除时仍会校验是否已被 SKU 或规格引用。',
+            )}
+          >
+            {t('product.unit.usageUnavailable', '暂不可用')}
           </span>
         );
       },
@@ -272,7 +286,7 @@ export default function ProductUnits() {
     ...(canUpdate || canDelete
       ? [
           {
-            title: t('actions'),
+            title: t('product.actions', '操作'),
             key: 'actions',
             align: 'right' as const,
             render: (_: unknown, unit: Product.Unit) => (
@@ -281,10 +295,14 @@ export default function ProductUnits() {
                   <Button
                     type="link"
                     className={styles.recordAction}
-                    aria-label={t('unit.editActionLabel', { name: unit.name })}
+                    aria-label={t(
+                      'product.unit.editActionLabel',
+                      '编辑单位 {name}',
+                      { name: unit.name },
+                    )}
                     onClick={() => openEditor(unit)}
                   >
-                    {t('edit')}
+                    {t('product.edit', '编辑')}
                   </Button>
                 )}
                 {canDelete && (
@@ -292,12 +310,16 @@ export default function ProductUnits() {
                     type="link"
                     danger
                     className={styles.recordAction}
-                    aria-label={t('unit.deleteActionLabel', {
-                      name: unit.name,
-                    })}
+                    aria-label={t(
+                      'product.unit.deleteActionLabel',
+                      '删除单位 {name}',
+                      {
+                        name: unit.name,
+                      },
+                    )}
                     onClick={() => handleRequestDelete(unit)}
                   >
-                    {t('delete')}
+                    {t('product.delete', '删除')}
                   </Button>
                 )}
               </div>
@@ -312,8 +334,8 @@ export default function ProductUnits() {
   return (
     <WorkspacePage
       className={styles.productWorkspace}
-      title={t('unit.title')}
-      subtitle={t('unit.subtitle')}
+      title={t('product.unit.title', '计量单位')}
+      subtitle={t('product.unit.subtitle', '维护 SKU 和数值规格使用的单位。')}
       actions={
         canCreate && (
           <Button
@@ -321,7 +343,7 @@ export default function ProductUnits() {
             icon={<PlusOutlined />}
             onClick={() => openEditor()}
           >
-            {t('unit.create')}
+            {t('product.unit.create', '新增单位')}
           </Button>
         )
       }
@@ -337,8 +359,8 @@ export default function ProductUnits() {
               className={styles.searchBox}
               value={keyword}
               allowClear
-              placeholder={t('unit.search')}
-              aria-label={t('unit.search')}
+              placeholder={t('product.unit.search', '搜索单位名称或编码')}
+              aria-label={t('product.unit.search', '搜索单位名称或编码')}
               onChange={(event) => setKeyword(event.target.value)}
             />
           </div>
@@ -347,7 +369,9 @@ export default function ProductUnits() {
               <Empty
                 image={Empty.PRESENTED_IMAGE_SIMPLE}
                 description={
-                  normalizedKeyword ? t('unit.empty') : t('unit.emptyList')
+                  normalizedKeyword
+                    ? t('product.unit.empty', '没有匹配单位')
+                    : t('product.unit.emptyList', '暂无计量单位')
                 }
               />
             </div>
@@ -362,7 +386,9 @@ export default function ProductUnits() {
             />
           )}
           <div role="status" className={styles.unitFooter}>
-            {t('unit.total', { total: matches.length })}
+            {t('product.unit.total', '共 {total} 个单位', {
+              total: matches.length,
+            })}
           </div>
         </div>
       )}
@@ -385,7 +411,11 @@ export default function ProductUnits() {
       )}
       {editor && (
         <ProductRecordModal<UnitFormValues>
-          title={t(editor.unit ? 'unit.edit' : 'unit.createModal')}
+          title={
+            editor.unit
+              ? t('product.unit.edit', '编辑计量单位')
+              : t('product.unit.createModal', '新增计量单位')
+          }
           saving={saveMutation.isPending}
           initialValues={{
             name: editor.unit?.name ?? '',
@@ -397,7 +427,7 @@ export default function ProductUnits() {
         >
           <ProFormText
             name="name"
-            label={t('unit.name')}
+            label={t('product.unit.name', '单位名称')}
             rules={[
               { required: true, whitespace: true },
               {
@@ -405,7 +435,9 @@ export default function ProductUnits() {
                   const trimmed = String(value ?? '').trim();
                   if (!trimmed) return;
                   if ([...trimmed].length > 32) {
-                    throw new Error(t('unit.nameMaxLength'));
+                    throw new Error(
+                      t('product.unit.nameMaxLength', '单位名称最多 32 个字符'),
+                    );
                   }
                   const duplicated = allUnits.some(
                     (item) =>
@@ -413,7 +445,13 @@ export default function ProductUnits() {
                       !sameId(item.id, editor.unit?.id),
                   );
                   if (duplicated) {
-                    throw new Error(t('unit.duplicateName', { name: trimmed }));
+                    throw new Error(
+                      t(
+                        'product.unit.duplicateName',
+                        '单位名称「{name}」已存在',
+                        { name: trimmed },
+                      ),
+                    );
                   }
                 },
               },
@@ -423,7 +461,7 @@ export default function ProductUnits() {
           />
           <ProFormText
             name="code"
-            label={t('unit.code')}
+            label={t('product.unit.code', '单位编码')}
             rules={
               editor.unit
                 ? []
@@ -434,21 +472,34 @@ export default function ProductUnits() {
                         const trimmed = String(value ?? '').trim();
                         if (!trimmed) return;
                         if ([...trimmed].length > 32) {
-                          throw new Error(t('unit.codeMaxLength'));
+                          throw new Error(
+                            t(
+                              'product.unit.codeMaxLength',
+                              '单位编码最多 32 个字符',
+                            ),
+                          );
                         }
                         const duplicated = allUnits.some(
                           (item) => item.code.trim() === trimmed,
                         );
                         if (duplicated) {
                           throw new Error(
-                            t('unit.duplicateCode', { code: trimmed }),
+                            t(
+                              'product.unit.duplicateCode',
+                              '单位编码「{code}」已存在',
+                              { code: trimmed },
+                            ),
                           );
                         }
                       },
                     },
                   ]
             }
-            extra={editor.unit ? t('codeFixed') : undefined}
+            extra={
+              editor.unit
+                ? t('product.codeFixed', '编码创建后不可修改。')
+                : undefined
+            }
             fieldProps={{
               maxLength: 32,
               disabled: Boolean(editor.unit) || saveMutation.isPending,
@@ -457,14 +508,19 @@ export default function ProductUnits() {
           />
           <ProFormText
             name="sortOrder"
-            label={t('sortOrder')}
+            label={t('product.sortOrder', '排序')}
             rules={[
               {
                 validator: async (_: unknown, value: unknown) => {
                   const raw = String(value ?? '').trim();
                   if (!raw) return;
                   if (!/^\d+$/.test(raw) || Number(raw) > MAX_SORT_ORDER) {
-                    throw new Error(t('unit.sortOrderInvalid'));
+                    throw new Error(
+                      t(
+                        'product.unit.sortOrderInvalid',
+                        '排序须为 0 至 2147483647 之间的整数',
+                      ),
+                    );
                   }
                 },
               },

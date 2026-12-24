@@ -6,6 +6,7 @@ import { Field } from '@/components/Field';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import { useFinanceScopeKey } from '@/pages/finance-manager/role';
@@ -20,7 +21,6 @@ import VoucherUpload, {
   uploadedIds,
   uploadsReady,
 } from '@/pages/finance-manager/VoucherUpload';
-import { usePurchaseText } from '@/pages/purchase-manager/shared/ui';
 import {
   confirmUnknownPaymentOrderFailed,
   confirmUnknownPaymentOrderSuccess,
@@ -40,7 +40,7 @@ export default function UnknownResolveModal({
   onCancel: () => void;
   onSaved: (updated: Finance.PaymentOrder) => void;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const { message } = App.useApp();
@@ -106,16 +106,27 @@ export default function UnknownResolveModal({
 
   const successMutation = useMutation({
     mutationFn: () => {
-      if (!payment || !unknownTxn) throw new Error(p('actionFailed'));
+      if (!payment || !unknownTxn)
+        throw new Error(t('purchase.actionFailed', '操作失败，请稍后重试'));
       if (personnel && payment.sourceVersion == null) {
-        throw new Error(p('payPayoutSourceVersionMissing'));
+        throw new Error(
+          t(
+            'purchase.payPayoutSourceVersionMissing',
+            '来源发放单版本缺失，无法提交整单发放，请刷新后重试',
+          ),
+        );
       }
       const newIds = uploadedIds(files);
       const hasAnyReceipt =
         (files.length > 0 && uploadsReady(files)) ||
         (files.length === 0 && existingIds.length > 0);
       if (!hasAnyReceipt) {
-        throw new Error(p('executePayReceiptRequired'));
+        throw new Error(
+          t(
+            'purchase.executePayReceiptRequired',
+            '确认支付成功前必须上传有效付款回单',
+          ),
+        );
       }
       const corePayload = {
         paymentId: payment.id,
@@ -131,7 +142,13 @@ export default function UnknownResolveModal({
         submissionRef.current,
         corePayload,
       );
-      if (!submission) throw new Error(p('randomUnavailable'));
+      if (!submission)
+        throw new Error(
+          t(
+            'purchase.randomUnavailable',
+            '当前浏览器环境不支持安全随机数，无法生成幂等请求标识',
+          ),
+        );
       submissionRef.current = submission;
       return confirmUnknownPaymentOrderSuccess({
         ...corePayload,
@@ -141,7 +158,12 @@ export default function UnknownResolveModal({
     onSuccess: (updated) => {
       resolveLockRef.current = false;
       clearPendingExecution(paymentId, scopeKey);
-      message.success(p('resolveSuccessDone'));
+      message.success(
+        t(
+          'purchase.resolveSuccessDone',
+          '已按原交易补记成功结果并刷新余额与单据状态',
+        ),
+      );
       allowNavigation();
       refreshFinance(['account', 'ledger', 'purchase']);
       onSaved(updated);
@@ -149,22 +171,43 @@ export default function UnknownResolveModal({
     onError: (cause) => {
       resolveLockRef.current = false;
       if (isVersionConflict(cause)) {
-        setError(p('versionConflict'));
+        setError(
+          t(
+            'purchase.versionConflict',
+            '记录已被更新，已刷新最新数据，请确认后重试',
+          ),
+        );
         void paymentQuery.refetch();
       } else {
-        setError(errorMessage(cause, p('actionFailed')));
+        setError(
+          errorMessage(
+            cause,
+            t('purchase.actionFailed', '操作失败，请稍后重试'),
+          ),
+        );
       }
     },
   });
 
   const failedMutation = useMutation({
     mutationFn: () => {
-      if (!payment || !unknownTxn) throw new Error(p('actionFailed'));
+      if (!payment || !unknownTxn)
+        throw new Error(t('purchase.actionFailed', '操作失败，请稍后重试'));
       if (personnel && payment.sourceVersion == null) {
-        throw new Error(p('payPayoutSourceVersionMissing'));
+        throw new Error(
+          t(
+            'purchase.payPayoutSourceVersionMissing',
+            '来源发放单版本缺失，无法提交整单发放，请刷新后重试',
+          ),
+        );
       }
       if (!failedReason.trim()) {
-        throw new Error(p('resolveFailedReasonRequired'));
+        throw new Error(
+          t(
+            'purchase.resolveFailedReasonRequired',
+            '确认失败时必须填写核实说明',
+          ),
+        );
       }
       const corePayload = {
         paymentId: payment.id,
@@ -180,7 +223,13 @@ export default function UnknownResolveModal({
         submissionRef.current,
         corePayload,
       );
-      if (!submission) throw new Error(p('randomUnavailable'));
+      if (!submission)
+        throw new Error(
+          t(
+            'purchase.randomUnavailable',
+            '当前浏览器环境不支持安全随机数，无法生成幂等请求标识',
+          ),
+        );
       submissionRef.current = submission;
       return confirmUnknownPaymentOrderFailed({
         ...corePayload,
@@ -190,7 +239,12 @@ export default function UnknownResolveModal({
     onSuccess: (updated) => {
       resolveLockRef.current = false;
       clearPendingExecution(paymentId, scopeKey);
-      message.success(p('resolveFailedDone'));
+      message.success(
+        t(
+          'purchase.resolveFailedDone',
+          '已确认原交易失败并解除待核对锁定，可重新发起支付',
+        ),
+      );
       allowNavigation();
       refreshFinance(['account', 'ledger', 'purchase']);
       onSaved(updated);
@@ -198,10 +252,20 @@ export default function UnknownResolveModal({
     onError: (cause) => {
       resolveLockRef.current = false;
       if (isVersionConflict(cause)) {
-        setError(p('versionConflict'));
+        setError(
+          t(
+            'purchase.versionConflict',
+            '记录已被更新，已刷新最新数据，请确认后重试',
+          ),
+        );
         void paymentQuery.refetch();
       } else {
-        setError(errorMessage(cause, p('actionFailed')));
+        setError(
+          errorMessage(
+            cause,
+            t('purchase.actionFailed', '操作失败，请稍后重试'),
+          ),
+        );
       }
     },
   });
@@ -231,13 +295,13 @@ export default function UnknownResolveModal({
           overflowY: 'auto',
         },
       }}
-      title={p('resolveUnknownTitle')}
+      title={t('purchase.resolveUnknownTitle', '核对原付款结果')}
       onCancel={close}
       footer={
         payment && unknownTxn ? (
           <div className="flex justify-end gap-2">
             <Button onClick={close} disabled={busy}>
-              {p('cancel')}
+              {t('purchase.cancel', '取消')}
             </Button>
             {choice === 'SUCCESS' ? (
               <Button
@@ -245,7 +309,7 @@ export default function UnknownResolveModal({
                 loading={successMutation.isPending}
                 onClick={handleResolve}
               >
-                {p('resolveSuccessBtn')}
+                {t('purchase.resolveSuccessBtn', '按原交易补记成功结果')}
               </Button>
             ) : (
               <Button
@@ -254,12 +318,12 @@ export default function UnknownResolveModal({
                 loading={failedMutation.isPending}
                 onClick={handleResolve}
               >
-                {p('resolveFailedBtn')}
+                {t('purchase.resolveFailedBtn', '确认失败并解除锁定')}
               </Button>
             )}
           </div>
         ) : (
-          <Button onClick={onCancel}>{p('close')}</Button>
+          <Button onClick={onCancel}>{t('purchase.close', '关闭')}</Button>
         )
       }
     >
@@ -270,10 +334,17 @@ export default function UnknownResolveModal({
           retry={() => paymentQuery.refetch()}
         />
       ) : !unknownTxn ? (
-        <Alert showIcon type="info" title={p('empty')} />
+        <Alert showIcon type="info" title={t('purchase.empty', '暂无数据')} />
       ) : (
         <div className={styles.stack} inert={busy}>
-          <Alert showIcon type="warning" title={p('resolveUnknownHint')} />
+          <Alert
+            showIcon
+            type="warning"
+            title={t(
+              'purchase.resolveUnknownHint',
+              '当前存在结果待核对交易，在核实完成前禁止重新支付。请核实银行真实扣款结果后选择对应处理：',
+            )}
+          />
 
           <UnknownTransactionSummary
             payment={payment}
@@ -290,15 +361,32 @@ export default function UnknownResolveModal({
             }}
             className="grid gap-2"
           >
-            <Radio value="SUCCESS">{p('resolveOptionSuccess')}</Radio>
-            <Radio value="FAILED">{p('resolveOptionFailed')}</Radio>
+            <Radio value="SUCCESS">
+              {t(
+                'purchase.resolveOptionSuccess',
+                '原支付已成功（按原交易补记成功结果）',
+              )}
+            </Radio>
+            <Radio value="FAILED">
+              {t(
+                'purchase.resolveOptionFailed',
+                '确认失败且未扣款（解除锁定并允许重试）',
+              )}
+            </Radio>
           </Radio.Group>
 
           {choice === 'SUCCESS' ? (
             <div className="grid gap-3 rounded border border-[var(--ant-color-border-secondary)] p-3">
-              <Alert showIcon type="info" title={p('resolveOriginalLocked')} />
+              <Alert
+                showIcon
+                type="info"
+                title={t(
+                  'purchase.resolveOriginalLocked',
+                  '原交易金额、公司账户与付款时间已锁定，核对或补齐回单后补记一次成功结果，不会重复扣款。',
+                )}
+              />
               <Field
-                label={p('executePayReceipt')}
+                label={t('purchase.executePayReceipt', '实际付款回单')}
                 required={existingIds.length === 0}
               >
                 {() => (
@@ -320,7 +408,10 @@ export default function UnknownResolveModal({
               </Field>
             </div>
           ) : (
-            <Field label={p('resolveFailedReason')} required>
+            <Field
+              label={t('purchase.resolveFailedReason', '核实失败说明')}
+              required
+            >
               {(id) => (
                 <Input.TextArea
                   id={id}

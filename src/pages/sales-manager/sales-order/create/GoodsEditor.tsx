@@ -1,9 +1,10 @@
 import { Button, Input } from 'antd';
 import { useRef } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import { currencySymbol, money } from '../../shared/ui';
 import { lineAmount, lineError, type OrderRow } from '../model';
 import SkuSelect from '../SkuSelect';
-import { Thumbnail, useOrderText } from '../shared';
+import { Thumbnail } from '../shared';
 import { useOrderStyles } from '../style';
 
 export function GoodsEditor({
@@ -21,20 +22,22 @@ export function GoodsEditor({
   readOnly?: boolean;
   amounts?: number[];
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   const { styles } = useOrderStyles();
   const symbol = currencySymbol(currency) ?? currency;
   return (
     <div className={styles.goods}>
       <div className="order-head" aria-hidden="true">
-        <span className="order-product-head">{t('productInfo')}</span>
-        <span>{t('skuSpecification')}</span>
-        <span>{t('quantity')}</span>
-        <span>
-          {t('unitPrice')} ({currency})
+        <span className="order-product-head">
+          {t('order.productInfo', '商品信息')}
         </span>
-        <span>{t('subtotal')}</span>
-        <span>{t('actions')}</span>
+        <span>{t('order.skuSpecification', '规格 / SKU')}</span>
+        <span>{t('order.quantity', '数量')}</span>
+        <span>
+          {t('order.unitPrice', '成交单价')} ({currency})
+        </span>
+        <span>{t('order.subtotal', '小计')}</span>
+        <span>{t('order.actions', '操作')}</span>
       </div>
       {rows.map((row, index) => {
         const update = (patch: Partial<OrderRow>) => onUpdate?.(index, patch);
@@ -44,7 +47,7 @@ export function GoodsEditor({
             <div className="order-image">
               <Thumbnail
                 images={row.source === 'SKU' ? row.images : undefined}
-                label={row.productName || t('noImage')}
+                label={row.productName || t('order.noImage', '暂无图片')}
                 size={120}
               />
             </div>
@@ -53,8 +56,8 @@ export function GoodsEditor({
                 <strong>{row.productName}</strong>
               ) : (
                 <Input
-                  aria-label={t('productName')}
-                  placeholder={t('productName')}
+                  aria-label={t('order.productName', '商品名称')}
+                  placeholder={t('order.productName', '商品名称')}
                   maxLength={256}
                   value={row.productName}
                   onChange={(event) =>
@@ -63,34 +66,45 @@ export function GoodsEditor({
                 />
               )}
               <small>
-                {t(row.source === 'SKU' ? 'systemItem' : 'manualItem')} ·{' '}
-                {row.code || '—'}
+                {row.source === 'SKU'
+                  ? t('order.systemItem', '系统商品')
+                  : t('order.manualItem', '手动录入')}{' '}
+                · {row.code || '—'}
               </small>
               {row.source === 'SKU' && (
                 <small>
-                  {t('snapshotVersion', {
+                  {t('order.snapshotVersion', '商品 V{product} / SKU V{sku}', {
                     product: row.productVersion ?? '—',
                     sku: row.skuVersion ?? '—',
                   })}{' '}
-                  · {t('scale', { count: row.quantityScale })}
+                  ·{' '}
+                  {t('order.scale', '精度 {count} 位', {
+                    count: row.quantityScale,
+                  })}
                 </small>
               )}
               {invalid === 'name' && (
                 <small className="order-error">
-                  {t('manualNameRequired', { line: index + 1 })}
+                  {t(
+                    'order.manualNameRequired',
+                    '第 {line} 行请填写商品名称。',
+                    { line: index + 1 },
+                  )}
                 </small>
               )}
             </div>
             <div className="order-spec">
-              <span className="order-label">{t('skuSpecification')}</span>
+              <span className="order-label">
+                {t('order.skuSpecification', '规格 / SKU')}
+              </span>
               {readOnly ? (
                 <span>{row.specification || '—'}</span>
               ) : row.source === 'SKU' ? (
                 <SkuSelect row={row} currency={currency} onChange={update} />
               ) : (
                 <Input
-                  aria-label={t('specification')}
-                  placeholder={t('specification')}
+                  aria-label={t('order.specification', '规格')}
+                  placeholder={t('order.specification', '规格')}
                   maxLength={512}
                   value={row.specification ?? ''}
                   onChange={(event) =>
@@ -100,13 +114,13 @@ export function GoodsEditor({
               )}
             </div>
             <div className="order-quantity">
-              <span className="order-label">{t('quantity')}</span>
+              <span className="order-label">{t('order.quantity', '数量')}</span>
               <div className="flex min-w-0 items-center gap-1">
                 {readOnly ? (
                   <span>{row.quantity}</span>
                 ) : (
                   <Input
-                    aria-label={t('quantity')}
+                    aria-label={t('order.quantity', '数量')}
                     inputMode="decimal"
                     status={invalid === 'quantity' ? 'error' : undefined}
                     value={row.quantity}
@@ -117,8 +131,8 @@ export function GoodsEditor({
                 )}
                 {!readOnly && row.source === 'MANUAL' ? (
                   <Input
-                    aria-label={t('unit')}
-                    placeholder={t('unit')}
+                    aria-label={t('order.unit', '单位')}
+                    placeholder={t('order.unit', '单位')}
                     maxLength={32}
                     value={row.unitName ?? ''}
                     onChange={(event) =>
@@ -131,13 +145,17 @@ export function GoodsEditor({
               </div>
               {invalid === 'quantity' && (
                 <small role="alert" className="order-error">
-                  {t('quantityScaleHint', { count: row.quantityScale })}
+                  {t(
+                    'order.quantityScaleHint',
+                    '数量最多 {count} 位小数，请修正；原数量已保留。',
+                    { count: row.quantityScale },
+                  )}
                 </small>
               )}
             </div>
             <div className="order-price">
               <span className="order-label">
-                {t('unitPrice')} ({currency})
+                {t('order.unitPrice', '成交单价')} ({currency})
               </span>
               {readOnly ? (
                 <span>{money(row.unitPrice, currency)}</span>
@@ -152,16 +170,18 @@ export function GoodsEditor({
               )}
               {row.reference != null && (
                 <small>
-                  {t('reference')}{' '}
+                  {t('order.reference', '参考')}{' '}
                   {money(row.reference, row.referenceCurrency ?? undefined)}
                 </small>
               )}
               {row.unitPrice === '' && row.priceEdited && (
-                <small className="order-error">{t('priceRequired')}</small>
+                <small className="order-error">
+                  {t('order.priceRequired', '请填写本单成交价')}
+                </small>
               )}
             </div>
             <div className="order-subtotal">
-              <span className="order-label">{t('subtotal')}</span>
+              <span className="order-label">{t('order.subtotal', '小计')}</span>
               <strong>
                 {money(
                   amounts?.[index] ??
@@ -171,27 +191,27 @@ export function GoodsEditor({
               </strong>
               {row.discountText && (
                 <small>
-                  {t('lineDiscountLabel')} {row.discountText}
+                  {t('order.lineDiscountLabel', '行优惠')} {row.discountText}
                 </small>
               )}
             </div>
             <div className="order-remove">
               {!readOnly && (
                 <Button type="link" danger onClick={() => onRemove?.(index)}>
-                  {t('remove')}
+                  {t('order.remove', '移除')}
                 </Button>
               )}
             </div>
             <div className="order-remark">
               <label className="sr-only" htmlFor={`remark-${row.key}`}>
-                {t('lineRemark')}
+                {t('order.lineRemark', '行备注')}
               </label>
               {readOnly ? (
                 <span>{row.remark || '—'}</span>
               ) : (
                 <Input
                   id={`remark-${row.key}`}
-                  placeholder={t('lineRemark')}
+                  placeholder={t('order.lineRemark', '行备注')}
                   maxLength={1024}
                   value={row.remark}
                   onChange={(event) => update({ remark: event.target.value })}
@@ -214,13 +234,13 @@ function PriceInput({
   symbol: string;
   onChange: (value: string) => void;
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   const ref = useRef<import('antd').InputRef>(null);
   return (
     <div className="order-price-input">
       <Input
         ref={ref}
-        aria-label={t('unitPrice')}
+        aria-label={t('order.unitPrice', '成交单价')}
         inputMode="decimal"
         prefix={symbol}
         value={row.unitPrice}
@@ -232,7 +252,7 @@ function PriceInput({
           row.unitPrice !== '' ? (
             <button
               type="button"
-              aria-label={t('clearPrice')}
+              aria-label={t('order.clearPrice', '清空成交单价')}
               onClick={() => {
                 onChange('');
                 ref.current?.focus();

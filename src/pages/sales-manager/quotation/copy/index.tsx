@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { history, useAccess, useLocation, useParams } from '@umijs/max';
 import { Alert, Button } from 'antd';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
 import { copyQuotation } from '@/services/sales/quotation';
 import { fromDetail } from '../../shared/model';
 import {
@@ -9,12 +10,11 @@ import {
   quoteDetailPath,
   quotePath,
   quotePermission,
-  useText,
 } from '../../shared/ui';
 import QuotationEditor from '../QuotationEditor';
 
 export default function QuotationCopy() {
-  const t = useText();
+  const t = useI18n();
   const { id = '' } = useParams<{ id: string }>();
   const { search } = useLocation();
   const params = new URLSearchParams(search);
@@ -36,9 +36,11 @@ export default function QuotationCopy() {
   if (!authorized || !query.data)
     return (
       <WorkspacePage
-        title={t('newQuote')}
+        title={t('quotation.newQuote', '新建报价单')}
         actions={
-          <Button onClick={() => history.push(back)}>{t('back')}</Button>
+          <Button onClick={() => history.push(back)}>
+            {t('quotation.back', '返回')}
+          </Button>
         }
       >
         {authorized ? (
@@ -48,7 +50,11 @@ export default function QuotationCopy() {
             retry={() => query.refetch()}
           />
         ) : (
-          <Alert type="warning" showIcon title={t('operationFailed')} />
+          <Alert
+            type="warning"
+            showIcon
+            title={t('quotation.operationFailed', '操作失败')}
+          />
         )}
       </WorkspacePage>
     );

@@ -3,6 +3,8 @@ import { history, useAccess, useModel } from '@umijs/max';
 import { Alert, App, Button, Dropdown, Input, Modal } from 'antd';
 import { useRef, useState } from 'react';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
+import orderZh from '@/locales/zh-CN/order';
 import { ReviewModal } from '@/pages/finance-manager/sales-order-payment';
 import { listCostItemOptions } from '@/services/finance/costItem';
 import { listPaymentAccountOptions } from '@/services/finance/paymentAccount';
@@ -25,7 +27,7 @@ import SalesOrderCostModal from './SalesOrderCostModal';
 import SalesOrderPaymentModal from './SalesOrderPaymentModal';
 import SalesOrderPostingModal from './SalesOrderPostingModal';
 import SalesOrderRevisionModal from './SalesOrderRevisionModal';
-import { lineName, orderDetailPath, statusKey, useOrderText } from './shared';
+import { lineName, orderDetailPath, statusKey, type TextKey } from './shared';
 
 type Operation =
   | 'payment'
@@ -82,7 +84,7 @@ export default function SalesOrderActions({
   onSaved?: () => void;
   onShowPayments?: () => void;
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   const permissions = useOrderPermissions();
   const client = useQueryClient();
   const [operation, setOperation] = useState<Operation>();
@@ -119,17 +121,13 @@ export default function SalesOrderActions({
   if (!detail)
     actions.push({
       key: 'detail',
-      label: t('view'),
+      label: t('order.view', '查看详情'),
       run: () => history.push(orderDetailPath(order.id)),
     });
-  const add = (
-    key: Operation,
-    label: Parameters<typeof t>[0],
-    danger = false,
-  ) =>
+  const add = (key: Operation, label: TextKey, danger = false) =>
     actions.push({
       key,
-      label: t(label),
+      label: t(`order.${label}`, (orderZh as Record<string, string>)[label]),
       danger,
       run: () => setOperation(key),
     });
@@ -142,10 +140,10 @@ export default function SalesOrderActions({
     actions.push({
       key: 'review',
       label: pendingQuery.isError
-        ? t('reviewQueryFailed')
+        ? t('order.reviewQueryFailed', '待审收款查询失败，请重试。')
         : count && count > 1
-          ? `${t('reviewPayments')} (${count})`
-          : t('reviewPayments'),
+          ? `${t('order.reviewPayments', '审核收款')} (${count})`
+          : t('order.reviewPayments', '审核收款'),
       run: () => {
         if (pendingQuery.isError) {
           setPendingErrorOpen(true);
@@ -254,7 +252,7 @@ export default function SalesOrderActions({
             type="link"
             size={detail ? 'middle' : 'small'}
           >
-            {t('more')}
+            {t('order.more', '更多')}
           </Button>
         </Dropdown>
       )}
@@ -287,7 +285,7 @@ export default function SalesOrderActions({
       {pendingErrorOpen && (
         <Modal
           open
-          title={t('reviewQueryFailed')}
+          title={t('order.reviewQueryFailed', '待审收款查询失败，请重试。')}
           onCancel={() => {
             setPendingErrorOpen(false);
             restoreFocus();
@@ -299,7 +297,7 @@ export default function SalesOrderActions({
                 restoreFocus();
               }}
             >
-              {t('close')}
+              {t('order.close', '关闭')}
             </Button>
           }
         >
@@ -324,7 +322,7 @@ function OrderOperation({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   const query = useQuery({
     queryKey: ['order-operation', id],
     queryFn: () => getOrder(id),
@@ -374,9 +372,9 @@ function OrderOperation({
     return (
       <Modal
         open
-        title={t('orderDetail')}
+        title={t('order.orderDetail', '订单详情')}
         onCancel={onClose}
-        footer={<Button onClick={onClose}>{t('close')}</Button>}
+        footer={<Button onClick={onClose}>{t('order.close', '关闭')}</Button>}
       >
         <QueryStatus pending={pending} error={error} retry={retry} />
       </Modal>
@@ -407,20 +405,29 @@ function OrderOperation({
       return (
         <Modal
           open
-          title={t('reviseBeforePosting')}
+          title={t('order.reviseBeforePosting', '修订入账前数据')}
           onCancel={onClose}
-          footer={<Button onClick={onClose}>{t('close')}</Button>}
+          footer={<Button onClick={onClose}>{t('order.close', '关闭')}</Button>}
         >
           <Alert
             showIcon
             type="warning"
-            title={t(
+            title={
               completion.data?.postingStatus === 'POSTED'
-                ? 'revisionLockedPosted'
+                ? t(
+                    'order.revisionLockedPosted',
+                    '订单已入账，财务字段已锁定，不能再修订。',
+                  )
                 : completion.data?.postingStatus === 'LEGACY'
-                  ? 'revisionLockedLegacy'
-                  : 'orderNoLongerOpen',
-            )}
+                  ? t(
+                      'order.revisionLockedLegacy',
+                      '历史完结记录只读，不能修订。',
+                    )
+                  : t(
+                      'order.orderNoLongerOpen',
+                      '订单已完结或取消，请关闭并刷新后核对。',
+                    )
+            }
           />
         </Modal>
       );
@@ -442,11 +449,18 @@ function OrderOperation({
     return (
       <Modal
         open
-        title={t('orderDetail')}
+        title={t('order.orderDetail', '订单详情')}
         onCancel={onClose}
-        footer={<Button onClick={onClose}>{t('close')}</Button>}
+        footer={<Button onClick={onClose}>{t('order.close', '关闭')}</Button>}
       >
-        <Alert showIcon type="warning" title={t('orderNoLongerOpen')} />
+        <Alert
+          showIcon
+          type="warning"
+          title={t(
+            'order.orderNoLongerOpen',
+            '订单已完结或取消，请关闭并刷新后核对。',
+          )}
+        />
       </Modal>
     );
   if (operation === 'payment')
@@ -487,7 +501,7 @@ function MaintenanceModal({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   const { message } = App.useApp();
   const [base, setBase] = useState(order);
   const [reason, setReason] = useState('');
@@ -511,15 +525,18 @@ function MaintenanceModal({
         (line, index) => line.remark !== (base.items?.[index]?.remark ?? ''),
       );
   const { allowNavigation, close } = useDirtyClose(dirty, busy, onClose, {
-    discardTitle: t('discardDraft'),
-    discardDescription: t('discardDraftHint'),
-    confirm: t('confirm'),
-    cancel: t('cancel'),
+    discardTitle: t('order.discardDraft', '放弃未保存的修改？'),
+    discardDescription: t(
+      'order.discardDraftHint',
+      '关闭后将丢失当前输入，提交结果不明时请先核对结果。',
+    ),
+    confirm: t('order.confirm', '确认'),
+    cancel: t('order.cancel', '取消'),
   });
   const save = async () => {
     if (inFlight.current || latest) return;
     if (cancelling && !reason.trim()) {
-      setError(t('cancelReasonRequired'));
+      setError(t('order.cancelReasonRequired', '请填写取消原因。'));
       return;
     }
     inFlight.current = true;
@@ -540,10 +557,16 @@ function MaintenanceModal({
           items: lines.map(({ id, remark }) => ({ id, remark })),
         });
       allowNavigation();
-      message.success(t(cancelling ? 'orderCancelled' : 'remarksSaved'));
+      message.success(
+        cancelling
+          ? t('order.orderCancelled', '订单已取消，收款已作废，历史记录保留。')
+          : t('order.remarksSaved', '备注已保存。'),
+      );
       onSaved();
     } catch (cause) {
-      setError(errorMessage(cause, t('saveFailed')));
+      setError(
+        errorMessage(cause, t('order.saveFailed', '保存失败，请重试。')),
+      );
       try {
         const current = await getOrder(base.id);
         if (String(current.version) !== String(base.version))
@@ -560,11 +583,19 @@ function MaintenanceModal({
     <Modal
       open
       width={680}
-      title={t(cancelling ? 'cancelOrder' : 'maintainRemarks')}
+      title={
+        cancelling
+          ? t('order.cancelOrder', '取消订单')
+          : t('order.maintainRemarks', '维护备注')
+      }
       onCancel={close}
       onOk={() => void save()}
-      okText={t(cancelling ? 'confirmCancelOrder' : 'saveRemarks')}
-      cancelText={t('cancel')}
+      okText={
+        cancelling
+          ? t('order.confirmCancelOrder', '确认永久取消订单')
+          : t('order.saveRemarks', '保存备注')
+      }
+      cancelText={t('order.cancel', '取消')}
       confirmLoading={busy}
       okButtonProps={{
         danger: cancelling,
@@ -578,21 +609,38 @@ function MaintenanceModal({
         <Alert
           showIcon
           type={cancelling ? 'warning' : 'info'}
-          title={t(cancelling ? 'cancelNotice' : 'remarksNotice')}
+          title={
+            cancelling
+              ? t(
+                  'order.cancelNotice',
+                  '取消后永久不可恢复。全部收款作废留痕，不自动退款；原报价仍锁定，关联采购独立处理。',
+                )
+              : t(
+                  'order.remarksNotice',
+                  '仅维护订单和商品行备注；正式商品、成交金额、归属及收款保持锁定。',
+                )
+          }
           description={
             cancelling
-              ? t('cancelSummary', {
-                  effective: money(
-                    base.effectivePaymentAmount ?? 0,
-                    base.currency,
-                  ),
-                  pending: money(base.pendingPaymentAmount ?? 0, base.currency),
-                })
+              ? t(
+                  'order.cancelSummary',
+                  '取消前已确认收款 {effective}，待审核 {pending}。',
+                  {
+                    effective: money(
+                      base.effectivePaymentAmount ?? 0,
+                      base.currency,
+                    ),
+                    pending: money(
+                      base.pendingPaymentAmount ?? 0,
+                      base.currency,
+                    ),
+                  },
+                )
               : undefined
           }
         />
         {cancelling ? (
-          <Field label={t('cancelReason')} required>
+          <Field label={t('order.cancelReason', '取消原因')} required>
             {(id) => (
               <Input.TextArea
                 id={id}
@@ -606,7 +654,7 @@ function MaintenanceModal({
           </Field>
         ) : (
           <>
-            <Field label={t('orderNote')}>
+            <Field label={t('order.orderNote', '订单备注')}>
               {(id) => (
                 <Input.TextArea
                   id={id}
@@ -620,7 +668,7 @@ function MaintenanceModal({
             {lines.map((line, index) => (
               <Field
                 key={line.id}
-                label={`${index + 1}. ${line.name} · ${t('lineRemark')}`}
+                label={`${index + 1}. ${line.name} · ${t('order.lineRemark', '行备注')}`}
               >
                 {(id) => (
                   <Input.TextArea
@@ -648,34 +696,47 @@ function MaintenanceModal({
           <Alert
             showIcon
             type="warning"
-            title={t('orderVersionChanged')}
+            title={t(
+              'order.orderVersionChanged',
+              '订单已更新，本次保存未确认。请核对最新状态及收款汇总后再提交，当前备注和原因已保留。',
+            )}
             description={
               <div className="grid gap-2">
                 <p>
-                  {t('state')}: {t(statusKey(latest.status))} · V
-                  {latest.version}
+                  {t('order.state', '订单状态')}:{' '}
+                  {t(
+                    `order.${statusKey(latest.status)}`,
+                    (orderZh as Record<string, string>)[
+                      statusKey(latest.status)
+                    ],
+                  )}{' '}
+                  · V{latest.version}
                 </p>
                 <p>
-                  {t('cancelSummary', {
-                    effective: money(
-                      latest.effectivePaymentAmount ?? 0,
-                      latest.currency,
-                    ),
-                    pending: money(
-                      latest.pendingPaymentAmount ?? 0,
-                      latest.currency,
-                    ),
-                  })}
+                  {t(
+                    'order.cancelSummary',
+                    '取消前已确认收款 {effective}，待审核 {pending}。',
+                    {
+                      effective: money(
+                        latest.effectivePaymentAmount ?? 0,
+                        latest.currency,
+                      ),
+                      pending: money(
+                        latest.pendingPaymentAmount ?? 0,
+                        latest.currency,
+                      ),
+                    },
+                  )}
                 </p>
                 {!cancelling && (
                   <>
                     <p className="whitespace-pre-wrap">
-                      {t('orderNote')} · {t('afterChange')}:{' '}
-                      {latest.remark || '—'}
+                      {t('order.orderNote', '订单备注')} ·{' '}
+                      {t('order.afterChange', '变更后')}: {latest.remark || '—'}
                     </p>
                     {latest.items?.map((line) => (
                       <p key={line.id} className="whitespace-pre-wrap">
-                        {lineName(line)} · {t('lineRemark')}:{' '}
+                        {lineName(line)} · {t('order.lineRemark', '行备注')}:{' '}
                         {line.remark || '—'}
                       </p>
                     ))}
@@ -691,7 +752,7 @@ function MaintenanceModal({
                   setError(undefined);
                 }}
               >
-                {t('confirmLatestVersion')}
+                {t('order.confirmLatestVersion', '已核对最新资料')}
               </Button>
             }
           />

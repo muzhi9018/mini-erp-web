@@ -5,6 +5,8 @@ import { history, Link, useAccess } from '@umijs/max';
 import { Alert, Button, Select } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
+import quotationZh from '@/locales/zh-CN/quotation';
 import { listQuotations } from '@/services/sales/quotation';
 import { useStyles } from '../shared/style';
 import {
@@ -18,7 +20,6 @@ import {
   Search,
   TemplateEmpty,
   useSearch,
-  useText,
 } from '../shared/ui';
 import DateRangeFilter from './DateRangeFilter';
 import {
@@ -30,7 +31,7 @@ import {
 } from './shared';
 
 export default function QuotationList() {
-  const t = useText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const canQuery = hasPermission(quotePermission('query'));
@@ -102,7 +103,7 @@ export default function QuotationList() {
   const { actions, dialog } = useQuotationActions(false, deletePageFallback);
   const columns: ProColumns<Sales.QuotationSummary>[] = [
     {
-      title: t('titleAndNumber'),
+      title: t('quotation.titleAndNumber', '报价标题 / 单号'),
       key: 'title',
       render: (_, row) => (
         <div className={styles.listTitle}>
@@ -117,13 +118,13 @@ export default function QuotationList() {
       ),
     },
     {
-      title: t('customerName'),
+      title: t('quotation.customerName', '客户名称'),
       dataIndex: 'customerName',
       key: 'customerName',
       render: (_, row) => row.customerName || '—',
     },
     {
-      title: t('date'),
+      title: t('quotation.date', '报价时间'),
       dataIndex: 'quotedAt',
       key: 'quotedAt',
       render: (_, row) => (
@@ -131,12 +132,12 @@ export default function QuotationList() {
       ),
     },
     {
-      title: t('state'),
+      title: t('quotation.state', '转单状态'),
       key: 'state',
       render: (_, row) => <QuoteStatus generated={row.orderGenerated} />,
     },
     {
-      title: t('total'),
+      title: t('quotation.total', '报价总额'),
       key: 'total',
       align: 'right',
       render: (_, row) => (
@@ -147,7 +148,7 @@ export default function QuotationList() {
       ),
     },
     {
-      title: t('actions'),
+      title: t('quotation.actions', '操作'),
       key: 'actions',
       align: 'right',
       valueType: 'option',
@@ -161,7 +162,7 @@ export default function QuotationList() {
               history.push(quoteDetailPath(String(row.id)));
             }}
           >
-            {t('view')}
+            {t('quotation.view', '详情')}
           </Button>
           {actions({ ...row, id: String(row.id) })}
         </div>
@@ -170,8 +171,8 @@ export default function QuotationList() {
   ];
   return (
     <WorkspacePage
-      title={t('management')}
-      subtitle={t('listHint')}
+      title={t('quotation.management', '报价单列表')}
+      subtitle={t('quotation.listHint', '仅显示由你创建的报价单。')}
       actions={
         hasPermission(quotePermission('create')) && (
           <Button
@@ -179,7 +180,7 @@ export default function QuotationList() {
             icon={<PlusOutlined aria-hidden="true" />}
             onClick={() => history.push(`${quotePath}/create`)}
           >
-            {t('newQuote')}
+            {t('quotation.newQuote', '新建报价单')}
           </Button>
         )
       }
@@ -189,19 +190,22 @@ export default function QuotationList() {
           <>
             <div className={styles.quoteFilters}>
               <Search
-                label={t('findQuote')}
+                label={t('quotation.findQuote', '搜索单号、标题或客户名称')}
                 value={search.value}
                 onChange={search.setValue}
               />
               <Select
-                aria-label={t('state')}
+                aria-label={t('quotation.state', '转单状态')}
                 className="min-w-[144px]"
                 value={state}
                 allowClear
-                placeholder={t('allStates')}
+                placeholder={t('quotation.allStates', '全部转单状态')}
                 options={(['open', 'generated'] as const).map((value) => ({
                   value,
-                  label: t(value),
+                  label: t(
+                    `quotation.${value}`,
+                    (quotationZh as Record<string, string>)[value],
+                  ),
                 }))}
                 onChange={(value) => {
                   setState(value);
@@ -211,7 +215,6 @@ export default function QuotationList() {
               <DateRangeFilter
                 from={from}
                 to={to}
-                t={t}
                 onChange={(nextFrom, nextTo) => {
                   setFrom(nextFrom);
                   setTo(nextTo);
@@ -219,7 +222,7 @@ export default function QuotationList() {
                 }}
               />
               <Button type="link" onClick={resetFilters}>
-                {t('reset')}
+                {t('quotation.reset', '重置')}
               </Button>
             </div>
             <ProTable<Sales.QuotationSummary>
@@ -253,14 +256,26 @@ export default function QuotationList() {
                 ) : query.data ? (
                   <div className="grid justify-items-center gap-1">
                     <TemplateEmpty
-                      title={t(filtering ? 'noQuotes' : 'noQuotesFirst')}
-                      hint={t(
-                        filtering ? 'quoteSearchHint' : 'noQuotesFirstHint',
-                      )}
+                      title={
+                        filtering
+                          ? t('quotation.noQuotes', '没有符合条件的报价单')
+                          : t('quotation.noQuotesFirst', '还没有报价单')
+                      }
+                      hint={
+                        filtering
+                          ? t(
+                              'quotation.quoteSearchHint',
+                              '试试其他关键词或报价日期。',
+                            )
+                          : t(
+                              'quotation.noQuotesFirstHint',
+                              '创建第一张报价单后可在此查看。',
+                            )
+                      }
                     />
                     {filtering && (
                       <Button type="link" onClick={resetFilters}>
-                        {t('reset')}
+                        {t('quotation.reset', '重置')}
                       </Button>
                     )}
                   </div>
@@ -272,7 +287,14 @@ export default function QuotationList() {
             />
           </>
         ) : (
-          <Alert showIcon type="info" title={t('noQuotationQuery')} />
+          <Alert
+            showIcon
+            type="info"
+            title={t(
+              'quotation.noQuotationQuery',
+              '当前账号没有报价查询权限。',
+            )}
+          />
         )}
       </section>
       {dialog}

@@ -1,7 +1,9 @@
 import { Button, Tag } from 'antd';
 import { GridTable } from '@/components/GridTable';
+import { useI18n } from '@/hooks/useI18n';
+import financeZh from '@/locales/zh-CN/finance';
 import { dateText } from '@/utils/date';
-import { absAmount, cny, type FinanceTextKey, useFinanceText } from '../shared';
+import { absAmount, cny, type FinanceTextKey } from '../shared';
 
 const typeKeys: Record<Finance.TransactionType, FinanceTextKey> = {
   ORDER_SETTLEMENT: 'typeOrderSettlement',
@@ -34,7 +36,7 @@ export function TransactionStatusTag({
 }: {
   status: Finance.TransactionStatus;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const color =
     status === 'POSTED'
       ? 'green'
@@ -43,7 +45,16 @@ export function TransactionStatusTag({
         : status === 'INCLUDED'
           ? 'blue'
           : 'orange';
-  return <Tag color={color}>{f(statusKeys[status] ?? 'statusUnknown')}</Tag>;
+  return (
+    <Tag color={color}>
+      {t(
+        `finance.${statusKeys[status] ?? 'statusUnknown'}`,
+        (financeZh as Record<string, string>)[
+          statusKeys[status] ?? 'statusUnknown'
+        ],
+      )}
+    </Tag>
+  );
 }
 
 const roleKeys: Record<string, FinanceTextKey> = {
@@ -70,16 +81,16 @@ export function LedgerTable({
   onView: (id: Finance.Id) => void;
   effectiveId?: Finance.Id | null;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const headers = [
-    f('ledgerNumberAndType'),
-    f('companyAccount'),
-    f('income'),
-    f('expense'),
-    ...(canBalance ? [f('balanceAfter')] : []),
-    f('occurredAndPosted'),
-    f('sourceAndCounterparty'),
-    f('actions'),
+    t('finance.ledgerNumberAndType', '流水 / 类型'),
+    t('finance.companyAccount', '公司账户'),
+    t('finance.income', '收入'),
+    t('finance.expense', '支出'),
+    ...(canBalance ? [t('finance.balanceAfter', '入账后余额')] : []),
+    t('finance.occurredAndPosted', '实际发生 / 系统入账'),
+    t('finance.sourceAndCounterparty', '来源 / 往来对象'),
+    t('finance.actions', '操作'),
   ];
   return (
     <GridTable
@@ -99,16 +110,21 @@ export function LedgerTable({
               {record.ledgerNumber ?? '—'}
             </Button>
             <div className="text-xs leading-[1.5]">
-              {f(transactionTypeKey(record.transactionType))}
+              {t(
+                `finance.${transactionTypeKey(record.transactionType)}`,
+                (financeZh as Record<string, string>)[
+                  transactionTypeKey(record.transactionType)
+                ],
+              )}
               {record.amount === 0 && (
                 <Tag color="default" className="ml-1">
-                  {f('zeroAmount')}
+                  {t('finance.zeroAmount', '零金额')}
                 </Tag>
               )}
               {effectiveId != null &&
                 String(record.id) === String(effectiveId) && (
                   <Tag color="blue" className="ml-1">
-                    {f('currentEffective')}
+                    {t('finance.currentEffective', '当前有效')}
                   </Tag>
                 )}
             </div>
@@ -144,7 +160,7 @@ export function LedgerTable({
           </td>
           <td>
             <Button type="link" size="small" onClick={() => onView(record.id)}>
-              {f('view')}
+              {t('finance.view', '查看')}
             </Button>
           </td>
         </tr>

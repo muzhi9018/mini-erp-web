@@ -5,6 +5,7 @@ import { App, Button, Collapse, Empty, Image, Spin } from 'antd';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
 import {
   changeProductStatus,
   deleteProduct,
@@ -16,7 +17,6 @@ import {
   ProductCount,
   StatusTag,
   useProductCategories,
-  useProductText,
   useProductUnits,
   useRefreshProduct,
 } from '../../shared';
@@ -33,7 +33,7 @@ export default function ProductDetail() {
   const { id = '' } = useParams<{
     id: string;
   }>();
-  const t = useProductText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message, modal } = App.useApp();
   const client = useQueryClient();
@@ -65,7 +65,7 @@ export default function ProductDetail() {
           disabled={!categories.data}
           onClick={() => setEditor({ type: 'info' })}
         >
-          {t('editInfo')}
+          {t('product.editInfo', '编辑资料')}
         </Button>
       )}
       {hasPermission('product-manager:product:change-status') && (
@@ -76,23 +76,32 @@ export default function ProductDetail() {
             const status =
               product.status === 'ENABLED' ? 'DISABLED' : 'ENABLED';
             modal.confirm({
-              title: t('statusConfirm', {
-                name: product.name,
-                status: t(status === 'ENABLED' ? 'enabled' : 'disabled'),
-              }),
+              title: t(
+                'product.statusConfirm',
+                '确认将“{name}”设为{status}？',
+                {
+                  name: product.name,
+                  status:
+                    status === 'ENABLED'
+                      ? t('product.enabled', '启用')
+                      : t('product.disabled', '停用'),
+                },
+              ),
               onOk: async () => {
                 await changeProductStatus({
                   id: product.id,
                   expectedVersion: product.version,
                   status,
                 });
-                message.success(t('saved'));
+                message.success(t('product.saved', '保存成功'));
                 await refresh();
               },
             });
           }}
         >
-          {t(product.status === 'ENABLED' ? 'disableProduct' : 'enableProduct')}
+          {product.status === 'ENABLED'
+            ? t('product.disableProduct', '停用商品')
+            : t('product.enableProduct', '启用商品')}
         </Button>
       )}
       {hasPermission('product-manager:product:delete') && (
@@ -105,16 +114,20 @@ export default function ProductDetail() {
           )}
           onClick={() => {
             modal.confirm({
-              title: t('deleteConfirm', {
-                name: product.name,
-              }),
+              title: t(
+                'product.deleteConfirm',
+                '确认删除“{name}”？库存必须为零，历史快照将保留。',
+                {
+                  name: product.name,
+                },
+              ),
               okButtonProps: { danger: true },
               onOk: async () => {
                 await deleteProduct({
                   id: product.id,
                   expectedVersion: product.version,
                 });
-                message.success(t('deleted'));
+                message.success(t('product.deleted', '删除成功'));
                 await client.invalidateQueries({
                   queryKey: ['products'],
                 });
@@ -123,7 +136,7 @@ export default function ProductDetail() {
             });
           }}
         >
-          {t('deleteProduct')}
+          {t('product.deleteProduct', '删除商品')}
         </Button>
       )}
       <Button
@@ -133,13 +146,13 @@ export default function ProductDetail() {
           void refresh();
         }}
       >
-        {t('refresh')}
+        {t('product.refresh', '刷新')}
       </Button>
     </>
   );
   return (
     <WorkspacePage
-      title={product?.name ?? t('detail')}
+      title={product?.name ?? t('product.detail', '商品详情')}
       subtitle={product?.code}
       badge={
         product && (
@@ -168,7 +181,7 @@ export default function ProductDetail() {
           <div className="flex min-w-0 flex-col gap-4">
             <section
               className={`${styles.panel} ${styles.content}`}
-              aria-label={t('overview')}
+              aria-label={t('product.overview', '商品概览')}
             >
               <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -187,7 +200,7 @@ export default function ProductDetail() {
                 <section className="grid min-w-0 content-start gap-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="m-0 text-[15px] font-semibold">
-                      {t('images')}{' '}
+                      {t('product.images', '商品图片')}{' '}
                       {!!product.images.length && (
                         <ProductCount>{product.images.length}</ProductCount>
                       )}
@@ -198,7 +211,7 @@ export default function ProductDetail() {
                         className={styles.recordAction}
                         onClick={() => setEditor({ type: 'images' })}
                       >
-                        {t('manageImages')}
+                        {t('product.manageImages', '管理图片')}
                       </Button>
                     )}
                   </div>
@@ -210,12 +223,12 @@ export default function ProductDetail() {
                         >
                           <Image
                             src={cover.url}
-                            alt={t('cover')}
+                            alt={t('product.cover', '主图')}
                             width="100%"
                             height="100%"
                           />
                           <span className={styles.coverBadge}>
-                            {t('cover')}
+                            {t('product.cover', '主图')}
                           </span>
                         </div>
                         {product.images.length > 1 && (
@@ -229,7 +242,7 @@ export default function ProductDetail() {
                                 >
                                   <Image
                                     src={image.url}
-                                    alt={t('images')}
+                                    alt={t('product.images', '商品图片')}
                                     width={42}
                                     height={42}
                                   />
@@ -242,18 +255,18 @@ export default function ProductDetail() {
                   ) : (
                     <div className={styles.galleryPlaceholder}>
                       <PictureOutlined />
-                      <span>{t('emptyImages')}</span>
+                      <span>{t('product.emptyImages', '暂无图片')}</span>
                     </div>
                   )}
                 </section>
                 <section className={styles.archiveInfo}>
                   <h2 className="m-0 text-[15px] font-semibold">
-                    {t('archiveInfo')}
+                    {t('product.archiveInfo', '档案资料')}
                   </h2>
                   <dl className="m-0 grid max-w-[730px] grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-x-4 gap-y-3">
                     {[
                       [
-                        t('category'),
+                        t('product.category', '商品分类'),
                         flattenCategories(categories.data ?? []).find(
                           ({ category }) =>
                             sameId(category.id, product.categoryId),
@@ -261,16 +274,16 @@ export default function ProductDetail() {
                           product.categoryName ??
                           '—',
                       ],
-                      [t('brand'), product.brand || '—'],
+                      [t('product.brand', '品牌'), product.brand || '—'],
                       [
-                        t('updatedAt'),
+                        t('product.updatedAt', '更新时间'),
                         product.gmtModified
                           ? dayjs(product.gmtModified).format(
                               'YYYY-MM-DD HH:mm',
                             )
                           : '—',
                       ],
-                      [t('sortOrder'), product.sortOrder],
+                      [t('product.sortOrder', '排序'), product.sortOrder],
                     ].map(([label, value]) => (
                       <div key={label}>
                         <dt className={`mb-1 text-xs ${styles.muted}`}>
@@ -284,7 +297,7 @@ export default function ProductDetail() {
                   </dl>
                   <div>
                     <h3 className="mb-1 text-[15px] font-semibold">
-                      {t('description')}
+                      {t('product.description', '简要说明')}
                     </h3>
                     <p className="m-0 max-w-[72ch] whitespace-pre-wrap wrap-anywhere">
                       {product.description || '—'}
@@ -293,12 +306,15 @@ export default function ProductDetail() {
                 </section>
               </div>
             </section>
-            <section className={styles.panel} aria-label={t('skuList')}>
+            <section
+              className={styles.panel}
+              aria-label={t('product.skuList', 'SKU 列表')}
+            >
               <SkuTable
                 product={product}
                 title={
                   <h2 className="m-0 flex items-center gap-2 text-[19px] font-semibold">
-                    {t('skuList')}{' '}
+                    {t('product.skuList', 'SKU 列表')}{' '}
                     <ProductCount>{product.skus.length}</ProductCount>
                   </h2>
                 }
@@ -314,14 +330,17 @@ export default function ProductDetail() {
                       }
                       onClick={() => setAddSkus(true)}
                     >
-                      {t('newSku')}
+                      {t('product.newSku', '新增 SKU')}
                     </Button>
                   )
                 }
                 notice={
                   product.status === 'DISABLED' && (
                     <div className={`mx-4 mb-3 ${styles.warn}`}>
-                      {t('productDisabled')}
+                      {t(
+                        'product.productDisabled',
+                        '当前商品已停用，所属 SKU 不出现在新增业务的选品结果中。',
+                      )}
                     </div>
                   )
                 }
@@ -338,14 +357,19 @@ export default function ProductDetail() {
                   key: 'specs',
                   label: (
                     <span className="flex items-center gap-2 text-[19px] font-semibold">
-                      {t('specs')}{' '}
+                      {t('product.specs', '结构化规格')}{' '}
                       <ProductCount>{product.specs.length}</ProductCount>
                     </span>
                   ),
                   children: (
                     <div className="grid gap-3">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className={styles.muted}>{t('specChoiceHint')}</p>
+                        <p className={styles.muted}>
+                          {t(
+                            'product.specChoiceHint',
+                            '候选值用于组成 SKU，每个维度选一个值。',
+                          )}
+                        </p>
                         {canEdit && (
                           <Button
                             type="link"
@@ -353,17 +377,25 @@ export default function ProductDetail() {
                             disabled={!!product.skus.length}
                             onClick={() => setEditor({ type: 'spec' })}
                           >
-                            {t('addSpec')}
+                            {t('product.addSpec', '新增维度')}
                           </Button>
                         )}
                       </div>
                       {!!product.skus.length && (
-                        <div className={styles.note}>{t('specLocked')}</div>
+                        <div className={styles.note}>
+                          {t(
+                            'product.specLocked',
+                            '已有 SKU 时不能增删维度或修改类型、单位；可修正名称、排序并新增候选值。',
+                          )}
+                        </div>
                       )}
                       {!product.specs.length && (
                         <Empty
                           image={Empty.PRESENTED_IMAGE_SIMPLE}
-                          description={t('emptySpecs')}
+                          description={t(
+                            'product.emptySpecs',
+                            '暂无结构化规格',
+                          )}
                         />
                       )}
                       {product.specs.map((spec) => {
@@ -379,11 +411,9 @@ export default function ProductDetail() {
                               <h3 className="m-0 flex items-center gap-2 text-[15px] font-semibold">
                                 {spec.name}
                                 <ProductCount>
-                                  {t(
-                                    spec.valueType === 'TEXT'
-                                      ? 'textType'
-                                      : 'numberType',
-                                  )}
+                                  {spec.valueType === 'TEXT'
+                                    ? t('product.textType', '文本')
+                                    : t('product.numberType', '数值')}
                                   {unit && ` · ${unit.name}`}
                                 </ProductCount>
                               </h3>
@@ -396,7 +426,7 @@ export default function ProductDetail() {
                                       setEditor({ type: 'spec', spec })
                                     }
                                   >
-                                    {t('editSpec')}
+                                    {t('product.editSpec', '编辑维度')}
                                   </Button>
                                   <Button
                                     type="link"
@@ -405,7 +435,7 @@ export default function ProductDetail() {
                                       setEditor({ type: 'value', spec })
                                     }
                                   >
-                                    {t('addValue')}
+                                    {t('product.addValue', '新增候选值')}
                                   </Button>
                                 </div>
                               )}
@@ -422,7 +452,7 @@ export default function ProductDetail() {
                                     size="small"
                                     icon={locked ? <LockOutlined /> : undefined}
                                     iconPlacement="end"
-                                    aria-label={`${t('editValue')} ${spec.name} ${label}`}
+                                    aria-label={`${t('product.editValue', '编辑候选值')} ${spec.name} ${label}`}
                                     onClick={() =>
                                       setEditor({ type: 'value', spec, value })
                                     }

@@ -1,8 +1,8 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { App, Button, Select } from 'antd';
+import { useI18n } from '@/hooks/useI18n';
 import { listOrderSkus } from '@/services/sales/salesOrder';
 import { lineError, type OrderRow, switchSku } from './model';
-import { useOrderText } from './shared';
 
 export default function SkuSelect({
   row,
@@ -13,7 +13,7 @@ export default function SkuSelect({
   currency: Sales.Currency;
   onChange: (next: OrderRow) => void;
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   const { modal } = App.useApp();
   const query = useInfiniteQuery({
     queryKey: ['order-product-skus', row.productId],
@@ -42,10 +42,13 @@ export default function SkuSelect({
     const apply = () => onChange(switchSku(row, sku, currency));
     if (row.priceEdited) {
       modal.confirm({
-        title: t('skuChangeConfirm'),
-        content: t('skuChangeHint'),
-        okText: t('confirm'),
-        cancelText: t('cancel'),
+        title: t('order.skuChangeConfirm', '切换规格并重新核价？'),
+        content: t(
+          'order.skuChangeHint',
+          '本行成交价已手动修改。确认后使用新规格的同币种参考价，缺价或异币种时留空；数量与备注保留。',
+        ),
+        okText: t('order.confirm', '确认'),
+        cancelText: t('order.cancel', '取消'),
         onOk: apply,
       });
     } else apply();
@@ -54,7 +57,7 @@ export default function SkuSelect({
     <div className="grid min-w-0 gap-1">
       <Select
         className="w-full min-w-0"
-        aria-label={t('skuSpecification')}
+        aria-label={t('order.skuSpecification', '规格 / SKU')}
         value={row.skuId}
         loading={query.isPending}
         disabled={!row.productId || query.isPending || query.isError}
@@ -81,20 +84,26 @@ export default function SkuSelect({
           onClick={() => query.fetchNextPage()}
           loading={query.isFetchingNextPage}
         >
-          {t('moreSkus')}
+          {t('order.moreSkus', '加载更多规格')}
         </Button>
       )}
       {query.isError && (
         <Button size="small" onClick={() => query.refetch()}>
-          {t('retrySkus')}
+          {t('order.retrySkus', '规格加载失败，重试')}
         </Button>
       )}
       {!query.hasNextPage &&
         options.length === 1 &&
-        String(options[0].skuId) === row.skuId && <small>{t('onlySku')}</small>}
+        String(options[0].skuId) === row.skuId && (
+          <small>{t('order.onlySku', '暂无其他启用规格')}</small>
+        )}
       {lineError(row) === 'quantity' && (
         <small role="alert">
-          {t('quantityScaleHint', { count: row.quantityScale })}
+          {t(
+            'order.quantityScaleHint',
+            '数量最多 {count} 位小数，请修正；原数量已保留。',
+            { count: row.quantityScale },
+          )}
         </small>
       )}
     </div>

@@ -1,5 +1,7 @@
 import { Link } from '@umijs/max';
 import { Alert, Button, Input, Select, Tag } from 'antd';
+import { useI18n } from '@/hooks/useI18n';
+import problemZh from '@/locales/zh-CN/problem';
 import {
   centsText,
   cny,
@@ -19,7 +21,6 @@ import {
   lossSourceTypeKey,
   problemDetailPath,
   summarizeLossItems,
-  useProblemText,
 } from './shared';
 
 let draftKeySeq = 1;
@@ -51,7 +52,7 @@ export default function LossItemsEditor({
   analysis?: LossSourceAnalysis;
   onReloadSources?: () => void;
 }) {
-  const t = useProblemText();
+  const t = useI18n();
   const internalSources = useOrderLossSources({
     orderId,
     currentProblemId,
@@ -122,7 +123,7 @@ export default function LossItemsEditor({
     if (status === 'loading') {
       return (
         <div className="mt-1 text-xs text-[var(--ant-color-text-secondary)]">
-          {t('lossSourceLoading')}
+          {t('problem.lossSourceLoading', '正在加载来源额度与已引用状态…')}
         </div>
       );
     }
@@ -134,7 +135,16 @@ export default function LossItemsEditor({
           : 'lossSourceLoadError';
     return (
       <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--ant-color-warning-text-active)]">
-        <span>{t(key, { type: t(lossSourceTypeKey(sourceType)) })}</span>
+        <span>
+          {t(`problem.${key}`, (problemZh as Record<string, string>)[key], {
+            type: t(
+              `problem.${lossSourceTypeKey(sourceType)}`,
+              (problemZh as Record<string, string>)[
+                lossSourceTypeKey(sourceType)
+              ],
+            ),
+          })}
+        </span>
         {status !== 'no_permission' && (
           <Button
             type="link"
@@ -142,7 +152,7 @@ export default function LossItemsEditor({
             className="!h-auto !p-0 text-xs"
             onClick={reloadSources}
           >
-            {t('reloadLatest')}
+            {t('problem.reloadLatest', '重新加载最新数据')}
           </Button>
         )}
       </div>
@@ -156,12 +166,14 @@ export default function LossItemsEditor({
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-medium">{t('fieldLossItems')}</span>
+        <span className="text-sm font-medium">
+          {t('problem.fieldLossItems', '损失组成明细')}
+        </span>
         {!disabled && (
           <div className="flex items-center gap-2">
             {hasSourceProblem && (
               <Button size="small" onClick={reloadSources}>
-                {t('reloadLatest')}
+                {t('problem.reloadLatest', '重新加载最新数据')}
               </Button>
             )}
             <Button
@@ -169,14 +181,21 @@ export default function LossItemsEditor({
               disabled={lossCents === 0n && !hasProtectedItems}
               onClick={addRow}
             >
-              + {t('addLossItem')}
+              + {t('problem.addLossItem', '添加损失明细')}
             </Button>
           </div>
         )}
       </div>
 
       {lossCents === 0n && !hasProtectedItems && (
-        <Alert showIcon type="info" title={t('lossZeroHint')} />
+        <Alert
+          showIcon
+          type="info"
+          title={t(
+            'problem.lossZeroHint',
+            '人民币确认损失为 0 时，新增计损、赔付总额与例外扣成均为 0，且无需填写组成明细。',
+          )}
+        />
       )}
 
       {Boolean(enforceProtectedItems) &&
@@ -185,10 +204,13 @@ export default function LossItemsEditor({
           <Alert
             showIcon
             type="warning"
-            title={t('lossRefLoadWarning')}
+            title={t(
+              'problem.lossRefLoadWarning',
+              '同订单其他问题单引用关系加载未完成或失败，变更提交与重新确认时将由服务端强制校验引用保护',
+            )}
             action={
               <Button size="small" onClick={reloadSources}>
-                {t('reloadLatest')}
+                {t('problem.reloadLatest', '重新加载最新数据')}
               </Button>
             }
           />
@@ -198,7 +220,10 @@ export default function LossItemsEditor({
         <Alert
           showIcon
           type="warning"
-          title={t('lossProtectedSummaryTitle')}
+          title={t(
+            'problem.lossProtectedSummaryTitle',
+            '以下已生效损失明细已被同订单其他有效问题单引用，变更时不可删除、改名、改来源或降至已引用金额以下：',
+          )}
           description={
             <div className="grid gap-1 text-xs">
               {[...analysis.protectedOwnItems.values()].map((prot) => (
@@ -208,12 +233,16 @@ export default function LossItemsEditor({
                 >
                   <span>
                     「{prot.description}」
-                    {t('lossProtectedMinAmount', {
-                      amount: cny(centsText(prot.referencedAmountCents)),
-                    })}
+                    {t(
+                      'problem.lossProtectedMinAmount',
+                      '（最低保留 {amount}）',
+                      {
+                        amount: cny(centsText(prot.referencedAmountCents)),
+                      },
+                    )}
                   </span>
                   <span className="text-[var(--ant-color-text-secondary)]">
-                    （{t('lossReferencedByLabel')}：
+                    （{t('problem.lossReferencedByLabel', '引用问题单')}：
                   </span>
                   {prot.referencingProblems.map((ref, idx) => (
                     <span key={String(ref.id)}>
@@ -243,7 +272,10 @@ export default function LossItemsEditor({
 
       {items.length === 0 ? (
         <div className="rounded border border-dashed border-[var(--ant-color-border)] px-3 py-4 text-center text-xs text-[var(--ant-color-text-secondary)]">
-          {t('lossItemsEmpty')}
+          {t(
+            'problem.lossItemsEmpty',
+            '确认人民币损失为 0 时无需明细；大于 0 时请添加至少一条明细，使明细合计等于确认损失。',
+          )}
         </div>
       ) : (
         <div className="grid gap-2">
@@ -283,15 +315,22 @@ export default function LossItemsEditor({
                 <div className="grid gap-2 md:grid-cols-12">
                   <div className="md:col-span-4">
                     <div className="mb-1 flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
-                      <span>{t('lossItemDesc')} *</span>
+                      <span>
+                        {t('problem.lossItemDesc', '损失项目及说明')} *
+                      </span>
                       {protection && (
-                        <Tag color="orange">{t('lossItemProtectedTag')}</Tag>
+                        <Tag color="orange">
+                          {t('problem.lossItemProtectedTag', '已被他单引用')}
+                        </Tag>
                       )}
                     </div>
                     <Input
                       disabled={disabled || Boolean(protection)}
                       maxLength={1024}
-                      placeholder={t('lossItemDescPlaceholder')}
+                      placeholder={t(
+                        'problem.lossItemDescPlaceholder',
+                        '如：客户现金赔付、原订单已计运费等',
+                      )}
                       value={item.description}
                       onChange={(e) =>
                         updateRow(idx, { description: e.target.value })
@@ -300,7 +339,7 @@ export default function LossItemsEditor({
                   </div>
                   <div className="md:col-span-2">
                     <div className="mb-1 text-xs text-[var(--ant-color-text-secondary)]">
-                      {t('lossItemAmount')} *
+                      {t('problem.lossItemAmount', '金额（CNY）')} *
                     </div>
                     <Input
                       disabled={disabled}
@@ -319,17 +358,28 @@ export default function LossItemsEditor({
                   </div>
                   <div className="md:col-span-3">
                     <div className="mb-1 text-xs text-[var(--ant-color-text-secondary)]">
-                      {t('lossItemSourceType')}
+                      {t('problem.lossItemSourceType', '计损归属 / 已计损来源')}
                     </div>
                     <Select
                       className="w-full"
                       disabled={disabled || Boolean(protection)}
                       value={item.sourceType ?? 'NEW'}
                       options={[
-                        { value: 'NEW', label: t('lossSourceNew') },
+                        {
+                          value: 'NEW',
+                          label: t(
+                            'problem.lossSourceNew',
+                            '本次新增计损（无已计损来源）',
+                          ),
+                        },
                         ...LOSS_SOURCE_TYPES.map((st) => ({
                           value: st,
-                          label: t(lossSourceTypeKey(st)),
+                          label: t(
+                            `problem.${lossSourceTypeKey(st)}`,
+                            (problemZh as Record<string, string>)[
+                              lossSourceTypeKey(st)
+                            ],
+                          ),
                         })),
                       ]}
                       onChange={(val) => {
@@ -355,7 +405,7 @@ export default function LossItemsEditor({
                   </div>
                   <div className="md:col-span-2">
                     <div className="mb-1 text-xs text-[var(--ant-color-text-secondary)]">
-                      {t('lossItemSourceId')}
+                      {t('problem.lossItemSourceId', '引用来源记录')}
                       {item.sourceType ? ' *' : ''}
                     </div>
                     {item.sourceType ? (
@@ -366,7 +416,10 @@ export default function LossItemsEditor({
                           showSearch={{ optionFilterProp: 'label' }}
                           allowClear
                           popupMatchSelectWidth={false}
-                          placeholder={t('lossItemSourceIdPlaceholder')}
+                          placeholder={t(
+                            'problem.lossItemSourceIdPlaceholder',
+                            '选择或输入对应来源记录',
+                          )}
                           value={item.sourceId || undefined}
                           options={candidates.map((cand) => ({
                             value: cand.value,
@@ -380,7 +433,10 @@ export default function LossItemsEditor({
                       ) : (
                         <Input
                           disabled={disabled}
-                          placeholder={t('lossItemManualIdPlaceholder')}
+                          placeholder={t(
+                            'problem.lossItemManualIdPlaceholder',
+                            '输入对应来源记录 ID',
+                          )}
                           value={item.sourceId ?? ''}
                           onChange={(e) =>
                             updateRow(idx, { sourceId: e.target.value })
@@ -402,12 +458,15 @@ export default function LossItemsEditor({
                         disabled={Boolean(protection)}
                         title={
                           protection
-                            ? t('lossItemProtectedRemoveHint')
+                            ? t(
+                                'problem.lossItemProtectedRemoveHint',
+                                '该损失明细已被其他有效问题单引用，禁止移除',
+                              )
                             : undefined
                         }
                         onClick={() => removeRow(idx)}
                       >
-                        {t('lossItemRemove')}
+                        {t('problem.lossItemRemove', '移除')}
                       </Button>
                     )}
                   </div>
@@ -419,13 +478,13 @@ export default function LossItemsEditor({
                 {selectedCandidate && (
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded bg-[var(--ant-color-fill-quaternary)] px-2.5 py-1.5 text-xs tabular-nums">
                     <span>
-                      {t('lossSourceQuotaOriginal')}：
+                      {t('problem.lossSourceQuotaOriginal', '来源原额')}：
                       <strong>
                         {cny(centsText(selectedCandidate.totalCents))}
                       </strong>
                     </span>
                     <span>
-                      {t('lossSourceQuotaUsed')}：
+                      {t('problem.lossSourceQuotaUsed', '他单已引用')}：
                       <strong>
                         {cny(
                           centsText(selectedCandidate.referencedByOthersCents),
@@ -439,7 +498,7 @@ export default function LossItemsEditor({
                           : undefined
                       }
                     >
-                      {t('lossSourceQuotaRemaining')}：
+                      {t('problem.lossSourceQuotaRemaining', '剩余可引用')}：
                       <strong>
                         {cny(
                           centsText(
@@ -450,7 +509,11 @@ export default function LossItemsEditor({
                     </span>
                     {selectedCandidate.sourceType === 'PROBLEM_LOSS_ITEM' && (
                       <span>
-                        {t('lossSourceQuotaOccupied')}：
+                        {t(
+                          'problem.lossSourceQuotaOccupied',
+                          '源单已安排/占用',
+                        )}
+                        ：
                         <strong>
                           {cny(
                             centsText(
@@ -458,7 +521,7 @@ export default function LossItemsEditor({
                                 selectedCandidate.paymentOccupiedCents,
                             ),
                           )}{' '}
-                          / {t('detailCompSixPaid')}{' '}
+                          / {t('problem.detailCompSixPaid', '有效已付净额')}{' '}
                           {cny(
                             centsText(
                               selectedCandidate.sourceProblemPaidCents ?? 0n,
@@ -474,7 +537,8 @@ export default function LossItemsEditor({
                           : 'text-[var(--ant-color-primary-text)]'
                       }
                     >
-                      {t('lossSourceQuotaCompensable')}：
+                      {t('problem.lossSourceQuotaCompensable', '同源可赔上限')}
+                      ：
                       <strong>
                         {cny(
                           centsText(
@@ -489,9 +553,18 @@ export default function LossItemsEditor({
                   sourceStatus === 'ready' &&
                   candidates.length === 0 && (
                     <div className="text-xs text-[var(--ant-color-warning-text-active)]">
-                      {t('lossSourceNoneAvailable', {
-                        type: t(lossSourceTypeKey(item.sourceType)),
-                      })}
+                      {t(
+                        'problem.lossSourceNoneAvailable',
+                        '当前订单下暂无可引用的「{type}」记录',
+                        {
+                          type: t(
+                            `problem.${lossSourceTypeKey(item.sourceType)}`,
+                            (problemZh as Record<string, string>)[
+                              lossSourceTypeKey(item.sourceType)
+                            ],
+                          ),
+                        },
+                      )}
                     </div>
                   )}
                 {protection && (
@@ -499,11 +572,15 @@ export default function LossItemsEditor({
                     className={`flex flex-wrap items-center gap-1.5 text-xs ${belowProtectedMin ? 'font-medium text-[var(--ant-color-error)]' : 'text-[var(--ant-color-warning-text-active)]'}`}
                   >
                     <span>
-                      {t('lossItemProtectedDetail', {
-                        amount: cny(
-                          centsText(protection.referencedAmountCents),
-                        ),
-                      })}
+                      {t(
+                        'problem.lossItemProtectedDetail',
+                        '已被其他有效问题单引用（最低保留 {amount}，重新确认后将自动重绑定）：',
+                        {
+                          amount: cny(
+                            centsText(protection.referencedAmountCents),
+                          ),
+                        },
+                      )}
                     </span>
                     {protection.referencingProblems.map((ref, refIdx) => (
                       <span key={String(ref.id)}>
@@ -528,21 +605,21 @@ export default function LossItemsEditor({
       {/* 实时核对汇总条：明确区分确认损失、新增计损、已有来源引用与实际可赔付上限 */}
       <div className="flex flex-wrap items-center gap-4 rounded bg-[var(--ant-color-fill-quaternary)] px-3 py-2 text-xs tabular-nums">
         <span>
-          {t('lossSummaryItemsTotal')}：
+          {t('problem.lossSummaryItemsTotal', '明细合计')}：
           <strong>{cny(centsText(summary.totalCents))}</strong>
         </span>
         <span>
-          {t('lossSummaryNewLoss')}：
+          {t('problem.lossSummaryNewLoss', '本次新增计损')}：
           <strong className="text-[var(--ant-color-primary-text)]">
             {cny(centsText(summary.newLossCents))}
           </strong>
         </span>
         <span>
-          {t('lossSummaryReferenced')}：
+          {t('problem.lossSummaryReferenced', '已计损引用（不重复扣减）')}：
           <strong>{cny(centsText(summary.referencedCents))}</strong>
         </span>
         <span>
-          {t('lossSummaryMaxCompensable')}：
+          {t('problem.lossSummaryMaxCompensable', '当前可赔付上限')}：
           <strong
             className={
               compLimit.effectiveMaxCompensableCents === 0n &&
@@ -553,7 +630,10 @@ export default function LossItemsEditor({
           >
             {compLimit.unverifiedTypes.length > 0 ||
             compLimit.unknownSources.length > 0
-              ? t('lossSummaryCompensableUnverified')
+              ? t(
+                  'problem.lossSummaryCompensableUnverified',
+                  '来源未就绪（待加载核验）',
+                )
               : cny(centsText(compLimit.effectiveMaxCompensableCents))}
           </strong>
         </span>
@@ -565,7 +645,8 @@ export default function LossItemsEditor({
                 : 'text-[var(--ant-color-success)]'
             }
           >
-            {t('lossSummaryDiff')}：{cny(centsText(diffCents))}
+            {t('problem.lossSummaryDiff', '与确认损失差额')}：
+            {cny(centsText(diffCents))}
           </span>
         )}
       </div>

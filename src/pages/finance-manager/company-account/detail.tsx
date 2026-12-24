@@ -8,6 +8,8 @@ import { Panel } from '@/components/Panel';
 import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
+import financeZh from '@/locales/zh-CN/finance';
 import {
   changeCompanyAccountStatus,
   getCompanyAccountDetail,
@@ -27,7 +29,6 @@ import {
   cny,
   type FinanceTextKey,
   isVersionConflict,
-  useFinanceText,
 } from '../shared';
 import AccountFormModal from './AccountFormModal';
 import { AccountReconciliationPanel } from './AccountReconciliationPanel';
@@ -64,7 +65,7 @@ export default function CompanyAccountDetailPage() {
 }
 
 function CompanyAccountDetail() {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const location = useLocation();
@@ -145,7 +146,9 @@ function CompanyAccountDetail() {
   const roleName = (code?: string | null) => {
     if (!code) return '—';
     const key = roleTextKey(code);
-    return key ? f(key) : code;
+    return key
+      ? t(`finance.${key}`, (financeZh as Record<string, string>)[key])
+      : code;
   };
   const toggleStatus = (target: Finance.Status) => {
     if (!account) return;
@@ -159,21 +162,28 @@ function CompanyAccountDetail() {
       }, 0);
     };
     modal.confirm({
-      title: f(
-        target === 'DISABLED' ? 'disableAccountTitle' : 'enableAccountTitle',
-      ),
+      title:
+        target === 'DISABLED'
+          ? t('finance.disableAccountTitle', '停用公司账户？')
+          : t('finance.enableAccountTitle', '启用公司账户？'),
       content: (
         <div className="space-y-1">
           <div className="font-medium">{account.title}</div>
           <div>
-            {f(
-              target === 'DISABLED' ? 'accountStatusHint' : 'accountEnableHint',
-            )}
+            {target === 'DISABLED'
+              ? t(
+                  'finance.accountStatusHint',
+                  '停用后不可用于新的入账或付款选择；历史流水、凭证及原账户归属保持不变。',
+                )
+              : t(
+                  'finance.accountEnableHint',
+                  '启用后可用于新的入账或付款选择；历史流水及原账户归属保持不变。',
+                )}
           </div>
         </div>
       ),
-      okText: f('confirm'),
-      cancelText: f('cancel'),
+      okText: t('finance.confirm', '确认'),
+      cancelText: t('finance.cancel', '取消'),
       okButtonProps: target === 'DISABLED' ? { danger: true } : undefined,
       afterClose: restore,
       onOk: async () => {
@@ -183,13 +193,18 @@ function CompanyAccountDetail() {
             version: account.version,
             status: target,
           });
-          message.success(f('accountStatusUpdated'));
+          message.success(
+            t('finance.accountStatusUpdated', '公司账户状态已更新。'),
+          );
           refresh(['account']);
         } catch (cause) {
           message.error(
             isVersionConflict(cause)
-              ? `${f('versionConflict')} ${f('versionReloadHint')}`
-              : errorMessage(cause, f('actionFailed')),
+              ? `${t('finance.versionConflict', '数据已被更新，请重新读取最新资料后核对。')} ${t('finance.versionReloadHint', '请重新读取最新资料后核对，未保存的输入会保留。')}`
+              : errorMessage(
+                  cause,
+                  t('finance.actionFailed', '操作失败，请重试。'),
+                ),
           );
           refresh(['account']);
         }
@@ -202,9 +217,15 @@ function CompanyAccountDetail() {
   ) => {
     if (value == null || value === '') return '—';
     if (key === 'purpose' && typeof value === 'string' && purposeKeys[value])
-      return f(purposeKeys[value]);
+      return t(
+        `finance.${purposeKeys[value]}`,
+        (financeZh as Record<string, string>)[purposeKeys[value]],
+      );
     if (key === 'status' && (value === 'ENABLED' || value === 'DISABLED'))
-      return f(accountStatusKey(value));
+      return t(
+        `finance.${accountStatusKey(value)}`,
+        (financeZh as Record<string, string>)[accountStatusKey(value)],
+      );
     return String(value);
   };
   const changeLines = (change: Finance.CompanyAccountChange) => {
@@ -216,19 +237,27 @@ function CompanyAccountDetail() {
       const afterValue = after?.[key];
       if (before == null) {
         if (afterValue != null && afterValue !== '')
-          lines.push(`${f(labelKey)}: ${snapshotText(key, afterValue)}`);
+          lines.push(
+            `${t(`finance.${labelKey}`, (financeZh as Record<string, string>)[labelKey])}: ${snapshotText(key, afterValue)}`,
+          );
       } else if (String(beforeValue ?? '') !== String(afterValue ?? '')) {
         lines.push(
-          `${f(labelKey)}: ${snapshotText(key, beforeValue)} → ${snapshotText(key, afterValue)}`,
+          `${t(`finance.${labelKey}`, (financeZh as Record<string, string>)[labelKey])}: ${snapshotText(key, beforeValue)} → ${snapshotText(key, afterValue)}`,
         );
       }
     }
-    return lines.length ? lines : [f('noSnapshotChanges')];
+    return lines.length
+      ? lines
+      : [t('finance.noSnapshotChanges', '无字段变化')];
   };
   if (!canRead) {
     return (
-      <WorkspacePage title={f('companyAccountDetailTitle')}>
-        <Alert showIcon type="warning" title={f('noAccess')} />
+      <WorkspacePage title={t('finance.companyAccountDetailTitle', '账户详情')}>
+        <Alert
+          showIcon
+          type="warning"
+          title={t('finance.noAccess', '当前账号没有财务管理页面的访问权限。')}
+        />
       </WorkspacePage>
     );
   }
@@ -244,27 +273,35 @@ function CompanyAccountDetail() {
           else history.push(companyAccountPath);
         }}
       >
-        {f('backToList')}
+        {t('finance.backToList', '返回列表')}
       </Button>
       {canUpdate && (
-        <Button onClick={() => setEditing(true)}>{f('edit')}</Button>
+        <Button onClick={() => setEditing(true)}>
+          {t('finance.edit', '编辑')}
+        </Button>
       )}
       {canOpening && !account.opened && (
-        <Button onClick={() => setOpening(true)}>{f('confirmOpening')}</Button>
+        <Button onClick={() => setOpening(true)}>
+          {t('finance.confirmOpening', '确认期初')}
+        </Button>
       )}
       {canOpening && account.opened && (
         <Button onClick={() => setAdjusting(true)}>
-          {f('openingAdjustTitle')}
+          {t('finance.openingAdjustTitle', '期初调整')}
         </Button>
       )}
       {canReconciliationRead && (
         <Button
           type="primary"
           disabled={!account.opened}
-          title={account.opened ? undefined : f('notOpenedHint')}
+          title={
+            account.opened
+              ? undefined
+              : t('finance.notOpenedHint', '请先确认期初后再办理余额核对。')
+          }
           onClick={() => setReconciling(true)}
         >
-          {f('reconciliationTitle')}
+          {t('finance.reconciliationTitle', '余额核对')}
         </Button>
       )}
       {canStatus && (
@@ -274,26 +311,54 @@ function CompanyAccountDetail() {
             toggleStatus(account.status === 'ENABLED' ? 'DISABLED' : 'ENABLED')
           }
         >
-          {f(account.status === 'ENABLED' ? 'disable' : 'enable')}
+          {account.status === 'ENABLED'
+            ? t('finance.disable', '停用')
+            : t('finance.enable', '启用')}
         </Button>
       )}
     </div>
   );
   return (
     <WorkspacePage
-      title={account?.title ?? f('companyAccountDetailTitle')}
-      subtitle={f('companyAccountDetailSubtitle')}
+      title={
+        account?.title ?? t('finance.companyAccountDetailTitle', '账户详情')
+      }
+      subtitle={t(
+        'finance.companyAccountDetailSubtitle',
+        '公司 CNY 账户 · 账面余额以已登记结果为准',
+      )}
       actions={actionButtons}
     >
       <div className={styles.stack}>
         {!canQuery && canBalance && (
-          <Alert showIcon type="warning" title={f('balanceQueryOnlyHint')} />
+          <Alert
+            showIcon
+            type="warning"
+            title={t(
+              'finance.balanceQueryOnlyHint',
+              '当前仅获公司账户余额查询授权，可查看账户余额，不展示账户资料变更历史及资金流水、凭证、来源；余额核对按独立授权展示。',
+            )}
+          />
         )}
         {canQuery && !canLedgerQuery && (
-          <Alert showIcon type="warning" title={f('noLedgerQueryHint')} />
+          <Alert
+            showIcon
+            type="warning"
+            title={t(
+              'finance.noLedgerQueryHint',
+              '当前未获资金流水查询授权，不展示账户流水明细。',
+            )}
+          />
         )}
         {canQuery && !canReconciliationRead && (
-          <Alert showIcon type="info" title={f('reconciliationHiddenHint')} />
+          <Alert
+            showIcon
+            type="info"
+            title={t(
+              'finance.reconciliationHiddenHint',
+              '当前未获余额核对权限，不展示余额核对记录及入口。',
+            )}
+          />
         )}
         {accountQuery.isPending ? (
           <QueryStatus pending />
@@ -304,7 +369,10 @@ function CompanyAccountDetail() {
           />
         ) : (
           <>
-            <Panel title={f('accountInfo')} hint={f('accountInfoHint')}>
+            <Panel
+              title={t('finance.accountInfo', '账户信息')}
+              hint={t('finance.accountInfoHint', '公司 CNY 账户与启账资料')}
+            >
               <Descriptions
                 bordered
                 size="small"
@@ -312,98 +380,114 @@ function CompanyAccountDetail() {
                 items={[
                   {
                     key: 'title',
-                    label: f('companyAccountName'),
+                    label: t('finance.companyAccountName', '账户名称'),
                     children: account.title,
                   },
                   {
                     key: 'accountNo',
-                    label: f('accountNo'),
+                    label: t('finance.accountNo', '账号'),
                     children: (
                       <span className="font-mono">{account.accountNo}</span>
                     ),
                   },
                   {
                     key: 'accountName',
-                    label: f('accountName'),
+                    label: t('finance.accountName', '户名'),
                     children: account.accountName,
                   },
                   {
                     key: 'bankName',
-                    label: f('bankName'),
+                    label: t('finance.bankName', '银行'),
                     children: account.bankName,
                   },
                   {
                     key: 'branchName',
-                    label: f('branchName'),
+                    label: t('finance.branchName', '分行'),
                     children: account.branchName ?? '—',
                   },
                   {
                     key: 'bankCode',
-                    label: f('bankCode'),
+                    label: t('finance.bankCode', '银行代码'),
                     children: account.bankCode ?? '—',
                   },
                   {
                     key: 'purpose',
-                    label: f('purpose'),
-                    children: f(purposeKeys[account.purpose] ?? 'purposeBoth'),
+                    label: t('finance.purpose', '用途'),
+                    children: t(
+                      `finance.${purposeKeys[account.purpose] ?? 'purposeBoth'}`,
+                      (financeZh as Record<string, string>)[
+                        purposeKeys[account.purpose] ?? 'purposeBoth'
+                      ],
+                    ),
                   },
                   {
                     key: 'status',
-                    label: f('status'),
+                    label: t('finance.status', '状态'),
                     children: (
                       <Tag
                         color={
                           account.status === 'ENABLED' ? 'green' : 'default'
                         }
                       >
-                        {f(accountStatusKey(account.status))}
+                        {t(
+                          `finance.${accountStatusKey(account.status)}`,
+                          (financeZh as Record<string, string>)[
+                            accountStatusKey(account.status)
+                          ],
+                        )}
                       </Tag>
                     ),
                   },
-                  { key: 'currency', label: f('currency'), children: 'CNY' },
+                  {
+                    key: 'currency',
+                    label: t('finance.currency', '币种'),
+                    children: 'CNY',
+                  },
                   {
                     key: 'version',
-                    label: f('accountVersion'),
+                    label: t('finance.accountVersion', '资料版本'),
                     children: `V${account.version}`,
                   },
                   {
                     key: 'opened',
-                    label: f('opened'),
+                    label: t('finance.opened', '已启账'),
                     children: (
                       <Tag color={account.opened ? 'green' : 'default'}>
-                        {f(account.opened ? 'opened' : 'notOpened')}
+                        {account.opened
+                          ? t('finance.opened', '已启账')
+                          : t('finance.notOpened', '尚未启账')}
                       </Tag>
                     ),
                   },
                   {
                     key: 'cutoffAt',
-                    label: f('cutoffAt'),
+                    label: t('finance.cutoffAt', '启账截止时点'),
                     children:
                       account.opened && account.cutoffAt
                         ? dateText(account.cutoffAt)
-                        : f('notOpened'),
+                        : t('finance.notOpened', '尚未启账'),
                   },
                   ...(canBalance
                     ? [
                         {
                           key: 'openingBalance',
-                          label: f('openingBalance'),
+                          label: t('finance.openingBalance', '期初余额'),
                           children: account.opened
                             ? cny(account.openingBalance)
-                            : f('notOpened'),
+                            : t('finance.notOpened', '尚未启账'),
                         },
                         {
                           key: 'bookBalance',
-                          label: f('bookBalance'),
+                          label: t('finance.bookBalance', '账面余额'),
                           children: account.opened
                             ? cny(account.bookBalance)
-                            : f('notOpened'),
+                            : t('finance.notOpened', '尚未启账'),
                         },
                       ]
                     : []),
                   {
                     key: 'remark',
-                    label: f('remark'),
+                    label: t('finance.remark', '备注'),
                     children: account.remark ?? '—',
                     span: 3,
                   },
@@ -411,19 +495,25 @@ function CompanyAccountDetail() {
                     ? [
                         {
                           key: 'openingRemark',
-                          label: f('openingRemark'),
+                          label: t('finance.openingRemark', '启账说明'),
                           children: openingQuery.data.remark ?? '—',
                         },
                         {
                           key: 'openingRole',
-                          label: f('openingOperatorRole'),
+                          label: t(
+                            'finance.openingOperatorRole',
+                            '启账操作角色',
+                          ),
                           children: roleName(
                             openingQuery.data.operatorRoleCode,
                           ),
                         },
                         {
                           key: 'openingTime',
-                          label: f('openingConfirmedAt'),
+                          label: t(
+                            'finance.openingConfirmedAt',
+                            '启账记录时间',
+                          ),
                           children: openingQuery.data.gmtCreate
                             ? dateText(openingQuery.data.gmtCreate)
                             : '—',
@@ -451,13 +541,13 @@ function CompanyAccountDetail() {
             )}
             {canLedgerQuery && (
               <Panel
-                title={f('accountLedgerTitle')}
-                hint={f('accountLedgerHint')}
+                title={t('finance.accountLedgerTitle', '当前账户资金流水')}
+                hint={t('finance.accountLedgerHint', '仅展示正式资金流水')}
                 action={
                   <Link
                     to={`/finance-manager/fund-transaction?accountId=${encodeURIComponent(String(account.id))}&fromAccount=${encodeURIComponent(String(account.id))}&fromAccountTitle=${encodeURIComponent(account.title)}`}
                   >
-                    {f('openInLedger')}
+                    {t('finance.openInLedger', '前往资金流水')}
                   </Link>
                 }
               >
@@ -470,7 +560,9 @@ function CompanyAccountDetail() {
                     />
                     <footer className={styles.listPager}>
                       <span className={styles.muted}>
-                        {f('recordCount', { count: ledgerQuery.data.total })}
+                        {t('finance.recordCount', '共 {count} 条', {
+                          count: ledgerQuery.data.total,
+                        })}
                       </span>
                       <Paginator
                         page={ledgerPage}
@@ -484,22 +576,31 @@ function CompanyAccountDetail() {
                     pending={ledgerQuery.isPending}
                     error={ledgerQuery.error}
                     retry={() => ledgerQuery.refetch()}
-                    empty={ledgerQuery.isSuccess ? f('ledgerEmpty') : undefined}
+                    empty={
+                      ledgerQuery.isSuccess
+                        ? t(
+                            'finance.ledgerEmpty',
+                            '暂无符合条件的实际 CNY 流水。',
+                          )
+                        : undefined
+                    }
                   />
                 )}
               </Panel>
             )}
             {canQuery && (
-              <Panel title={f('changeHistoryTitle')}>
+              <Panel
+                title={t('finance.changeHistoryTitle', '账户资料变更历史')}
+              >
                 {changesQuery.data?.records.length ? (
                   <>
                     <GridTable
                       minimum={760}
                       headers={[
-                        f('changeVersion'),
-                        f('changeTime'),
-                        f('operatorRole'),
-                        f('beforeAfterValues'),
+                        t('finance.changeVersion', '版本'),
+                        t('finance.changeTime', '变更时间'),
+                        t('finance.operatorRole', '操作角色'),
+                        t('finance.beforeAfterValues', '前后值'),
                       ]}
                     >
                       {changesQuery.data.records.map((change) => (
@@ -527,7 +628,9 @@ function CompanyAccountDetail() {
                     </GridTable>
                     <footer className={styles.listPager}>
                       <span className={styles.muted}>
-                        {f('recordCount', { count: changesQuery.data.total })}
+                        {t('finance.recordCount', '共 {count} 条', {
+                          count: changesQuery.data.total,
+                        })}
                       </span>
                       <Paginator
                         page={changesPage}
@@ -542,7 +645,9 @@ function CompanyAccountDetail() {
                     error={changesQuery.error}
                     retry={() => changesQuery.refetch()}
                     empty={
-                      changesQuery.isSuccess ? f('noChangeHistory') : undefined
+                      changesQuery.isSuccess
+                        ? t('finance.noChangeHistory', '暂无账户资料变更记录。')
+                        : undefined
                     }
                   />
                 )}

@@ -1,30 +1,19 @@
-import { history, useIntl } from '@umijs/max';
+import { history } from '@umijs/max';
 import { App } from 'antd';
 import { useEffect, useRef } from 'react';
-import zh from '@/locales/zh-CN/component';
+import { useI18n } from '@/hooks/useI18n';
 import { registerDraftGuard } from '@/utils/draftGuard';
-
-type GuardTextKey =
-  | 'discardTitle'
-  | 'discardDescription'
-  | 'confirm'
-  | 'cancel';
 
 export function useUnsavedChanges(
   dirty: boolean,
   confirmLeave?: (proceed: () => void) => void,
   busy = false,
 ) {
-  const intl = useIntl();
+  const t = useI18n();
   const { modal } = App.useApp();
   const allowNavigation = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
     if (!dirty) return;
-    const t = (key: GuardTextKey) =>
-      intl.formatMessage({
-        id: `component.${key}`,
-        defaultMessage: zh[`component.${key}`],
-      });
     const unblock = history.block(({ retry }) => {
       if (busy) return;
       const proceed = () => {
@@ -36,10 +25,10 @@ export function useUnsavedChanges(
         return;
       }
       modal.confirm({
-        title: t('discardTitle'),
-        content: t('discardDescription'),
-        okText: t('confirm'),
-        cancelText: t('cancel'),
+        title: t('component.discardTitle', '放弃未保存的修改？'),
+        content: t('component.discardDescription', '当前填写的内容尚未保存。'),
+        okText: t('component.confirm', '确认'),
+        cancelText: t('component.cancel', '取消'),
         onOk: proceed,
       });
     });
@@ -61,6 +50,6 @@ export function useUnsavedChanges(
     unregister = registerDraftGuard(cleanup, busy);
     allowNavigation.current = cleanup;
     return cleanup;
-  }, [dirty, confirmLeave, busy, intl, modal]);
+  }, [dirty, confirmLeave, busy, t, modal]);
   return () => allowNavigation.current?.();
 }

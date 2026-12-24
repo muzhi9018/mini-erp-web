@@ -16,7 +16,9 @@ import { Field } from '@/components/Field';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
+import purchaseZh from '@/locales/zh-CN/purchase';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import { useFinanceScopeKey } from '@/pages/finance-manager/role';
 import {
@@ -35,7 +37,6 @@ import VoucherUpload, {
   uploadedIds,
   uploadsReady,
 } from '@/pages/finance-manager/VoucherUpload';
-import { usePurchaseText } from '@/pages/purchase-manager/shared/ui';
 import { getCompanyAccountBalance } from '@/services/finance/companyAccount';
 import {
   executePaymentOrder,
@@ -65,7 +66,7 @@ export default function ExecutePaymentModal({
   onCancel: () => void;
   onSaved: (updated: Finance.PaymentOrder) => void;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const { message } = App.useApp();
@@ -145,23 +146,40 @@ export default function ExecutePaymentModal({
   const paymentKindKey = paymentBusinessTypeKey(payment?.sourceType);
   const paymentErrorText = (kind: 'conflict' | 'mismatch' | 'paid') => {
     if (personnel) {
-      return p(
-        kind === 'conflict'
-          ? 'payPayoutSourceVersionConflict'
-          : kind === 'mismatch'
-            ? 'payPayoutSnapshotMismatch'
-            : 'payPayoutPaidNoRepay',
-      );
-    }
-    const type = p(paymentKindKey);
-    return p(
-      kind === 'conflict'
-        ? 'paySourceUpdatedByType'
+      return kind === 'conflict'
+        ? t(
+            'purchase.payPayoutSourceVersionConflict',
+            '来源发放单已更新，已重新读取最新版本，请核对后重试',
+          )
         : kind === 'mismatch'
-          ? 'paySourceMismatchByType'
-          : 'payPaidNoRepayByType',
-      { type },
+          ? t(
+              'purchase.payPayoutSnapshotMismatch',
+              '收款对象、收款资料或金额与来源发放单不一致，请核对最新单据',
+            )
+          : t(
+              'purchase.payPayoutPaidNoRepay',
+              '已全额发放，不能重复或分笔支付',
+            );
+    }
+    const type = t(
+      `purchase.${paymentKindKey}`,
+      (purchaseZh as Record<string, string>)[paymentKindKey],
     );
+    return kind === 'conflict'
+      ? t(
+          'purchase.paySourceUpdatedByType',
+          '{type}已更新，已重新读取最新版本，请核对后重试',
+          { type },
+        )
+      : kind === 'mismatch'
+        ? t(
+            'purchase.paySourceMismatchByType',
+            '收款对象、收款资料或金额与{type}不一致，请核对最新单据',
+            { type },
+          )
+        : t('purchase.payPaidNoRepayByType', '{type}已付清，不能重复支付', {
+            type,
+          });
   };
   const canReadProblemPayments =
     compensation &&
@@ -240,14 +258,19 @@ export default function ExecutePaymentModal({
       reconciledRef.current = pending.requestId;
       clearPendingExecution(paymentId, scopeKey);
       setPending(undefined);
-      message.success(p('pendingAppliedSuccess'));
+      message.success(
+        t(
+          'purchase.pendingAppliedSuccess',
+          '已确认原支付请求执行成功，已刷新付款状态',
+        ),
+      );
       refreshFinance(['account', 'ledger', 'purchase']);
       onSaved(payment);
     }
   }, [
     message,
     onSaved,
-    p,
+    t,
     payment,
     paymentId,
     pending,
@@ -306,38 +329,88 @@ export default function ExecutePaymentModal({
   const buildPendingExecution = ():
     | { pending: PendingExecution; error?: undefined }
     | { pending?: undefined; error: string } => {
-    if (!payment) return { error: p('actionFailed') };
+    if (!payment)
+      return {
+        error: t('purchase.actionFailed', '操作失败，请稍后重试'),
+      };
     if (payment.hasUnknownTransaction) {
-      return { error: p('unknownBlockPayHint') };
+      return {
+        error: t(
+          'purchase.unknownBlockPayHint',
+          '存在结果待核对交易，禁止重复支付，请先点击「核对原结果」',
+        ),
+      };
     }
     if (personnel) {
       if (inputCents == null || inputCents !== lockedCents) {
-        return { error: p('payPayoutPartialForbidden') };
+        return {
+          error: t(
+            'purchase.payPayoutPartialForbidden',
+            '工资及佣金只允许按整单全额一次支付，不支持拆分金额',
+          ),
+        };
       }
       if (payment.sourceVersion == null) {
-        return { error: p('payPayoutSourceVersionMissing') };
+        return {
+          error: t(
+            'purchase.payPayoutSourceVersionMissing',
+            '来源发放单版本缺失，无法提交整单发放，请刷新后重试',
+          ),
+        };
       }
     }
     if (parsedAmount.value == null || inputCents == null || inputCents <= 0n) {
-      return { error: p('executePayAmountInvalid') };
+      return {
+        error: t(
+          'purchase.executePayAmountInvalid',
+          '请输入大于 0 且最多 2 位小数的付款金额',
+        ),
+      };
     }
     if (!personnel && inputCents > remainingCents) {
-      return { error: p('executePayAmountExceed') };
+      return {
+        error: t(
+          'purchase.executePayAmountExceed',
+          '本次执行金额必须大于 0 且不超过当前剩余可付金额',
+        ),
+      };
     }
     if (exceedsProblemRemaining) {
-      return { error: p('compExceedsProblemRemaining') };
+      return {
+        error: t(
+          'purchase.compExceedsProblemRemaining',
+          '本次实付金额不能超过问题单整体剩余待付额度',
+        ),
+      };
     }
     if (!accountId) {
-      return { error: p('executePayAccountRequired') };
+      return {
+        error: t('purchase.executePayAccountRequired', '请选择公司付款账户'),
+      };
     }
     if (balanceInsufficient) {
-      return { error: p('executePayBalanceInsufficient') };
+      return {
+        error: t(
+          'purchase.executePayBalanceInsufficient',
+          '付款账户余额不足，无法提交',
+        ),
+      };
     }
     if (!occurredAt?.isValid() || occurredAt.isAfter(dayjs())) {
-      return { error: p('executePayTimeInvalid') };
+      return {
+        error: t(
+          'purchase.executePayTimeInvalid',
+          '实际付款时间不能晚于当前时间',
+        ),
+      };
     }
     if (!uploadsReady(files)) {
-      return { error: p('executePayReceiptRequired') };
+      return {
+        error: t(
+          'purchase.executePayReceiptRequired',
+          '确认支付成功前必须上传有效付款回单',
+        ),
+      };
     }
 
     const corePayload = {
@@ -353,7 +426,13 @@ export default function ExecutePaymentModal({
       remark: remark.trim() || null,
     };
     const submission = nextSubmissionSafely(submissionRef.current, corePayload);
-    if (!submission) return { error: p('randomUnavailable') };
+    if (!submission)
+      return {
+        error: t(
+          'purchase.randomUnavailable',
+          '当前浏览器环境不支持安全随机数，无法生成幂等请求标识',
+        ),
+      };
     submissionRef.current = submission;
     const account = (accountsQuery.data ?? []).find(
       (item) => String(item.id) === String(accountId),
@@ -407,7 +486,12 @@ export default function ExecutePaymentModal({
       submitLockRef.current = false;
       clearPendingExecution(request.paymentId, scopeKey);
       setPending(undefined);
-      message.success(p('executePaySuccess'));
+      message.success(
+        t(
+          'purchase.executePaySuccess',
+          '实付登记成功，已回写账户余额、资金流水与单据进度',
+        ),
+      );
       allowNavigation();
       refreshFinance(['account', 'ledger', 'purchase']);
       onSaved(updated);
@@ -417,7 +501,12 @@ export default function ExecutePaymentModal({
       if (isUncertainError(cause)) {
         setPending(request);
         savePendingExecution(request, scopeKey);
-        setError(p('uncertainResult'));
+        setError(
+          t(
+            'purchase.uncertainResult',
+            '请求结果不确定（网络超时或服务中断），请先刷新核对，切勿重复提交',
+          ),
+        );
         void paymentQuery.refetch();
         return;
       }
@@ -435,7 +524,12 @@ export default function ExecutePaymentModal({
         setError(paymentErrorText('paid'));
         void paymentQuery.refetch();
       } else {
-        setError(errorMessage(cause, p('actionFailed')));
+        setError(
+          errorMessage(
+            cause,
+            t('purchase.actionFailed', '操作失败，请稍后重试'),
+          ),
+        );
       }
     },
   });
@@ -443,9 +537,14 @@ export default function ExecutePaymentModal({
   const buildUnknownInput = ():
     | { input: Finance.PaymentOrderUnknownInput; error?: undefined }
     | { input?: undefined; error: string } => {
-    if (!payment) return { error: p('actionFailed') };
+    if (!payment)
+      return {
+        error: t('purchase.actionFailed', '操作失败，请稍后重试'),
+      };
     if (!unknownReason.trim()) {
-      return { error: p('recordUnknownReasonRequired') };
+      return {
+        error: t('purchase.recordUnknownReasonRequired', '请输入待核对原因'),
+      };
     }
     let base: {
       paymentId: string;
@@ -472,14 +571,29 @@ export default function ExecutePaymentModal({
       };
     } else {
       if (payment.hasUnknownTransaction) {
-        return { error: p('unknownBlockPayHint') };
+        return {
+          error: t(
+            'purchase.unknownBlockPayHint',
+            '存在结果待核对交易，禁止重复支付，请先点击「核对原结果」',
+          ),
+        };
       }
       if (personnel) {
         if (inputCents == null || inputCents !== lockedCents) {
-          return { error: p('payPayoutPartialForbidden') };
+          return {
+            error: t(
+              'purchase.payPayoutPartialForbidden',
+              '工资及佣金只允许按整单全额一次支付，不支持拆分金额',
+            ),
+          };
         }
         if (payment.sourceVersion == null) {
-          return { error: p('payPayoutSourceVersionMissing') };
+          return {
+            error: t(
+              'purchase.payPayoutSourceVersionMissing',
+              '来源发放单版本缺失，无法提交整单发放，请刷新后重试',
+            ),
+          };
         }
       }
       if (
@@ -487,19 +601,41 @@ export default function ExecutePaymentModal({
         inputCents == null ||
         inputCents <= 0n
       ) {
-        return { error: p('executePayAmountInvalid') };
+        return {
+          error: t(
+            'purchase.executePayAmountInvalid',
+            '请输入大于 0 且最多 2 位小数的付款金额',
+          ),
+        };
       }
       if (!personnel && inputCents > remainingCents) {
-        return { error: p('executePayAmountExceed') };
+        return {
+          error: t(
+            'purchase.executePayAmountExceed',
+            '本次执行金额必须大于 0 且不超过当前剩余可付金额',
+          ),
+        };
       }
       if (exceedsProblemRemaining) {
-        return { error: p('compExceedsProblemRemaining') };
+        return {
+          error: t(
+            'purchase.compExceedsProblemRemaining',
+            '本次实付金额不能超过问题单整体剩余待付额度',
+          ),
+        };
       }
       if (!accountId) {
-        return { error: p('executePayAccountRequired') };
+        return {
+          error: t('purchase.executePayAccountRequired', '请选择公司付款账户'),
+        };
       }
       if (!occurredAt?.isValid() || occurredAt.isAfter(dayjs())) {
-        return { error: p('executePayTimeInvalid') };
+        return {
+          error: t(
+            'purchase.executePayTimeInvalid',
+            '实际付款时间不能晚于当前时间',
+          ),
+        };
       }
       base = {
         paymentId: String(payment.id),
@@ -516,7 +652,13 @@ export default function ExecutePaymentModal({
     }
     const corePayload = { ...base, reason: unknownReason.trim() };
     const submission = nextSubmissionSafely(unknownSubRef.current, corePayload);
-    if (!submission) return { error: p('randomUnavailable') };
+    if (!submission)
+      return {
+        error: t(
+          'purchase.randomUnavailable',
+          '当前浏览器环境不支持安全随机数，无法生成幂等请求标识',
+        ),
+      };
     unknownSubRef.current = submission;
     return {
       input: { ...corePayload, requestId: submission.requestId },
@@ -530,7 +672,12 @@ export default function ExecutePaymentModal({
       submitLockRef.current = false;
       clearPendingExecution(input.paymentId, scopeKey);
       setPending(undefined);
-      message.success(p('recordUnknownSuccess'));
+      message.success(
+        t(
+          'purchase.recordUnknownSuccess',
+          '已登记结果待核对，已锁定本付款单禁止重复支付',
+        ),
+      );
       setRecordingUnknown(false);
       allowNavigation();
       refreshFinance(['account', 'ledger', 'purchase']);
@@ -542,10 +689,20 @@ export default function ExecutePaymentModal({
         setError(paymentErrorText('conflict'));
         void paymentQuery.refetch();
       } else if (isUncertainError(cause)) {
-        setError(p('uncertainResult'));
+        setError(
+          t(
+            'purchase.uncertainResult',
+            '请求结果不确定（网络超时或服务中断），请先刷新核对，切勿重复提交',
+          ),
+        );
         void paymentQuery.refetch();
       } else {
-        setError(errorMessage(cause, p('actionFailed')));
+        setError(
+          errorMessage(
+            cause,
+            t('purchase.actionFailed', '操作失败，请稍后重试'),
+          ),
+        );
       }
     },
   });
@@ -591,7 +748,12 @@ export default function ExecutePaymentModal({
     try {
       const result = await paymentQuery.refetch();
       if (result.error) {
-        setError(errorMessage(result.error, p('actionFailed')));
+        setError(
+          errorMessage(
+            result.error,
+            t('purchase.actionFailed', '操作失败，请稍后重试'),
+          ),
+        );
         return;
       }
       const latest = result.data;
@@ -599,11 +761,21 @@ export default function ExecutePaymentModal({
       const beforeCents = toCents(pending.netPaidBefore) ?? 0n;
       const nowCents = toCents(latest.netPaidAmount) ?? 0n;
       if (nowCents <= beforeCents) {
-        message.info(p('pendingRequeryStill'));
+        message.info(
+          t(
+            'purchase.pendingRequeryStill',
+            '服务端仍未显示本次支付已执行，请继续核对银行结果；核实前不可重复支付',
+          ),
+        );
       }
     } catch (cause) {
       if (!isBusinessError(cause)) {
-        setError(errorMessage(cause, p('actionFailed')));
+        setError(
+          errorMessage(
+            cause,
+            t('purchase.actionFailed', '操作失败，请稍后重试'),
+          ),
+        );
       }
     }
   };
@@ -621,7 +793,7 @@ export default function ExecutePaymentModal({
             overflowY: 'auto',
           },
         }}
-        title={p('executePayModalTitle')}
+        title={t('purchase.executePayModalTitle', '执行支付')}
         onCancel={close}
         footer={
           payment && !payment.hasUnknownTransaction ? (
@@ -631,24 +803,35 @@ export default function ExecutePaymentModal({
                   <span className="text-[var(--ant-color-error)]">{error}</span>
                 ) : personnel && payment ? (
                   <span>
-                    {cny(payment.amount)} · {p('payPayoutLockedHint')} ·{' '}
-                    {payment.accountName || payment.payeeName}
+                    {cny(payment.amount)} ·{' '}
+                    {t(
+                      'purchase.payPayoutLockedHint',
+                      '员工薪资 / 代理佣金为整单全额发放，金额只读，不支持分笔或部分支付。',
+                    )}{' '}
+                    · {payment.accountName || payment.payeeName}
                   </span>
                 ) : inputCents != null && afterPayRemainingCents != null ? (
                   <span>
                     {cny(centsText(inputCents))} ·{' '}
                     {afterPayRemainingCents === 0n
-                      ? p('executePayFullHint')
-                      : p('executePayPartialHint', {
-                          remaining: cny(centsText(afterPayRemainingCents)),
-                        })}{' '}
+                      ? t(
+                          'purchase.executePayFullHint',
+                          '本次实付后该付款单将付清（余 CNY 0.00）',
+                        )
+                      : t(
+                          'purchase.executePayPartialHint',
+                          '部分支付，付后仍剩余 {remaining}，可继续在原单执行',
+                          {
+                            remaining: cny(centsText(afterPayRemainingCents)),
+                          },
+                        )}{' '}
                     · {payment.accountName || payment.payeeName}
                   </span>
                 ) : null}
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button onClick={close} disabled={busy}>
-                  {p('cancel')}
+                  {t('purchase.cancel', '取消')}
                 </Button>
                 {pending ? (
                   <>
@@ -657,14 +840,14 @@ export default function ExecutePaymentModal({
                       disabled={busy}
                       onClick={() => void handleRequery()}
                     >
-                      {p('pendingRequeryBtn')}
+                      {t('purchase.pendingRequeryBtn', '重新查询付款结果')}
                     </Button>
                     {!recordingUnknown && (
                       <Button
                         disabled={busy || !payment.executable}
                         onClick={() => setRecordingUnknown(true)}
                       >
-                        {p('recordUnknownBtn')}
+                        {t('purchase.recordUnknownBtn', '登记结果待核对')}
                       </Button>
                     )}
                     {recordingUnknown && (
@@ -674,11 +857,11 @@ export default function ExecutePaymentModal({
                         loading={unknownMutation.isPending}
                         onClick={handleRecordUnknown}
                       >
-                        {p('recordUnknownBtn')}
+                        {t('purchase.recordUnknownBtn', '登记结果待核对')}
                       </Button>
                     )}
                     <Button type="primary" disabled>
-                      {p('executePayConfirmBtn')}
+                      {t('purchase.executePayConfirmBtn', '确认实际执行')}
                     </Button>
                   </>
                 ) : (
@@ -688,7 +871,7 @@ export default function ExecutePaymentModal({
                         disabled={busy || !payment.executable}
                         onClick={() => setRecordingUnknown(true)}
                       >
-                        {p('recordUnknownBtn')}
+                        {t('purchase.recordUnknownBtn', '登记结果待核对')}
                       </Button>
                     )}
                     {recordingUnknown ? (
@@ -698,7 +881,7 @@ export default function ExecutePaymentModal({
                         loading={unknownMutation.isPending}
                         onClick={handleRecordUnknown}
                       >
-                        {p('recordUnknownBtn')}
+                        {t('purchase.recordUnknownBtn', '登记结果待核对')}
                       </Button>
                     ) : (
                       <Button
@@ -713,7 +896,7 @@ export default function ExecutePaymentModal({
                         loading={executeMutation.isPending}
                         onClick={handleExecute}
                       >
-                        {p('executePayConfirmBtn')}
+                        {t('purchase.executePayConfirmBtn', '确认实际执行')}
                       </Button>
                     )}
                   </>
@@ -722,13 +905,13 @@ export default function ExecutePaymentModal({
             </div>
           ) : payment?.hasUnknownTransaction ? (
             <div className="flex justify-end gap-2">
-              <Button onClick={close}>{p('close')}</Button>
+              <Button onClick={close}>{t('purchase.close', '关闭')}</Button>
               <Button type="primary" onClick={() => setResolving(true)}>
-                {p('resolveUnknownTitle')}
+                {t('purchase.resolveUnknownTitle', '核对原付款结果')}
               </Button>
             </div>
           ) : (
-            <Button onClick={close}>{p('close')}</Button>
+            <Button onClick={close}>{t('purchase.close', '关闭')}</Button>
           )
         }
       >
@@ -742,22 +925,34 @@ export default function ExecutePaymentModal({
           <div className={styles.stack} inert={busy}>
             {payment && (
               <p className="-mt-1 text-xs text-[var(--ant-color-text-secondary)]">
-                {p('executePayModalDesc')}
+                {t(
+                  'purchase.executePayModalDesc',
+                  '上游已审批，本付款单不设独立审批；确认真实支付结果后登记，核销明细实付后生效。',
+                )}
               </p>
             )}
             {payment.hasUnknownTransaction && (
               <Alert
                 showIcon
                 type="warning"
-                title={p('unknownBlockPayHint')}
-                description={p('pendingBackendUnknown')}
+                title={t(
+                  'purchase.unknownBlockPayHint',
+                  '存在结果待核对交易，禁止重复支付，请先点击「核对原结果」',
+                )}
+                description={t(
+                  'purchase.pendingBackendUnknown',
+                  '服务端已登记结果待核对，请核对原付款结果',
+                )}
               />
             )}
             {!payment.executable && !payment.hasUnknownTransaction && (
               <Alert
                 showIcon
                 type="warning"
-                title={payment.blockReason || p('actionFailed')}
+                title={
+                  payment.blockReason ||
+                  t('purchase.actionFailed', '操作失败，请稍后重试')
+                }
               />
             )}
             <PendingExecutionAlert pending={pending} />
@@ -778,21 +973,29 @@ export default function ExecutePaymentModal({
               <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--ant-color-border-secondary)] pb-3">
                 <div className="grid gap-0.5">
                   <strong className="text-sm font-semibold">
-                    {p('executePaySectionTitle')}
+                    {t('purchase.executePaySectionTitle', '本次实付登记')}
                   </strong>
                   <span className={`text-xs ${styles.muted}`}>
-                    {p('executePaySectionDesc')}
+                    {t(
+                      'purchase.executePaySectionDesc',
+                      '按银行真实付款结果登记，提交后同步回写资金流水、应付核销与来源单据',
+                    )}
                   </span>
                 </div>
                 <span className="inline-flex whitespace-nowrap rounded-full border border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-2.5 py-0.5 text-xs text-[var(--ant-color-text-secondary)]">
-                  {p(personnel ? 'payActionFullPay' : 'executePayPartialPill')}
+                  {personnel
+                    ? t('purchase.payActionFullPay', '整单全额发放')
+                    : t('purchase.executePayPartialPill', '支持部分支付')}
                 </span>
               </div>
               {accountError403 && (
                 <Alert
                   showIcon
                   type="error"
-                  title={p('executePayAccount403')}
+                  title={t(
+                    'purchase.executePayAccount403',
+                    '无法读取公司付款账户下拉（缺少账户查询权限），请联系管理员配置 finance-manager:company-account:query 或 balance-query',
+                  )}
                 />
               )}
 
@@ -800,8 +1003,14 @@ export default function ExecutePaymentModal({
                 <Field
                   label={
                     personnel
-                      ? p('payPayoutAmountLabel')
-                      : p('executePayAmount')
+                      ? t(
+                          'purchase.payPayoutAmountLabel',
+                          '整单发放金额（只读，CNY）',
+                        )
+                      : t(
+                          'purchase.executePayAmount',
+                          '本次实际执行金额（CNY）',
+                        )
                   }
                   required
                 >
@@ -815,11 +1024,17 @@ export default function ExecutePaymentModal({
                           {cny(payment.amount)}
                         </div>
                         <div className="mt-1 text-xs text-[var(--ant-color-text-tertiary)]">
-                          {p('payPayoutReceiptLocked')}
+                          {t(
+                            'purchase.payPayoutReceiptLocked',
+                            '整单应发金额由来源发放单锁定',
+                          )}
                         </div>
                         {personnelAmountMismatch && (
                           <div className="mt-1 text-xs text-[var(--ant-color-error)]">
-                            {p('payPayoutPartialForbidden')}
+                            {t(
+                              'purchase.payPayoutPartialForbidden',
+                              '工资及佣金只允许按整单全额一次支付，不支持拆分金额',
+                            )}
                           </div>
                         )}
                       </div>
@@ -846,7 +1061,10 @@ export default function ExecutePaymentModal({
                                   setDirty(true);
                                 }}
                               >
-                                {p('fillFullRemaining')}
+                                {t(
+                                  'purchase.fillFullRemaining',
+                                  '填入全部剩余',
+                                )}
                               </Button>
                             ) : undefined
                           }
@@ -859,21 +1077,32 @@ export default function ExecutePaymentModal({
                           afterPayRemainingCents != null && (
                             <div className="mt-1 text-xs text-[var(--ant-color-text-tertiary)]">
                               {afterPayRemainingCents === 0n
-                                ? p('executePayFullHint')
-                                : p('executePayPartialHint', {
-                                    remaining: cny(
-                                      centsText(afterPayRemainingCents),
-                                    ),
-                                  })}
+                                ? t(
+                                    'purchase.executePayFullHint',
+                                    '本次实付后该付款单将付清（余 CNY 0.00）',
+                                  )
+                                : t(
+                                    'purchase.executePayPartialHint',
+                                    '部分支付，付后仍剩余 {remaining}，可继续在原单执行',
+                                    {
+                                      remaining: cny(
+                                        centsText(afterPayRemainingCents),
+                                      ),
+                                    },
+                                  )}
                             </div>
                           )}
                         {amountTooHigh && (
                           <div className="mt-1 text-xs text-[var(--ant-color-error)]">
-                            {p(
-                              exceedsProblemRemaining
-                                ? 'compExceedsProblemRemaining'
-                                : 'executePayAmountExceed',
-                            )}
+                            {exceedsProblemRemaining
+                              ? t(
+                                  'purchase.compExceedsProblemRemaining',
+                                  '本次实付金额不能超过问题单整体剩余待付额度',
+                                )
+                              : t(
+                                  'purchase.executePayAmountExceed',
+                                  '本次执行金额必须大于 0 且不超过当前剩余可付金额',
+                                )}
                           </div>
                         )}
                       </div>
@@ -881,13 +1110,19 @@ export default function ExecutePaymentModal({
                   }
                 </Field>
 
-                <Field label={p('executePayAccount')} required>
+                <Field
+                  label={t('purchase.executePayAccount', '公司付款账户')}
+                  required
+                >
                   {(id) => (
                     <div>
                       <Select
                         id={id}
                         showSearch={{ optionFilterProp: 'label' }}
-                        placeholder={p('executePayAccountHint')}
+                        placeholder={t(
+                          'purchase.executePayAccountHint',
+                          '仅列出已启用、已启账且支持付款的 CNY 账户',
+                        )}
                         disabled={accountError403 || Boolean(pending)}
                         loading={accountsQuery.isPending}
                         value={accountId || undefined}
@@ -905,12 +1140,16 @@ export default function ExecutePaymentModal({
                           <div
                             className={`mt-1 text-xs ${balanceInsufficient ? 'font-medium text-[var(--ant-color-error)]' : 'text-[var(--ant-color-text-tertiary)]'}`}
                           >
-                            {p('executePayBalancePreview', {
-                              before: cny(centsText(accountBalanceCents)),
-                              after: cny(centsText(projectedBalanceCents)),
-                            })}
+                            {t(
+                              'purchase.executePayBalancePreview',
+                              '当前账面 {before} → 扣款后预计 {after}',
+                              {
+                                before: cny(centsText(accountBalanceCents)),
+                                after: cny(centsText(projectedBalanceCents)),
+                              },
+                            )}
                             {balanceInsufficient
-                              ? ` · ${p('executePayBalanceInsufficient')}`
+                              ? ` · ${t('purchase.executePayBalanceInsufficient', '付款账户余额不足，无法提交')}`
                               : ''}
                           </div>
                         )}
@@ -918,7 +1157,10 @@ export default function ExecutePaymentModal({
                   )}
                 </Field>
 
-                <Field label={p('executePayTime')} required>
+                <Field
+                  label={t('purchase.executePayTime', '实际付款时间')}
+                  required
+                >
                   {(id) => (
                     <DatePicker
                       id={id}
@@ -937,7 +1179,7 @@ export default function ExecutePaymentModal({
                   )}
                 </Field>
 
-                <Field label={p('executePayRemark')}>
+                <Field label={t('purchase.executePayRemark', '付款备注')}>
                   {(id) => (
                     <Input
                       id={id}
@@ -954,7 +1196,7 @@ export default function ExecutePaymentModal({
               </div>
 
               <Field
-                label={p('executePayReceipt')}
+                label={t('purchase.executePayReceipt', '实际付款回单')}
                 required={!recordingUnknown}
               >
                 {() => (
@@ -973,12 +1215,18 @@ export default function ExecutePaymentModal({
               {recordingUnknown && (
                 <div className="grid gap-2 rounded border border-[var(--ant-color-warning-border)] bg-[var(--ant-color-warning-bg)] p-3">
                   <div className="text-xs font-semibold text-[var(--ant-color-warning-text-active)]">
-                    {p('recordUnknownTitle')}
+                    {t('purchase.recordUnknownTitle', '登记银行结果待核对')}
                   </div>
                   <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('recordUnknownHint')}
+                    {t(
+                      'purchase.recordUnknownHint',
+                      '当支付提交后超时或银行扣款结果不明确时，可先登记为结果待核对以锁定本单，禁止重复支付，核实银行后再确认成功或失败。',
+                    )}
                   </div>
-                  <Field label={p('recordUnknownReason')} required>
+                  <Field
+                    label={t('purchase.recordUnknownReason', '待核对原因')}
+                    required
+                  >
                     {(id) => (
                       <Input.TextArea
                         id={id}

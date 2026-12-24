@@ -1,10 +1,11 @@
 import * as UmiRoutes from '@umijs/max';
-import { matchPath, useIntl, useLocation } from '@umijs/max';
+import { matchPath, useLocation } from '@umijs/max';
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
 import WorkspaceBreadcrumb, {
   type BreadcrumbItem,
 } from '@/components/WorkspaceBreadcrumb';
+import { useI18n } from '@/hooks/useI18n';
 import { useStyles } from './index.style';
 
 export { useStyles } from './index.style';
@@ -69,7 +70,7 @@ export default function WorkspacePage({
   children,
 }: WorkspacePageProps) {
   const { styles } = useStyles();
-  const intl = useIntl();
+  const t = useI18n();
   const pathname = useLocation().pathname;
   let appDataHook: (() => { clientRoutes?: RouteNode[] }) | undefined;
   try {
@@ -84,11 +85,12 @@ export default function WorkspacePage({
   const appData = typeof appDataHook === 'function' ? appDataHook() : undefined;
   const clientRoutes = appData?.clientRoutes;
   const items = useMemo<BreadcrumbItem[]>(() => {
-    const t = (id: string, fallback: string) =>
-      intl.formatMessage({ id, defaultMessage: fallback });
     if (pathname === '/welcome') {
       return [
-        { key: 'workspace', label: t('shell.workspace', '工作区') },
+        {
+          key: 'workspace',
+          label: t('shell.workspace', '工作区'),
+        },
         { key: 'current', label: title, current: true },
       ];
     }
@@ -152,7 +154,7 @@ export default function WorkspacePage({
         current: true,
       },
     ];
-  }, [clientRoutes, intl, pathname, title]);
+  }, [clientRoutes, t, pathname, title]);
   const breadcrumbNode =
     breadcrumb === undefined ? (
       <WorkspaceBreadcrumb items={items} />

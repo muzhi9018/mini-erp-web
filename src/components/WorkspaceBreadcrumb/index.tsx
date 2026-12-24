@@ -1,5 +1,6 @@
-import { Link, useIntl } from '@umijs/max';
+import { Link } from '@umijs/max';
 import type { ReactNode } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import { useStyles } from './index.style';
 
 export type BreadcrumbItem = {
@@ -15,15 +16,12 @@ export default function WorkspaceBreadcrumb({
 }: {
   items: BreadcrumbItem[];
 }) {
-  const intl = useIntl();
+  const t = useI18n();
   const { styles } = useStyles();
   return (
     <nav
       className={`${styles.crumbs} erp-page-crumb`}
-      aria-label={intl.formatMessage({
-        id: 'shell.breadcrumb',
-        defaultMessage: '面包屑',
-      })}
+      aria-label={t('shell.breadcrumb', '面包屑')}
     >
       <ol>
         {items.map((item, index) => (

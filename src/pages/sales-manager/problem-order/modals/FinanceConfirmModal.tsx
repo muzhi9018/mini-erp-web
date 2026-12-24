@@ -3,7 +3,9 @@ import { Alert, App, Button, Input, Modal } from 'antd';
 import { useMemo, useRef, useState } from 'react';
 import { Field } from '@/components/Field';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
+import problemZh from '@/locales/zh-CN/problem';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
   centsText,
@@ -32,7 +34,6 @@ import {
   isReloadableProblemError,
   type LossItemDraft,
   summarizeLossItems,
-  useProblemText,
   validateFinancialDraft,
 } from '../shared';
 
@@ -62,7 +63,7 @@ export function FinanceConfirmModal({
   onSaved: (updated: Sales.Problem) => void;
   onReload?: () => void;
 }) {
-  const t = useProblemText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const refreshFinance = useFinanceRefresh();
@@ -143,7 +144,9 @@ export function FinanceConfirmModal({
         : confirmProblem(payload),
     onSuccess: (updated) => {
       message.success(
-        t(mode === 'change' ? 'msgChangeSubmitted' : 'msgConfirmed'),
+        mode === 'change'
+          ? t('problem.msgChangeSubmitted', '已提交待确认财务变更')
+          : t('problem.msgConfirmed', '已完成财务确认（公司余额不变）'),
       );
       allowNavigation();
       refreshFinance(['problem', 'ledger']);
@@ -152,10 +155,20 @@ export function FinanceConfirmModal({
     onError: (cause) => {
       if (isVersionConflict(cause)) {
         setReloadableError(true);
-        setError(t('valVersionConflict'));
+        setError(
+          t(
+            'problem.valVersionConflict',
+            '数据已被其他操作更新，请先重新加载最新数据核对后再提交（已保留当前输入）。',
+          ),
+        );
       } else {
         setReloadableError(isReloadableProblemError(cause));
-        setError(errorMessage(cause, t('actionFailed')));
+        setError(
+          errorMessage(
+            cause,
+            t('problem.actionFailed', '操作失败，请稍后重试'),
+          ),
+        );
       }
     },
   });
@@ -170,7 +183,7 @@ export function FinanceConfirmModal({
     setError(undefined);
     setReloadableError(false);
     if (mode === 'change' && !changeReason.trim()) {
-      setError(t('valChangeReasonRequired'));
+      setError(t('problem.valChangeReasonRequired', '请填写财务变更原因'));
       return;
     }
     const checked = validateFinancialDraft(
@@ -195,7 +208,13 @@ export function FinanceConfirmModal({
     );
     if (!checked.ok || !checked.payload) {
       if (!checked.ok) {
-        setError(t(checked.errorKey, checked.errorValues));
+        setError(
+          t(
+            `problem.${checked.errorKey}`,
+            (problemZh as Record<string, string>)[checked.errorKey],
+            checked.errorValues,
+          ),
+        );
       }
       return;
     }
@@ -209,7 +228,12 @@ export function FinanceConfirmModal({
     };
     const sub = nextSubmissionSafely(submissionRef.current, corePayload);
     if (!sub) {
-      setError(t('valRandomUnavailable'));
+      setError(
+        t(
+          'problem.valRandomUnavailable',
+          '当前浏览器不支持安全随机生成，无法创建幂等请求键',
+        ),
+      );
       return;
     }
     submissionRef.current = sub;
@@ -227,27 +251,33 @@ export function FinanceConfirmModal({
       destroyOnHidden
       width={920}
       className={styles.problemModal}
-      title={t(mode === 'change' ? 'changeModalTitle' : 'confirmModalTitle')}
+      title={
+        mode === 'change'
+          ? t('problem.changeModalTitle', '提交已确认方案财务变更')
+          : t('problem.confirmModalTitle', '财务确认问题单方案')
+      }
       onCancel={close}
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-xs text-[var(--ant-color-text-secondary)]">
             {reloadableError && (
               <Button size="small" onClick={handleReloadAll}>
-                {t('reloadLatest')}
+                {t('problem.reloadLatest', '重新加载最新数据')}
               </Button>
             )}
           </div>
           <div className="flex gap-2">
             <Button onClick={close} disabled={mutation.isPending}>
-              {t('cancel')}
+              {t('problem.cancel', '取消')}
             </Button>
             <Button
               type="primary"
               loading={mutation.isPending}
               onClick={handleSubmit}
             >
-              {t(mode === 'change' ? 'changeSubmitBtn' : 'confirmSubmitBtn')}
+              {mode === 'change'
+                ? t('problem.changeSubmitBtn', '提交待确认变更')
+                : t('problem.confirmSubmitBtn', '确认生效')}
             </Button>
           </div>
         </div>
@@ -257,35 +287,59 @@ export function FinanceConfirmModal({
         <Alert
           showIcon
           type="info"
-          title={t(mode === 'change' ? 'changeModalHint' : 'confirmModalHint')}
+          title={
+            mode === 'change'
+              ? t(
+                  'problem.changeModalHint',
+                  '提交变更后原生效版本继续有效，待确认变更不会提前生效，且期间将冻结新增赔付安排与支付执行，直到财务重新确认。',
+                )
+              : t(
+                  'problem.confirmModalHint',
+                  '请核对人民币确认损失、损失组成明细、新增计损额、赔付决定与例外扣成依据。确认后将锁定原订单，新增计损计入经营结果，且不扣减公司余额。',
+                )
+          }
         />
 
         {/* 核对摘要 */}
         <div className="grid gap-3 rounded-lg border border-[var(--ant-color-border-secondary)] p-3 sm:grid-cols-2 lg:grid-cols-5">
           <div>
-            <div className={styles.muted}>{t('fieldLossAmount')}</div>
+            <div className={styles.muted}>
+              {t('problem.fieldLossAmount', '人民币确认损失（CNY）')}
+            </div>
             <div className="font-semibold tabular-nums">
               {lossCents != null ? cny(centsText(lossCents)) : '—'}
             </div>
           </div>
           <div>
-            <div className={styles.muted}>{t('statNewLoss')}</div>
+            <div className={styles.muted}>
+              {t('problem.statNewLoss', '本次新增计损')}
+            </div>
             <div className="font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
               {lossCents === 0n ? cny(0) : cny(centsText(summary.newLossCents))}
             </div>
           </div>
           <div>
-            <div className={styles.muted}>{t('lossSummaryMaxCompensable')}</div>
+            <div className={styles.muted}>
+              {t('problem.lossSummaryMaxCompensable', '当前可赔付上限')}
+            </div>
             <div className="font-semibold tabular-nums text-[var(--ant-color-success)]">
               {lossCents === 0n
                 ? cny(0)
                 : compSourcesVerified
                   ? cny(centsText(compLimit.effectiveMaxCompensableCents))
-                  : t('lossSummaryCompensableUnverified')}
+                  : t(
+                      'problem.lossSummaryCompensableUnverified',
+                      '来源未就绪（待加载核验）',
+                    )}
             </div>
           </div>
           <div>
-            <div className={styles.muted}>{t('fieldCompensationAmount')}</div>
+            <div className={styles.muted}>
+              {t(
+                'problem.fieldCompensationAmount',
+                '确认人民币赔付总额（CNY）',
+              )}
+            </div>
             <div className="font-semibold tabular-nums">
               {needCompensation
                 ? cny(
@@ -297,7 +351,9 @@ export function FinanceConfirmModal({
             </div>
           </div>
           <div>
-            <div className={styles.muted}>{t('fieldPlannedCompanyBear')}</div>
+            <div className={styles.muted}>
+              {t('problem.fieldPlannedCompanyBear', '计划公司承担金额')}
+            </div>
             <div className="font-semibold tabular-nums">
               {plannedBearCents != null
                 ? cny(centsText(plannedBearCents))
@@ -307,13 +363,16 @@ export function FinanceConfirmModal({
         </div>
 
         {mode === 'change' && (
-          <Field label={t('changeReasonLabel')} required>
+          <Field label={t('problem.changeReasonLabel', '变更原因')} required>
             {(id) => (
               <Input.TextArea
                 id={id}
                 rows={2}
                 maxLength={1024}
-                placeholder={t('changeReasonPlaceholder')}
+                placeholder={t(
+                  'problem.changeReasonPlaceholder',
+                  '请说明修改已确认损失、赔付额度或扣成决定的原因',
+                )}
                 value={changeReason}
                 onChange={(e) => {
                   setChangeReason(e.target.value);
@@ -389,7 +448,10 @@ export function FinanceConfirmModal({
             }}
           />
           <div className="text-xs text-[var(--ant-color-text-secondary)]">
-            {t('compensationNotice')}
+            {t(
+              'problem.compensationNotice',
+              '确认赔付属于人民币确认损失的组成部分，不能超过人民币确认损失；后续实际执行赔付仅扣减公司账户余额，不会再次扣减经营结果。',
+            )}
           </div>
         </div>
 
@@ -405,15 +467,22 @@ export function FinanceConfirmModal({
             summary={
               <div className="flex flex-wrap gap-4 rounded bg-[var(--ant-color-fill-quaternary)] px-3 py-2 text-xs">
                 <span>
-                  {t('fieldDeductionSalesperson')}：
+                  {t('problem.fieldDeductionSalesperson', '关联销售员')}：
                   <strong>{problem.salespersonName || '—'}</strong>
                 </span>
                 <span>
-                  {t('fieldDeductionAvailable')}：
+                  {t(
+                    'problem.fieldDeductionAvailable',
+                    '原订单剩余可扣销售提成额度',
+                  )}
+                  ：
                   <strong className="tabular-nums">
                     {problem.salesCommissionDeductible
                       ? cny(problem.salesCommissionAvailable)
-                      : t('fieldDeductionUnavailable')}
+                      : t(
+                          'problem.fieldDeductionUnavailable',
+                          '原订单未入账或无剩余正数销售提成，当前无有效可扣依据',
+                        )}
                   </strong>
                 </span>
               </div>

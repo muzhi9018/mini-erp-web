@@ -7,11 +7,11 @@ import {
   PictureOutlined,
   PlusOutlined,
 } from '@ant-design/icons';
-import { useIntl } from '@umijs/max';
 import { Button, Card, Form, Input, Upload } from 'antd';
 import type { FormInstance } from 'antd/es/form';
 import type { RcFile, UploadProps } from 'antd/es/upload/interface';
 import { useRef, useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import type { ProductFormValues } from './formValues';
 import { useStyles } from './index.style';
 import {
@@ -31,13 +31,7 @@ export default function ProductDetailImages({
   showError: (content: string) => void;
   onUploadingChange: (uploading: boolean) => void;
 }) {
-  const intl = useIntl();
-  const t = (
-    key: string,
-    defaultMessage: string,
-    values?: Record<string, string | number>,
-  ) =>
-    intl.formatMessage({ id: `productManager.${key}`, defaultMessage }, values);
+  const t = useI18n();
   const { styles } = useStyles();
   const images: NonNullable<ProductFormValues['detailImages']> =
     Form.useWatch('detailImages', form) ??
@@ -74,19 +68,22 @@ export default function ProductDetailImages({
       className={styles.imageSection}
       title={
         <span className={styles.cardTitle}>
-          {t('detailImages', '商品详情图')}
+          {t('productManager.detailImages', '商品详情图')}
           <span className={styles.previewBadge}>
-            {t('livePreview', '实时预览')}
+            {t('productManager.livePreview', '实时预览')}
           </span>
         </span>
       }
     >
       <p className={styles.sectionHint}>
         {t(
-          'detailEditorHint',
+          'productManager.detailEditorHint',
           '至少上传 1 张图片。支持 JPG、PNG 格式，每张不超过 5 MB。',
         )}{' '}
-        {t('detailImageSizeHint', '请统一图片宽度，建议宽度保持 1200px。')}
+        {t(
+          'productManager.detailImageSizeHint',
+          '请统一图片宽度，建议宽度保持 1200px。',
+        )}
       </p>
       <Form.List
         name="detailImages"
@@ -97,7 +94,9 @@ export default function ProductDetailImages({
               items?: ProductFormValues['detailImages'],
             ) => {
               if (!items?.some((item) => item?.imageAttachmentId != null)) {
-                throw new Error(t('minimumImages', '至少上传 1 张图片'));
+                throw new Error(
+                  t('productManager.minimumImages', '至少上传 1 张图片'),
+                );
               }
             },
           },
@@ -143,13 +142,15 @@ export default function ProductDetailImages({
                   className={`${styles.detailPanel} ${styles.detailPreviewPanel}`}
                 >
                   <div className={styles.detailPanelHeader}>
-                    <h3>{t('detailPreview', '详情预览')}</h3>
-                    <span>{t('detailPreviewOrder', '按上传顺序展示')}</span>
+                    <h3>{t('productManager.detailPreview', '详情预览')}</h3>
+                    <span>
+                      {t('productManager.detailPreviewOrder', '按上传顺序展示')}
+                    </span>
                   </div>
                   <section
                     ref={viewer}
                     className={styles.detailViewer}
-                    aria-label={t('detailPreview', '详情预览')}
+                    aria-label={t('productManager.detailPreview', '详情预览')}
                     // biome-ignore lint/a11y/noNoninteractiveTabindex: The scrollable preview needs keyboard access.
                     tabIndex={0}
                   >
@@ -167,7 +168,7 @@ export default function ProductDetailImages({
                           <img
                             src={url}
                             alt={t(
-                              'detailPreviewImage',
+                              'productManager.detailPreviewImage',
                               '详情预览图片 {index}',
                               {
                                 index: index + 1,
@@ -180,10 +181,12 @@ export default function ProductDetailImages({
                     ) : (
                       <div className={styles.detailEmpty}>
                         <PictureOutlined />
-                        <strong>{t('detailPreview', '详情预览')}</strong>
+                        <strong>
+                          {t('productManager.detailPreview', '详情预览')}
+                        </strong>
                         <span>
                           {t(
-                            'detailPreviewEmpty',
+                            'productManager.detailPreviewEmpty',
                             '上传图片后，在这里连续预览商品详情',
                           )}
                         </span>
@@ -196,9 +199,9 @@ export default function ProductDetailImages({
                 >
                   <div className={styles.detailPanelHeader}>
                     <div className={styles.detailManagementTitle}>
-                      <h3>{t('imageManagement', '图片管理')}</h3>
+                      <h3>{t('productManager.imageManagement', '图片管理')}</h3>
                       <span>
-                        {t('imageCount', '共 {count} 张', {
+                        {t('productManager.imageCount', '共 {count} 张', {
                           count: fields.length,
                         })}
                       </span>
@@ -208,21 +211,27 @@ export default function ProductDetailImages({
                         icon={<PlusOutlined />}
                         disabled={disabled || uploading}
                         loading={uploading}
-                        aria-label={t('uploadDetailImage', '上传详情图片')}
+                        aria-label={t(
+                          'productManager.uploadDetailImage',
+                          '上传详情图片',
+                        )}
                       >
-                        {t('itemImage', '上传图片')}
+                        {t('productManager.itemImage', '上传图片')}
                       </Button>
                     </Upload>
                   </div>
                   <p className={styles.sectionHint}>
                     {t(
-                      'detailManagementHint',
+                      'productManager.detailManagementHint',
                       '拖动调整顺序，点击缩略图定位预览',
                     )}
                   </p>
                   <ul
                     className={styles.detailThumbnails}
-                    aria-label={t('detailImageOrder', '详情图片顺序')}
+                    aria-label={t(
+                      'productManager.detailImageOrder',
+                      '详情图片顺序',
+                    )}
                   >
                     {fields.map((field, index) => (
                       <li
@@ -246,18 +255,21 @@ export default function ProductDetailImages({
                           <span>{String(index + 1).padStart(2, '0')}</span>
                           {activeKey === field.key && (
                             <span className={styles.previewBadge}>
-                              {t('currentPreview', '当前预览')}
+                              {t('productManager.currentPreview', '当前预览')}
                             </span>
                           )}
                           <HolderOutlined
-                            title={t('carouselDragHint', '拖动调整顺序')}
+                            title={t(
+                              'productManager.carouselDragHint',
+                              '拖动调整顺序',
+                            )}
                           />
                         </div>
                         <button
                           type="button"
                           className={styles.detailThumbnailImage}
                           aria-label={t(
-                            'selectDetailImage',
+                            'productManager.selectDetailImage',
                             '预览第 {index} 张详情图',
                             {
                               index: index + 1,
@@ -269,7 +281,7 @@ export default function ProductDetailImages({
                           {images[field.name]?.imageUrl ? (
                             <img
                               src={images[field.name].imageUrl}
-                              alt={t('itemImage', '上传图片')}
+                              alt={t('productManager.itemImage', '上传图片')}
                               draggable={false}
                             />
                           ) : (
@@ -280,16 +292,16 @@ export default function ProductDetailImages({
                           <Button
                             size="small"
                             icon={<ArrowUpOutlined />}
-                            aria-label={t('moveUp', '上移')}
-                            title={t('moveUp', '上移')}
+                            aria-label={t('productManager.moveUp', '上移')}
+                            title={t('productManager.moveUp', '上移')}
                             disabled={disabled || index === 0}
                             onClick={() => move(index, index - 1)}
                           />
                           <Button
                             size="small"
                             icon={<ArrowDownOutlined />}
-                            aria-label={t('moveDown', '下移')}
-                            title={t('moveDown', '下移')}
+                            aria-label={t('productManager.moveDown', '下移')}
+                            title={t('productManager.moveDown', '下移')}
                             disabled={disabled || index === fields.length - 1}
                             onClick={() => move(index, index + 1)}
                           />
@@ -297,8 +309,8 @@ export default function ProductDetailImages({
                             size="small"
                             danger
                             icon={<DeleteOutlined />}
-                            aria-label={t('remove', '删除')}
-                            title={t('remove', '删除')}
+                            aria-label={t('productManager.remove', '删除')}
+                            title={t('productManager.remove', '删除')}
                             disabled={disabled}
                             onClick={() => remove(index)}
                           />
@@ -313,9 +325,12 @@ export default function ProductDetailImages({
                           className={styles.detailAddButton}
                           disabled={disabled || uploading}
                           loading={uploading}
-                          aria-label={t('addDetailImage', '添加详情图片')}
+                          aria-label={t(
+                            'productManager.addDetailImage',
+                            '添加详情图片',
+                          )}
                         >
-                          {t('itemImage', '上传图片')}
+                          {t('productManager.itemImage', '上传图片')}
                         </Button>
                       </Upload>
                     </li>
@@ -323,7 +338,7 @@ export default function ProductDetailImages({
                   <p className={styles.detailSyncHint}>
                     <InfoCircleFilled />
                     {t(
-                      'detailSyncHint',
+                      'productManager.detailSyncHint',
                       '上传、排序或删除后，左侧预览实时更新',
                     )}
                   </p>

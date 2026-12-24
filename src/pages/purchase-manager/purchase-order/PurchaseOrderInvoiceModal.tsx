@@ -15,6 +15,7 @@ import { Field } from '@/components/Field';
 import { GridTable } from '@/components/GridTable';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import {
   centsText,
@@ -40,7 +41,6 @@ import {
   checkInvoiceTotalSum,
   validateNonNegativeDecimal,
 } from '../shared/model';
-import { usePurchaseText } from '../shared/ui';
 
 type InvoiceDraftRow = {
   purchaseItemId: Purchase.Id;
@@ -62,7 +62,7 @@ export function PurchaseOrderInvoiceModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   useRestoreFocus();
@@ -124,31 +124,47 @@ export function PurchaseOrderInvoiceModal({
   const mutation = useMutation({
     mutationFn: () => {
       if (!invoiceNumber.trim()) {
-        throw new Error(`${p('invoiceNumber')} *`);
+        throw new Error(`${t('purchase.invoiceNumber', '发票编号')} *`);
       }
       if (!invoiceDate) {
-        throw new Error(`${p('invoiceDate')} *`);
+        throw new Error(`${t('purchase.invoiceDate', '发票日期')} *`);
       }
       if (!companyName.trim()) {
-        throw new Error(`${p('invoiceCompanyName')} *`);
+        throw new Error(
+          `${t('purchase.invoiceCompanyName', '发票公司抬头')} *`,
+        );
       }
       if (!supplierName.trim()) {
-        throw new Error(`${p('invoiceSupplierName')} *`);
+        throw new Error(`${t('purchase.invoiceSupplierName', '发票供应商')} *`);
       }
       const totalRes = parseAmountResult(totalAmount, { positive: true });
       if (totalRes.value == null) {
-        throw new Error(`${p('invoiceTotalAmount')} *`);
+        throw new Error(
+          `${t('purchase.invoiceTotalAmount', '发票全额（CNY）')} *`,
+        );
       }
       const parsedItems: Purchase.PurchaseOrderInvoiceSaveInput['items'] = [];
       for (let i = 0; i < rows.length; i += 1) {
         const row = rows[i];
         const qtyRes = validateNonNegativeDecimal(row.quantity, 6);
         if (!qtyRes.ok) {
-          throw new Error(p('validationItemQtyInvalid', { index: i + 1 }));
+          throw new Error(
+            t(
+              'purchase.validationItemQtyInvalid',
+              '第 {index} 行数量必须大于 0',
+              { index: i + 1 },
+            ),
+          );
         }
         const priceRes = validateNonNegativeDecimal(row.unitPrice, 6);
         if (!priceRes.ok) {
-          throw new Error(p('validationItemPriceInvalid', { index: i + 1 }));
+          throw new Error(
+            t(
+              'purchase.validationItemPriceInvalid',
+              '第 {index} 行采购单价须为不小于 0 且最多 2 位小数的金额',
+              { index: i + 1 },
+            ),
+          );
         }
         parsedItems.push({
           purchaseItemId: row.purchaseItemId,
@@ -159,15 +175,22 @@ export function PurchaseOrderInvoiceModal({
       const check = checkInvoiceTotalSum(rows, totalAmount);
       if (!check.ok) {
         throw new Error(
-          p('invoiceTotalMismatch', {
-            sum: check.sumCents != null ? cny(centsText(check.sumCents)) : '—',
-            total:
-              check.totalCents != null ? cny(centsText(check.totalCents)) : '—',
-          }),
+          t(
+            'purchase.invoiceTotalMismatch',
+            '逐行发票金额合计（{sum}）必须等于发票全额（{total}），请核对每行数量与单价',
+            {
+              sum:
+                check.sumCents != null ? cny(centsText(check.sumCents)) : '—',
+              total:
+                check.totalCents != null
+                  ? cny(centsText(check.totalCents))
+                  : '—',
+            },
+          ),
         );
       }
       if (!uploadsReady(files)) {
-        throw new Error(`${p('invoiceVoucher')} *`);
+        throw new Error(`${t('purchase.invoiceVoucher', '发票凭证')} *`);
       }
 
       const payload: Purchase.PurchaseOrderInvoiceSaveInput = {
@@ -182,7 +205,13 @@ export function PurchaseOrderInvoiceModal({
         items: parsedItems,
       };
       const submission = nextSubmissionSafely(submissionRef.current, payload);
-      if (!submission) throw new Error(p('randomUnavailable'));
+      if (!submission)
+        throw new Error(
+          t(
+            'purchase.randomUnavailable',
+            '当前浏览器环境不支持安全随机数，无法生成幂等请求标识',
+          ),
+        );
       submissionRef.current = submission;
       return savePurchaseInvoice({
         ...payload,
@@ -190,15 +219,21 @@ export function PurchaseOrderInvoiceModal({
       });
     },
     onSuccess: () => {
-      message.success(p('invoiceSaved'));
+      message.success(t('purchase.invoiceSaved', '发票资料已保存'));
       allowNavigation();
       onSaved();
     },
     onError: (cause) => {
       setError(
         isVersionConflict(cause)
-          ? p('versionConflict')
-          : errorMessage(cause, p('actionFailed')),
+          ? t(
+              'purchase.versionConflict',
+              '记录已被更新，已刷新最新数据，请确认后重试',
+            )
+          : errorMessage(
+              cause,
+              t('purchase.actionFailed', '操作失败，请稍后重试'),
+            ),
       );
     },
   });
@@ -217,12 +252,16 @@ export function PurchaseOrderInvoiceModal({
       styles={{
         body: { maxHeight: 'calc(100dvh - 200px)', overflowY: 'auto' },
       }}
-      title={existing ? p('updateInvoice') : p('registerInvoice')}
+      title={
+        existing
+          ? t('purchase.updateInvoice', '补正发票')
+          : t('purchase.registerInvoice', '登记发票')
+      }
       onCancel={close}
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-xs text-[var(--ant-color-text-secondary)]">
-            {p('itemsTotalLabel')}：
+            {t('purchase.itemsTotalLabel', '采购项合计')}：
             <strong
               className={
                 sumCheck.ok
@@ -237,7 +276,7 @@ export function PurchaseOrderInvoiceModal({
           </div>
           <div className="flex gap-2">
             <Button onClick={close} disabled={mutation.isPending}>
-              {p('cancel')}
+              {t('purchase.cancel', '取消')}
             </Button>
             <Button
               type="primary"
@@ -247,7 +286,7 @@ export function PurchaseOrderInvoiceModal({
                 mutation.mutate();
               }}
             >
-              {p('save')}
+              {t('purchase.save', '保存')}
             </Button>
           </div>
         </div>
@@ -259,13 +298,19 @@ export function PurchaseOrderInvoiceModal({
           type="info"
           title={
             rev?.invoiceRequired
-              ? p('invoiceRequiredYesHint')
-              : p('invoiceRequiredNoHint')
+              ? t(
+                  'purchase.invoiceRequiredYesHint',
+                  '本采购已约定见票付款，订金以外的供应商付款须先完成发票核对。',
+                )
+              : t(
+                  'purchase.invoiceRequiredNoHint',
+                  '本采购未约定见票付款，发票后补不阻断已满足条件的付款与报销。',
+                )
           }
         />
 
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-          <Field label={p('invoiceNumber')} required>
+          <Field label={t('purchase.invoiceNumber', '发票编号')} required>
             {(id) => (
               <Input
                 id={id}
@@ -278,7 +323,7 @@ export function PurchaseOrderInvoiceModal({
               />
             )}
           </Field>
-          <Field label={p('invoiceDate')} required>
+          <Field label={t('purchase.invoiceDate', '发票日期')} required>
             {(id) => (
               <DatePicker
                 id={id}
@@ -294,7 +339,10 @@ export function PurchaseOrderInvoiceModal({
               />
             )}
           </Field>
-          <Field label={p('invoiceTotalAmount')} required>
+          <Field
+            label={t('purchase.invoiceTotalAmount', '发票全额（CNY）')}
+            required
+          >
             {(id) => (
               <Input
                 id={id}
@@ -308,7 +356,10 @@ export function PurchaseOrderInvoiceModal({
               />
             )}
           </Field>
-          <Field label={p('invoiceCompanyName')} required>
+          <Field
+            label={t('purchase.invoiceCompanyName', '发票公司抬头')}
+            required
+          >
             {(id) => (
               <Input
                 id={id}
@@ -322,7 +373,10 @@ export function PurchaseOrderInvoiceModal({
             )}
           </Field>
           <div className="md:col-span-2">
-            <Field label={p('invoiceSupplierName')} required>
+            <Field
+              label={t('purchase.invoiceSupplierName', '发票供应商')}
+              required
+            >
               {(id) => (
                 <Input
                   id={id}
@@ -342,10 +396,10 @@ export function PurchaseOrderInvoiceModal({
           minimum={680}
           alignRight={[3]}
           headers={[
-            p('itemName'),
-            `${p('invoiceLineQty')} *`,
-            `${p('invoiceLinePrice')} *`,
-            p('invoiceLineAmount'),
+            t('purchase.itemName', '采购项名称'),
+            `${t('purchase.invoiceLineQty', '发票数量')} *`,
+            `${t('purchase.invoiceLinePrice', '发票单价（CNY）')} *`,
+            t('purchase.invoiceLineAmount', '发票小计'),
           ]}
         >
           {rows.map((row) => {
@@ -355,8 +409,9 @@ export function PurchaseOrderInvoiceModal({
                 <td>
                   <strong>{row.productName}</strong>
                   <div className={styles.muted}>
-                    {p('orderedQty')}: {row.orderedQuantity}{' '}
-                    {row.unitName || ''} · {cny(row.orderedUnitPrice)}
+                    {t('purchase.orderedQty', '采购数量')}:{' '}
+                    {row.orderedQuantity} {row.unitName || ''} ·{' '}
+                    {cny(row.orderedUnitPrice)}
                   </div>
                 </td>
                 <td>
@@ -404,7 +459,7 @@ export function PurchaseOrderInvoiceModal({
           })}
         </GridTable>
 
-        <Field label={p('invoiceVoucher')} required>
+        <Field label={t('purchase.invoiceVoucher', '发票凭证')} required>
           {() => (
             <VoucherUpload
               model={PURCHASE_VOUCHER_MODEL}
@@ -434,7 +489,7 @@ export function PurchaseOrderInvoiceCheckModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   useRestoreFocus();
@@ -446,7 +501,12 @@ export function PurchaseOrderInvoiceCheckModal({
   const mutation = useMutation({
     mutationFn: () => {
       if (!headerMatched && !reason.trim()) {
-        throw new Error(p('invoiceCheckMismatchRequired'));
+        throw new Error(
+          t(
+            'purchase.invoiceCheckMismatchRequired',
+            '判定不一致时必须填写差异原因',
+          ),
+        );
       }
       return checkPurchaseInvoice({
         id: invoice.id,
@@ -457,15 +517,21 @@ export function PurchaseOrderInvoiceCheckModal({
       });
     },
     onSuccess: () => {
-      message.success(p('invoiceChecked'));
+      message.success(t('purchase.invoiceChecked', '财务核票结果已保存'));
       allowNavigation();
       onSaved();
     },
     onError: (cause) => {
       setError(
         isVersionConflict(cause)
-          ? p('versionConflict')
-          : errorMessage(cause, p('actionFailed')),
+          ? t(
+              'purchase.versionConflict',
+              '记录已被更新，已刷新最新数据，请确认后重试',
+            )
+          : errorMessage(
+              cause,
+              t('purchase.actionFailed', '操作失败，请稍后重试'),
+            ),
       );
     },
   });
@@ -483,14 +549,14 @@ export function PurchaseOrderInvoiceCheckModal({
       styles={{
         body: { maxHeight: 'calc(100dvh - 200px)', overflowY: 'auto' },
       }}
-      title={p('checkInvoice')}
+      title={t('purchase.checkInvoice', '财务核票')}
       onCancel={close}
       onOk={() => {
         setError(undefined);
         mutation.mutate();
       }}
-      okText={p('confirm')}
-      cancelText={p('cancel')}
+      okText={t('purchase.confirm', '确认')}
+      cancelText={t('purchase.cancel', '取消')}
       confirmLoading={mutation.isPending}
       cancelButtonProps={{ disabled: mutation.isPending }}
     >
@@ -498,25 +564,25 @@ export function PurchaseOrderInvoiceCheckModal({
         <dl className="grid gap-2 rounded border border-[var(--ant-color-border-secondary)] p-3 sm:grid-cols-2">
           <div>
             <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-              {p('invoiceNumber')}
+              {t('purchase.invoiceNumber', '发票编号')}
             </dt>
             <dd className="m-0 font-mono">{invoice.invoiceNumber}</dd>
           </div>
           <div>
             <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-              {p('invoiceTotalAmount')}
+              {t('purchase.invoiceTotalAmount', '发票全额（CNY）')}
             </dt>
             <dd className="m-0 font-semibold">{cny(invoice.totalAmount)}</dd>
           </div>
           <div>
             <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-              {p('invoiceCompanyName')}
+              {t('purchase.invoiceCompanyName', '发票公司抬头')}
             </dt>
             <dd className="m-0">{invoice.companyName}</dd>
           </div>
           <div>
             <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-              {p('invoiceSupplierName')}
+              {t('purchase.invoiceSupplierName', '发票供应商')}
             </dt>
             <dd className="m-0">{invoice.supplierName}</dd>
           </div>
@@ -527,12 +593,22 @@ export function PurchaseOrderInvoiceCheckModal({
           onChange={(e) => setHeaderMatched(Boolean(e.target.value))}
           className="grid gap-2"
         >
-          <Radio value={true}>{p('invoiceHeaderMatched')}</Radio>
-          <Radio value={false}>{p('invoiceMismatch')}</Radio>
+          <Radio value={true}>
+            {t(
+              'purchase.invoiceHeaderMatched',
+              '发票抬头及票面核心信息与本公司/采购一致',
+            )}
+          </Radio>
+          <Radio value={false}>
+            {t('purchase.invoiceMismatch', '差异待处理')}
+          </Radio>
         </Radio.Group>
 
         {!headerMatched && (
-          <Field label={p('invoiceCheckMismatchReason')} required>
+          <Field
+            label={t('purchase.invoiceCheckMismatchReason', '核票差异原因')}
+            required
+          >
             {(id) => (
               <Input.TextArea
                 id={id}

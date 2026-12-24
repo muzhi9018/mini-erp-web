@@ -5,7 +5,9 @@ import { useEffect, useRef, useState } from 'react';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
+import financeZh from '@/locales/zh-CN/finance';
 import {
   listAllCompanyAccountReconciliations,
   previewCompanyAccountReconciliation,
@@ -19,7 +21,6 @@ import {
   parseAmount,
   parseAmountResult,
   toCents,
-  useFinanceText,
 } from '../shared';
 
 export function ReconciliationModal({
@@ -33,7 +34,7 @@ export function ReconciliationModal({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const [form] = Form.useForm<{
@@ -115,12 +116,24 @@ export function ReconciliationModal({
       allowZero: true,
     });
     if (parsedBank.value === undefined) {
-      setError(f(amountErrorKey(parsedBank.reason, 'amountNonNegative')));
+      setError(
+        t(
+          `finance.${amountErrorKey(parsedBank.reason, 'amountNonNegative')}`,
+          (financeZh as Record<string, string>)[
+            amountErrorKey(parsedBank.reason, 'amountNonNegative')
+          ],
+        ),
+      );
       return;
     }
     const bankBalance = parsedBank.value;
     if (!preview.data || preview.isError || !previewAligned) {
-      setError(f('reconciliationPreviewRequired'));
+      setError(
+        t(
+          'finance.reconciliationPreviewRequired',
+          '请先获取同期账面余额预览。',
+        ),
+      );
       return;
     }
     inFlight.current = true;
@@ -135,12 +148,19 @@ export function ReconciliationModal({
     submitted.current = body;
     try {
       await saveCompanyAccountReconciliation(body);
-      message.success(f('reconciliationSaved'));
+      message.success(
+        t(
+          'finance.reconciliationSaved',
+          '余额核对记录已保存，账面余额未被覆盖。',
+        ),
+      );
       allowNavigation();
       onSaved();
       onClose();
     } catch (cause) {
-      setError(errorMessage(cause, f('actionFailed')));
+      setError(
+        errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。')),
+      );
       if (isUncertainError(cause)) setUncertain(true);
     } finally {
       inFlight.current = false;
@@ -160,24 +180,36 @@ export function ReconciliationModal({
           (item.remark ?? '') === pending.remark,
       );
       if (found) {
-        message.success(f('reconciliationSaved'));
+        message.success(
+          t(
+            'finance.reconciliationSaved',
+            '余额核对记录已保存，账面余额未被覆盖。',
+          ),
+        );
         setUncertain(false);
         allowNavigation();
         onSaved();
         onClose();
       } else {
         setUncertain(false);
-        message.info(f('verifyResultNotFound'));
+        message.info(
+          t(
+            'finance.verifyResultNotFound',
+            '未核对到原提交结果，表单已解锁；修改内容将作为新业务提交，原内容重试仍沿用原请求标识。',
+          ),
+        );
       }
     } catch (cause) {
-      setError(errorMessage(cause, f('actionFailed')));
+      setError(
+        errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。')),
+      );
     }
   };
   return (
     <Modal
       open
       width={640}
-      title={f('reconciliationTitle')}
+      title={t('finance.reconciliationTitle', '余额核对')}
       onCancel={close}
       styles={{
         body: { maxHeight: 'calc(100dvh - 180px)', overflowY: 'auto' },
@@ -185,7 +217,7 @@ export function ReconciliationModal({
       footer={
         <div className="flex justify-end gap-2">
           <Button disabled={submitting} onClick={close}>
-            {f('cancel')}
+            {t('finance.cancel', '取消')}
           </Button>
           {canSave && (
             <Button
@@ -199,7 +231,7 @@ export function ReconciliationModal({
               }
               onClick={() => void submit()}
             >
-              {f('saveReconciliation')}
+              {t('finance.saveReconciliation', '保存核对记录')}
             </Button>
           )}
         </div>
@@ -207,19 +239,32 @@ export function ReconciliationModal({
     >
       <div className={styles.stack}>
         <div className={`${styles.groupHint} !mb-0`} role="note">
-          {f('reconciliationHint')}
+          {t(
+            'finance.reconciliationHint',
+            '按指定时点核对已登记的实际收支，差额留痕；需更正时回到来源记录，不能一键调平余额。',
+          )}
         </div>
         {!canSave && (
-          <Alert showIcon type="warning" title={f('reconciliationReadOnly')} />
+          <Alert
+            showIcon
+            type="warning"
+            title={t(
+              'finance.reconciliationReadOnly',
+              '当前仅可预览核对结果，保存核对记录需要财务角色及余额核对操作权限。',
+            )}
+          />
         )}
         {uncertain && (
           <Alert
             showIcon
             type="warning"
-            title={f('saveResultUncertain')}
+            title={t(
+              'finance.saveResultUncertain',
+              '保存结果不确定，请刷新核对记录确认是否已保存，避免重复提交。',
+            )}
             action={
               <Button onClick={() => void verifyReconciliation()}>
-                {f('verifyOriginalResult')}
+                {t('finance.verifyOriginalResult', '核对原结果')}
               </Button>
             }
           />
@@ -238,14 +283,24 @@ export function ReconciliationModal({
           onValuesChange={() => setDirty(true)}
         >
           <Form.Item
-            label={f('checkedAt')}
+            label={t('finance.checkedAt', '核对时点')}
             name="checkedAt"
             rules={[
-              { required: true, message: f('required') },
+              {
+                required: true,
+                message: t('finance.required', '此项为必填项'),
+              },
               {
                 validator: (_, value?: Dayjs) =>
                   value?.isAfter(dayjs())
-                    ? Promise.reject(new Error(f('checkedAtFuture')))
+                    ? Promise.reject(
+                        new Error(
+                          t(
+                            'finance.checkedAtFuture',
+                            '核对时点不能晚于当前时间。',
+                          ),
+                        ),
+                      )
                     : Promise.resolve(),
               },
             ]}
@@ -253,10 +308,13 @@ export function ReconciliationModal({
             <DatePicker showTime className="w-full" />
           </Form.Item>
           <Form.Item
-            label={f('bankBalance')}
+            label={t('finance.bankBalance', '银行余额')}
             name="bankBalance"
             rules={[
-              { required: true, message: f('required') },
+              {
+                required: true,
+                message: t('finance.required', '此项为必填项'),
+              },
               {
                 validator: (_, value?: string) => {
                   const parsed = parseAmountResult(value ?? '', {
@@ -265,7 +323,12 @@ export function ReconciliationModal({
                   return parsed.value === undefined
                     ? Promise.reject(
                         new Error(
-                          f(amountErrorKey(parsed.reason, 'amountNonNegative')),
+                          t(
+                            `finance.${amountErrorKey(parsed.reason, 'amountNonNegative')}`,
+                            (financeZh as Record<string, string>)[
+                              amountErrorKey(parsed.reason, 'amountNonNegative')
+                            ],
+                          ),
                         ),
                       )
                     : Promise.resolve();
@@ -277,15 +340,21 @@ export function ReconciliationModal({
           </Form.Item>
           <div className="col-span-2 grid gap-2 rounded border border-current/10 p-3 sm:grid-cols-3">
             <div>
-              <div className={styles.muted}>{f('periodBookBalance')}</div>
+              <div className={styles.muted}>
+                {t('finance.periodBookBalance', '同期账面余额')}
+              </div>
               <strong>{cny(preview.data?.bookBalance)}</strong>
             </div>
             <div>
-              <div className={styles.muted}>{f('accountSequence')}</div>
+              <div className={styles.muted}>
+                {t('finance.accountSequence', '已入账最大序号')}
+              </div>
               <strong>{preview.data?.accountSequence ?? '—'}</strong>
             </div>
             <div>
-              <div className={styles.muted}>{f('differenceAmount')}</div>
+              <div className={styles.muted}>
+                {t('finance.differenceAmount', '差额（银行 − 账面）')}
+              </div>
               <strong>{cny(preview.data?.differenceAmount)}</strong>
             </div>
           </div>
@@ -300,11 +369,17 @@ export function ReconciliationModal({
           )}
           <Form.Item
             className="col-span-2"
-            label={f('reconciliationRemark')}
+            label={t('finance.reconciliationRemark', '差异原因 / 处理说明')}
             name="remark"
             rules={[
-              { required: true, message: f('required') },
-              { max: 1024, message: f('tooLong') },
+              {
+                required: true,
+                message: t('finance.required', '此项为必填项'),
+              },
+              {
+                max: 1024,
+                message: t('finance.tooLong', '文本超出允许长度'),
+              },
             ]}
           >
             <Input.TextArea rows={3} maxLength={1024} />

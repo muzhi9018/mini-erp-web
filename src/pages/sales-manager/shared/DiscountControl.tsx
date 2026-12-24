@@ -1,8 +1,10 @@
 import { Input, Select } from 'antd';
 import { useFieldStyles } from '@/components/Field/index.style';
+import { useI18n } from '@/hooks/useI18n';
+import quotationZh from '@/locales/zh-CN/quotation';
 import type { DiscountInput } from './model';
 import { useStyles } from './style';
-import { currencySymbol, useText } from './ui';
+import { currencySymbol } from './ui';
 
 export function FoldInput({
   value,
@@ -17,7 +19,7 @@ export function FoldInput({
   error?: string;
   onChange: (value: string) => void;
 }) {
-  const t = useText();
+  const t = useI18n();
   return (
     <Input
       id={id}
@@ -26,8 +28,8 @@ export function FoldInput({
       maxLength={8}
       status={error ? 'error' : undefined}
       value={value}
-      suffix={t('foldUnit')}
-      placeholder={t('foldExample')}
+      suffix={t('quotation.foldUnit', '折')}
+      placeholder={t('quotation.foldExample', '如 9.5')}
       onChange={(event) => onChange(event.target.value)}
     />
   );
@@ -48,19 +50,28 @@ export function DiscountControl({
 }) {
   const { styles } = useStyles();
   const { styles: fieldStyles } = useFieldStyles();
-  const t = useText();
-  const label = line ? t('lineDiscountValue', { line }) : t('orderDiscount');
+  const t = useI18n();
+  const label = line
+    ? t('quotation.lineDiscountValue', '第 {line} 行优惠值', { line })
+    : t('quotation.orderDiscount', '整单优惠');
   return (
     <div>
       <div className={styles.discount}>
         <Select
           aria-label={
-            line ? t('lineDiscountMode', { line }) : t('orderDiscountMode')
+            line
+              ? t('quotation.lineDiscountMode', '第 {line} 行优惠方式', {
+                  line,
+                })
+              : t('quotation.orderDiscountMode', '整单优惠方式')
           }
           value={value.mode}
           options={(['none', 'fold', 'fixed'] as const).map((mode) => ({
             value: mode,
-            label: t(mode),
+            label: t(
+              `quotation.${mode}`,
+              (quotationZh as Record<string, string>)[mode],
+            ),
           }))}
           onChange={(mode) => onChange({ mode, value: '' })}
         />

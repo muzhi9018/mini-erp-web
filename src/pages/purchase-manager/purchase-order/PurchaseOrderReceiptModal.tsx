@@ -14,6 +14,7 @@ import { Field } from '@/components/Field';
 import { GridTable } from '@/components/GridTable';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import {
   type IdempotentSubmission,
@@ -32,7 +33,6 @@ import {
   receiptNeedsRemark,
   validateNonNegativeDecimal,
 } from '../shared/model';
-import { usePurchaseText } from '../shared/ui';
 
 type ReceiptDraftRow = {
   purchaseItemId: Purchase.Id;
@@ -54,7 +54,7 @@ export default function PurchaseOrderReceiptModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   useRestoreFocus();
@@ -101,7 +101,9 @@ export default function PurchaseOrderReceiptModal({
   const mutation = useMutation({
     mutationFn: () => {
       if (!receivedDate || receivedDate.isAfter(dayjs(), 'day')) {
-        throw new Error(p('receiptDateRequired'));
+        throw new Error(
+          t('purchase.receiptDateRequired', '请选择实际收货日期且不得晚于今日'),
+        );
       }
       const parsedItems: Purchase.PurchaseOrderReceiptSaveInput['items'] = [];
       for (let i = 0; i < rows.length; i += 1) {
@@ -111,11 +113,19 @@ export default function PurchaseOrderReceiptModal({
         if (!checked.ok) {
           throw new Error(
             checked.reason === 'scale'
-              ? p('validationItemQtyScale', {
-                  index: i + 1,
-                  scale: checked.maxScale,
-                })
-              : p('validationItemQtyInvalid', { index: i + 1 }),
+              ? t(
+                  'purchase.validationItemQtyScale',
+                  '第 {index} 行数量最多允许 {scale} 位小数，禁止自动舍入',
+                  {
+                    index: i + 1,
+                    scale: checked.maxScale,
+                  },
+                )
+              : t(
+                  'purchase.validationItemQtyInvalid',
+                  '第 {index} 行数量必须大于 0',
+                  { index: i + 1 },
+                ),
           );
         }
         parsedItems.push({
@@ -125,10 +135,17 @@ export default function PurchaseOrderReceiptModal({
         });
       }
       if (needsRemark && !remark.trim()) {
-        throw new Error(p('receiptRemarkRequired'));
+        throw new Error(
+          t(
+            'purchase.receiptRemarkRequired',
+            '存在数量差异或质量异常时，必须填写异常 / 处理说明',
+          ),
+        );
       }
       if (!uploadsReady(files)) {
-        throw new Error(p('receiptVoucherRequired'));
+        throw new Error(
+          t('purchase.receiptVoucherRequired', '请上传验收凭证并等待上传完成'),
+        );
       }
       const payload: Purchase.PurchaseOrderReceiptSaveInput = {
         purchaseOrderId: order.id,
@@ -139,7 +156,13 @@ export default function PurchaseOrderReceiptModal({
         items: parsedItems,
       };
       const submission = nextSubmissionSafely(submissionRef.current, payload);
-      if (!submission) throw new Error(p('randomUnavailable'));
+      if (!submission)
+        throw new Error(
+          t(
+            'purchase.randomUnavailable',
+            '当前浏览器环境不支持安全随机数，无法生成幂等请求标识',
+          ),
+        );
       submissionRef.current = submission;
       return savePurchaseReceipt({
         ...payload,
@@ -147,15 +170,21 @@ export default function PurchaseOrderReceiptModal({
       });
     },
     onSuccess: () => {
-      message.success(p('receiptSaved'));
+      message.success(t('purchase.receiptSaved', '收货验收已保存'));
       allowNavigation();
       onSaved();
     },
     onError: (cause) => {
       setError(
         isVersionConflict(cause)
-          ? p('versionConflict')
-          : errorMessage(cause, p('actionFailed')),
+          ? t(
+              'purchase.versionConflict',
+              '记录已被更新，已刷新最新数据，请确认后重试',
+            )
+          : errorMessage(
+              cause,
+              t('purchase.actionFailed', '操作失败，请稍后重试'),
+            ),
       );
     },
   });
@@ -174,20 +203,24 @@ export default function PurchaseOrderReceiptModal({
       styles={{
         body: { maxHeight: 'calc(100dvh - 200px)', overflowY: 'auto' },
       }}
-      title={existing ? p('updateReceipt') : p('recordReceipt')}
+      title={
+        existing
+          ? t('purchase.updateReceipt', '更新收货验收')
+          : t('purchase.recordReceipt', '登记收货验收')
+      }
       onCancel={close}
       onOk={() => {
         setError(undefined);
         mutation.mutate();
       }}
-      okText={p('save')}
-      cancelText={p('cancel')}
+      okText={t('purchase.save', '保存')}
+      cancelText={t('purchase.cancel', '取消')}
       confirmLoading={mutation.isPending}
       cancelButtonProps={{ disabled: mutation.isPending }}
     >
       <div className={styles.stack} inert={mutation.isPending}>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={p('receivedDate')} required>
+          <Field label={t('purchase.receivedDate', '实际收货日期')} required>
             {(id) => (
               <DatePicker
                 id={id}
@@ -204,14 +237,20 @@ export default function PurchaseOrderReceiptModal({
               />
             )}
           </Field>
-          <Field label={p('qualityStatus')} required>
+          <Field label={t('purchase.qualityStatus', '规格及质量')} required>
             {(id) => (
               <Select
                 id={id}
                 value={overallQuality}
                 options={[
-                  { value: 'PASS', label: p('qualityPassed') },
-                  { value: 'FAIL', label: p('qualityFailed') },
+                  {
+                    value: 'PASS',
+                    label: t('purchase.qualityPassed', '符合采购约定'),
+                  },
+                  {
+                    value: 'FAIL',
+                    label: t('purchase.qualityFailed', '存在规格 / 质量问题'),
+                  },
                 ]}
                 onChange={(val) => {
                   const passed = val === 'PASS';
@@ -228,10 +267,10 @@ export default function PurchaseOrderReceiptModal({
         <GridTable
           minimum={620}
           headers={[
-            p('itemName'),
-            p('orderedQty'),
-            `${p('receivedQty')} *`,
-            p('qualityStatus'),
+            t('purchase.itemName', '采购项名称'),
+            t('purchase.orderedQty', '采购数量'),
+            `${t('purchase.receivedQty', '实收 / 完成数量')} *`,
+            t('purchase.qualityStatus', '规格及质量'),
           ]}
         >
           {rows.map((row) => (
@@ -269,8 +308,14 @@ export default function PurchaseOrderReceiptModal({
                   className="w-[160px]"
                   value={row.qualityPassed ? 'PASS' : 'FAIL'}
                   options={[
-                    { value: 'PASS', label: p('qualityPassed') },
-                    { value: 'FAIL', label: p('qualityFailed') },
+                    {
+                      value: 'PASS',
+                      label: t('purchase.qualityPassed', '符合采购约定'),
+                    },
+                    {
+                      value: 'FAIL',
+                      label: t('purchase.qualityFailed', '存在规格 / 质量问题'),
+                    },
                   ]}
                   onChange={(val) => {
                     setRows((prev) =>
@@ -288,7 +333,10 @@ export default function PurchaseOrderReceiptModal({
           ))}
         </GridTable>
 
-        <Field label={p('receiptRemark')} required={needsRemark}>
+        <Field
+          label={t('purchase.receiptRemark', '异常 / 处理说明')}
+          required={needsRemark}
+        >
           {(id) => (
             <Input.TextArea
               id={id}
@@ -303,7 +351,7 @@ export default function PurchaseOrderReceiptModal({
           )}
         </Field>
 
-        <Field label={p('receiptVoucher')} required>
+        <Field label={t('purchase.receiptVoucher', '验收凭证')} required>
           {() => (
             <VoucherUpload
               model={PURCHASE_VOUCHER_MODEL}

@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
 import { Alert, Button, Modal, Table, type TableColumnsType, Tabs } from 'antd';
 import { useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
+import quotationZh from '@/locales/zh-CN/quotation';
 import { listTemplates } from '@/services/sales/quotationTemplate';
 import { useTemplateLineCounts } from '../quotation-template/shared';
 import { useStyles } from './style';
@@ -14,7 +16,6 @@ import {
   TemplateStatus,
   templatePermission,
   useSearch,
-  useText,
 } from './ui';
 
 export default function TemplateChooser({
@@ -26,7 +27,7 @@ export default function TemplateChooser({
   onCancel: () => void;
   onApply: (scope: Sales.Scope, id: Sales.Id) => void;
 }) {
-  const t = useText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   useRestoreFocus();
@@ -50,7 +51,7 @@ export default function TemplateChooser({
   const lineCounts = useTemplateLineCounts(scope, query.data?.records ?? []);
   const columns: TableColumnsType<Sales.TemplateSummary> = [
     {
-      title: t('templateNameTitle'),
+      title: t('quotation.templateNameTitle', '模板名称 / 报价标题'),
       key: 'name',
       render: (_, item, index) => {
         const count = lineCounts[index]?.data;
@@ -59,19 +60,21 @@ export default function TemplateChooser({
             <strong>{item.name}</strong>
             <div className={styles.muted}>
               {item.title}
-              {count === undefined ? '' : ` · ${t('lineCount', { count })}`}
+              {count === undefined
+                ? ''
+                : ` · ${t('quotation.lineCount', '{count} 行', { count })}`}
             </div>
           </>
         );
       },
     },
     {
-      title: t('templateStatus'),
+      title: t('quotation.templateStatus', '当前可用性'),
       key: 'status',
       render: (_, item) => <TemplateStatus {...item} />,
     },
     {
-      title: t('actions'),
+      title: t('quotation.actions', '操作'),
       key: 'actions',
       align: 'right',
       render: (_, item) => (
@@ -80,7 +83,7 @@ export default function TemplateChooser({
           disabled={!item.usable || busy}
           onClick={() => onApply(scope, String(item.id))}
         >
-          {t('templateApplyAction')}
+          {t('quotation.templateApplyAction', '套用')}
         </Button>
       ),
     },
@@ -88,11 +91,11 @@ export default function TemplateChooser({
   return (
     <Modal
       open
-      title={t('chooseTemplateTitle')}
+      title={t('quotation.chooseTemplateTitle', '套用报价模板')}
       width={850}
       footer={
         <Button disabled={busy} onClick={onCancel}>
-          {t('cancel')}
+          {t('quotation.cancel', '取消')}
         </Button>
       }
       onCancel={busy ? undefined : onCancel}
@@ -100,7 +103,13 @@ export default function TemplateChooser({
       <Tabs
         activeKey={scope}
         className={styles.templateChooserTabs}
-        items={available.map((key) => ({ key, label: t(key) }))}
+        items={available.map((key) => ({
+          key,
+          label: t(
+            `quotation.${key}`,
+            (quotationZh as Record<string, string>)[key],
+          ),
+        }))}
         onChange={(key) => {
           setScope(key as Sales.Scope);
           search.reset();
@@ -108,7 +117,7 @@ export default function TemplateChooser({
       />
       <div className={styles.filters}>
         <Search
-          label={t('findTemplate')}
+          label={t('quotation.findTemplate', '搜索模板名称或报价标题')}
           value={search.value}
           onChange={search.setValue}
         />
@@ -132,10 +141,20 @@ export default function TemplateChooser({
           pending={query.isPending}
           error={query.error}
           retry={() => query.refetch()}
-          empty={search.keyword ? t('noTemplates') : t('noScopeTemplates')}
+          empty={
+            search.keyword
+              ? t('quotation.noTemplates', '没有符合条件的模板')
+              : t('quotation.noScopeTemplates', '该范围暂无模板')
+          }
         />
       ) : (
-        <Alert type="info" title={t('noTemplateQuery')} />
+        <Alert
+          type="info"
+          title={t(
+            'quotation.noTemplateQuery',
+            '当前账号没有此范围的模板查询权限。',
+          )}
+        />
       )}
     </Modal>
   );

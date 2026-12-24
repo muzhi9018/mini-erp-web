@@ -5,6 +5,7 @@ import { Alert, Button, DatePicker, Empty, Input, Select, Spin } from 'antd';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { type TranslateFn, useI18n } from '@/hooks/useI18n';
 import { useFinanceScopeKey } from '@/pages/finance-manager/role';
 import {
   businessMonthText,
@@ -13,7 +14,6 @@ import {
   createFinancePagination,
   monthToDayjs,
   normalizeBusinessMonth,
-  useFinanceText,
 } from '@/pages/finance-manager/shared';
 import { orderDetailPath } from '@/pages/sales-manager/sales-order/shared';
 import {
@@ -107,7 +107,7 @@ function CommissionContent({
   kind: CommissionKind;
   scopeKey: string;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const isSales = kind === 'sales';
@@ -205,7 +205,7 @@ function CommissionContent({
   const pagination = createFinancePagination({
     current: page,
     total: listQuery.data?.total ?? 0,
-    t: f,
+    t,
     onChange: setPage,
   });
   const tableProps: Omit<CommissionTableProps<CommissionRow>, 'rows'> = {
@@ -219,34 +219,52 @@ function CommissionContent({
 
   return (
     <WorkspacePage
-      title={f(isSales ? 'salesCommissionTitle' : 'agentCommissionTitle')}
-      subtitle={f(
-        isSales ? 'salesCommissionSubtitle' : 'agentCommissionSubtitle',
-      )}
+      title={
+        isSales
+          ? t('finance.salesCommissionTitle', '销售提成')
+          : t('finance.agentCommissionTitle', '代理佣金')
+      }
+      subtitle={
+        isSales
+          ? t(
+              'finance.salesCommissionSubtitle',
+              '按订单比例快照计提，核对逐单销售净提成及只读工资关联状态；不因问题订单损失自动扣减或追回。',
+            )
+          : t(
+              'finance.agentCommissionSubtitle',
+              '按订单比例快照计提，核对逐单代理转分 A1 与公司分配 A2 并独立月结；不因问题订单损失自动重算。',
+            )
+      }
       actions={
         canOpenPayout ? (
           <Button className="!h-9" onClick={openTarget}>
-            {f(isSales ? 'commissionNavPayroll' : 'commissionNavAgentPayout')}
+            {isSales
+              ? t('finance.commissionNavPayroll', '销售薪资')
+              : t('finance.commissionNavAgentPayout', '代理发放')}
           </Button>
         ) : undefined
       }
     >
       {!allowed ? (
-        <Alert showIcon type="warning" title={f('noAccess')} />
+        <Alert
+          showIcon
+          type="warning"
+          title={t('finance.noAccess', '当前账号没有财务管理页面的访问权限。')}
+        />
       ) : (
         <div className={styles.stack}>
           {statQuery.error ? (
             <Alert
               showIcon
               type="error"
-              title={f('commissionStatError')}
+              title={t('finance.commissionStatError', '汇总加载失败，请重试。')}
               description={errorMessage(
                 statQuery.error,
-                f('commissionLoadFailed'),
+                t('finance.commissionLoadFailed', '加载失败，请重试。'),
               )}
               action={
                 <Button size="small" onClick={() => void statQuery.refetch()}>
-                  {f('commissionRetry')}
+                  {t('finance.commissionRetry', '重试')}
                 </Button>
               }
             />
@@ -257,62 +275,88 @@ function CommissionContent({
           ) : statQuery.data ? (
             <div className={styles.stats}>
               <Stat
-                label={f(
+                label={
                   isSales
-                    ? 'commissionStatTotalSales'
-                    : 'commissionStatTotalAgent',
-                )}
+                    ? t('finance.commissionStatTotalSales', '销售提成合计')
+                    : t('finance.commissionStatTotalAgent', '代理佣金合计')
+                }
                 value={cny(totalAmount)}
-                hint={f('commissionListStatTotalHint')}
+                hint={t(
+                  'finance.commissionListStatTotalHint',
+                  '按原订单完结快照计提',
+                )}
               />
               <Stat
-                label={f(
+                label={
                   isSales
-                    ? 'commissionStatPaidSales'
-                    : 'commissionStatPaidAgent',
-                )}
+                    ? t('finance.commissionStatPaidSales', '已随工资发放')
+                    : t('finance.commissionStatPaidAgent', '已发佣金')
+                }
                 value="—"
-                hint={f('commissionStatPayoutUnavailable')}
+                hint={t(
+                  'finance.commissionStatPayoutUnavailable',
+                  '发放汇总暂不可用。',
+                )}
               />
               <Stat
-                label={f(
+                label={
                   isSales
-                    ? 'commissionStatPendingSales'
-                    : 'commissionStatPendingAgent',
-                )}
+                    ? t('finance.commissionStatPendingSales', '待随工资发放')
+                    : t('finance.commissionStatPendingAgent', '待发佣金')
+                }
                 value="—"
-                hint={f('commissionStatPayoutUnavailable')}
+                hint={t(
+                  'finance.commissionStatPayoutUnavailable',
+                  '发放汇总暂不可用。',
+                )}
               />
               <Stat
-                label={f(
+                label={
                   isSales
-                    ? 'commissionStatExceptionSales'
-                    : 'commissionStatRecoveryAgent',
-                )}
+                    ? t(
+                        'finance.commissionStatExceptionSales',
+                        '关联例外扣成（待处理）',
+                      )
+                    : t('finance.commissionStatRecoveryAgent', '历史追回余额')
+                }
                 value="—"
-                hint={f(
+                hint={
                   isSales
-                    ? 'commissionStatExceptionUnavailable'
-                    : 'commissionStatRecoveryUnavailable',
-                )}
+                    ? t(
+                        'finance.commissionStatExceptionUnavailable',
+                        '默认公司承担损失，例外扣成暂不可用。',
+                      )
+                    : t(
+                        'finance.commissionStatRecoveryUnavailable',
+                        '历史追回暂不可用，不自动追回。',
+                      )
+                }
               />
             </div>
           ) : null}
 
           <div className="grid gap-[5px] rounded-xl border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-bg-container)] px-5 py-4 text-[13px]">
             <strong>
-              {f(
-                isSales
-                  ? 'commissionGuideSalesTitle'
-                  : 'commissionGuideAgentTitle',
-              )}
+              {isSales
+                ? t(
+                    'finance.commissionGuideSalesTitle',
+                    '11 月完结订单的全部销售提成 → 12 月 15 日工资（基本工资＋提成）→ 整单全额发放',
+                  )
+                : t(
+                    'finance.commissionGuideAgentTitle',
+                    '11 月完结订单的全部代理佣金 → 12 月 15 日佣金结算 → 整单全额发放',
+                  )}
             </strong>
             <span className="text-xs text-[var(--ant-color-text-secondary)]">
-              {f(
-                isSales
-                  ? 'commissionGuideSalesHint'
-                  : 'commissionGuideAgentHint',
-              )}
+              {isSales
+                ? t(
+                    'finance.commissionGuideSalesHint',
+                    '默认问题订单损失由公司承担，不改写本页应得金额；例外扣成仅在独立“问题订单”记录待处理责任。',
+                  )
+                : t(
+                    'finance.commissionGuideAgentHint',
+                    '默认问题订单损失由公司承担，代理佣金按原比例快照独立月结。',
+                  )}
             </span>
           </div>
 
@@ -323,21 +367,27 @@ function CommissionContent({
               className="flex flex-wrap items-end gap-x-3 gap-y-3 border-b border-solid border-[var(--ant-color-border-secondary)] px-[22px] py-5 leading-[18.6px] max-[801px]:px-4 max-[801px]:py-4"
             >
               <div className="grid min-w-[200px] max-w-[320px] flex-[2] gap-[5px] text-xs leading-[18.6px] text-[var(--ant-color-text-secondary)] max-[801px]:min-w-0 max-[801px]:max-w-none max-[801px]:flex-[1_1_100%]">
-                <span>{f('commissionKeyword')}</span>
+                <span>{t('finance.commissionKeyword', '业务单号 / 名称')}</span>
                 <Input
                   className="!h-9 w-full"
                   disabled
-                  aria-label={f('commissionKeyword')}
-                  placeholder={f('commissionKeywordUnavailable')}
-                  title={f('commissionKeywordGap')}
+                  aria-label={t('finance.commissionKeyword', '业务单号 / 名称')}
+                  placeholder={t(
+                    'finance.commissionKeywordUnavailable',
+                    '暂不可用（请用更多精确条件）',
+                  )}
+                  title={t(
+                    'finance.commissionKeywordGap',
+                    '业务单号与客户名称暂不支持合并查询，请展开更多精确条件分别输入。',
+                  )}
                 />
               </div>
               <div className="grid min-w-[125px] max-w-[200px] flex-1 gap-[5px] text-xs leading-[18.6px] text-[var(--ant-color-text-secondary)] max-[801px]:min-w-0 max-[801px]:max-w-none max-[801px]:flex-[1_1_calc(50%-12px)]">
-                <span>{f('commissionParty')}</span>
+                <span>{t('finance.commissionParty', '往来对象 / 人员')}</span>
                 <Input
                   className="!h-9 w-full"
                   allowClear
-                  aria-label={f('commissionParty')}
+                  aria-label={t('finance.commissionParty', '往来对象 / 人员')}
                   maxLength={128}
                   value={
                     isSales
@@ -357,12 +407,17 @@ function CommissionContent({
                 />
               </div>
               <div className="grid min-w-[125px] max-w-[200px] flex-1 gap-[5px] text-xs leading-[18.6px] text-[var(--ant-color-text-secondary)] max-[801px]:min-w-0 max-[801px]:max-w-none max-[801px]:flex-[1_1_calc(50%-12px)]">
-                <span>{f('commissionCompletionMonth')}</span>
+                <span>
+                  {t('finance.commissionCompletionMonth', '订单完结月份')}
+                </span>
                 <DatePicker
                   className="!h-9 w-full"
                   picker="month"
                   format="YYYY-MM"
-                  aria-label={f('commissionCompletionMonth')}
+                  aria-label={t(
+                    'finance.commissionCompletionMonth',
+                    '订单完结月份',
+                  )}
                   value={monthToDayjs(draft.completionMonth)}
                   onChange={(value) =>
                     setDraft({
@@ -375,12 +430,17 @@ function CommissionContent({
                 />
               </div>
               <div className="grid min-w-[125px] max-w-[200px] flex-1 gap-[5px] text-xs leading-[18.6px] text-[var(--ant-color-text-secondary)] max-[801px]:min-w-0 max-[801px]:max-w-none max-[801px]:flex-[1_1_calc(50%-12px)]">
-                <span>{f('commissionPayoutMonth')}</span>
+                <span>
+                  {t('finance.commissionPayoutMonth', '计划发放月份')}
+                </span>
                 <DatePicker
                   className="!h-9 w-full"
                   picker="month"
                   format="YYYY-MM"
-                  aria-label={f('commissionPayoutMonth')}
+                  aria-label={t(
+                    'finance.commissionPayoutMonth',
+                    '计划发放月份',
+                  )}
                   value={monthToDayjs(draft.payoutMonth)}
                   onChange={(value) =>
                     setDraft({
@@ -392,21 +452,27 @@ function CommissionContent({
               </div>
               <div
                 className="grid min-w-[125px] max-w-[200px] flex-1 gap-[5px] text-xs leading-[18.6px] text-[var(--ant-color-text-secondary)] max-[801px]:min-w-0 max-[801px]:max-w-none max-[801px]:flex-[1_1_calc(50%-12px)]"
-                title={f('commissionPayoutStatusGap')}
+                title={t(
+                  'finance.commissionPayoutStatusGap',
+                  '按发放状态筛选暂不可用，可在关联工资单中核对实际发放。',
+                )}
               >
-                <span>{f('commissionPayoutStatus')}</span>
+                <span>{t('finance.commissionPayoutStatus', '发放状态')}</span>
                 <Select
                   className="!h-9 w-full"
                   disabled
-                  aria-label={f('commissionPayoutStatus')}
-                  placeholder={f('commissionPayoutStatusUnavailable')}
+                  aria-label={t('finance.commissionPayoutStatus', '发放状态')}
+                  placeholder={t(
+                    'finance.commissionPayoutStatusUnavailable',
+                    '暂不可筛选',
+                  )}
                 />
               </div>
               <Button className="!h-9" type="primary" htmlType="submit">
-                {f('commissionSearch')}
+                {t('finance.commissionSearch', '查询')}
               </Button>
               <Button className="!h-9" onClick={resetFilters}>
-                {f('commissionReset')}
+                {t('finance.commissionReset', '重置')}
               </Button>
               <Button
                 type="link"
@@ -414,15 +480,15 @@ function CommissionContent({
                 aria-expanded={moreOpen}
                 onClick={() => setMoreOpen((open) => !open)}
               >
-                {f('commissionPreciseFilters')}
+                {t('finance.commissionPreciseFilters', '更多精确条件')}
               </Button>
               {moreOpen && (
                 <div className="flex w-full flex-wrap items-end gap-3 pt-1">
                   <Input
                     className="w-[170px]"
                     allowClear
-                    aria-label={f('commissionOrderNumber')}
-                    placeholder={f('commissionOrderNumber')}
+                    aria-label={t('finance.commissionOrderNumber', '订单号')}
+                    placeholder={t('finance.commissionOrderNumber', '订单号')}
                     maxLength={64}
                     value={draft.orderNumber ?? ''}
                     onChange={(event) =>
@@ -432,8 +498,11 @@ function CommissionContent({
                   <Input
                     className="w-[170px]"
                     allowClear
-                    aria-label={f('commissionCustomerName')}
-                    placeholder={f('commissionCustomerName')}
+                    aria-label={t('finance.commissionCustomerName', '客户名称')}
+                    placeholder={t(
+                      'finance.commissionCustomerName',
+                      '客户名称',
+                    )}
                     maxLength={256}
                     value={draft.customerName ?? ''}
                     onChange={(event) =>
@@ -443,11 +512,14 @@ function CommissionContent({
                   <Select
                     className="w-[150px]"
                     allowClear
-                    aria-label={f('commissionStatus')}
-                    placeholder={f('commissionAllStatuses')}
+                    aria-label={t('finance.commissionStatus', '业务状态')}
+                    placeholder={t('finance.commissionAllStatuses', '全部状态')}
                     value={draft.commissionStatus}
                     options={[
-                      { value: 'CONFIRMED', label: f('commissionConfirmed') },
+                      {
+                        value: 'CONFIRMED',
+                        label: t('finance.commissionConfirmed', '已计提'),
+                      },
                     ]}
                     onChange={(value) =>
                       setDraft({ ...draft, commissionStatus: value })
@@ -465,17 +537,20 @@ function CommissionContent({
                 <Alert
                   showIcon
                   type="error"
-                  title={f('commissionListError')}
+                  title={t(
+                    'finance.commissionListError',
+                    '提成明细加载失败，请重试。',
+                  )}
                   description={errorMessage(
                     listQuery.error,
-                    f('commissionLoadFailed'),
+                    t('finance.commissionLoadFailed', '加载失败，请重试。'),
                   )}
                   action={
                     <Button
                       size="small"
                       onClick={() => void listQuery.refetch()}
                     >
-                      {f('commissionRetry')}
+                      {t('finance.commissionRetry', '重试')}
                     </Button>
                   }
                 />
@@ -487,36 +562,50 @@ function CommissionContent({
                   description={
                     <div className="grid gap-1">
                       <strong>
-                        {f(
-                          hasFilters
-                            ? isSales
-                              ? 'commissionSalesEmptyTitle'
-                              : 'commissionAgentEmptyTitle'
-                            : isSales
-                              ? 'commissionSalesNoRecordsTitle'
-                              : 'commissionAgentNoRecordsTitle',
-                        )}
+                        {hasFilters
+                          ? isSales
+                            ? t(
+                                'finance.commissionSalesEmptyTitle',
+                                '暂无符合条件的销售提成',
+                              )
+                            : t(
+                                'finance.commissionAgentEmptyTitle',
+                                '暂无符合条件的代理佣金',
+                              )
+                          : isSales
+                            ? t(
+                                'finance.commissionSalesNoRecordsTitle',
+                                '尚未生成销售提成',
+                              )
+                            : t(
+                                'finance.commissionAgentNoRecordsTitle',
+                                '尚未生成代理佣金',
+                              )}
                       </strong>
                       <span className="text-xs text-[var(--ant-color-text-secondary)]">
-                        {f(
-                          hasFilters
-                            ? 'commissionEmptyDesc'
-                            : 'commissionNoRecordsDesc',
-                        )}
+                        {hasFilters
+                          ? t(
+                              'finance.commissionEmptyDesc',
+                              '调整单号、人员、月份或状态后重新查询。',
+                            )
+                          : t(
+                              'finance.commissionNoRecordsDesc',
+                              '订单财务完结后自动计提，归完结月份、次月 15 日整单全额发放。',
+                            )}
                       </span>
                     </div>
                   }
                 />
                 {hasFilters ? (
                   <Button onClick={resetFilters}>
-                    {f('commissionResetFilters')}
+                    {t('finance.commissionResetFilters', '重置筛选')}
                   </Button>
                 ) : canOpenOrder ? (
                   <Button
                     type="primary"
                     onClick={() => history.push('/sales-manager/sales-order')}
                   >
-                    {f('commissionGoOrderList')}
+                    {t('finance.commissionGoOrderList', '前往订单列表')}
                   </Button>
                 ) : null}
               </div>
@@ -551,13 +640,13 @@ function CommissionContent({
 }
 
 function createCommissionColumns<T extends CommissionRow>({
-  f,
+  t,
   styles,
   kind,
   canOpenOrder,
   onView,
 }: {
-  f: ReturnType<typeof useFinanceText>;
+  t: TranslateFn;
   styles: ReturnType<typeof useStyles>['styles'];
   kind: CommissionKind;
   canOpenOrder: boolean;
@@ -565,12 +654,15 @@ function createCommissionColumns<T extends CommissionRow>({
 }) {
   const sourceText = (source?: Finance.PostingSource | null) =>
     source === 'AUTO'
-      ? f('commissionSourceAuto')
+      ? t('finance.commissionSourceAuto', '自动入账')
       : source === 'MANUAL'
-        ? f('commissionSourceManual')
+        ? t('finance.commissionSourceManual', '手动入账')
         : '—';
   const order: ProColumns<T> = {
-    title: f(kind === 'sales' ? 'commissionOrder' : 'commissionOrderAgent'),
+    title:
+      kind === 'sales'
+        ? t('finance.commissionOrder', '订单 / 客户')
+        : t('finance.commissionOrderAgent', '订单 / 销售员'),
     key: 'order',
     render: (_, row) => (
       <div className={styles.listTitle}>
@@ -596,7 +688,7 @@ function createCommissionColumns<T extends CommissionRow>({
     ),
   };
   const salesperson: ProColumns<T> = {
-    title: f('commissionSalesperson'),
+    title: t('finance.commissionSalesperson', '销售员工'),
     dataIndex: 'salespersonName',
     key: 'salespersonName',
     render: (_, row) => (
@@ -609,7 +701,7 @@ function createCommissionColumns<T extends CommissionRow>({
     ),
   };
   const completionMonth: ProColumns<T> = {
-    title: f('commissionCompletionMonth'),
+    title: t('finance.commissionCompletionMonth', '订单完结月份'),
     dataIndex: 'completionMonth',
     key: 'completionMonth',
     render: (_, row) => (
@@ -619,7 +711,7 @@ function createCommissionColumns<T extends CommissionRow>({
     ),
   };
   const payoutDate: ProColumns<T> = {
-    title: f('commissionPayoutDate'),
+    title: t('finance.commissionPayoutDate', '计划发放日期'),
     key: 'payoutDate',
     render: (_, row) => (
       <span className="whitespace-nowrap">
@@ -628,7 +720,7 @@ function createCommissionColumns<T extends CommissionRow>({
     ),
   };
   const payoutStatus: ProColumns<T> = {
-    title: f('commissionPayoutStatus'),
+    title: t('finance.commissionPayoutStatus', '发放状态'),
     dataIndex: 'payoutStatus',
     key: 'payoutStatus',
     render: (_, row) => (
@@ -636,7 +728,7 @@ function createCommissionColumns<T extends CommissionRow>({
     ),
   };
   const actions: ProColumns<T> = {
-    title: f('commissionActions'),
+    title: t('finance.commissionActions', '操作'),
     key: 'actions',
     valueType: 'option',
     render: (_, row) => (
@@ -646,7 +738,7 @@ function createCommissionColumns<T extends CommissionRow>({
         className="!h-9"
         onClick={() => onView(row.completionId)}
       >
-        {f('commissionViewDetail')}
+        {t('finance.commissionViewDetail', '查看详情')}
       </Button>
     ),
   };
@@ -679,10 +771,10 @@ function SalesTable({
   onOpenPayout,
   onView,
 }: CommissionTableProps<Finance.SalesCommission>) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   const shared = createCommissionColumns<Finance.SalesCommission>({
-    f,
+    t,
     styles,
     kind: 'sales',
     canOpenOrder,
@@ -694,7 +786,7 @@ function SalesTable({
     shared.completionMonth,
     shared.payoutDate,
     {
-      title: f('commissionSalesAmount'),
+      title: t('finance.commissionSalesAmount', '销售提成金额'),
       dataIndex: 'salespersonAmount',
       key: 'salespersonAmount',
       align: 'right',
@@ -711,7 +803,7 @@ function SalesTable({
       ),
     },
     {
-      title: f('commissionPayrollNumber'),
+      title: t('finance.commissionPayrollNumber', '关联工资单'),
       dataIndex: 'payrollNumber',
       key: 'payrollNumber',
       render: (_, row) =>
@@ -725,7 +817,7 @@ function SalesTable({
             {row.payrollNumber || String(row.payrollId)}
           </Button>
         ) : (
-          row.payrollNumber || f('commissionNotIncluded')
+          row.payrollNumber || t('finance.commissionNotIncluded', '未纳入')
         ),
     },
     shared.actions,
@@ -752,10 +844,10 @@ function AgentTable({
   onOpenPayout,
   onView,
 }: CommissionTableProps<Finance.AgentCommission>) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   const shared = createCommissionColumns<Finance.AgentCommission>({
-    f,
+    t,
     styles,
     kind: 'agent',
     canOpenOrder,
@@ -764,7 +856,7 @@ function AgentTable({
   const columns: ProColumns<Finance.AgentCommission>[] = [
     shared.order,
     {
-      title: f('commissionAgent'),
+      title: t('finance.commissionAgent', '代理'),
       dataIndex: 'agentName',
       key: 'agentName',
       render: (_, row) => (
@@ -779,7 +871,7 @@ function AgentTable({
     shared.completionMonth,
     shared.payoutDate,
     {
-      title: f('commissionA1'),
+      title: t('finance.commissionA1', '销售提成转分 A1（六位）'),
       dataIndex: 'agentCommissionShare',
       key: 'agentCommissionShare',
       align: 'right',
@@ -790,7 +882,7 @@ function AgentTable({
       ),
     },
     {
-      title: f('commissionA2'),
+      title: t('finance.commissionA2', '公司分配 A2（六位）'),
       dataIndex: 'agentProfitShare',
       key: 'agentProfitShare',
       align: 'right',
@@ -799,7 +891,7 @@ function AgentTable({
       ),
     },
     {
-      title: f('commissionAgentAmount'),
+      title: t('finance.commissionAgentAmount', '代理佣金合计'),
       dataIndex: 'agentAmount',
       key: 'agentAmount',
       align: 'right',
@@ -814,7 +906,7 @@ function AgentTable({
       ),
     },
     {
-      title: f('commissionPayoutNumber'),
+      title: t('finance.commissionPayoutNumber', '佣金结算单'),
       dataIndex: 'payoutNumber',
       key: 'payoutNumber',
       render: (_, row) =>
@@ -828,7 +920,7 @@ function AgentTable({
             {row.payoutNumber || String(row.payoutId)}
           </Button>
         ) : (
-          row.payoutNumber || f('commissionNotIncluded')
+          row.payoutNumber || t('finance.commissionNotIncluded', '未纳入')
         ),
     },
     shared.actions,

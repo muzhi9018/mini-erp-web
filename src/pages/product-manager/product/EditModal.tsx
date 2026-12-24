@@ -9,6 +9,10 @@ import {
   Select,
 } from 'antd';
 import { useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
+import productCatalogZh from '@/locales/zh-CN/productCatalog';
+import productCategoryZh from '@/locales/zh-CN/productCategory';
+import productUnitZh from '@/locales/zh-CN/productUnit';
 import {
   createSpec,
   createSpecValue,
@@ -27,7 +31,6 @@ import {
   DecimalField,
   ProductFields,
   SkuFields,
-  useProductText,
   useRestoreFocus,
 } from '../shared';
 import {
@@ -38,6 +41,12 @@ import {
   validDecimal,
 } from '../utils';
 import ImageEditor from './ImageEditor';
+
+const productZh: Record<string, string> = {
+  ...productCatalogZh,
+  ...productCategoryZh,
+  ...productUnitZh,
+};
 export type ProductEdit =
   | {
       type: 'info';
@@ -80,7 +89,7 @@ export default function EditModal({
   onSaved: () => Promise<void>;
 }) {
   useRestoreFocus();
-  const t = useProductText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message, modal } = App.useApp();
   const [form] = Form.useForm<EditValues>();
@@ -234,7 +243,7 @@ export default function EditModal({
           break;
         }
       }
-      message.success(t('saved'));
+      message.success(t('product.saved', '保存成功'));
       await onSaved();
       onClose();
     } catch {
@@ -268,7 +277,10 @@ export default function EditModal({
           ? 850
           : 560
       }
-      title={t(titles[editor.type])}
+      title={t(
+        `product.${titles[editor.type]}`,
+        productZh[`product.${titles[editor.type]}`],
+      )}
       mask={{
         closable: false,
       }}
@@ -280,7 +292,11 @@ export default function EditModal({
         if (!saving && !uploading) onClose();
       }}
       onOk={() => form.submit()}
-      okText={t(editingImages ? 'saveImages' : 'save')}
+      okText={
+        editingImages
+          ? t('product.saveImages', '保存图片')
+          : t('product.save', '保存')
+      }
       footer={
         remove
           ? (buttons) => (
@@ -293,13 +309,21 @@ export default function EditModal({
                   onClick={() =>
                     modal.confirm({
                       title: removableSpec
-                        ? t('removeSpecConfirm', { name: removableSpec.name })
-                        : t('removeValueConfirm', {
-                            name: String(
-                              removableValue?.textValue ??
-                                removableValue?.numberValue,
-                            ),
-                          }),
+                        ? t(
+                            'product.removeSpecConfirm',
+                            '确认删除维度“{name}”及其候选值？',
+                            { name: removableSpec.name },
+                          )
+                        : t(
+                            'product.removeValueConfirm',
+                            '确认删除候选值“{name}”？',
+                            {
+                              name: String(
+                                removableValue?.textValue ??
+                                  removableValue?.numberValue,
+                              ),
+                            },
+                          ),
                       okButtonProps: { danger: true },
                       onOk: async () => {
                         const payload = {
@@ -309,24 +333,32 @@ export default function EditModal({
                         await (removableSpec
                           ? deleteSpec(payload)
                           : deleteSpecValue(payload));
-                        message.success(t('deleted'));
+                        message.success(t('product.deleted', '删除成功'));
                         await onSaved();
                         onClose();
                       },
                     })
                   }
                 >
-                  {t('delete')}
+                  {t('product.delete', '删除')}
                 </Button>
                 {buttons}
               </>
             )
           : undefined
       }
-      cancelText={t('cancel')}
+      cancelText={t('product.cancel', '取消')}
     >
       {stale && (
-        <Alert className="mb-4" type="warning" showIcon title={t('stale')} />
+        <Alert
+          className="mb-4"
+          type="warning"
+          showIcon
+          title={t(
+            'product.stale',
+            '资料已发生变化。当前输入已保留，请关闭编辑并刷新资料后重试。',
+          )}
+        />
       )}
       <Form
         className={styles.form}
@@ -350,7 +382,10 @@ export default function EditModal({
               </span>
             </div>
             <p className={`mt-1 text-xs ${styles.muted}`}>
-              {t('skuImageFallback')}
+              {t(
+                'product.skuImageFallback',
+                '没有自定义图片时，SKU 缩略图显示商品主图。',
+              )}
             </p>
           </div>
         )}
@@ -383,7 +418,7 @@ export default function EditModal({
           <div className="grid grid-cols-1 gap-x-3 sm:grid-cols-2">
             <Form.Item
               name="name"
-              label={t('specName')}
+              label={t('product.specName', '维度名称')}
               rules={[
                 {
                   required: true,
@@ -395,23 +430,23 @@ export default function EditModal({
             </Form.Item>
             {editor.spec ? (
               <>
-                <Form.Item label={t('valueType')}>
+                <Form.Item label={t('product.valueType', '值类型')}>
                   <Input
-                    value={t(
+                    value={
                       editor.spec.valueType === 'NUMBER'
-                        ? 'numberType'
-                        : 'textType',
-                    )}
+                        ? t('product.numberType', '数值')
+                        : t('product.textType', '文本')
+                    }
                     disabled
                   />
                 </Form.Item>
                 {editor.spec.valueType === 'NUMBER' && (
-                  <Form.Item label={t('specUnit')}>
+                  <Form.Item label={t('product.specUnit', '数值单位')}>
                     <Input
                       value={
                         units.find((item) =>
                           sameId(item.id, editor.spec?.unitId),
-                        )?.name ?? t('noUnit')
+                        )?.name ?? t('product.noUnit', '无单位')
                       }
                       disabled
                     />
@@ -420,16 +455,19 @@ export default function EditModal({
               </>
             ) : (
               <>
-                <Form.Item name="valueType" label={t('valueType')}>
+                <Form.Item
+                  name="valueType"
+                  label={t('product.valueType', '值类型')}
+                >
                   <Select
                     options={[
                       {
                         value: 'TEXT',
-                        label: t('textType'),
+                        label: t('product.textType', '文本'),
                       },
                       {
                         value: 'NUMBER',
-                        label: t('numberType'),
+                        label: t('product.numberType', '数值'),
                       },
                     ]}
                     onChange={() => {
@@ -441,10 +479,13 @@ export default function EditModal({
                   />
                 </Form.Item>
                 {valueType === 'NUMBER' && (
-                  <Form.Item name="unitId" label={t('specUnit')}>
+                  <Form.Item
+                    name="unitId"
+                    label={t('product.specUnit', '数值单位')}
+                  >
                     <Select
                       allowClear
-                      placeholder={t('noUnit')}
+                      placeholder={t('product.noUnit', '无单位')}
                       showSearch={{ optionFilterProp: 'label' }}
                       options={unitOptions(units)}
                     />
@@ -453,8 +494,11 @@ export default function EditModal({
                 <Form.Item
                   name="tokens"
                   className="col-span-full"
-                  label={t('values')}
-                  extra={t('valuesHint')}
+                  label={t('product.values', '候选值')}
+                  extra={t(
+                    'product.valuesHint',
+                    '输入后按回车添加；可用逗号或顿号分隔多个值。',
+                  )}
                   rules={[
                     {
                       validator: async (_, tokens: string[]) => {
@@ -473,7 +517,12 @@ export default function EditModal({
                               : !token.trim() || token.trim().length > 128,
                           )
                         )
-                          throw new Error(t('valuesInvalid'));
+                          throw new Error(
+                            t(
+                              'product.valuesInvalid',
+                              '候选值不能为空或重复；文本最多 128 字，数值最多 14 位整数和 6 位小数。',
+                            ),
+                          );
                       },
                     },
                   ]}
@@ -486,7 +535,7 @@ export default function EditModal({
                 </Form.Item>
               </>
             )}
-            <Form.Item name="sortOrder" label={t('sortOrder')}>
+            <Form.Item name="sortOrder" label={t('product.sortOrder', '排序')}>
               <InputNumber min={-2147483648} max={2147483647} precision={0} />
             </Form.Item>
           </div>
@@ -495,18 +544,25 @@ export default function EditModal({
           <>
             <p className="mb-3 text-sm">
               {editor.spec.name} ·{' '}
-              {t(
-                editor.spec.valueType === 'NUMBER' ? 'numberType' : 'textType',
-              )}
+              {editor.spec.valueType === 'NUMBER'
+                ? t('product.numberType', '数值')
+                : t('product.textType', '文本')}
               {valueUnit && ` / ${valueUnit.name}`}
             </p>
             {used && (
-              <Alert className="mb-4" type="info" title={t('valueUsed')} />
+              <Alert
+                className="mb-4"
+                type="info"
+                title={t(
+                  'product.valueUsed',
+                  '已被 SKU 使用，候选值只允许调整排序。',
+                )}
+              />
             )}
             {editor.spec.valueType === 'NUMBER' ? (
               <DecimalField
                 name="numberValue"
-                label={t('value')}
+                label={t('product.value', '候选值')}
                 signed
                 required
                 disabled={used}
@@ -514,7 +570,7 @@ export default function EditModal({
             ) : (
               <Form.Item
                 name="textValue"
-                label={t('value')}
+                label={t('product.value', '候选值')}
                 rules={[
                   {
                     required: true,
@@ -528,7 +584,7 @@ export default function EditModal({
           </>
         )}
         {editor.type === 'value' && (
-          <Form.Item name="sortOrder" label={t('sortOrder')}>
+          <Form.Item name="sortOrder" label={t('product.sortOrder', '排序')}>
             <InputNumber min={-2147483648} max={2147483647} precision={0} />
           </Form.Item>
         )}

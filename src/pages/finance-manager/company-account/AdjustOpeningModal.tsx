@@ -2,7 +2,9 @@ import { Alert, App, Button, Form, Input, Modal, type UploadFile } from 'antd';
 import { useRef, useState } from 'react';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
+import financeZh from '@/locales/zh-CN/finance';
 import { adjustCompanyAccountOpening } from '@/services/finance/companyAccountOpening';
 import { listFundTransactions } from '@/services/finance/fundTransaction';
 import { errorMessage } from '@/utils/error';
@@ -12,7 +14,6 @@ import {
   isUncertainError,
   nextSubmissionSafely,
   parseAmountResult,
-  useFinanceText,
 } from '../shared';
 import VoucherUpload, { uploadedIds, uploadsReady } from '../VoucherUpload';
 
@@ -27,7 +28,7 @@ export function AdjustOpeningModal({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const [form] = Form.useForm<{
@@ -64,17 +65,29 @@ export function AdjustOpeningModal({
     });
     if (parsedAmount.value === undefined) {
       setError(
-        f(
-          parsedAmount.reason === 'format'
-            ? 'adjustAmountInvalid'
-            : amountErrorKey(parsedAmount.reason, 'adjustAmountInvalid'),
+        t(
+          `finance.${
+            parsedAmount.reason === 'format'
+              ? 'adjustAmountInvalid'
+              : amountErrorKey(parsedAmount.reason, 'adjustAmountInvalid')
+          }`,
+          (financeZh as Record<string, string>)[
+            parsedAmount.reason === 'format'
+              ? 'adjustAmountInvalid'
+              : amountErrorKey(parsedAmount.reason, 'adjustAmountInvalid')
+          ],
         ),
       );
       return;
     }
     const amount = parsedAmount.value;
     if (files.length > 0 && !uploadsReady(files)) {
-      setError(f('uploadInProgressOrFailed'));
+      setError(
+        t(
+          'finance.uploadInProgressOrFailed',
+          '存在未上传成功或上传中的凭证，请处理后再提交。',
+        ),
+      );
       return;
     }
     const attachmentIds = uploadedIds(files);
@@ -87,7 +100,12 @@ export function AdjustOpeningModal({
     };
     const next = nextSubmissionSafely(submission.current, body);
     if (!next) {
-      setError(f('secureRandomUnavailable'));
+      setError(
+        t(
+          'finance.secureRandomUnavailable',
+          '当前环境缺少安全随机数能力，无法生成提交标识；请使用 HTTPS 或支持安全随机数的浏览器后重试。',
+        ),
+      );
       return;
     }
     submission.current = next;
@@ -99,12 +117,18 @@ export function AdjustOpeningModal({
         ...body,
         requestId: next.requestId,
       });
-      message.success(f('openingAdjusted', { ledger: tx.ledgerNumber ?? '—' }));
+      message.success(
+        t('finance.openingAdjusted', '期初调整已入账，流水 {ledger}。', {
+          ledger: tx.ledgerNumber ?? '—',
+        }),
+      );
       allowNavigation();
       onSaved();
       onClose();
     } catch (cause) {
-      setError(errorMessage(cause, f('actionFailed')));
+      setError(
+        errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。')),
+      );
       if (isUncertainError(cause)) setUncertain(true);
     } finally {
       inFlight.current = false;
@@ -114,7 +138,12 @@ export function AdjustOpeningModal({
   const verifyAdjustment = async () => {
     const pending = submission.current;
     if (!pending || !canVerify) {
-      setError(f('verifyRequiresLedgerPermission'));
+      setError(
+        t(
+          'finance.verifyRequiresLedgerPermission',
+          '当前授权无法按流水核对原结果，请关闭后刷新相关列表人工核实。',
+        ),
+      );
       return;
     }
     try {
@@ -130,7 +159,7 @@ export function AdjustOpeningModal({
         );
         if (found) {
           message.success(
-            f('openingAdjusted', {
+            t('finance.openingAdjusted', '期初调整已入账，流水 {ledger}。', {
               ledger: found.ledgerNumber ?? '—',
             }),
           );
@@ -143,20 +172,27 @@ export function AdjustOpeningModal({
         if (page.records.length === 0 || pageNum * 100 >= page.total) break;
       }
       setUncertain(false);
-      message.info(f('verifyResultNotFound'));
+      message.info(
+        t(
+          'finance.verifyResultNotFound',
+          '未核对到原提交结果，表单已解锁；修改内容将作为新业务提交，原内容重试仍沿用原请求标识。',
+        ),
+      );
     } catch (cause) {
-      setError(errorMessage(cause, f('actionFailed')));
+      setError(
+        errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。')),
+      );
     }
   };
   return (
     <Modal
       open
       width={600}
-      title={f('openingAdjustTitle')}
+      title={t('finance.openingAdjustTitle', '期初调整')}
       onCancel={close}
       onOk={() => void submit()}
-      okText={f('save')}
-      cancelText={f('cancel')}
+      okText={t('finance.save', '保存')}
+      cancelText={t('finance.cancel', '取消')}
       confirmLoading={submitting}
       okButtonProps={{ disabled: uncertain }}
       cancelButtonProps={{ disabled: submitting }}
@@ -166,16 +202,22 @@ export function AdjustOpeningModal({
     >
       <div className={styles.stack}>
         <div className={`${styles.groupHint} !mb-0`} role="note">
-          {f('openingAdjustHint')}
+          {t(
+            'finance.openingAdjustHint',
+            '期初调整生成独立留痕流水，发生时间固定为原启账截止时点，不计经营收入。',
+          )}
         </div>
         {uncertain && (
           <Alert
             showIcon
             type="warning"
-            title={f('submissionUncertain')}
+            title={t(
+              'finance.submissionUncertain',
+              '提交结果不确定，表单已锁定；请先核对原结果，或按原内容重试并沿用原请求标识，避免重复处理。',
+            )}
             action={
               <Button onClick={() => void verifyAdjustment()}>
-                {f('verifyOriginalResult')}
+                {t('finance.verifyOriginalResult', '核对原结果')}
               </Button>
             }
           />
@@ -189,31 +231,50 @@ export function AdjustOpeningModal({
           onValuesChange={() => setDirty(true)}
         >
           <Form.Item
-            label={f('adjustAmount')}
+            label={t('finance.adjustAmount', '调整金额（正数增加、负数减少）')}
             name="amount"
-            rules={[{ required: true, message: f('required') }]}
+            rules={[
+              {
+                required: true,
+                message: t('finance.required', '此项为必填项'),
+              },
+            ]}
           >
             <Input inputMode="decimal" prefix="¥" />
           </Form.Item>
           <Form.Item
-            label={f('reason')}
+            label={t('finance.reason', '原因')}
             name="reason"
             rules={[
-              { required: true, message: f('required') },
-              { max: 1024, message: f('tooLong') },
+              {
+                required: true,
+                message: t('finance.required', '此项为必填项'),
+              },
+              {
+                max: 1024,
+                message: t('finance.tooLong', '文本超出允许长度'),
+              },
             ]}
           >
             <Input maxLength={1024} />
           </Form.Item>
           <Form.Item
             className="col-span-2"
-            label={f('remark')}
+            label={t('finance.remark', '备注')}
             name="remark"
-            rules={[{ max: 1024, message: f('tooLong') }]}
+            rules={[
+              {
+                max: 1024,
+                message: t('finance.tooLong', '文本超出允许长度'),
+              },
+            ]}
           >
             <Input.TextArea rows={2} maxLength={1024} />
           </Form.Item>
-          <Form.Item className="col-span-2" label={f('voucher')}>
+          <Form.Item
+            className="col-span-2"
+            label={t('finance.voucher', '凭证')}
+          >
             <VoucherUpload
               files={files}
               disabled={submitting || uncertain}
@@ -222,7 +283,12 @@ export function AdjustOpeningModal({
                 setDirty(true);
               }}
             />
-            <span className={styles.muted}>{f('voucherHint')}</span>
+            <span className={styles.muted}>
+              {t(
+                'finance.voucherHint',
+                '上传成功后才可提交；失败附件不会作为有效凭证。',
+              )}
+            </span>
           </Form.Item>
         </Form>
       </div>

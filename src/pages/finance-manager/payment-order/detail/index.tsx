@@ -6,6 +6,8 @@ import { Panel } from '@/components/Panel';
 import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
+import purchaseZh from '@/locales/zh-CN/purchase';
 import { payoutDetailPath } from '@/pages/finance-manager/payouts/path';
 import {
   EmployeePayoutTable,
@@ -27,7 +29,6 @@ import {
   purchaseDetailPath,
   reimbursementDetailPath,
   stageLabelKey,
-  usePurchaseText,
 } from '@/pages/purchase-manager/shared/ui';
 import {
   ProblemChangeTimeline,
@@ -94,7 +95,7 @@ function PaymentDetailContent({
   id: string;
   scopeKey: string;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const financeWriter = useFinanceWriter();
@@ -175,9 +176,11 @@ function PaymentDetailContent({
   if (!payment) {
     return (
       <WorkspacePage
-        title={p('paymentDetailTitle')}
+        title={t('purchase.paymentDetailTitle', '付款单详情')}
         actions={
-          <Button onClick={() => history.push(backUrl)}>{p('back')}</Button>
+          <Button onClick={() => history.push(backUrl)}>
+            {t('purchase.back', '返回列表')}
+          </Button>
         }
       >
         <QueryStatus
@@ -240,26 +243,49 @@ function PaymentDetailContent({
         ? reimbursementNumber || '—'
         : payment.problemNumber || payment.sourceNumber || '—';
   const subtitle = compensation
-    ? p('payDetailSubtitleCompensation', {
-        source: payment.problemNumber || payment.sourceNumber || '—',
-        order: payment.orderNumber || '—',
-        payee: payment.payeeName || '—',
-      })
-    : payment.sourceType === 'REIMBURSEMENT'
-      ? p('payDetailSubtitleEmployee', {
-          source: sourceDocText,
+    ? t(
+        'purchase.payDetailSubtitleCompensation',
+        '问题订单赔付 · 源问题单 {source} · 原订单 {order} · {payee}',
+        {
+          source: payment.problemNumber || payment.sourceNumber || '—',
+          order: payment.orderNumber || '—',
           payee: payment.payeeName || '—',
-        })
+        },
+      )
+    : payment.sourceType === 'REIMBURSEMENT'
+      ? t(
+          'purchase.payDetailSubtitleEmployee',
+          '员工报销付款 · 源报销单 {source} · {payee}',
+          {
+            source: sourceDocText,
+            payee: payment.payeeName || '—',
+          },
+        )
       : payment.sourceType === 'PURCHASE'
-        ? p('payDetailSubtitleSupplier', {
-            stage: stage ? p(stageLabelKey(stage)) : p('stageFull'),
-            purchase: purchaseNumber || '—',
-            payee: payment.payeeName || '—',
-          })
-        : p('payDetailSubtitlePersonnel', {
-            source: payment.sourceNumber || '—',
-            payee: payment.payeeName || '—',
-          });
+        ? t(
+            'purchase.payDetailSubtitleSupplier',
+            '供应商付款（{stage}）· 采购单 {purchase} · {payee}',
+            {
+              stage: stage
+                ? t(
+                    `purchase.${stageLabelKey(stage)}`,
+                    (purchaseZh as Record<string, string>)[
+                      stageLabelKey(stage)
+                    ],
+                  )
+                : t('purchase.stageFull', '供应商全款'),
+              purchase: purchaseNumber || '—',
+              payee: payment.payeeName || '—',
+            },
+          )
+        : t(
+            'purchase.payDetailSubtitlePersonnel',
+            '人员付款 · 来源发放单 {source} · {payee}',
+            {
+              source: payment.sourceNumber || '—',
+              payee: payment.payeeName || '—',
+            },
+          );
 
   return (
     <WorkspacePage
@@ -268,12 +294,14 @@ function PaymentDetailContent({
       badge={<PaymentExecutionStatusTag status={payment.executionStatus} />}
       actions={
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => history.push(backUrl)}>{p('back')}</Button>
+          <Button onClick={() => history.push(backUrl)}>
+            {t('purchase.back', '返回列表')}
+          </Button>
           {canPurchaseQuery && purchaseOrderId && (
             <Button
               onClick={() => history.push(purchaseDetailPath(purchaseOrderId))}
             >
-              {p('payBackToPurchase')}
+              {t('purchase.payBackToPurchase', '回查采购')}
             </Button>
           )}
           {canReimbQuery && reimbursementId && (
@@ -282,7 +310,7 @@ function PaymentDetailContent({
                 history.push(reimbursementDetailPath(reimbursementId))
               }
             >
-              {p('payViewSourceReimb')}
+              {t('purchase.payViewSourceReimb', '查看来源报销')}
             </Button>
           )}
           {canReadSource &&
@@ -301,7 +329,7 @@ function PaymentDetailContent({
                   )
                 }
               >
-                {p('payRollbackBackToSource')}
+                {t('purchase.payRollbackBackToSource', '查看来源发放单')}
               </Button>
             )}
           {compensation && canProblemQuery && payment.sourceId != null && (
@@ -310,7 +338,7 @@ function PaymentDetailContent({
                 history.push(problemDetailPath(payment.sourceId as Sales.Id))
               }
             >
-              {p('compBackToProblem')}
+              {t('purchase.compBackToProblem', '回查问题单')}
             </Button>
           )}
           {compensation && canOrderQuery && payment.orderId != null && (
@@ -319,12 +347,12 @@ function PaymentDetailContent({
                 history.push(orderDetailPath(payment.orderId as Sales.Id))
               }
             >
-              {p('compViewOrder')}
+              {t('purchase.compViewOrder', '查看原订单')}
             </Button>
           )}
           {canExecutePay && payment.hasUnknownTransaction && (
             <Button type="primary" onClick={() => setResolving(true)}>
-              {p('reimbActionResolveUnknown')}
+              {t('purchase.reimbActionResolveUnknown', '核对原结果')}
             </Button>
           )}
           {canExecutePay &&
@@ -337,7 +365,7 @@ function PaymentDetailContent({
                 disabled={!payment.executable}
                 onClick={() => setPaying(true)}
               >
-                {p('reimbActionPay')}
+                {t('purchase.reimbActionPay', '执行支付')}
               </Button>
             )}
         </div>
@@ -347,7 +375,9 @@ function PaymentDetailContent({
         {/* 顶部 3 指标卡 */}
         <div className="grid gap-3 sm:grid-cols-3">
           <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{p('payCardLockedTitle')}</div>
+            <div className={styles.muted}>
+              {t('purchase.payCardLockedTitle', '锁定付款金额')}
+            </div>
             <div className="mt-1 text-xl font-bold tabular-nums">
               {cny(payment.amount)}
             </div>
@@ -355,68 +385,104 @@ function PaymentDetailContent({
               <Progress percent={percent} size="small" />
             </div>
             <div className={`${styles.muted} mt-2`}>
-              {p('payCardLockedHint', { percent })}
+              {t('purchase.payCardLockedHint', '已执行 {percent}%', {
+                percent,
+              })}
             </div>
           </div>
           <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{p('payCardPaidTitle')}</div>
+            <div className={styles.muted}>
+              {t('purchase.payCardPaidTitle', '已执行净额')}
+            </div>
             <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-success)]">
               {cny(payment.netPaidAmount)}
             </div>
             <div className={`${styles.muted} mt-2`}>
               {transactions.length > 0
-                ? p('payCardPaidCount', { count: transactions.length })
+                ? t('purchase.payCardPaidCount', '共 {count} 笔实际流水', {
+                    count: transactions.length,
+                  })
                 : (toCents(payment.netPaidAmount) ?? 0n) > 0n
-                  ? p('payCardPaidWait')
-                  : p('payCardPaidNotDeducted')}
+                  ? t('purchase.payCardPaidWait', '待实际支付')
+                  : t(
+                      'purchase.payCardPaidNotDeducted',
+                      '待执行不扣减公司余额',
+                    )}
             </div>
           </div>
           <div className={`${styles.panel} p-4`}>
-            <div className={styles.muted}>{p('payCardRemainingTitle')}</div>
+            <div className={styles.muted}>
+              {t('purchase.payCardRemainingTitle', '当前未执行金额')}
+            </div>
             <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-primary-text)]">
               {cny(payment.remainingAmount)}
             </div>
             <div className={`${styles.muted} mt-2`}>
-              {p(
-                (toCents(payment.remainingAmount) ?? 0n) <= 0n
-                  ? 'payCardRemainingDone'
-                  : 'payCardRemainingHint',
-              )}
+              {(toCents(payment.remainingAmount) ?? 0n) <= 0n
+                ? t('purchase.payCardRemainingDone', '本付款单已全额支付')
+                : t('purchase.payCardRemainingHint', '剩余可执行额度')}
             </div>
           </div>
         </div>
 
         {/* 语义横幅 */}
         {payment.hasUnknownTransaction && (
-          <PaymentBanner tone="warn" label={p('payUnknown')}>
-            {p(
-              compensation
-                ? 'payBannerCompUnknownDesc'
-                : 'payBannerUnknownDesc',
-            )}
+          <PaymentBanner
+            tone="warn"
+            label={t('purchase.payUnknown', '结果待核对')}
+          >
+            {compensation
+              ? t(
+                  'purchase.payBannerCompUnknownDesc',
+                  '原赔付交易结果尚未核实，暂未登记公司出账或回写问题单；核实前禁止重复支付。',
+                )
+              : t(
+                  'purchase.payBannerUnknownDesc',
+                  '原交易结果尚未核实，暂未登记出账或核销；核实前禁止重复支付。',
+                )}
           </PaymentBanner>
         )}
         {payment.hasPendingChange && (
           <PaymentBanner
             tone="warn"
-            label={p(
-              compensation ? 'payChangeConfirmLabel' : 'payChangePausedLabel',
-            )}
+            label={
+              compensation
+                ? t('purchase.payChangeConfirmLabel', '变更待确认')
+                : t('purchase.payChangePausedLabel', '变更暂停')
+            }
           >
-            {p(
-              compensation ? 'payBannerCompPausedDesc' : 'payBannerPausedDesc',
-              {
-                purchase: purchaseNumber || '',
-                problem: payment.problemNumber || payment.sourceNumber || '',
-              },
-            )}
+            {compensation
+              ? t(
+                  'purchase.payBannerCompPausedDesc',
+                  '源问题单 {problem} 存在待财务重新确认的金额变更，当前暂停付款执行。',
+                  {
+                    purchase: purchaseNumber || '',
+                    problem:
+                      payment.problemNumber || payment.sourceNumber || '',
+                  },
+                )
+              : t(
+                  'purchase.payBannerPausedDesc',
+                  '来源采购单 {purchase} 存在待审批变更，当前暂停付款执行。',
+                  {
+                    purchase: purchaseNumber || '',
+                    problem:
+                      payment.problemNumber || payment.sourceNumber || '',
+                  },
+                )}
           </PaymentBanner>
         )}
         {payment.executionStatus === 'VOIDED' && (
-          <PaymentBanner tone="err" label={p('payVoided')}>
-            {p(
-              compensation ? 'payBannerCompVoidedDesc' : 'payBannerVoidedDesc',
-            )}
+          <PaymentBanner tone="err" label={t('purchase.payVoided', '已作废')}>
+            {compensation
+              ? t(
+                  'purchase.payBannerCompVoidedDesc',
+                  '因源问题单变更或作废，本未执行赔付付款单已作废并保留留痕。',
+                )
+              : t(
+                  'purchase.payBannerVoidedDesc',
+                  '因上游变更，本未执行付款单已作废并保留留痕。',
+                )}
           </PaymentBanner>
         )}
         {!payment.hasUnknownTransaction &&
@@ -425,22 +491,33 @@ function PaymentDetailContent({
           payment.executionStatus !== 'PAID' &&
           !payment.executable &&
           payment.blockReason && (
-            <PaymentBanner tone="warn" label={p('payBannerBlocked')}>
+            <PaymentBanner
+              tone="warn"
+              label={t('purchase.payBannerBlocked', '暂不可付款')}
+            >
               {payment.blockReason}
             </PaymentBanner>
           )}
         {payment.executionStatus === 'PAID' && (
-          <PaymentBanner tone="ok" label={p('payPaid')}>
-            {p(compensation ? 'payBannerCompPaidDesc' : 'payBannerPaidDesc')}
+          <PaymentBanner tone="ok" label={t('purchase.payPaid', '已支付')}>
+            {compensation
+              ? t(
+                  'purchase.payBannerCompPaidDesc',
+                  '款项已全额实付，已同步回写源问题单实付进度、公司账户余额与资金流水，不重复计损或二次扣减利润。',
+                )
+              : t(
+                  'purchase.payBannerPaidDesc',
+                  '款项已全额实付，对应供应商应付核销及来源单据已同步回写。',
+                )}
           </PaymentBanner>
         )}
 
         {/* 锁定付款信息 + 固定收款资料卡 */}
-        <Panel title={p('paymentLockedInfoCard')}>
+        <Panel title={t('purchase.paymentLockedInfoCard', '锁定付款信息')}>
           <dl className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('status')}
+                {t('purchase.status', '状态')}
               </dt>
               <dd className="m-0">
                 <PaymentExecutionStatusTag status={payment.executionStatus} />
@@ -448,7 +525,7 @@ function PaymentDetailContent({
             </div>
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {p('payLockedTypeStage')}
+                {t('purchase.payLockedTypeStage', '付款类型 / 阶段')}
               </dt>
               <dd className="m-0 inline-flex items-center gap-1.5 font-medium">
                 <span
@@ -462,15 +539,22 @@ function PaymentDetailContent({
                           : 'bg-violet-500'
                   }`}
                 />
-                {p(paymentBusinessTypeKey(payment.sourceType))}
-                {stage ? ` · ${p(stageLabelKey(stage))}` : ''}
+                {t(
+                  `purchase.${paymentBusinessTypeKey(payment.sourceType)}`,
+                  (purchaseZh as Record<string, string>)[
+                    paymentBusinessTypeKey(payment.sourceType)
+                  ],
+                )}
+                {stage
+                  ? ` · ${t(`purchase.${stageLabelKey(stage)}`, (purchaseZh as Record<string, string>)[stageLabelKey(stage)])}`
+                  : ''}
               </dd>
             </div>
             {reimbursementId ? (
               <>
                 <div>
                   <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('payLockedSourceReimb')}
+                    {t('purchase.payLockedSourceReimb', '源报销单')}
                   </dt>
                   <dd className="m-0 font-semibold">
                     {canReimbQuery ? (
@@ -485,7 +569,7 @@ function PaymentDetailContent({
                 {purchaseNumber && (
                   <div>
                     <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                      {p('payLockedSourcePurchaseReimb')}
+                      {t('purchase.payLockedSourcePurchaseReimb', '源采购单')}
                     </dt>
                     <dd className="m-0 font-semibold">
                       {purchaseOrderId && canPurchaseQuery ? (
@@ -500,7 +584,7 @@ function PaymentDetailContent({
                 )}
                 <div>
                   <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('payLockedEmployee')}
+                    {t('purchase.payLockedEmployee', '收款员工')}
                   </dt>
                   <dd className="m-0 font-medium">{payment.payeeName}</dd>
                 </div>
@@ -509,7 +593,7 @@ function PaymentDetailContent({
               <>
                 <div>
                   <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('payLockedSourcePurchase')}
+                    {t('purchase.payLockedSourcePurchase', '来源采购单')}
                   </dt>
                   <dd className="m-0 font-semibold">
                     {purchaseOrderId && canPurchaseQuery ? (
@@ -523,7 +607,7 @@ function PaymentDetailContent({
                 </div>
                 <div>
                   <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('payLockedRelatedOrder')}
+                    {t('purchase.payLockedRelatedOrder', '关联订单')}
                   </dt>
                   <dd className="m-0 font-medium tabular-nums">
                     {payment.orderNumber ? (
@@ -535,7 +619,7 @@ function PaymentDetailContent({
                         payment.orderNumber
                       )
                     ) : (
-                      p('payNoLinkedOrder')
+                      t('purchase.payNoLinkedOrder', '无关联订单')
                     )}
                   </dd>
                 </div>
@@ -544,7 +628,7 @@ function PaymentDetailContent({
               <>
                 <div>
                   <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('compColProblem')}
+                    {t('purchase.compColProblem', '来源问题单')}
                   </dt>
                   <dd className="m-0 font-semibold">
                     {canProblemQuery && payment.sourceId != null ? (
@@ -560,7 +644,7 @@ function PaymentDetailContent({
                 </div>
                 <div>
                   <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('payLockedRelatedSourceOrder')}
+                    {t('purchase.payLockedRelatedSourceOrder', '关联原订单')}
                   </dt>
                   <dd className="m-0 font-medium tabular-nums">
                     {payment.orderNumber ? (
@@ -578,21 +662,26 @@ function PaymentDetailContent({
                 </div>
                 <div>
                   <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('payLockedRecipient')}
+                    {t('purchase.payLockedRecipient', '收款对象')}
                   </dt>
                   <dd className="m-0 font-medium">{payment.payeeName}</dd>
                 </div>
                 <div>
                   <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('payLockedBusinessScope')}
+                    {t('purchase.payLockedBusinessScope', '业务口径')}
                   </dt>
-                  <dd className="m-0 text-[13px]">{p('payScopeComp')}</dd>
+                  <dd className="m-0 text-[13px]">
+                    {t(
+                      'purchase.payScopeComp',
+                      '独立赔付 · 不核销采购应付，不计入报销／工资',
+                    )}
+                  </dd>
                 </div>
               </>
             ) : (
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('paySourcePayout')}
+                  {t('purchase.paySourcePayout', '来源发放单')}
                 </dt>
                 <dd className="m-0 font-semibold">
                   {canReadSource && payment.sourceId != null ? (
@@ -617,20 +706,24 @@ function PaymentDetailContent({
           <div className="mt-4 grid gap-3 rounded-[10px] border border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] p-4">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <span className="text-[13px] font-semibold">
-                {p('fixedPayeeCard')}
+                {t('purchase.fixedPayeeCard', '固定收款资料')}
               </span>
               <small className={`${styles.muted} text-xs`}>
-                {p(
-                  compensation
-                    ? 'payRecipientLockNoteComp'
-                    : 'payRecipientLockNote',
-                )}
+                {compensation
+                  ? t(
+                      'purchase.payRecipientLockNoteComp',
+                      '问题单手填快照 · 保留前导零，执行时不可改写历史',
+                    )
+                  : t(
+                      'purchase.payRecipientLockNote',
+                      '上游审批锁定 · 不可在付款单修改',
+                    )}
               </small>
             </div>
             <dl className="m-0 grid gap-3 sm:grid-cols-3">
               <div>
                 <dt className={`${styles.muted} text-xs`}>
-                  {p('accountName')}
+                  {t('purchase.accountName', '收款户名')}
                 </dt>
                 <dd className="m-0 mt-1 font-medium">
                   {payment.accountName || payment.payeeName || '—'}
@@ -638,14 +731,16 @@ function PaymentDetailContent({
               </div>
               <div>
                 <dt className={`${styles.muted} text-xs`}>
-                  {p('payRecipientBankLabel')}
+                  {t('purchase.payRecipientBankLabel', '开户银行')}
                 </dt>
                 <dd className="m-0 mt-1 font-medium">
                   {payment.bankName || '—'}
                 </dd>
               </div>
               <div>
-                <dt className={`${styles.muted} text-xs`}>{p('accountNo')}</dt>
+                <dt className={`${styles.muted} text-xs`}>
+                  {t('purchase.accountNo', '收款账号')}
+                </dt>
                 <dd className="m-0 mt-1 font-mono font-semibold tracking-wide">
                   {payment.accountNo || '—'}
                 </dd>
@@ -655,7 +750,7 @@ function PaymentDetailContent({
         </Panel>
 
         {/* 实际执行记录 */}
-        <Panel title={p('actualExecutionCard')}>
+        <Panel title={t('purchase.actualExecutionCard', '实际执行记录')}>
           <div className="mt-3">
             {transactions.length ? (
               financeWriter ? (
@@ -672,16 +767,23 @@ function PaymentDetailContent({
             ) : (
               <div className="grid justify-items-center gap-2 py-6 text-center">
                 <strong className="text-sm font-medium">
-                  {p('payNotPaidYet')}
+                  {t('purchase.payNotPaidYet', '尚未实付')}
                 </strong>
                 <span className={`${styles.muted} text-xs`}>
-                  {p(
-                    compensation
-                      ? 'payExecEmptyComp'
-                      : personnel
-                        ? 'payDisbursementRecordHint'
-                        : 'payExecEmptyPending',
-                  )}
+                  {compensation
+                    ? t(
+                        'purchase.payExecEmptyComp',
+                        '待执行赔付付款单不扣减公司余额；实际出账后同步回写源问题单、公司账户余额与资金流水，不重复计损。',
+                      )
+                    : personnel
+                      ? t(
+                          'purchase.payDisbursementRecordHint',
+                          '实际支付后可在付款记录中查看凭证与回单。',
+                        )
+                      : t(
+                          'purchase.payExecEmptyPending',
+                          '待执行付款单不减少公司余额或供应商应付。',
+                        )}
                 </span>
               </div>
             )}
@@ -693,17 +795,17 @@ function PaymentDetailContent({
           <Panel
             title={
               compensation
-                ? p('compSourceCardTitle')
+                ? t('purchase.compSourceCardTitle', '源问题单与赔付回写说明')
                 : personnel
-                  ? p('payoutSourceCard')
-                  : p('writeoffDetailCard')
+                  ? t('purchase.payoutSourceCard', '来源发放单与回执说明')
+                  : t('purchase.writeoffDetailCard', '付款核销明细')
             }
           >
             <dl className="mt-3 grid gap-3 rounded-[10px] border border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] p-4 sm:grid-cols-2">
               {payment.sourceType === 'REIMBURSEMENT' && reimbursementId ? (
                 <div>
                   <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('reimbColDoc')}
+                    {t('purchase.reimbColDoc', '报销单 / 采购')}
                   </dt>
                   <dd className="m-0 font-semibold">
                     {canReimbQuery ? (
@@ -718,7 +820,7 @@ function PaymentDetailContent({
               ) : payment.sourceType === 'PURCHASE' && purchaseOrderId ? (
                 <div>
                   <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('payableColDoc')}
+                    {t('purchase.payableColDoc', '供应商应付')}
                   </dt>
                   <dd className="m-0 font-semibold">
                     {canPayableQuery ? (
@@ -733,7 +835,7 @@ function PaymentDetailContent({
               ) : personnel ? (
                 <div>
                   <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('paySourcePayout')}
+                    {t('purchase.paySourcePayout', '来源发放单')}
                   </dt>
                   <dd className="m-0 font-semibold">
                     {canReadSource && payment.sourceId != null ? (
@@ -756,7 +858,7 @@ function PaymentDetailContent({
                 <>
                   <div>
                     <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                      {p('compColProblem')}
+                      {t('purchase.compColProblem', '来源问题单')}
                     </dt>
                     <dd className="m-0 font-mono font-semibold">
                       {canProblemQuery && payment.sourceId != null ? (
@@ -772,7 +874,7 @@ function PaymentDetailContent({
                   </div>
                   <div>
                     <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                      {p('compColOrder')}
+                      {t('purchase.compColOrder', '关联原订单')}
                     </dt>
                     <dd className="m-0 font-mono font-semibold">
                       {canOrderQuery && payment.orderId != null ? (
@@ -788,7 +890,7 @@ function PaymentDetailContent({
               ) : (
                 <div>
                   <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('payColSource')}
+                    {t('purchase.payColSource', '业务来源')}
                   </dt>
                   <dd className="m-0 font-semibold">
                     {payment.sourceNumber || '—'}
@@ -797,7 +899,7 @@ function PaymentDetailContent({
               )}
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('status')}
+                  {t('purchase.status', '状态')}
                 </dt>
                 <dd className="m-0">
                   <PaymentExecutionStatusTag status={payment.executionStatus} />
@@ -805,11 +907,9 @@ function PaymentDetailContent({
               </div>
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p(
-                    personnel || compensation
-                      ? 'payColLocked'
-                      : 'plannedWriteoff',
-                  )}
+                  {personnel || compensation
+                    ? t('purchase.payColLocked', '锁定金额')
+                    : t('purchase.plannedWriteoff', '计划核销')}
                 </dt>
                 <dd className="m-0 font-semibold tabular-nums">
                   {cny(payment.amount)}
@@ -817,9 +917,9 @@ function PaymentDetailContent({
               </div>
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p(
-                    personnel || compensation ? 'payColPaid' : 'actualWriteoff',
-                  )}
+                  {personnel || compensation
+                    ? t('purchase.payColPaid', '已执行')
+                    : t('purchase.actualWriteoff', '实际核销')}
                 </dt>
                 <dd className="m-0 font-semibold tabular-nums text-[var(--ant-color-success)]">
                   {cny(payment.netPaidAmount)}
@@ -829,7 +929,10 @@ function PaymentDetailContent({
                 <>
                   <div>
                     <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                      {p('compProblemConfirmedTotal')}
+                      {t(
+                        'purchase.compProblemConfirmedTotal',
+                        '问题单确认赔付总额',
+                      )}
                     </dt>
                     <dd className="m-0 font-semibold tabular-nums">
                       {cny(
@@ -839,8 +942,11 @@ function PaymentDetailContent({
                   </div>
                   <div>
                     <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                      {p('compProblemPaidTotal')} /{' '}
-                      {p('compProblemRemainingTotal')}
+                      {t('purchase.compProblemPaidTotal', '问题单累计已付')} /{' '}
+                      {t(
+                        'purchase.compProblemRemainingTotal',
+                        '问题单剩余待付',
+                      )}
                     </dt>
                     <dd className="m-0 font-semibold tabular-nums">
                       {cny(problemPaymentsQuery.data.paidCompensationAmount)} /{' '}
@@ -854,22 +960,31 @@ function PaymentDetailContent({
             </dl>
             {!compensation && !personnel && (
               <p className={`${styles.muted} mt-2 text-xs`}>
-                {p('payWriteoffOffsetHint')}
+                {t(
+                  'purchase.payWriteoffOffsetHint',
+                  '财务实际执行后按实付净额生效；一张付款单只核销对应采购的唯一供应商应付。',
+                )}
               </p>
             )}
             {personnel && (
               <p className="mt-3 text-xs text-[var(--ant-color-text-secondary)]">
-                {p('payoutSourceCardHint')}
+                {t(
+                  'purchase.payoutSourceCardHint',
+                  '人员发放为整单支付，不核销采购应付，不重复扣减订单利润。',
+                )}
               </p>
             )}
             {compensation && (
               <p className="mt-3 text-xs text-[var(--ant-color-text-secondary)]">
-                {p('compSourceCardHint')}
+                {t(
+                  'purchase.compSourceCardHint',
+                  '实际赔付扣减公司人民币账户余额并同步回写源问题单已付及剩余待付金额，不核销采购应付、不计入报销或薪资、不重复扣减经营结果。',
+                )}
               </p>
             )}
           </Panel>
 
-          <Panel title={p('paymentAuditCard')}>
+          <Panel title={t('purchase.paymentAuditCard', '付款留痕')}>
             <div className="mt-3">
               {personnel ? (
                 <PayoutChangeTimeline

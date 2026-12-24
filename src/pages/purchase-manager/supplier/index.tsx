@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
 import { useUserScopeKey } from '@/hooks/useUserScopeKey';
 import { isVersionConflict } from '@/pages/finance-manager/shared';
 import {
@@ -15,7 +16,7 @@ import {
 } from '@/services/purchase/supplier';
 import { errorMessage } from '@/utils/error';
 import { cleanInput } from '@/utils/string';
-import { SupplierStatusTag, usePurchaseText } from '../shared/ui';
+import { SupplierStatusTag } from '../shared/ui';
 import { useSupplierStyles } from './index.style';
 import SupplierFormModal from './SupplierFormModal';
 
@@ -30,7 +31,7 @@ export default function SuppliersPage() {
 }
 
 function SuppliersContent({ scopeKey }: { scopeKey: string }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { styles: supStyles } = useSupplierStyles();
   const { hasPermission } = useAccess();
@@ -75,15 +76,21 @@ function SuppliersContent({ scopeKey }: { scopeKey: string }) {
   const statusMutation = useMutation({
     mutationFn: changeSupplierStatus,
     onSuccess: () => {
-      message.success(p('supplierStatusUpdated'));
+      message.success(t('purchase.supplierStatusUpdated', '供应商状态已更新'));
       client.invalidateQueries({ queryKey: ['suppliers'] });
       client.invalidateQueries({ queryKey: ['supplier-options'] });
     },
     onError: (cause) => {
       message.error(
         isVersionConflict(cause)
-          ? p('versionConflict')
-          : errorMessage(cause, p('actionFailed')),
+          ? t(
+              'purchase.versionConflict',
+              '记录已被更新，已刷新最新数据，请确认后重试',
+            )
+          : errorMessage(
+              cause,
+              t('purchase.actionFailed', '操作失败，请稍后重试'),
+            ),
       );
       client.invalidateQueries({ queryKey: ['suppliers'] });
     },
@@ -104,25 +111,36 @@ function SuppliersContent({ scopeKey }: { scopeKey: string }) {
     if (statusMutation.isPending) return;
     const isDisabling = item.status === 'ENABLED';
     const hint = isDisabling
-      ? p('supplierStatusConfirmHint')
-      : p('supplierStatusConfirmEnableHint');
+      ? t(
+          'purchase.supplierStatusConfirmHint',
+          '停用仅影响后续新采购或更换供应商选择，不影响已有采购、审批、变更、付款、报销、验收及核票，历史快照完整保留。',
+        )
+      : t(
+          'purchase.supplierStatusConfirmEnableHint',
+          '启用后可供后续新采购选择，历史采购和付款资料不发生变化。',
+        );
     modal.confirm({
-      title: p(
-        isDisabling
-          ? 'supplierStatusConfirmDisable'
-          : 'supplierStatusConfirmEnable',
-        { name: item.name },
-      ),
+      title: isDisabling
+        ? t(
+            'purchase.supplierStatusConfirmDisable',
+            '确认停用供应商「{name}」？',
+            { name: item.name },
+          )
+        : t(
+            'purchase.supplierStatusConfirmEnable',
+            '确认启用供应商「{name}」？',
+            { name: item.name },
+          ),
       content: (
         <div className={supStyles.confirmMeta}>
           <p className="m-0">{hint}</p>
           <dl className={supStyles.confirmMetaBox}>
             <div>
-              <dt>{p('colSupplier')}</dt>
+              <dt>{t('purchase.colSupplier', '供应商')}</dt>
               <dd>{item.name}</dd>
             </div>
             <div>
-              <dt>{p('supplierCurrentStatus')}</dt>
+              <dt>{t('purchase.supplierCurrentStatus', '当前状态')}</dt>
               <dd>
                 <SupplierStatusTag status={item.status} />
               </dd>
@@ -130,10 +148,10 @@ function SuppliersContent({ scopeKey }: { scopeKey: string }) {
           </dl>
         </div>
       ),
-      okText: p(
-        isDisabling ? 'supplierConfirmDisableBtn' : 'supplierConfirmEnableBtn',
-      ),
-      cancelText: p('cancel'),
+      okText: isDisabling
+        ? t('purchase.supplierConfirmDisableBtn', '确认停用')
+        : t('purchase.supplierConfirmEnableBtn', '确认启用'),
+      cancelText: t('purchase.cancel', '取消'),
       okButtonProps: { danger: isDisabling },
       onOk: () =>
         statusMutation.mutateAsync({
@@ -159,7 +177,7 @@ function SuppliersContent({ scopeKey }: { scopeKey: string }) {
 
   const columns: ProColumns<Purchase.Supplier>[] = [
     {
-      title: p('colSupplier'),
+      title: t('purchase.colSupplier', '供应商'),
       dataIndex: 'name',
       key: 'name',
       search: false,
@@ -168,7 +186,7 @@ function SuppliersContent({ scopeKey }: { scopeKey: string }) {
       ),
     },
     {
-      title: p('contactAndPhone'),
+      title: t('purchase.contactAndPhone', '联系人 / 电话'),
       key: 'contact',
       search: false,
       render: (_, item) => (
@@ -181,7 +199,7 @@ function SuppliersContent({ scopeKey }: { scopeKey: string }) {
       ),
     },
     {
-      title: p('bankInfo'),
+      title: t('purchase.bankInfo', '财务收款资料'),
       key: 'bank',
       search: false,
       render: (_, item) => (
@@ -197,7 +215,7 @@ function SuppliersContent({ scopeKey }: { scopeKey: string }) {
       ),
     },
     {
-      title: p('status'),
+      title: t('purchase.status', '状态'),
       dataIndex: 'status',
       key: 'status',
       width: 96,
@@ -205,7 +223,7 @@ function SuppliersContent({ scopeKey }: { scopeKey: string }) {
       render: (_, item) => <SupplierStatusTag status={item.status} />,
     },
     {
-      title: p('actions'),
+      title: t('purchase.actions', '操作'),
       key: 'actions',
       width: 136,
       valueType: 'option',
@@ -214,16 +232,22 @@ function SuppliersContent({ scopeKey }: { scopeKey: string }) {
         <div className={supStyles.rowActionsLeft}>
           {canUpdate && (
             <Button type="link" size="small" onClick={() => setEditing(item)}>
-              {p('edit')}
+              {t('purchase.edit', '编辑')}
             </Button>
           )}
           {canStatus && (
             <Tooltip
-              title={p(
+              title={
                 item.status === 'ENABLED'
-                  ? 'supplierStatusConfirmHint'
-                  : 'supplierStatusConfirmEnableHint',
-              )}
+                  ? t(
+                      'purchase.supplierStatusConfirmHint',
+                      '停用仅影响后续新采购或更换供应商选择，不影响已有采购、审批、变更、付款、报销、验收及核票，历史快照完整保留。',
+                    )
+                  : t(
+                      'purchase.supplierStatusConfirmEnableHint',
+                      '启用后可供后续新采购选择，历史采购和付款资料不发生变化。',
+                    )
+              }
             >
               <Button
                 type="link"
@@ -234,12 +258,16 @@ function SuppliersContent({ scopeKey }: { scopeKey: string }) {
                   openStatusConfirm(item, event.currentTarget)
                 }
               >
-                {p(item.status === 'ENABLED' ? 'disable' : 'enable')}
+                {item.status === 'ENABLED'
+                  ? t('purchase.disable', '停用')
+                  : t('purchase.enable', '启用')}
               </Button>
             </Tooltip>
           )}
           {!canUpdate && !canStatus && (
-            <span className={styles.muted}>{p('readonly')}</span>
+            <span className={styles.muted}>
+              {t('purchase.readonly', '只读')}
+            </span>
           )}
         </div>
       ),
@@ -248,8 +276,11 @@ function SuppliersContent({ scopeKey }: { scopeKey: string }) {
 
   return (
     <WorkspacePage
-      title={p('suppliersTitle')}
-      subtitle={p('suppliersSubtitle')}
+      title={t('purchase.suppliersTitle', '供应商')}
+      subtitle={t(
+        'purchase.suppliersSubtitle',
+        '维护采购往来及收款资料，历史付款保留当时的快照。',
+      )}
       actions={
         canCreate && (
           <Button
@@ -257,7 +288,7 @@ function SuppliersContent({ scopeKey }: { scopeKey: string }) {
             icon={<PlusOutlined aria-hidden="true" />}
             onClick={() => setEditing(null)}
           >
-            {p('newSupplier')}
+            {t('purchase.newSupplier', '新增供应商')}
           </Button>
         )
       }
@@ -279,25 +310,34 @@ function SuppliersContent({ scopeKey }: { scopeKey: string }) {
             setApplied({});
           }}
         >
-          <Form.Item name="name" label={p('supplierName')}>
+          <Form.Item
+            name="name"
+            label={t('purchase.supplierName', '供应商名称')}
+          >
             <Input
               allowClear
-              aria-label={p('supplierName')}
-              placeholder={p('supplierNamePlaceholder')}
+              aria-label={t('purchase.supplierName', '供应商名称')}
+              placeholder={t(
+                'purchase.supplierNamePlaceholder',
+                '按供应商名称筛选',
+              )}
             />
           </Form.Item>
-          <Form.Item name="contactName" label={p('contactName')}>
+          <Form.Item
+            name="contactName"
+            label={t('purchase.contactName', '联系人')}
+          >
             <Input
               allowClear
-              aria-label={p('contactName')}
-              placeholder={p('contactPlaceholder')}
+              aria-label={t('purchase.contactName', '联系人')}
+              placeholder={t('purchase.contactPlaceholder', '按联系人筛选')}
             />
           </Form.Item>
           <div className="erp-query-actions">
             <Button type="primary" htmlType="submit">
-              {p('query')}
+              {t('purchase.query', '查询')}
             </Button>
-            <Button htmlType="reset">{p('reset')}</Button>
+            <Button htmlType="reset">{t('purchase.reset', '重置筛选')}</Button>
           </div>
         </Form>
 
@@ -317,7 +357,8 @@ function SuppliersContent({ scopeKey }: { scopeKey: string }) {
               total: query.data?.total ?? 0,
               showSizeChanger: false,
               showQuickJumper: true,
-              showTotal: (total) => p('recordCount', { count: total }),
+              showTotal: (total) =>
+                t('purchase.recordCount', '共 {count} 条', { count: total }),
               onChange: (nextPage) => setPage(nextPage),
             }}
             locale={{
@@ -330,11 +371,13 @@ function SuppliersContent({ scopeKey }: { scopeKey: string }) {
               ) : (
                 <div className={supStyles.emptyBox}>
                   <span>
-                    {p(hasFilter ? 'supplierEmpty' : 'supplierEmptyNoData')}
+                    {hasFilter
+                      ? t('purchase.supplierEmpty', '暂无符合条件的供应商')
+                      : t('purchase.supplierEmptyNoData', '暂无供应商')}
                   </span>
                   {hasFilter && (
                     <Button size="small" onClick={resetFilters}>
-                      {p('reset')}
+                      {t('purchase.reset', '重置筛选')}
                     </Button>
                   )}
                 </div>

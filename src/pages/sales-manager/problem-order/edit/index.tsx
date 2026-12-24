@@ -3,15 +3,16 @@ import { history, useAccess, useModel, useParams } from '@umijs/max';
 import { Alert, Button } from 'antd';
 import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
 import { useUserScopeKey } from '@/hooks/useUserScopeKey';
 import { getProblemDetail } from '@/services/sales/salesOrderProblem';
 import ProblemForm from '../ProblemForm';
-import { problemPath, useProblemText } from '../shared';
+import { problemPath } from '../shared';
 
 export default function ProblemEditPage() {
   const scopeKey = useUserScopeKey();
   const { id = '' } = useParams<{ id: string }>();
-  const t = useProblemText();
+  const t = useI18n();
   const { hasPermission } = useAccess();
   const { initialState } = useModel('@@initialState');
   const isAgentRole =
@@ -29,14 +30,21 @@ export default function ProblemEditPage() {
   if (!canUpdate) {
     return (
       <WorkspacePage
-        title={t('editTitle')}
+        title={t('problem.editTitle', '编辑问题单')}
         actions={
           <Button onClick={() => history.push(problemPath)}>
-            {t('backToList')}
+            {t('problem.backToList', '返回列表')}
           </Button>
         }
       >
-        <Alert showIcon type="warning" title={t('noCreatePermission')} />
+        <Alert
+          showIcon
+          type="warning"
+          title={t(
+            'problem.noCreatePermission',
+            '当前账号无权新建或编辑问题订单',
+          )}
+        />
       </WorkspacePage>
     );
   }
@@ -44,10 +52,10 @@ export default function ProblemEditPage() {
   if (!detailQuery.data) {
     return (
       <WorkspacePage
-        title={t('editTitle')}
+        title={t('problem.editTitle', '编辑问题单')}
         actions={
           <Button onClick={() => history.push(problemPath)}>
-            {t('backToList')}
+            {t('problem.backToList', '返回列表')}
           </Button>
         }
       >

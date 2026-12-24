@@ -3,7 +3,7 @@ import {
   LockOutlined,
   UserOutlined,
 } from '@ant-design/icons';
-import { Helmet, SelectLang, useIntl, useModel } from '@umijs/max';
+import { Helmet, SelectLang, useModel } from '@umijs/max';
 import {
   Alert,
   App,
@@ -17,6 +17,7 @@ import {
 import { ThemeProvider } from 'antd-style';
 import React, { startTransition, useRef, useState } from 'react';
 import { Footer } from '@/components';
+import { useI18n } from '@/hooks/useI18n';
 import { login } from '@/services/auth/auth';
 import Settings from '../../../../config/defaultSettings';
 import { loginFontFamily, useStyles } from './index.style';
@@ -28,7 +29,7 @@ const Login: React.FC = () => {
   const { initialState, setInitialState } = useModel('@@initialState');
   const { styles, theme } = useStyles();
   const { message } = App.useApp();
-  const intl = useIntl();
+  const t = useI18n();
 
   const fetchUserInfo = async () => {
     const userInfo = await initialState?.fetchUserInfo?.();
@@ -49,27 +50,16 @@ const Login: React.FC = () => {
       const user = await login({ ...values });
       if (user?.enabled) {
         localStorage.setItem(LOCAL_TOKEN, JSON.stringify(user));
-        message.success(
-          intl.formatMessage({
-            id: 'pages.login.success',
-            defaultMessage: '登录成功！',
-          }),
-        );
+        message.success(t('pages.login.success', '登录成功！'));
         await fetchUserInfo();
         window.location.href = '/welcome';
         return;
       }
       setLoginError(
-        intl.formatMessage({
-          id: 'pages.login.accountLogin.errorMessage',
-          defaultMessage: '账户或密码错误',
-        }),
+        t('pages.login.accountLogin.errorMessage', '账户或密码错误'),
       );
     } catch {
-      const failureMessage = intl.formatMessage({
-        id: 'pages.login.failure',
-        defaultMessage: '登录失败，请重试！',
-      });
+      const failureMessage = t('pages.login.failure', '登录失败，请重试！');
       setLoginError(failureMessage);
       message.error(failureMessage);
     } finally {
@@ -78,16 +68,13 @@ const Login: React.FC = () => {
     }
   };
 
-  const unavailable = intl.formatMessage({
-    id: 'pages.login.unavailable',
-    defaultMessage: '暂未接入',
-  });
+  const unavailable = t('pages.login.unavailable', '暂未接入');
 
   return (
     <div className={`${styles.page} flex min-h-dvh flex-col`}>
       <Helmet>
         <title>
-          {intl.formatMessage({ id: 'menu.login', defaultMessage: '登录页' })}
+          {t('menu.login', '登录页')}
           {Settings.title && ` - ${Settings.title}`}
         </title>
       </Helmet>
@@ -103,39 +90,27 @@ const Login: React.FC = () => {
           <section className={styles.hero} aria-labelledby="login-hero-title">
             <div className={styles.heroContent}>
               <p className={styles.eyebrow}>
-                {intl.formatMessage({
-                  id: 'pages.login.hero.eyebrow',
-                  defaultMessage: '高效协同 · 从这里开始',
-                })}
+                {t('pages.login.hero.eyebrow', '高效协同 · 从这里开始')}
               </p>
               <div className={styles.rule} aria-hidden="true" />
               <h1 id="login-hero-title" className={styles.heroTitle}>
-                {intl.formatMessage({
-                  id: 'pages.login.hero.titleFirst',
-                  defaultMessage: '业务有序，',
-                })}
+                {t('pages.login.hero.titleFirst', '业务有序，')}
                 <br />
-                {intl.formatMessage({
-                  id: 'pages.login.hero.titleSecond',
-                  defaultMessage: '管理从容。',
-                })}
+                {t('pages.login.hero.titleSecond', '管理从容。')}
               </h1>
               <p className={styles.description}>
-                {intl.formatMessage({
-                  id: 'pages.login.hero.descriptionFirst',
-                  defaultMessage: '连接采购、库存、销售与财务，',
-                })}
+                {t(
+                  'pages.login.hero.descriptionFirst',
+                  '连接采购、库存、销售与财务，',
+                )}
                 <br />
-                {intl.formatMessage({
-                  id: 'pages.login.hero.descriptionSecond',
-                  defaultMessage: '让每一天的工作更简单。',
-                })}
+                {t(
+                  'pages.login.hero.descriptionSecond',
+                  '让每一天的工作更简单。',
+                )}
               </p>
               <p className={styles.caption}>
-                {intl.formatMessage({
-                  id: 'pages.login.hero.caption',
-                  defaultMessage: '一个入口，连接日常业务。',
-                })}
+                {t('pages.login.hero.caption', '一个入口，连接日常业务。')}
               </p>
             </div>
           </section>
@@ -164,16 +139,10 @@ const Login: React.FC = () => {
             >
               <div className={styles.card}>
                 <h2 id="login-title" className={styles.title}>
-                  {intl.formatMessage({
-                    id: 'pages.login.title',
-                    defaultMessage: '欢迎回来',
-                  })}
+                  {t('pages.login.title', '欢迎回来')}
                 </h2>
                 <p className={styles.intro}>
-                  {intl.formatMessage({
-                    id: 'pages.login.intro',
-                    defaultMessage: '登录 MINI ERP，开始今天的工作。',
-                  })}
+                  {t('pages.login.intro', '登录 MINI ERP，开始今天的工作。')}
                 </p>
                 <Form<API.LoginParams>
                   name="login"
@@ -195,17 +164,14 @@ const Login: React.FC = () => {
                   )}
                   <Form.Item
                     name="username"
-                    label={intl.formatMessage({
-                      id: 'pages.login.username.label',
-                      defaultMessage: '账户',
-                    })}
+                    label={t('pages.login.username.label', '账户')}
                     rules={[
                       {
                         required: true,
-                        message: intl.formatMessage({
-                          id: 'pages.login.username.required',
-                          defaultMessage: '请输入账户',
-                        }),
+                        message: t(
+                          'pages.login.username.required',
+                          '请输入账户',
+                        ),
                       },
                     ]}
                   >
@@ -215,25 +181,22 @@ const Login: React.FC = () => {
                       autoComplete="username"
                       autoCapitalize="none"
                       spellCheck={false}
-                      placeholder={intl.formatMessage({
-                        id: 'pages.login.username.placeholder',
-                        defaultMessage: '请输入账户',
-                      })}
+                      placeholder={t(
+                        'pages.login.username.placeholder',
+                        '请输入账户',
+                      )}
                     />
                   </Form.Item>
                   <Form.Item
                     name="password"
-                    label={intl.formatMessage({
-                      id: 'pages.login.password.label',
-                      defaultMessage: '密码',
-                    })}
+                    label={t('pages.login.password.label', '密码')}
                     rules={[
                       {
                         required: true,
-                        message: intl.formatMessage({
-                          id: 'pages.login.password.required',
-                          defaultMessage: '请输入密码',
-                        }),
+                        message: t(
+                          'pages.login.password.required',
+                          '请输入密码',
+                        ),
                       },
                     ]}
                   >
@@ -241,19 +204,16 @@ const Login: React.FC = () => {
                       size="large"
                       prefix={<LockOutlined />}
                       autoComplete="current-password"
-                      placeholder={intl.formatMessage({
-                        id: 'pages.login.password.placeholder',
-                        defaultMessage: '请输入密码',
-                      })}
+                      placeholder={t(
+                        'pages.login.password.placeholder',
+                        '请输入密码',
+                      )}
                     />
                   </Form.Item>
                   <div className={styles.formOptions}>
                     <Form.Item name="autoLogin" valuePropName="checked" noStyle>
                       <Checkbox>
-                        {intl.formatMessage({
-                          id: 'pages.login.rememberMe',
-                          defaultMessage: '自动登录',
-                        })}
+                        {t('pages.login.rememberMe', '自动登录')}
                       </Checkbox>
                     </Form.Item>
                     <Button
@@ -262,10 +222,7 @@ const Login: React.FC = () => {
                       disabled
                       title={unavailable}
                     >
-                      {intl.formatMessage({
-                        id: 'pages.login.forgotPassword',
-                        defaultMessage: '忘记密码？',
-                      })}
+                      {t('pages.login.forgotPassword', '忘记密码？')}
                     </Button>
                   </div>
                   <Button
@@ -279,22 +236,13 @@ const Login: React.FC = () => {
                     aria-busy={submitting}
                   >
                     {submitting
-                      ? intl.formatMessage({
-                          id: 'pages.login.submitting',
-                          defaultMessage: '登录中…',
-                        })
-                      : intl.formatMessage({
-                          id: 'pages.login.submit',
-                          defaultMessage: '登录',
-                        })}
+                      ? t('pages.login.submitting', '登录中…')
+                      : t('pages.login.submit', '登录')}
                     {!submitting && <ArrowRightOutlined />}
                   </Button>
                 </Form>
                 <Divider plain className={styles.divider}>
-                  {intl.formatMessage({
-                    id: 'pages.login.loginWith',
-                    defaultMessage: '其他登录方式',
-                  })}
+                  {t('pages.login.loginWith', '其他登录方式')}
                 </Divider>
                 <div className={styles.providers}>
                   {(['alipay', 'taobao', 'weibo'] as const).map((provider) => (
@@ -305,10 +253,7 @@ const Login: React.FC = () => {
                       disabled
                       title={unavailable}
                     >
-                      {intl.formatMessage({
-                        id: `pages.login.provider.${provider}`,
-                        defaultMessage: provider,
-                      })}
+                      {t(`pages.login.provider.${provider}`, provider)}
                     </Button>
                   ))}
                 </div>

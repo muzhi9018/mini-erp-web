@@ -1,8 +1,8 @@
 import { useAccess } from '@umijs/max';
 import { Alert } from 'antd';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
 import { useFinanceScopeKey, useFinanceWriter } from '../role';
-import { useFinanceText } from '../shared';
 import FundLedgerList from './FundLedgerList';
 
 export default function FundTransactionsPage() {
@@ -11,7 +11,7 @@ export default function FundTransactionsPage() {
 }
 
 function FundTransactions() {
-  const f = useFinanceText();
+  const t = useI18n();
   const { hasPermission } = useAccess();
   const writer = useFinanceWriter();
   const canQuery = hasPermission('finance-manager:fund-transaction:query');
@@ -24,8 +24,11 @@ function FundTransactions() {
     writer && hasPermission('finance-manager:fund-transaction:refund');
   return (
     <WorkspacePage
-      title={f('fundTransactionsTitle')}
-      subtitle={f('fundTransactionsSubtitle')}
+      title={t('finance.fundTransactionsTitle', '资金流水')}
+      subtitle={t(
+        'finance.fundTransactionsSubtitle',
+        '每一笔实际 CNY 收支，都可回查来源单据和凭证。',
+      )}
     >
       {canQuery ? (
         <FundLedgerList
@@ -34,7 +37,11 @@ function FundTransactions() {
           canRefund={canRefund}
         />
       ) : (
-        <Alert showIcon type="warning" title={f('noAccess')} />
+        <Alert
+          showIcon
+          type="warning"
+          title={t('finance.noAccess', '当前账号没有财务管理页面的访问权限。')}
+        />
       )}
     </WorkspacePage>
   );

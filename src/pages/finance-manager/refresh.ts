@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { App, Button } from 'antd';
 import { createElement } from 'react';
-import { useFinanceText } from './shared';
+import { useI18n } from '@/hooks/useI18n';
 
 export type FinanceCacheScope =
   | 'account'
@@ -183,7 +183,7 @@ export async function refreshFinanceCaches(
 export function useFinanceRefresh() {
   const client = useQueryClient();
   const { message } = App.useApp();
-  const f = useFinanceText();
+  const t = useI18n();
   return (scopes: FinanceCacheScope[]) => {
     const key = `finance-refresh-${scopes.join('-')}`;
     const run = async (): Promise<void> => {
@@ -198,7 +198,7 @@ export function useFinanceRefresh() {
           content: createElement(
             'span',
             null,
-            `${f('refreshFailedAfterSuccess')} `,
+            `${t('finance.refreshFailedAfterSuccess', '操作已成功，但刷新最新数据失败；请点击重试刷新。')} `,
             createElement(
               Button,
               {
@@ -209,7 +209,7 @@ export function useFinanceRefresh() {
                   void run();
                 },
               },
-              f('refreshFailedRetry'),
+              t('finance.refreshFailedRetry', '重试刷新'),
             ),
           ),
         });

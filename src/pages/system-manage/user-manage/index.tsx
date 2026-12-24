@@ -9,10 +9,11 @@ import {
   ProFormText,
   ProTable,
 } from '@ant-design/pro-components';
-import { useIntl, useModel } from '@umijs/max';
+import { useModel } from '@umijs/max';
 import { Button, Modal, message, Popconfirm, Switch, Typography } from 'antd';
 import { useRef, useState } from 'react';
 import { Access, useAccess } from 'umi';
+import { useI18n } from '@/hooks/useI18n';
 import { listAllRoles } from '@/services/user/role';
 import {
   authorizeUserRole,
@@ -26,7 +27,7 @@ import {
 import { useStyles } from './index.style';
 
 const UserManage = () => {
-  const intl = useIntl();
+  const t = useI18n();
   const { initialState } = useModel('@@initialState');
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
@@ -54,10 +55,7 @@ const UserManage = () => {
         ),
       );
       messageApi.success(
-        intl.formatMessage({
-          id: 'userManager.changeStatusSuccess',
-          defaultMessage: '用户状态更新成功',
-        }),
+        t('userManager.changeStatusSuccess', '用户状态更新成功'),
       );
       await actionRef.current?.reload();
     } catch {
@@ -69,12 +67,7 @@ const UserManage = () => {
   const handleDeleteUser = async (user: User.SysUser) => {
     try {
       await deleteUser(user.id);
-      messageApi.success(
-        intl.formatMessage({
-          id: 'userManager.deleteSuccess',
-          defaultMessage: '用户删除成功',
-        }),
-      );
+      messageApi.success(t('userManager.deleteSuccess', '用户删除成功'));
       void actionRef.current?.reload();
     } catch {
       // 请求错误已由全局处理器提示，删除失败时保留当前列表。
@@ -113,98 +106,57 @@ const UserManage = () => {
     disabled: currentRoleId === undefined || BigInt(role.id) <= currentRoleId,
   }));
   const userFormTitle = editingUser
-    ? intl.formatMessage({
-        id: 'userManager.edit',
-        defaultMessage: '编辑用户',
-      })
-    : intl.formatMessage({
-        id: 'userManager.create',
-        defaultMessage: '新增用户',
-      });
+    ? t('userManager.edit', '编辑用户')
+    : t('userManager.create', '新增用户');
   const columns: ProColumns<User.SysUser>[] = [
     {
-      title: intl.formatMessage({
-        id: 'userManager.username',
-        defaultMessage: '用户名',
-      }),
+      title: t('userManager.username', '用户名'),
       dataIndex: 'username',
     },
     {
-      title: intl.formatMessage({
-        id: 'userManager.userNo',
-        defaultMessage: '用户编号',
-      }),
+      title: t('userManager.userNo', '用户编号'),
       dataIndex: 'userNo',
       search: false,
     },
     {
-      title: intl.formatMessage({
-        id: 'userManager.realName',
-        defaultMessage: '昵称',
-      }),
+      title: t('userManager.realName', '昵称'),
       dataIndex: 'realName',
     },
     {
-      title: intl.formatMessage({
-        id: 'userManager.mobile',
-        defaultMessage: '手机号',
-      }),
+      title: t('userManager.mobile', '手机号'),
       dataIndex: 'mobile',
     },
     {
-      title: intl.formatMessage({
-        id: 'userManager.roles',
-        defaultMessage: '已授权角色',
-      }),
+      title: t('userManager.roles', '已授权角色'),
       dataIndex: 'roles',
       search: false,
       renderText: (roles: User.SysUser['roles']) =>
         roles
           ?.map((role) => role.roleName)
           .filter(Boolean)
-          .join(
-            intl.formatMessage({
-              id: 'userManager.roleSeparator',
-              defaultMessage: '、',
-            }),
-          ) || '-',
+          .join(t('userManager.roleSeparator', '、')) || '-',
     },
     {
-      title: intl.formatMessage({
-        id: 'userManager.remark',
-        defaultMessage: '备注',
-      }),
+      title: t('userManager.remark', '备注'),
       dataIndex: 'remark',
       search: false,
     },
     {
-      title: intl.formatMessage({
-        id: 'userManager.createdAt',
-        defaultMessage: '创建时间',
-      }),
+      title: t('userManager.createdAt', '创建时间'),
       dataIndex: 'gmtCreate',
       valueType: 'dateTime',
       search: false,
     },
     {
-      title: intl.formatMessage({
-        id: 'userManager.status',
-        defaultMessage: '状态',
-      }),
+      title: t('userManager.status', '状态'),
       dataIndex: 'status',
       valueEnum: {
         1: {
-          text: intl.formatMessage({
-            id: 'userManager.enabled',
-            defaultMessage: '正常',
-          }),
+          text: t('userManager.enabled', '正常'),
           status: 'Success',
         },
         0: {
-          text: intl.formatMessage({
-            id: 'userManager.disabled',
-            defaultMessage: '禁用',
-          }),
+          text: t('userManager.disabled', '禁用'),
           status: 'Error',
         },
       },
@@ -216,19 +168,11 @@ const UserManage = () => {
             !hasPermission('system-manage:user-manage:change-status') ||
             changingStatusFor !== undefined
           }
-          checkedChildren={intl.formatMessage({
-            id: 'userManager.enabled',
-            defaultMessage: '正常',
-          })}
-          unCheckedChildren={intl.formatMessage({
-            id: 'userManager.disabled',
-            defaultMessage: '禁用',
-          })}
-          aria-label={intl.formatMessage(
-            {
-              id: 'userManager.changeStatusFor',
-              defaultMessage: '{username} 的用户状态',
-            },
+          checkedChildren={t('userManager.enabled', '正常')}
+          unCheckedChildren={t('userManager.disabled', '禁用')}
+          aria-label={t(
+            'userManager.changeStatusFor',
+            '{username} 的用户状态',
             { username: user.username || user.id },
           )}
           onChange={() => void handleChangeStatus(user)}
@@ -236,10 +180,7 @@ const UserManage = () => {
       ),
     },
     {
-      title: intl.formatMessage({
-        id: 'userManager.actions',
-        defaultMessage: '操作',
-      }),
+      title: t('userManager.actions', '操作'),
       valueType: 'option',
       render: (_, user) => [
         <Access
@@ -254,10 +195,7 @@ const UserManage = () => {
               setUserFormOpen(true);
             }}
           >
-            {intl.formatMessage({
-              id: 'userManager.edit',
-              defaultMessage: '编辑用户',
-            })}
+            {t('userManager.edit', '编辑用户')}
           </Button>
         </Access>,
         <Button
@@ -270,43 +208,26 @@ const UserManage = () => {
           }
           onClick={() => void openAuthorize(user)}
         >
-          {intl.formatMessage({
-            id: 'userManager.authorizeRole',
-            defaultMessage: '授权角色',
-          })}
+          {t('userManager.authorizeRole', '授权角色')}
         </Button>,
         <Access
           key="reset-password-access"
           accessible={hasPermission('system-manage:user-manage:reset-password')}
         >
           <Popconfirm
-            title={intl.formatMessage({
-              id: 'userManager.resetPasswordConfirmTitle',
-              defaultMessage: '确定重置密码？',
-            })}
-            description={intl.formatMessage(
-              {
-                id: 'userManager.resetPasswordConfirmDescription',
-                defaultMessage: '重置后 {username} 的原密码将立即失效。',
-              },
+            title={t('userManager.resetPasswordConfirmTitle', '确定重置密码？')}
+            description={t(
+              'userManager.resetPasswordConfirmDescription',
+              '重置后 {username} 的原密码将立即失效。',
               { username: user.username || user.id },
             )}
             onConfirm={() => handleResetPassword(user)}
-            okText={intl.formatMessage({
-              id: 'userManager.resetPassword',
-              defaultMessage: '重置密码',
-            })}
-            cancelText={intl.formatMessage({
-              id: 'userManager.cancel',
-              defaultMessage: '取消',
-            })}
+            okText={t('userManager.resetPassword', '重置密码')}
+            cancelText={t('userManager.cancel', '取消')}
             okButtonProps={{ danger: true }}
           >
             <Button type="primary" size="small" danger>
-              {intl.formatMessage({
-                id: 'userManager.resetPassword',
-                defaultMessage: '重置密码',
-              })}
+              {t('userManager.resetPassword', '重置密码')}
             </Button>
           </Popconfirm>
         </Access>,
@@ -315,33 +236,22 @@ const UserManage = () => {
           accessible={hasPermission('system-manage:user-manage:delete')}
         >
           <Popconfirm
-            title={intl.formatMessage(
-              {
-                id: 'userManager.deleteConfirmTitle',
-                defaultMessage: '确定删除用户“{username}”？',
-              },
+            title={t(
+              'userManager.deleteConfirmTitle',
+              '确定删除用户“{username}”？',
               { username: user.username || user.id },
             )}
-            description={intl.formatMessage({
-              id: 'userManager.deleteConfirmDescription',
-              defaultMessage: '该用户及其角色授权将被删除，且无法恢复。',
-            })}
+            description={t(
+              'userManager.deleteConfirmDescription',
+              '该用户及其角色授权将被删除，且无法恢复。',
+            )}
             onConfirm={() => handleDeleteUser(user)}
-            okText={intl.formatMessage({
-              id: 'userManager.confirmDelete',
-              defaultMessage: '确认删除',
-            })}
-            cancelText={intl.formatMessage({
-              id: 'userManager.cancel',
-              defaultMessage: '取消',
-            })}
+            okText={t('userManager.confirmDelete', '确认删除')}
+            cancelText={t('userManager.cancel', '取消')}
             okButtonProps={{ danger: true }}
           >
             <Button type="primary" size="small" danger>
-              {intl.formatMessage({
-                id: 'userManager.delete',
-                defaultMessage: '删除',
-              })}
+              {t('userManager.delete', '删除')}
             </Button>
           </Popconfirm>
         </Access>,
@@ -350,12 +260,7 @@ const UserManage = () => {
   ];
 
   return (
-    <PageContainer
-      title={intl.formatMessage({
-        id: 'userManager.title',
-        defaultMessage: '用户管理',
-      })}
-    >
+    <PageContainer title={t('userManager.title', '用户管理')}>
       {contextHolder}
       <ProTable<User.SysUser>
         actionRef={actionRef}
@@ -363,10 +268,7 @@ const UserManage = () => {
         onDataSourceChange={setUsers}
         rowKey="id"
         columns={columns}
-        headerTitle={intl.formatMessage({
-          id: 'userManager.list',
-          defaultMessage: '用户列表',
-        })}
+        headerTitle={t('userManager.list', '用户列表')}
         toolBarRender={() => [
           <Access
             key="add-access"
@@ -380,10 +282,7 @@ const UserManage = () => {
                 setUserFormOpen(true);
               }}
             >
-              {intl.formatMessage({
-                id: 'userManager.create',
-                defaultMessage: '新增用户',
-              })}
+              {t('userManager.create', '新增用户')}
             </Button>
           </Access>,
         ]}
@@ -420,15 +319,9 @@ const UserManage = () => {
         submitter={{
           searchConfig: {
             submitText: editingUser
-              ? intl.formatMessage({
-                  id: 'userManager.save',
-                  defaultMessage: '保存',
-                })
+              ? t('userManager.save', '保存')
               : userFormTitle,
-            resetText: intl.formatMessage({
-              id: 'userManager.cancel',
-              defaultMessage: '取消',
-            }),
+            resetText: t('userManager.cancel', '取消'),
           },
         }}
         onFinish={async (values) => {
@@ -445,14 +338,8 @@ const UserManage = () => {
           setUserFormOpen(false);
           messageApi.success(
             editingUser
-              ? intl.formatMessage({
-                  id: 'userManager.editSuccess',
-                  defaultMessage: '用户更新成功',
-                })
-              : intl.formatMessage({
-                  id: 'userManager.createSuccess',
-                  defaultMessage: '用户创建成功',
-                }),
+              ? t('userManager.editSuccess', '用户更新成功')
+              : t('userManager.createSuccess', '用户创建成功'),
           );
           void actionRef.current?.reload();
           return true;
@@ -461,75 +348,48 @@ const UserManage = () => {
         <ProFormText
           name="username"
           disabled={!!editingUser}
-          label={intl.formatMessage({
-            id: 'userManager.username',
-            defaultMessage: '用户名',
-          })}
+          label={t('userManager.username', '用户名')}
           rules={[
             {
               required: true,
               whitespace: true,
-              message: intl.formatMessage({
-                id: 'userManager.usernameRequired',
-                defaultMessage: '请输入用户名',
-              }),
+              message: t('userManager.usernameRequired', '请输入用户名'),
             },
           ]}
         />
         <ProFormText.Password
           name="password"
           disabled={!!editingUser}
-          label={intl.formatMessage({
-            id: 'userManager.password',
-            defaultMessage: '密码',
-          })}
+          label={t('userManager.password', '密码')}
           rules={[
             {
               required: true,
               whitespace: true,
-              message: intl.formatMessage({
-                id: 'userManager.passwordRequired',
-                defaultMessage: '请输入密码',
-              }),
+              message: t('userManager.passwordRequired', '请输入密码'),
             },
           ]}
         />
         <ProFormText
           name="realName"
           fieldProps={{ maxLength: editingUser ? 64 : undefined }}
-          label={intl.formatMessage({
-            id: 'userManager.realName',
-            defaultMessage: '昵称',
-          })}
+          label={t('userManager.realName', '昵称')}
         />
         <ProFormText
           name="mobile"
           fieldProps={{ maxLength: editingUser ? 32 : undefined }}
-          label={intl.formatMessage({
-            id: 'userManager.mobile',
-            defaultMessage: '手机号',
-          })}
+          label={t('userManager.mobile', '手机号')}
         />
         <ProFormRadio.Group
           name="status"
           disabled={!!editingUser}
-          label={intl.formatMessage({
-            id: 'userManager.status',
-            defaultMessage: '状态',
-          })}
+          label={t('userManager.status', '状态')}
           options={[
             {
-              label: intl.formatMessage({
-                id: 'userManager.enabled',
-                defaultMessage: '正常',
-              }),
+              label: t('userManager.enabled', '正常'),
               value: 1,
             },
             {
-              label: intl.formatMessage({
-                id: 'userManager.disabled',
-                defaultMessage: '禁用',
-              }),
+              label: t('userManager.disabled', '禁用'),
               value: 0,
             },
           ]}
@@ -537,22 +397,15 @@ const UserManage = () => {
         <ProFormText
           name="remark"
           fieldProps={{ maxLength: editingUser ? 128 : undefined }}
-          label={intl.formatMessage({
-            id: 'userManager.remark',
-            defaultMessage: '备注',
-          })}
+          label={t('userManager.remark', '备注')}
         />
       </ModalForm>
       {authorizeUser && (
         <ModalForm<Pick<User.AuthorizeRole, 'roleIds'>>
           key={authorizeUser.id}
-          title={intl.formatMessage(
-            {
-              id: 'userManager.authorizeRoleTitle',
-              defaultMessage: '为 {username} 授权角色',
-            },
-            { username: authorizeUser.username || authorizeUser.id },
-          )}
+          title={t('userManager.authorizeRoleTitle', '为 {username} 授权角色', {
+            username: authorizeUser.username || authorizeUser.id,
+          })}
           open
           initialValues={{
             roleIds: authorizeUser.roles?.map((role) => String(role.id)) ?? [],
@@ -562,14 +415,8 @@ const UserManage = () => {
           }}
           submitter={{
             searchConfig: {
-              submitText: intl.formatMessage({
-                id: 'userManager.authorizeRole',
-                defaultMessage: '授权角色',
-              }),
-              resetText: intl.formatMessage({
-                id: 'userManager.cancel',
-                defaultMessage: '取消',
-              }),
+              submitText: t('userManager.authorizeRole', '授权角色'),
+              resetText: t('userManager.cancel', '取消'),
             },
             submitButtonProps: {
               disabled: !roleOptions.some((option) => !option.disabled),
@@ -582,10 +429,7 @@ const UserManage = () => {
             });
             setAuthorizeUser(undefined);
             messageApi.success(
-              intl.formatMessage({
-                id: 'userManager.authorizeSuccess',
-                defaultMessage: '角色授权成功',
-              }),
+              t('userManager.authorizeSuccess', '角色授权成功'),
             );
             void actionRef.current?.reload();
             return true;
@@ -594,28 +438,18 @@ const UserManage = () => {
           <ProFormSelect
             name="roleIds"
             mode="multiple"
-            label={intl.formatMessage({
-              id: 'userManager.selectRole',
-              defaultMessage: '选择角色',
-            })}
-            placeholder={intl.formatMessage({
-              id: 'userManager.selectRolePlaceholder',
-              defaultMessage: '请选择角色',
-            })}
+            label={t('userManager.selectRole', '选择角色')}
+            placeholder={t('userManager.selectRolePlaceholder', '请选择角色')}
             options={roleOptions}
             fieldProps={{
               allowClear: false,
               showSearch: { optionFilterProp: 'label' },
-              notFoundContent: intl.formatMessage({
-                id: 'userManager.noRoles',
-                defaultMessage: '暂无可用角色',
-              }),
+              notFoundContent: t('userManager.noRoles', '暂无可用角色'),
             }}
-            extra={intl.formatMessage({
-              id: 'userManager.roleLevelHint',
-              defaultMessage:
-                '可多选角色，权限高于或等于当前登录角色的选项不可修改。',
-            })}
+            extra={t(
+              'userManager.roleLevelHint',
+              '可多选角色，权限高于或等于当前登录角色的选项不可修改。',
+            )}
           />
         </ModalForm>
       )}
@@ -631,17 +465,12 @@ const UserManage = () => {
               </span>
               <div>
                 <h3 className={styles.resetTitle}>
-                  {intl.formatMessage({
-                    id: 'userManager.resetPasswordSuccess',
-                    defaultMessage: '密码重置成功',
-                  })}
+                  {t('userManager.resetPasswordSuccess', '密码重置成功')}
                 </h3>
                 <p className={styles.resetSubtitle}>
-                  {intl.formatMessage(
-                    {
-                      id: 'userManager.resetPasswordFor',
-                      defaultMessage: '已为 {username} 生成新密码',
-                    },
+                  {t(
+                    'userManager.resetPasswordFor',
+                    '已为 {username} 生成新密码',
                     { username: resetResult.username },
                   )}
                 </p>
@@ -653,24 +482,15 @@ const UserManage = () => {
         >
           <div className={styles.passwordPanel}>
             <span className={styles.passwordLabel}>
-              {intl.formatMessage({
-                id: 'userManager.newPassword',
-                defaultMessage: '新密码',
-              })}
+              {t('userManager.newPassword', '新密码')}
             </span>
             <Typography.Paragraph
               className={styles.passwordValue}
               copyable={{
                 text: resetResult.password,
                 tooltips: [
-                  intl.formatMessage({
-                    id: 'userManager.copyPassword',
-                    defaultMessage: '复制密码',
-                  }),
-                  intl.formatMessage({
-                    id: 'userManager.passwordCopied',
-                    defaultMessage: '密码已复制',
-                  }),
+                  t('userManager.copyPassword', '复制密码'),
+                  t('userManager.passwordCopied', '密码已复制'),
                 ],
               }}
             >
@@ -680,10 +500,10 @@ const UserManage = () => {
           <p className={styles.resetNotice}>
             <InfoCircleOutlined aria-hidden="true" />
             <span>
-              {intl.formatMessage({
-                id: 'userManager.savePasswordNotice',
-                defaultMessage: '请立即复制并保存，关闭后将不再显示。',
-              })}
+              {t(
+                'userManager.savePasswordNotice',
+                '请立即复制并保存，关闭后将不再显示。',
+              )}
             </span>
           </p>
           <Button
@@ -692,10 +512,7 @@ const UserManage = () => {
             block
             onClick={() => setResetResult(undefined)}
           >
-            {intl.formatMessage({
-              id: 'userManager.close',
-              defaultMessage: '关闭',
-            })}
+            {t('userManager.close', '关闭')}
           </Button>
         </Modal>
       )}

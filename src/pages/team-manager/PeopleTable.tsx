@@ -1,4 +1,9 @@
 import { Button, Table, type TableColumnsType } from 'antd';
+import { useI18n } from '@/hooks/useI18n';
+import teamZhBase from '@/locales/zh-CN/team';
+import teamAgentZh from '@/locales/zh-CN/teamAgent';
+import teamMineZh from '@/locales/zh-CN/teamMySalespeople';
+import teamSalesZh from '@/locales/zh-CN/teamSalesperson';
 import { useStyles } from './index.style';
 import {
   AccountLabel,
@@ -10,8 +15,14 @@ import {
   Salary,
   Status,
   useTeamPermissions,
-  useTeamText,
 } from './shared';
+
+const teamZh: Record<string, string> = {
+  ...teamZhBase,
+  ...teamAgentZh,
+  ...teamMineZh,
+  ...teamSalesZh,
+};
 
 export default function PeopleTable({
   kind,
@@ -30,7 +41,7 @@ export default function PeopleTable({
   onStatus?: (profile: Profile, trigger?: HTMLElement) => void;
   onRelated?: (profile: Profile) => void;
 }) {
-  const t = useTeamText();
+  const t = useI18n();
   const { styles } = useStyles();
   const permissions = useTeamPermissions(kind);
   const hasSalary =
@@ -41,13 +52,13 @@ export default function PeopleTable({
   const rates: TableColumnsType<Profile> = [
     {
       key: 'commission',
-      title: t('commission'),
+      title: t('team.commission', '自身提成'),
       align: 'right',
       render: (_, p) => <Rate value={p.commissionRate} />,
     },
     {
       key: 'share',
-      title: t('share'),
+      title: t('team.share', '销售员提成分配'),
       align: 'right',
       render: (_, p) => (
         <Rate
@@ -58,7 +69,7 @@ export default function PeopleTable({
     },
     {
       key: 'profitShare',
-      title: t('profitShare'),
+      title: t('team.profitShare', '公司利润分配'),
       align: 'right',
       render: (_, p) => (
         <Rate value={p.agentProfitShareRate} applicable={Boolean(p.agentId)} />
@@ -68,7 +79,10 @@ export default function PeopleTable({
   const columns: TableColumnsType<Profile> = [
     {
       key: 'name',
-      title: t(related ? 'identity' : `${kind}.name`),
+      title: t(
+        `team.${related ? 'identity' : `${kind}.name`}`,
+        teamZh[`team.${related ? 'identity' : `${kind}.name`}`],
+      ),
       render: (_, p) => (
         <Identity
           profile={p}
@@ -77,10 +91,14 @@ export default function PeopleTable({
         />
       ),
     },
-    { key: 'phone', title: t('phone'), render: (_, p) => p.phone || '—' },
+    {
+      key: 'phone',
+      title: t('team.phone', '联系电话'),
+      render: (_, p) => p.phone || '—',
+    },
     {
       key: 'status',
-      title: t('status'),
+      title: t('team.status', '状态'),
       render: (_, p) => <Status value={p.status} />,
     },
     ...(kind === 'salesperson'
@@ -90,7 +108,7 @@ export default function PeopleTable({
             ? [
                 {
                   key: 'baseSalary',
-                  title: t('baseSalary'),
+                  title: t('team.baseSalary', '基本工资（CNY）'),
                   align: 'right' as const,
                   render: (_: unknown, p: Profile) => (
                     <Salary value={(p as Team.Salesperson).baseSalary} />
@@ -102,7 +120,7 @@ export default function PeopleTable({
             ? [
                 {
                   key: 'agent',
-                  title: t('agent'),
+                  title: t('team.agent', '所属代理'),
                   render: (_: unknown, p: Profile) => (
                     <AgentLabel profile={p} />
                   ),
@@ -114,7 +132,7 @@ export default function PeopleTable({
             ? [
                 {
                   key: 'account',
-                  title: t('account'),
+                  title: t('team.account', '关联账号'),
                   render: (_: unknown, p: Profile) => (
                     <AccountLabel account={p.accountBinding} />
                   ),
@@ -125,18 +143,22 @@ export default function PeopleTable({
       : [
           {
             key: 'count',
-            title: t('count'),
+            title: t('team.count', '关联销售员'),
             render: (_: unknown, p: Profile) =>
               p.salespersonCount == null ? (
-                t('missing')
+                t('team.missing', '数据缺失')
               ) : permissions.salespeople ? (
                 <Button type="link" onClick={() => (onRelated ?? onView)(p)}>
-                  {t('peopleCount', { count: p.salespersonCount })}
+                  {t('team.peopleCount', '{count} 位销售员', {
+                    count: p.salespersonCount,
+                  })}
                 </Button>
               ) : (
                 <span>
                   {p.salespersonCount}{' '}
-                  <small className={styles.muted}>{t('noRosterAccess')}</small>
+                  <small className={styles.muted}>
+                    {t('team.noRosterAccess', '无名单权限')}
+                  </small>
                 </span>
               ),
           },
@@ -145,7 +167,7 @@ export default function PeopleTable({
       ? [
           {
             key: 'updated',
-            title: t('updated'),
+            title: t('team.updated', '更新时间'),
             render: (_: unknown, p: Profile) => (
               <span className={styles.muted}>
                 {p.gmtModified ? dateText(p.gmtModified) : '—'}
@@ -156,15 +178,15 @@ export default function PeopleTable({
       : []),
     {
       key: 'actions',
-      title: t('actions'),
+      title: t('team.actions', '操作'),
       render: (_, p) => (
         <div className="flex items-center gap-[14px] whitespace-nowrap">
           <Button type="link" onClick={() => onView(p)}>
-            {t('view')}
+            {t('team.view', '查看')}
           </Button>
           {permissions.edit && (
             <Button type="link" onClick={() => onEdit(p)}>
-              {t('edit')}
+              {t('team.edit', '编辑')}
             </Button>
           )}
           {permissions.status && onStatus && (
@@ -173,7 +195,9 @@ export default function PeopleTable({
               danger={p.status === 'ENABLED'}
               onClick={(event) => onStatus(p, event.currentTarget)}
             >
-              {t(p.status === 'ENABLED' ? 'disabled' : 'enabled')}
+              {p.status === 'ENABLED'
+                ? t('team.disabled', '停用')
+                : t('team.enabled', '启用')}
             </Button>
           )}
         </div>
@@ -182,7 +206,10 @@ export default function PeopleTable({
   ];
   return (
     <section
-      aria-label={t(related ? 'related' : `${kind}.title`)}
+      aria-label={t(
+        `team.${related ? 'related' : `${kind}.title`}`,
+        teamZh[`team.${related ? 'related' : `${kind}.title`}`],
+      )}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: The named wide-table region must support keyboard scrolling.
       tabIndex={0}
       className="min-w-0 max-w-full overflow-x-auto overflow-y-hidden"

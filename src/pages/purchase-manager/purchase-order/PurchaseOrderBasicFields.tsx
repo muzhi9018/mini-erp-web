@@ -4,7 +4,7 @@ import type { Dayjs } from 'dayjs';
 import type { RefObject } from 'react';
 import { Field } from '@/components/Field';
 import { useStyles } from '@/components/WorkspacePage/index.style';
-import { usePurchaseText } from '../shared/ui';
+import { useI18n } from '@/hooks/useI18n';
 
 export function PurchaseOrderBasicFields({
   mode,
@@ -41,7 +41,7 @@ export function PurchaseOrderBasicFields({
   remark: string;
   onRemarkChange: (value: string) => void;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   return (
     <section className={`${styles.panel} ${styles.padded}`}>
@@ -54,17 +54,25 @@ export function PurchaseOrderBasicFields({
           1
         </span>
         <div>
-          <h3 className="m-0 text-base font-semibold">{p('basicInfoCard')}</h3>
+          <h3 className="m-0 text-base font-semibold">
+            {t('purchase.basicInfoCard', '基本信息')}
+          </h3>
           <div className={`${styles.muted} mt-1`}>
             {mode === 'create'
-              ? p('basicInfoSubtitleNew')
-              : p('basicInfoSubtitleEdit')}
+              ? t(
+                  'purchase.basicInfoSubtitleNew',
+                  '草稿不提前取正式号，首次成功提交审批取得 PO-YYYYMMDD-流水',
+                )
+              : t(
+                  'purchase.basicInfoSubtitleEdit',
+                  '单号 {number} · 可独立维护明细与付款约定',
+                )}
           </div>
         </div>
       </div>
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         <div>
-          <Field label={p('linkedOrder')}>
+          <Field label={t('purchase.linkedOrder', '关联订单（选填）')}>
             {() => (
               <div className="flex gap-1.5">
                 <Button
@@ -74,25 +82,34 @@ export function PurchaseOrderBasicFields({
                   disabled={mode !== 'create'}
                   onClick={onPickOrder}
                 >
-                  {linkedOrderLabel || p('selectOrderPlaceholder')}
+                  {linkedOrderLabel ||
+                    t(
+                      'purchase.selectOrderPlaceholder',
+                      '点击选择关联销售订单（留空则为独立采购）',
+                    )}
                 </Button>
                 {mode === 'create' && linkedOrderId && (
                   <Button onClick={onClearOrder}>
-                    {p('clearLinkedOrder')}
+                    {t('purchase.clearLinkedOrder', '清除关联')}
                   </Button>
                 )}
               </div>
             )}
           </Field>
-          <div className={`${styles.muted} mt-1`}>{p('linkedOrderHint')}</div>
+          <div className={`${styles.muted} mt-1`}>
+            {t(
+              'purchase.linkedOrderHint',
+              '可不关联订单独立采购；选择订单仅作追溯并带入商品，不回写订单。',
+            )}
+          </div>
         </div>
 
-        <Field label={p('colSupplier')} required>
+        <Field label={t('purchase.colSupplier', '供应商')} required>
           {(id) => (
             <Select
               id={id}
               showSearch={{ optionFilterProp: 'label' }}
-              placeholder={p('colSupplier')}
+              placeholder={t('purchase.colSupplier', '供应商')}
               value={supplierId || undefined}
               options={supplierOptions}
               onChange={onSupplierChange}
@@ -101,13 +118,18 @@ export function PurchaseOrderBasicFields({
         </Field>
 
         <div>
-          <Field label={p('purchaser')}>
+          <Field label={t('purchase.purchaser', '采购人')}>
             {(id) => <Input id={id} disabled value={purchaserLabel} />}
           </Field>
-          <div className={`${styles.muted} mt-1`}>{p('purchaserHint')}</div>
+          <div className={`${styles.muted} mt-1`}>
+            {t(
+              'purchase.purchaserHint',
+              '系统记录实际创建者，后续维护不改变归属。',
+            )}
+          </div>
         </div>
 
-        <Field label={p('businessDate')} required>
+        <Field label={t('purchase.businessDate', '业务日期')} required>
           {(id) => (
             <DatePicker
               id={id}
@@ -121,19 +143,22 @@ export function PurchaseOrderBasicFields({
           )}
         </Field>
 
-        <Field label={p('externalNumber')}>
+        <Field label={t('purchase.externalNumber', '第三方采购单号')}>
           {(id) => (
             <Input
               id={id}
               maxLength={128}
-              placeholder={p('externalNumberPlaceholder')}
+              placeholder={t(
+                'purchase.externalNumberPlaceholder',
+                '如 1688 / 淘宝 / 供应商平台单号（选填）',
+              )}
               value={externalNumber}
               onChange={(e) => onExternalNumberChange(e.target.value)}
             />
           )}
         </Field>
 
-        <Field label={p('purchaseRemark')}>
+        <Field label={t('purchase.purchaseRemark', '采购备注')}>
           {(id) => (
             <Input
               id={id}

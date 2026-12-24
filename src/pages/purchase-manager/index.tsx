@@ -1,10 +1,11 @@
 import { Navigate, useAccess } from '@umijs/max';
 import { Alert } from 'antd';
 import WorkspacePage from '@/components/WorkspacePage';
-import { purchasePath, supplierPath, usePurchaseText } from './shared/ui';
+import { useI18n } from '@/hooks/useI18n';
+import { purchasePath, supplierPath } from './shared/ui';
 
 export default function PurchaseManagement() {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { hasPermission } = useAccess();
   if (hasPermission('purchase-manager:purchase-order:query')) {
     return <Navigate replace to={purchasePath} />;
@@ -13,8 +14,12 @@ export default function PurchaseManagement() {
     return <Navigate replace to={supplierPath} />;
   }
   return (
-    <WorkspacePage title={p('title')}>
-      <Alert showIcon type="warning" title={p('noAccess')} />
+    <WorkspacePage title={t('purchase.title', '采购管理')}>
+      <Alert
+        showIcon
+        type="warning"
+        title={t('purchase.noAccess', '当前身份暂无可用采购功能权限')}
+      />
     </WorkspacePage>
   );
 }

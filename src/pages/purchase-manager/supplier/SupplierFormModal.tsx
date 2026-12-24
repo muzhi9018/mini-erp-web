@@ -5,7 +5,9 @@ import { useRef, useState } from 'react';
 import { GridTable } from '@/components/GridTable';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
+import purchaseZh from '@/locales/zh-CN/purchase';
 import {
   cny,
   type IdempotentSubmission,
@@ -23,7 +25,6 @@ import {
   PaymentExecutionStatusTag,
   SupplierStatusTag,
   stageLabelKey,
-  usePurchaseText,
 } from '../shared/ui';
 import { useSupplierStyles } from './index.style';
 
@@ -64,7 +65,7 @@ export default function SupplierFormModal({
   onSaved: () => void;
 }) {
   useRestoreFocus();
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { styles: supStyles } = useSupplierStyles();
   const { message } = App.useApp();
@@ -123,7 +124,13 @@ export default function SupplierFormModal({
         syncUnpaidPayments: opts.syncUnpaidPayments ?? false,
         syncTargets: opts.syncTargets ?? [],
       });
-      if (!submission) throw new Error(p('randomUnavailable'));
+      if (!submission)
+        throw new Error(
+          t(
+            'purchase.randomUnavailable',
+            '当前浏览器环境不支持安全随机数，无法生成幂等请求标识',
+          ),
+        );
       submissionRef.current = submission;
       if (!supplier) {
         return createSupplier({ ...base, requestId: submission.requestId });
@@ -139,11 +146,21 @@ export default function SupplierFormModal({
     },
     onSuccess: (_saved, vars) => {
       if (vars.syncUnpaidPayments) {
-        message.success(p('supplierSyncDoneSynced'));
+        message.success(
+          t(
+            'purchase.supplierSyncDoneSynced',
+            '供应商资料已更新，已按确认同步受影响未付款单',
+          ),
+        );
       } else if (syncPreview?.preview.affectedPayments.length) {
-        message.success(p('supplierSyncDoneOnly'));
+        message.success(
+          t(
+            'purchase.supplierSyncDoneOnly',
+            '仅更新供应商档案，未付款单保留原收款快照',
+          ),
+        );
       } else {
-        message.success(p('saved'));
+        message.success(t('purchase.saved', '保存成功'));
       }
       setSyncPreview(undefined);
       allowNavigation();
@@ -153,9 +170,19 @@ export default function SupplierFormModal({
       setSyncPreview(undefined);
       client.invalidateQueries({ queryKey: ['suppliers'] });
       if (isVersionConflict(cause)) {
-        setError(p('versionConflict'));
+        setError(
+          t(
+            'purchase.versionConflict',
+            '记录已被更新，已刷新最新数据，请确认后重试',
+          ),
+        );
       } else {
-        setError(errorMessage(cause, p('actionFailed')));
+        setError(
+          errorMessage(
+            cause,
+            t('purchase.actionFailed', '操作失败，请稍后重试'),
+          ),
+        );
       }
     },
   });
@@ -229,8 +256,14 @@ export default function SupplierFormModal({
       client.invalidateQueries({ queryKey: ['suppliers'] });
       setError(
         isVersionConflict(cause)
-          ? p('versionConflict')
-          : errorMessage(cause, p('actionFailed')),
+          ? t(
+              'purchase.versionConflict',
+              '记录已被更新，已刷新最新数据，请确认后重试',
+            )
+          : errorMessage(
+              cause,
+              t('purchase.actionFailed', '操作失败，请稍后重试'),
+            ),
       );
     }
     return false;
@@ -242,7 +275,11 @@ export default function SupplierFormModal({
         form={form}
         open
         width="min(880px, calc(100vw - 32px))"
-        title={supplier ? p('editSupplier') : p('newSupplier')}
+        title={
+          supplier
+            ? t('purchase.editSupplier', '编辑供应商')
+            : t('purchase.newSupplier', '新增供应商')
+        }
         initialValues={initialValues}
         loading={busy}
         disabled={busy}
@@ -254,65 +291,86 @@ export default function SupplierFormModal({
           keyboard: !syncPreview,
           className: supStyles.formModal,
           onCancel: close,
-          okText: p('save'),
-          cancelText: p('cancel'),
+          okText: t('purchase.save', '保存'),
+          cancelText: t('purchase.cancel', '取消'),
         }}
         submitter={{ resetButtonProps: { disabled: busy } }}
       >
         <div className={styles.stack} inert={busy}>
           <div className={`${styles.groupHint} !mb-0`}>
-            {supplier ? p('supplierEditHint') : p('supplierNewHint')}
+            {supplier
+              ? t(
+                  'purchase.supplierEditHint',
+                  '修改供应商收款户名、银行或收款账号时，如存在已生成且未实付的有效付款单，将先展示原／新资料及受影响单据，再选择是否同步。仅修改联系人、电话不触发确认。',
+                )
+              : t(
+                  'purchase.supplierNewHint',
+                  '建档必须填写供应商名称、收款户名、银行及收款账号；账号按文本保留前导零，不新增同名或同账号去重规则。',
+                )}
           </div>
           <div className={`${styles.fields} !mt-0`}>
             <ProFormText
               name="name"
-              label={p('supplierName')}
+              label={t('purchase.supplierName', '供应商名称')}
               fieldProps={{ maxLength: 128 }}
-              rules={requiredRule(p('supplierNameRequired'))}
+              rules={requiredRule(
+                t('purchase.supplierNameRequired', '请输入供应商名称'),
+              )}
             />
             <ProFormText
               name="contactName"
-              label={p('contactName')}
+              label={t('purchase.contactName', '联系人')}
               fieldProps={{ maxLength: 64 }}
             />
             <ProFormText
               name="contactPhone"
-              label={p('contactPhone')}
+              label={t('purchase.contactPhone', '电话')}
               fieldProps={{ maxLength: 64 }}
             />
             <ProFormText
               name="accountName"
-              label={p('accountName')}
+              label={t('purchase.accountName', '收款户名')}
               fieldProps={{ maxLength: 256 }}
-              rules={requiredRule(p('accountNameRequired'))}
+              rules={requiredRule(
+                t('purchase.accountNameRequired', '请输入收款户名'),
+              )}
             />
             <ProFormText
               name="bankName"
-              label={p('bankName')}
+              label={t('purchase.bankName', '银行')}
               fieldProps={{ maxLength: 128 }}
-              rules={requiredRule(p('bankNameRequired'))}
+              rules={requiredRule(
+                t('purchase.bankNameRequired', '请输入开户银行'),
+              )}
             />
             <ProFormText
               name="accountNo"
-              label={p('accountNo')}
+              label={t('purchase.accountNo', '收款账号')}
               fieldProps={{
                 maxLength: 128,
                 className: supStyles.monoAccount,
               }}
-              rules={requiredRule(p('accountNoRequired'))}
+              rules={requiredRule(
+                t('purchase.accountNoRequired', '请输入收款账号'),
+              )}
             />
           </div>
           {supplier && (
             <dl className={supStyles.editMetaGrid}>
               <div>
-                <dt>{p('supplierCurrentStatus')}</dt>
+                <dt>{t('purchase.supplierCurrentStatus', '当前状态')}</dt>
                 <dd>
                   <SupplierStatusTag status={supplier.status} />
                 </dd>
               </div>
               <div>
-                <dt>{p('supplierBankChangeLabel')}</dt>
-                <dd>{p('supplierBankChangeHint')}</dd>
+                <dt>{t('purchase.supplierBankChangeLabel', '收款资料变更')}</dt>
+                <dd>
+                  {t(
+                    'purchase.supplierBankChangeHint',
+                    '如有已生成且未实付的有效付款单，保存前将二次确认是否同步',
+                  )}
+                </dd>
               </div>
             </dl>
           )}
@@ -329,9 +387,15 @@ export default function SupplierFormModal({
           width="min(820px, calc(100vw - 32px))"
           title={
             <div>
-              <div>{p('supplierSyncTitle')}</div>
+              <div>
+                {t('purchase.supplierSyncTitle', '确认是否同步未付款单')}
+              </div>
               <p className={supStyles.syncSubtitle}>
-                {p('supplierSyncSubtitle', { name: supplier?.name ?? '' })}
+                {t(
+                  'purchase.supplierSyncSubtitle',
+                  '供应商 {name} 的收款资料已变更，保存前请确认是否同步到尚未实付的有效付款单。',
+                  { name: supplier?.name ?? '' },
+                )}
               </p>
             </div>
           }
@@ -342,7 +406,7 @@ export default function SupplierFormModal({
                 disabled={saveMutation.isPending}
                 onClick={closeSyncPreview}
               >
-                {p('cancel')}
+                {t('purchase.cancel', '取消')}
               </Button>
               <Button
                 disabled={saveMutation.isPending}
@@ -357,7 +421,7 @@ export default function SupplierFormModal({
                   })
                 }
               >
-                {p('supplierSyncOnlyProfile')}
+                {t('purchase.supplierSyncOnlyProfile', '仅修改供应商档案')}
               </Button>
               <Button
                 type="primary"
@@ -379,14 +443,14 @@ export default function SupplierFormModal({
                   })
                 }
               >
-                {p('supplierSyncApply')}
+                {t('purchase.supplierSyncApply', '同步修改未付款单')}
               </Button>
             </div>
           }
         >
           <div className={supStyles.syncDiffGrid}>
             <div className={supStyles.syncDiffCard}>
-              <span>{p('supplierSyncOld')}</span>
+              <span>{t('purchase.supplierSyncOld', '原收款资料')}</span>
               <strong>{syncPreview.preview.oldAccountName || '—'}</strong>
               <small>
                 {syncPreview.preview.oldBankName || '—'} ·{' '}
@@ -398,7 +462,7 @@ export default function SupplierFormModal({
             <div
               className={`${supStyles.syncDiffCard} ${supStyles.syncDiffCardNew}`}
             >
-              <span>{p('supplierSyncNew')}</span>
+              <span>{t('purchase.supplierSyncNew', '新收款资料')}</span>
               <strong>{syncPreview.preview.newAccountName || '—'}</strong>
               <small>
                 {syncPreview.preview.newBankName || '—'} ·{' '}
@@ -409,17 +473,22 @@ export default function SupplierFormModal({
             </div>
           </div>
 
-          <div className={supStyles.syncNote}>{p('supplierSyncNotice')}</div>
+          <div className={supStyles.syncNote}>
+            {t(
+              'purchase.supplierSyncNotice',
+              '同步仅更新下列未付款单的收款户名、银行与账号快照，不改变金额、阶段、进度、核销关系或已付历史；已支付、部分已支付、结果待核对及已作废付款单不在同步范围内。',
+            )}
+          </div>
 
           <GridTable
             minimum={680}
             alignRight={[2]}
             headers={[
-              p('supplierSyncColPaymentNo'),
-              p('supplierSyncColStage'),
-              p('payColLocked'),
-              p('supplierSyncColStatus'),
-              p('supplierSyncColBank'),
+              t('purchase.supplierSyncColPaymentNo', '付款单号'),
+              t('purchase.supplierSyncColStage', '付款阶段'),
+              t('purchase.payColLocked', '锁定金额'),
+              t('purchase.supplierSyncColStatus', '当前状态'),
+              t('purchase.supplierSyncColBank', '当前收款资料'),
             ]}
           >
             {syncPreview.preview.affectedPayments.map((item) => (
@@ -430,13 +499,25 @@ export default function SupplierFormModal({
                     <div className={styles.muted}>{item.purchaseNumber}</div>
                   )}
                 </td>
-                <td>{p(stageLabelKey(item.paymentStage))}</td>
+                <td>
+                  {t(
+                    `purchase.${stageLabelKey(item.paymentStage)}`,
+                    (purchaseZh as Record<string, string>)[
+                      stageLabelKey(item.paymentStage)
+                    ],
+                  )}
+                </td>
                 <td className="quote-right">{cny(item.amount)}</td>
                 <td>
                   {item.status ? (
                     <PaymentExecutionStatusTag status={item.status} />
                   ) : (
-                    <Tooltip title={p('supplierSyncStatusUnavailable')}>
+                    <Tooltip
+                      title={t(
+                        'purchase.supplierSyncStatusUnavailable',
+                        '未返回当前状态',
+                      )}
+                    >
                       <span className={styles.muted}>—</span>
                     </Tooltip>
                   )}

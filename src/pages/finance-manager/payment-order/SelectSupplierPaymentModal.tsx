@@ -1,12 +1,13 @@
 import { Modal, Radio } from 'antd';
 import { useState } from 'react';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
+import purchaseZh from '@/locales/zh-CN/purchase';
 import { cny } from '@/pages/finance-manager/shared';
 import {
   PaymentExecutionStatusTag,
   stageLabelKey,
-  usePurchaseText,
 } from '@/pages/purchase-manager/shared/ui';
 
 export default function SelectSupplierPaymentModal({
@@ -18,7 +19,7 @@ export default function SelectSupplierPaymentModal({
   onCancel: () => void;
   onConfirm: (paymentId: Finance.Id) => void;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   // 禁止静默默认选中，由用户明确单选其中一笔阶段付款单。
   const [selectedId, setSelectedId] = useState<Finance.Id>();
   const { allowNavigation, close } = useDirtyClose(
@@ -48,27 +49,33 @@ export default function SelectSupplierPaymentModal({
           overflowY: 'auto',
         },
       }}
-      title={p('selectSupplierPaymentTitle')}
+      title={t('purchase.selectSupplierPaymentTitle', '选择供应商付款单')}
       onCancel={close}
       onOk={() => {
         if (!selectedId) return;
         allowNavigation();
         onConfirm(selectedId);
       }}
-      okText={p('continueExecutePay')}
-      cancelText={p('cancel')}
+      okText={t('purchase.continueExecutePay', '继续执行支付')}
+      cancelText={t('purchase.cancel', '取消')}
       okButtonProps={{ disabled: !selectedId }}
     >
       <div className="grid gap-3">
         <p className="m-0 text-xs text-[var(--ant-color-text-secondary)]">
-          {p('selectSupplierPaymentHint', {
-            payable: payments[0]?.payableNumber ?? '—',
-            purchase:
-              payments[0]?.purchaseNumber ?? payments[0]?.sourceNumber ?? '—',
-            count: payments.length,
-          })}
+          {t(
+            'purchase.selectSupplierPaymentHint',
+            '供应商应付 {payable}（采购 {purchase}）存在 {count} 笔可执行的供应商付款单。请明确选择其中一笔进入支付；不会合并多阶段，也不包含员工垫付报销。',
+            {
+              payable: payments[0]?.payableNumber ?? '—',
+              purchase:
+                payments[0]?.purchaseNumber ?? payments[0]?.sourceNumber ?? '—',
+              count: payments.length,
+            },
+          )}
         </p>
-        <strong className="text-xs">{p('selectSupplierPaymentLegend')}</strong>
+        <strong className="text-xs">
+          {t('purchase.selectSupplierPaymentLegend', '可执行的供应商付款阶段')}
+        </strong>
         <Radio.Group
           className="grid w-full gap-3"
           value={selectedId}
@@ -94,19 +101,29 @@ export default function SelectSupplierPaymentModal({
                   <span className="flex flex-wrap items-center justify-between gap-2">
                     <span className="flex items-center gap-2">
                       <strong>{item.paymentNumber}</strong>
-                      <span>· {p(stageLabelKey(item.paymentStage))}</span>
+                      <span>
+                        ·{' '}
+                        {t(
+                          `purchase.${stageLabelKey(item.paymentStage)}`,
+                          (purchaseZh as Record<string, string>)[
+                            stageLabelKey(item.paymentStage)
+                          ],
+                        )}
+                      </span>
                     </span>
                     <PaymentExecutionStatusTag status={item.executionStatus} />
                   </span>
                   <span className="grid gap-2 pl-6 text-xs sm:grid-cols-3">
                     <span>
-                      {p('payColLocked')} <strong>{cny(item.amount)}</strong>
+                      {t('purchase.payColLocked', '锁定金额')}{' '}
+                      <strong>{cny(item.amount)}</strong>
                     </span>
                     <span>
-                      {p('payColPaid')} {cny(item.netPaidAmount)}
+                      {t('purchase.payColPaid', '已执行')}{' '}
+                      {cny(item.netPaidAmount)}
                     </span>
                     <span>
-                      {p('payColRemaining')}{' '}
+                      {t('purchase.payColRemaining', '未执行')}{' '}
                       <strong className="text-[var(--ant-color-primary-text)]">
                         {cny(item.remainingAmount)}
                       </strong>

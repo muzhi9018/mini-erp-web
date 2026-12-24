@@ -11,6 +11,7 @@ import { Alert, App, Button, Input, Select } from 'antd';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
 import { useFinanceScopeKey } from '@/pages/finance-manager/role';
 import {
   changeCostItemStatus,
@@ -24,12 +25,11 @@ import {
   FinanceRecordModalForm,
   FinanceStatusText,
   FinanceTableEmpty,
-  useFinanceText,
 } from '../shared';
 
 export default function CostItems() {
-  const f = useFinanceText();
   const intl = useIntl();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const scopeKey = useFinanceScopeKey();
@@ -60,12 +60,14 @@ export default function CostItems() {
   const toggleMutation = useMutation({
     mutationFn: changeCostItemStatus,
     onSuccess: () => {
-      message.success(f('statusUpdated'));
+      message.success(t('finance.statusUpdated', '配置状态已更新。'));
       client.invalidateQueries({ queryKey: ['cost-items'] });
       client.invalidateQueries({ queryKey: ['cost-item-options'] });
     },
     onError: (cause) => {
-      message.error(errorMessage(cause, f('actionFailed')));
+      message.error(
+        errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。')),
+      );
       client.invalidateQueries({ queryKey: ['cost-items'] });
     },
   });
@@ -84,45 +86,58 @@ export default function CostItems() {
   };
   const columns: ProColumns<Finance.CostItem>[] = [
     {
-      title: f('costItemName'),
+      title: t('finance.costItemName', '成本项名称'),
       dataIndex: 'name',
       key: 'name',
       render: (_, item) => (
         <>
           <strong>{item.name}</strong>
           {item.source === 'PURCHASE' && (
-            <div className={styles.muted}>{f('systemHint')}</div>
+            <div className={styles.muted}>
+              {t('finance.systemHint', '系统保留 · 不可编辑或停用')}
+            </div>
           )}
         </>
       ),
     },
     {
-      title: f('description'),
+      title: t('finance.description', '说明'),
       dataIndex: 'description',
       key: 'description',
       render: (_, item) => (
         <>
           {item.description ||
-            (item.source === 'PURCHASE' ? f('sourcePurchaseDescription') : '—')}
+            (item.source === 'PURCHASE'
+              ? t(
+                  'finance.sourcePurchaseDescription',
+                  '采购验收通过时自动归集的系统成本项',
+                )
+              : '—')}
           <div className={styles.muted}>
-            {f('sourceInline', {
-              source: f(
-                item.source === 'PURCHASE' ? 'sourcePurchase' : 'sourceManual',
-              ),
+            {t('finance.sourceInline', '来源：{source}', {
+              source:
+                item.source === 'PURCHASE'
+                  ? t('finance.sourcePurchase', '系统采购成本')
+                  : t('finance.sourceManual', '人工配置'),
             })}
           </div>
         </>
       ),
     },
     {
-      title: f('status'),
+      title: t('finance.status', '状态'),
       dataIndex: 'status',
       key: 'status',
       render: (_, item) => (
         <>
           <FinanceStatusText status={item.status} />
           {item.status === 'DISABLED' && (
-            <div className={styles.muted}>{f('disabledReason')}</div>
+            <div className={styles.muted}>
+              {t(
+                'finance.disabledReason',
+                '停用项不可用于新成本选择，历史记录保留。',
+              )}
+            </div>
           )}
         </>
       ),
@@ -130,7 +145,7 @@ export default function CostItems() {
     ...(canUpdate || canStatus
       ? [
           {
-            title: f('actions'),
+            title: t('finance.actions', '操作'),
             key: 'actions',
             valueType: 'option' as const,
             render: (_: unknown, item: Finance.CostItem) => (
@@ -143,7 +158,7 @@ export default function CostItems() {
                         size="small"
                         onClick={() => setEditing(item)}
                       >
-                        {f('edit')}
+                        {t('finance.edit', '编辑')}
                       </Button>
                     )}
                     {canStatus && (
@@ -153,14 +168,16 @@ export default function CostItems() {
                         danger={item.status === 'ENABLED'}
                         onClick={() =>
                           modal.confirm({
-                            title: f(
+                            title:
                               item.status === 'ENABLED'
-                                ? 'disableTitle'
-                                : 'enableTitle',
+                                ? t('finance.disableTitle', '停用这项配置？')
+                                : t('finance.enableTitle', '启用这项配置？'),
+                            content: t(
+                              'finance.statusHint',
+                              '新增记录只可选择启用配置；历史资料继续保留。',
                             ),
-                            content: f('statusHint'),
-                            okText: f('confirm'),
-                            cancelText: f('cancel'),
+                            okText: t('finance.confirm', '确认'),
+                            cancelText: t('finance.cancel', '取消'),
                             onOk: () =>
                               toggleMutation.mutate({
                                 id: item.id,
@@ -173,12 +190,16 @@ export default function CostItems() {
                           })
                         }
                       >
-                        {f(item.status === 'ENABLED' ? 'disable' : 'enable')}
+                        {item.status === 'ENABLED'
+                          ? t('finance.disable', '停用')
+                          : t('finance.enable', '启用')}
                       </Button>
                     )}
                   </>
                 ) : (
-                  <span className={styles.muted}>{f('readonly')}</span>
+                  <span className={styles.muted}>
+                    {t('finance.readonly', '系统只读')}
+                  </span>
                 )}
               </div>
             ),
@@ -188,8 +209,11 @@ export default function CostItems() {
   ];
   return (
     <WorkspacePage
-      title={f('costItemsTitle')}
-      subtitle={f('costItemsSubtitle')}
+      title={t('finance.costItemsTitle', '成本项配置')}
+      subtitle={t(
+        'finance.costItemsSubtitle',
+        '统一管理订单人工成本项；采购成本由系统按来源归集。',
+      )}
       actions={
         canCreate && (
           <Button
@@ -197,13 +221,16 @@ export default function CostItems() {
             icon={<PlusOutlined aria-hidden="true" />}
             onClick={() => setEditing(null)}
           >
-            {f('newCostItem')}
+            {t('finance.newCostItem', '新增成本项')}
           </Button>
         )
       }
     >
       <div className={`${styles.groupHint} !mb-0`} role="note">
-        {f('costItemsHint')}
+        {t(
+          'finance.costItemsHint',
+          '人工成本固定 CNY，仅能选择启用项目。系统「采购成本」禁止人工选择，避免同一来源重复扣减。',
+        )}
       </div>
       <section className={`${styles.panel} ${styles.listRows}`}>
         <form
@@ -214,42 +241,48 @@ export default function CostItems() {
           }}
         >
           <div className="erp-query-field">
-            <span>{f('costItemSearchLabel')}</span>
+            <span>{t('finance.costItemSearchLabel', '成本项名称 / 说明')}</span>
             <Input
-              aria-label={f('findCostItem')}
-              placeholder={f('findCostItem')}
+              aria-label={t('finance.findCostItem', '搜索成本项名称')}
+              placeholder={t('finance.findCostItem', '搜索成本项名称')}
               allowClear
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
           </div>
           <div className="erp-query-field">
-            <span>{f('status')}</span>
+            <span>{t('finance.status', '状态')}</span>
             <Select
-              aria-label={f('status')}
+              aria-label={t('finance.status', '状态')}
               allowClear
-              placeholder={f('allStatuses')}
+              placeholder={t('finance.allStatuses', '全部状态')}
               value={status}
               options={(['ENABLED', 'DISABLED'] as const).map((value) => ({
                 value,
-                label: f(value === 'ENABLED' ? 'enabled' : 'disabled'),
+                label:
+                  value === 'ENABLED'
+                    ? t('finance.enabled', '启用')
+                    : t('finance.disabled', '停用'),
               }))}
               onChange={setStatus}
             />
           </div>
           <div className="erp-query-actions">
             <Button type="primary" htmlType="submit">
-              {f('query')}
+              {t('finance.query', '查询')}
             </Button>
             <Button htmlType="button" onClick={reset}>
-              {f('reset')}
+              {t('finance.reset', '重置')}
             </Button>
           </div>
         </form>
         <p
           className={`${styles.muted} border-b border-[var(--ant-color-border-secondary)] px-5 pb-3 text-xs`}
         >
-          {f('descriptionSearchGap')}
+          {t(
+            'finance.descriptionSearchGap',
+            '当前仅支持按成本项名称检索，暂不支持按说明匹配。',
+          )}
         </p>
         <ProTable<Finance.CostItem>
           className={styles.protoProTable}
@@ -263,7 +296,7 @@ export default function CostItems() {
           pagination={createFinancePagination({
             current: page,
             total: query.data?.total ?? 0,
-            t: f,
+            t,
             onChange: setPage,
           })}
           locale={{
@@ -271,7 +304,10 @@ export default function CostItems() {
               <FinanceTableEmpty
                 error={query.error}
                 retry={() => query.refetch()}
-                empty={f('costItemsEmpty')}
+                empty={t(
+                  'finance.costItemsEmpty',
+                  '暂无成本项，新增并启用后可在订单成本中选择。',
+                )}
               />
             ),
           }}
@@ -310,7 +346,7 @@ function CostItemModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { message } = App.useApp();
   const [error, setError] = useState<string>();
   const mutation = useMutation({
@@ -324,15 +360,22 @@ function CostItemModal({
         : createCostItem(input);
     },
     onSuccess: () => {
-      message.success(f('saved'));
+      message.success(t('finance.saved', '配置已保存。'));
       onSaved();
     },
-    onError: (cause) => setError(errorMessage(cause, f('actionFailed'))),
+    onError: (cause) =>
+      setError(
+        errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。')),
+      ),
   });
   return (
     <FinanceRecordModalForm<CostItemFormValues>
       width={520}
-      title={item ? f('editCostItem') : f('newCostItem')}
+      title={
+        item
+          ? t('finance.editCostItem', '编辑成本项')
+          : t('finance.newCostItem', '新增成本项')
+      }
       saving={mutation.isPending}
       initialValues={{
         name: item?.name ?? '',
@@ -346,15 +389,19 @@ function CostItemModal({
     >
       <ProFormText
         name="name"
-        label={f('costItemName')}
+        label={t('finance.costItemName', '成本项名称')}
         rules={[
-          { required: true, whitespace: true, message: f('nameRequired') },
+          {
+            required: true,
+            whitespace: true,
+            message: t('finance.nameRequired', '请填写成本项名称。'),
+          },
         ]}
         fieldProps={{ maxLength: 128 }}
       />
       <ProFormTextArea
         name="description"
-        label={f('description')}
+        label={t('finance.description', '说明')}
         fieldProps={{ maxLength: 512, rows: 3 }}
       />
       {error && <Alert showIcon type="error" title={error} />}

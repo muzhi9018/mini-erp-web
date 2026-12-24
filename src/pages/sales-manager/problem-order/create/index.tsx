@@ -1,13 +1,14 @@
 import { history, useAccess, useModel } from '@umijs/max';
 import { Alert, Button } from 'antd';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
 import { useUserScopeKey } from '@/hooks/useUserScopeKey';
 import ProblemForm from '../ProblemForm';
-import { problemPath, useProblemText } from '../shared';
+import { problemPath } from '../shared';
 
 export default function ProblemCreatePage() {
   const scopeKey = useUserScopeKey();
-  const t = useProblemText();
+  const t = useI18n();
   const { hasPermission } = useAccess();
   const { initialState } = useModel('@@initialState');
   const isAgentRole =
@@ -18,14 +19,21 @@ export default function ProblemCreatePage() {
   if (!canCreate) {
     return (
       <WorkspacePage
-        title={t('createTitle')}
+        title={t('problem.createTitle', '新建问题单')}
         actions={
           <Button onClick={() => history.push(problemPath)}>
-            {t('backToList')}
+            {t('problem.backToList', '返回列表')}
           </Button>
         }
       >
-        <Alert showIcon type="warning" title={t('noCreatePermission')} />
+        <Alert
+          showIcon
+          type="warning"
+          title={t(
+            'problem.noCreatePermission',
+            '当前账号无权新建或编辑问题订单',
+          )}
+        />
       </WorkspacePage>
     );
   }

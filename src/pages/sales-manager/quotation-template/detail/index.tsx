@@ -3,6 +3,8 @@ import { history, useAccess, useModel, useParams } from '@umijs/max';
 import { Alert, Button } from 'antd';
 import { Layers } from 'lucide-react';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
+import quotationZh from '@/locales/zh-CN/quotation';
 import { useStyles } from '../../shared/style';
 import {
   DiscountText,
@@ -15,7 +17,6 @@ import {
   TemplateLineStatus,
   TemplateStatus,
   templatePermission,
-  useText,
 } from '../../shared/ui';
 import {
   applyPath,
@@ -26,7 +27,7 @@ import {
 } from '../shared';
 
 export default function QuotationTemplateDetail() {
-  const t = useText();
+  const t = useI18n();
   const { scope = 'personal', id = '' } = useParams<{
     scope: Sales.Scope;
     id: string;
@@ -42,10 +43,10 @@ export default function QuotationTemplateDetail() {
   if (!authorized || !query.data)
     return (
       <WorkspacePage
-        title={t('templateDetail')}
+        title={t('quotation.templateDetail', '模板详情')}
         actions={
           <Button onClick={() => history.push(scopePath(scope))}>
-            {t('backTemplates')}
+            {t('quotation.backTemplates', '返回模板列表')}
           </Button>
         }
       >
@@ -56,7 +57,14 @@ export default function QuotationTemplateDetail() {
             retry={() => query.refetch()}
           />
         ) : (
-          <Alert type="warning" showIcon title={t('noTemplateQuery')} />
+          <Alert
+            type="warning"
+            showIcon
+            title={t(
+              'quotation.noTemplateQuery',
+              '当前账号没有此范围的模板查询权限。',
+            )}
+          />
         )}
       </WorkspacePage>
     );
@@ -70,7 +78,7 @@ function TemplateDetail({
   scope: Sales.Scope;
   data: Sales.TemplateDetail;
 }) {
-  const t = useText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const back = () => history.push(scopePath(scope));
@@ -83,17 +91,21 @@ function TemplateDetail({
   return (
     <WorkspacePage
       title={data.name}
-      subtitle={`${t(scope)} · ${t('templateUpdatedAt', { date: dateText(data.gmtModified) })}`}
+      subtitle={`${t(`quotation.${scope}`, (quotationZh as Record<string, string>)[scope])} · ${t('quotation.templateUpdatedAt', '更新于 {date}', { date: dateText(data.gmtModified) })}`}
       badge={<TemplateStatus {...data} />}
       actions={
         <>
-          <Button onClick={back}>{t('backTemplates')}</Button>
+          <Button onClick={back}>
+            {t('quotation.backTemplates', '返回模板列表')}
+          </Button>
           {hasPermission(templatePermission(scope, 'update')) && (
             <Button
               icon={<EditOutlined aria-hidden="true" />}
               onClick={() => history.push(editPath(scope, String(data.id)))}
             >
-              {t(data.usable ? 'editTemplate' : 'repairTemplate')}
+              {data.usable
+                ? t('quotation.editTemplate', '修改模板')
+                : t('quotation.repairTemplate', '修复模板')}
             </Button>
           )}
           {deleteAction(data)}
@@ -106,31 +118,42 @@ function TemplateDetail({
                 history.push(applyPath(scope, String(data.id), 'detail'))
               }
             >
-              {t('apply')}
+              {t('quotation.apply', '套用模板')}
             </Button>
           )}
         </>
       }
     >
       {!data.usable && (
-        <Alert type="warning" showIcon title={t('templateIssue')} />
+        <Alert
+          type="warning"
+          showIcon
+          title={t(
+            'quotation.templateIssue',
+            '模板暂不可套用。请修复商品行，并保留至少一行同币种的可用 SKU。',
+          )}
+        />
       )}
-      <Panel title={t('templateInfo')}>
+      <Panel title={t('quotation.templateInfo', '模板资料')}>
         <dl
           className={`${styles.fields} ${styles.templateFields} ${styles.templateFacts}`}
         >
           <div>
-            <dt className={styles.muted}>{t('title')}</dt>
+            <dt className={styles.muted}>{t('quotation.title', '报价标题')}</dt>
             <dd className={styles.prose}>{data.title}</dd>
           </div>
           <div>
-            <dt className={styles.muted}>{t('orderFold')}</dt>
+            <dt className={styles.muted}>
+              {t('quotation.orderFold', '整单折扣')}
+            </dt>
             <dd>
               <DiscountText discount={data} />
             </dd>
           </div>
           <div>
-            <dt className={styles.muted}>{t('templateCurrency')}</dt>
+            <dt className={styles.muted}>
+              {t('quotation.templateCurrency', '当前售价币种')}
+            </dt>
             <dd className={styles.money}>
               {currentCurrencies.size === 1 ? [...currentCurrencies][0] : '—'}
             </dd>
@@ -139,7 +162,7 @@ function TemplateDetail({
         {data.remark && (
           <dl className={styles.templateOrderRemark}>
             <div>
-              <dt>{t('orderRemark')}</dt>
+              <dt>{t('quotation.orderRemark', '整单备注')}</dt>
               <dd>{data.remark}</dd>
             </div>
           </dl>
@@ -148,20 +171,22 @@ function TemplateDetail({
       <section className={styles.panel}>
         <div className={styles.section}>
           <div className="flex items-center gap-3">
-            <h2>{t('templateItems')}</h2>
+            <h2>{t('quotation.templateItems', '商品组合')}</h2>
             <span className={styles.muted}>
-              {t('lineCount', { count: data.items.length })}
+              {t('quotation.lineCount', '{count} 行', {
+                count: data.items.length,
+              })}
             </span>
           </div>
         </div>
         <GridTable
           minimum={830}
           headers={[
-            t('index'),
-            t('templateSku'),
-            t('templateCurrency'),
-            t('lineFold'),
-            t('templateStatus'),
+            t('quotation.index', '序号'),
+            t('quotation.templateSku', '商品 / SKU'),
+            t('quotation.templateCurrency', '当前售价币种'),
+            t('quotation.lineFold', '行折扣'),
+            t('quotation.templateStatus', '当前可用性'),
           ]}
         >
           {data.items.map((item) => (
@@ -180,7 +205,9 @@ function TemplateDetail({
                     />
                     {item.remark && (
                       <div className={styles.templateLineRemark}>
-                        {t('templateLineRemark', { remark: item.remark })}
+                        {t('quotation.templateLineRemark', '备注：{remark}', {
+                          remark: item.remark,
+                        })}
                       </div>
                     )}
                   </>
@@ -188,11 +215,17 @@ function TemplateDetail({
                   <>
                     <strong>{item.skuId}</strong>
                     <div className={styles.muted}>
-                      {t('templateLinePosition', { line: item.sortOrder + 1 })}
+                      {t(
+                        'quotation.templateLinePosition',
+                        '原明细位置 {line}',
+                        { line: item.sortOrder + 1 },
+                      )}
                     </div>
                     {item.remark && (
                       <div className={styles.templateLineRemark}>
-                        {t('templateLineRemark', { remark: item.remark })}
+                        {t('quotation.templateLineRemark', '备注：{remark}', {
+                          remark: item.remark,
+                        })}
                       </div>
                     )}
                   </>

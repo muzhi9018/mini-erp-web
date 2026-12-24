@@ -15,7 +15,9 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useRef, useState } from 'react';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
+import financeZh from '@/locales/zh-CN/finance';
 import { correctFundTransaction } from '@/services/finance/fundTransaction';
 import { linkFundTransactionAttachments } from '@/services/finance/fundTransactionAttachment';
 import { dateText } from '@/utils/date';
@@ -30,7 +32,6 @@ import {
   nextSubmissionSafely,
   parseAmountResult,
   toCents,
-  useFinanceText,
 } from '../shared';
 import { useCompanyAccountOptions } from '../useCompanyAccountOptions';
 import VoucherUpload, { uploadedIds, uploadsReady } from '../VoucherUpload';
@@ -45,7 +46,7 @@ export function CorrectModal({
   onClose: () => void;
   onDone: () => void;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const refresh = useFinanceRefresh();
@@ -79,10 +80,14 @@ export function CorrectModal({
   );
   const finish = (reversal: string, replacement?: string | null) => {
     message.success(
-      f('correctSuccess', {
-        reversal,
-        replacement: replacement ?? '—',
-      }),
+      t(
+        'finance.correctSuccess',
+        '已生成冲正 {reversal} 与重记 {replacement}；记账更正没有新增银行收付。',
+        {
+          reversal,
+          replacement: replacement ?? '—',
+        },
+      ),
     );
     allowNavigation();
     refresh(['account', 'ledger', 'purchase', 'problem']);
@@ -108,10 +113,17 @@ export function CorrectModal({
         finish(found.hit.ledgerNumber ?? '—', replacement?.ledgerNumber);
       } else {
         setUncertain(false);
-        message.info(f('verifyResultNotFound'));
+        message.info(
+          t(
+            'finance.verifyResultNotFound',
+            '未核对到原提交结果，表单已解锁；修改内容将作为新业务提交，原内容重试仍沿用原请求标识。',
+          ),
+        );
       }
     } catch (cause) {
-      setError(errorMessage(cause, f('actionFailed')));
+      setError(
+        errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。')),
+      );
     }
   };
   const submit = async () => {
@@ -135,7 +147,14 @@ export function CorrectModal({
           })
         : parseAmountResult(values.amount, { positive: true });
     if (parsedAmount.value === undefined) {
-      setError(f(amountErrorKey(parsedAmount.reason, 'amountPositiveInvalid')));
+      setError(
+        t(
+          `finance.${amountErrorKey(parsedAmount.reason, 'amountPositiveInvalid')}`,
+          (financeZh as Record<string, string>)[
+            amountErrorKey(parsedAmount.reason, 'amountPositiveInvalid')
+          ],
+        ),
+      );
       return;
     }
     const amount = parsedAmount.value;
@@ -146,12 +165,19 @@ export function CorrectModal({
         values.occurredAt.valueOf() ===
         (record.occurredAt ? dayjs(record.occurredAt).valueOf() : 0);
       if (mode === 'account' || (sameAmount && sameTime)) {
-        setError(f('correctNoChange'));
+        setError(
+          t('finance.correctNoChange', '未发现实际变化，无需提交更正。'),
+        );
         return;
       }
     }
     if (files.length > 0 && !uploadsReady(files)) {
-      setError(f('uploadInProgressOrFailed'));
+      setError(
+        t(
+          'finance.uploadInProgressOrFailed',
+          '存在未上传成功或上传中的凭证，请处理后再提交。',
+        ),
+      );
       return;
     }
     const body = {
@@ -164,7 +190,12 @@ export function CorrectModal({
     };
     const next = nextSubmissionSafely(submission.current, body);
     if (!next) {
-      setError(f('secureRandomUnavailable'));
+      setError(
+        t(
+          'finance.secureRandomUnavailable',
+          '当前环境缺少安全随机数能力，无法生成提交标识；请使用 HTTPS 或支持安全随机数的浏览器后重试。',
+        ),
+      );
       return;
     }
     submission.current = next;
@@ -190,7 +221,12 @@ export function CorrectModal({
               ),
           );
         } catch {
-          message.warning(f('correctVoucherLinkFailed'));
+          message.warning(
+            t(
+              'finance.correctVoucherLinkFailed',
+              '更正已生效，但核对依据附件关联失败，请稍后在流水详情追加凭证。',
+            ),
+          );
         }
       }
       finish(
@@ -198,7 +234,9 @@ export function CorrectModal({
         result.replacement?.ledgerNumber,
       );
     } catch (cause) {
-      setError(errorMessage(cause, f('actionFailed')));
+      setError(
+        errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。')),
+      );
       if (isUncertainError(cause)) setUncertain(true);
     } finally {
       inFlight.current = false;
@@ -215,17 +253,24 @@ export function CorrectModal({
           overflowY: 'auto',
         },
       }}
-      title={f('correctTitle')}
+      title={t('finance.correctTitle', '更正记账账户')}
       onCancel={close}
       onOk={() => void submit()}
-      okText={f('confirmCorrect')}
-      cancelText={f('cancel')}
+      okText={t('finance.confirmCorrect', '确认更正重记')}
+      cancelText={t('finance.cancel', '取消')}
       confirmLoading={submitting}
       okButtonProps={{ disabled: uncertain }}
       cancelButtonProps={{ disabled: submitting }}
     >
       <div className={styles.stack}>
-        <Alert showIcon type="warning" title={f('correctionNoBankFlowHint')} />
+        <Alert
+          showIcon
+          type="warning"
+          title={t(
+            'finance.correctionNoBankFlowHint',
+            '记账更正不代表新增银行收付，原流水及其更正链会完整保留。',
+          )}
+        />
         <Segmented
           value={mode}
           onChange={(value) => {
@@ -240,18 +285,33 @@ export function CorrectModal({
             setDirty(true);
           }}
           options={[
-            { value: 'account', label: f('correctModeAccount') },
-            { value: 'general', label: f('correctModeGeneral') },
+            {
+              value: 'account',
+              label: t('finance.correctModeAccount', '仅更正记账账户'),
+            },
+            {
+              value: 'general',
+              label: t(
+                'finance.correctModeGeneral',
+                '通用误录更正（金额、发生时间）',
+              ),
+            },
           ]}
         />
         <Alert
           showIcon
           type="info"
-          title={f(
+          title={
             mode === 'account'
-              ? 'correctModeAccountHint'
-              : 'correctModeGeneralHint',
-          )}
+              ? t(
+                  'finance.correctModeAccountHint',
+                  '银行实际收付未变、仅系统选错公司账户；金额沿用原流水，不新增银行收付。',
+                )
+              : t(
+                  'finance.correctModeGeneralHint',
+                  '用于金额或发生时间等误录更正；同时追加冲正与重记记录，不新增银行收付。',
+                )
+          }
         />
         <Descriptions
           bordered
@@ -260,22 +320,22 @@ export function CorrectModal({
           items={[
             {
               key: 'ledger',
-              label: f('ledgerNumber'),
+              label: t('finance.ledgerNumber', '流水编号'),
               children: record.ledgerNumber ?? '—',
             },
             {
               key: 'account',
-              label: f('companyAccount'),
+              label: t('finance.companyAccount', '公司账户'),
               children: record.accountTitle ?? '—',
             },
             {
               key: 'amount',
-              label: f('amount'),
+              label: t('finance.amount', '金额'),
               children: cny(record.amount),
             },
             {
               key: 'occurredAt',
-              label: f('occurredAt'),
+              label: t('finance.occurredAt', '实际发生时间'),
               children: record.occurredAt ? dateText(record.occurredAt) : '—',
             },
           ]}
@@ -284,10 +344,13 @@ export function CorrectModal({
           <Alert
             showIcon
             type="error"
-            title={errorMessage(options.error, f('actionFailed'))}
+            title={errorMessage(
+              options.error,
+              t('finance.actionFailed', '操作失败，请重试。'),
+            )}
             action={
               <Button size="small" onClick={() => options.refetch()}>
-                {f('refresh')}
+                {t('finance.refresh', '刷新')}
               </Button>
             }
           />
@@ -296,10 +359,13 @@ export function CorrectModal({
           <Alert
             showIcon
             type="warning"
-            title={f('submissionUncertain')}
+            title={t(
+              'finance.submissionUncertain',
+              '提交结果不确定，表单已锁定；请先核对原结果，或按原内容重试并沿用原请求标识，避免重复处理。',
+            )}
             action={
               <Button onClick={() => void verifyCorrection()}>
-                {f('verifyOriginalResult')}
+                {t('finance.verifyOriginalResult', '核对原结果')}
               </Button>
             }
           />
@@ -320,9 +386,14 @@ export function CorrectModal({
           onValuesChange={() => setDirty(true)}
         >
           <Form.Item
-            label={f('correctTargetAccount')}
+            label={t('finance.correctTargetAccount', '更正后的目标公司账户')}
             name="accountId"
-            rules={[{ required: true, message: f('required') }]}
+            rules={[
+              {
+                required: true,
+                message: t('finance.required', '此项为必填项'),
+              },
+            ]}
           >
             <Select
               loading={options.isPending}
@@ -334,10 +405,13 @@ export function CorrectModal({
           </Form.Item>
           {mode === 'general' ? (
             <Form.Item
-              label={f('correctAmount')}
+              label={t('finance.correctAmount', '重记金额（幅值）')}
               name="amount"
               rules={[
-                { required: true, message: f('required') },
+                {
+                  required: true,
+                  message: t('finance.required', '此项为必填项'),
+                },
                 {
                   validator: (_, value?: string) => {
                     const parsed = parseAmountResult(value ?? '', {
@@ -346,11 +420,17 @@ export function CorrectModal({
                     return parsed.value === undefined
                       ? Promise.reject(
                           new Error(
-                            f(
-                              amountErrorKey(
+                            t(
+                              `finance.${amountErrorKey(
                                 parsed.reason,
                                 'amountPositiveInvalid',
-                              ),
+                              )}`,
+                              (financeZh as Record<string, string>)[
+                                amountErrorKey(
+                                  parsed.reason,
+                                  'amountPositiveInvalid',
+                                )
+                              ],
                             ),
                           ),
                         )
@@ -362,19 +442,29 @@ export function CorrectModal({
               <Input inputMode="decimal" prefix="¥" />
             </Form.Item>
           ) : (
-            <Form.Item label={f('correctAmount')}>
+            <Form.Item label={t('finance.correctAmount', '重记金额（幅值）')}>
               <Input value={cny(record.amount)} readOnly />
             </Form.Item>
           )}
           <Form.Item
-            label={f('correctTime')}
+            label={t('finance.correctTime', '更正时间')}
             name="occurredAt"
             rules={[
-              { required: true, message: f('required') },
+              {
+                required: true,
+                message: t('finance.required', '此项为必填项'),
+              },
               {
                 validator: (_, value?: Dayjs) =>
                   value?.isAfter(dayjs())
-                    ? Promise.reject(new Error(f('occurredAtFuture')))
+                    ? Promise.reject(
+                        new Error(
+                          t(
+                            'finance.occurredAtFuture',
+                            '实际发生时间不能晚于当前时间。',
+                          ),
+                        ),
+                      )
                     : Promise.resolve(),
               },
             ]}
@@ -382,27 +472,45 @@ export function CorrectModal({
             <DatePicker showTime className="w-full" />
           </Form.Item>
           <Form.Item
-            label={f('reason')}
+            label={t('finance.reason', '原因')}
             name="reason"
             rules={[
-              { required: true, message: f('required') },
-              { max: 1024, message: f('tooLong') },
+              {
+                required: true,
+                message: t('finance.required', '此项为必填项'),
+              },
+              {
+                max: 1024,
+                message: t('finance.tooLong', '文本超出允许长度'),
+              },
             ]}
           >
             <Input maxLength={1024} />
           </Form.Item>
           <Form.Item
             className="col-span-2"
-            label={f('correctEvidence')}
+            label={t('finance.correctEvidence', '核对依据')}
             name="evidence"
             rules={[
-              { required: true, message: f('required') },
-              { max: 1024, message: f('tooLong') },
+              {
+                required: true,
+                message: t('finance.required', '此项为必填项'),
+              },
+              {
+                max: 1024,
+                message: t('finance.tooLong', '文本超出允许长度'),
+              },
             ]}
           >
             <Input.TextArea rows={2} maxLength={1024} />
           </Form.Item>
-          <Form.Item className="col-span-2" label={f('correctEvidenceUpload')}>
+          <Form.Item
+            className="col-span-2"
+            label={t(
+              'finance.correctEvidenceUpload',
+              '核对依据附件（非银行收付款凭证）',
+            )}
+          >
             <VoucherUpload
               files={files}
               disabled={submitting || uncertain}
@@ -411,7 +519,12 @@ export function CorrectModal({
                 setDirty(true);
               }}
             />
-            <span className={styles.muted}>{f('correctEvidenceHint')}</span>
+            <span className={styles.muted}>
+              {t(
+                'finance.correctEvidenceHint',
+                '说明核对依据；附件仅作更正依据，不得伪造成真实银行收付款凭证。',
+              )}
+            </span>
           </Form.Item>
         </Form>
       </div>

@@ -13,7 +13,9 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useRef, useState } from 'react';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
+import financeZh from '@/locales/zh-CN/finance';
 import {
   getFundTransactionRefundState,
   refundFundTransaction,
@@ -30,7 +32,6 @@ import {
   nextSubmissionSafely,
   parseAmountResult,
   toCents,
-  useFinanceText,
 } from '../shared';
 import { useCompanyAccountOptions } from '../useCompanyAccountOptions';
 import VoucherUpload, { uploadedIds, uploadsReady } from '../VoucherUpload';
@@ -48,7 +49,7 @@ export function RefundModal({
   onClose: () => void;
   onDone: () => void;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const refresh = useFinanceRefresh();
@@ -77,7 +78,9 @@ export function RefundModal({
   );
   useRestoreFocus();
   const finish = (ledger: string) => {
-    message.success(f('refundSuccess', { ledger }));
+    message.success(
+      t('finance.refundSuccess', '真实退款已入账，流水 {ledger}。', { ledger }),
+    );
     allowNavigation();
     refresh(['account', 'ledger', 'purchase', 'problem']);
     onDone();
@@ -96,10 +99,17 @@ export function RefundModal({
         finish(found.ledgerNumber ?? '—');
       } else {
         setUncertain(false);
-        message.info(f('verifyResultNotFound'));
+        message.info(
+          t(
+            'finance.verifyResultNotFound',
+            '未核对到原提交结果，表单已解锁；修改内容将作为新业务提交，原内容重试仍沿用原请求标识。',
+          ),
+        );
       }
     } catch (cause) {
-      setError(errorMessage(cause, f('actionFailed')));
+      setError(
+        errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。')),
+      );
     }
   };
   const submit = async () => {
@@ -118,17 +128,35 @@ export function RefundModal({
     }
     const parsedAmount = parseAmountResult(values.amount, { positive: true });
     if (parsedAmount.value === undefined) {
-      setError(f(amountErrorKey(parsedAmount.reason, 'amountPositiveInvalid')));
+      setError(
+        t(
+          `finance.${amountErrorKey(parsedAmount.reason, 'amountPositiveInvalid')}`,
+          (financeZh as Record<string, string>)[
+            amountErrorKey(parsedAmount.reason, 'amountPositiveInvalid')
+          ],
+        ),
+      );
       return;
     }
     const amount = parsedAmount.value;
     const amountCents = toCents(amount) ?? 0n;
     if (amountCents > remainingCents) {
-      setError(f('refundExceedsAmount', { amount: cny(remainingAmount) }));
+      setError(
+        t(
+          'finance.refundExceedsAmount',
+          '本次退款金额不能超过剩余可退金额 {amount}。',
+          { amount: cny(remainingAmount) },
+        ),
+      );
       return;
     }
     if (!uploadsReady(files)) {
-      setError(f('refundVoucherRequired'));
+      setError(
+        t(
+          'finance.refundVoucherRequired',
+          '真实退款至少需要一份已上传成功的凭证。',
+        ),
+      );
       return;
     }
     const body = {
@@ -142,7 +170,12 @@ export function RefundModal({
     };
     const next = nextSubmissionSafely(submission.current, body);
     if (!next) {
-      setError(f('secureRandomUnavailable'));
+      setError(
+        t(
+          'finance.secureRandomUnavailable',
+          '当前环境缺少安全随机数能力，无法生成提交标识；请使用 HTTPS 或支持安全随机数的浏览器后重试。',
+        ),
+      );
       return;
     }
     submission.current = next;
@@ -156,7 +189,9 @@ export function RefundModal({
       });
       finish(result.ledgerNumber ?? '—');
     } catch (cause) {
-      setError(errorMessage(cause, f('actionFailed')));
+      setError(
+        errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。')),
+      );
       if (isUncertainError(cause)) setUncertain(true);
     } finally {
       inFlight.current = false;
@@ -173,11 +208,11 @@ export function RefundModal({
           overflowY: 'auto',
         },
       }}
-      title={f('refundTitle')}
+      title={t('finance.refundTitle', '实际 CNY 退款 / 退回')}
       onCancel={close}
       onOk={() => void submit()}
-      okText={f('confirmRefund')}
-      cancelText={f('cancel')}
+      okText={t('finance.confirmRefund', '确认真实退款')}
+      cancelText={t('finance.cancel', '取消')}
       confirmLoading={submitting}
       okButtonProps={{ disabled: uncertain }}
       cancelButtonProps={{ disabled: submitting }}
@@ -186,30 +221,45 @@ export function RefundModal({
         <Alert
           showIcon
           type="info"
-          title={f('refundHint')}
-          description={f('refundRemainingHint', {
-            amount: cny(remainingAmount),
-          })}
+          title={t(
+            'finance.refundHint',
+            '真实发生的 CNY 资金反向变动；客户 TWD 退款不在这里登记，记账账户更正也不计入真实退回。',
+          )}
+          description={t(
+            'finance.refundRemainingHint',
+            '本次可退上限 {amount}（正数，最多两位小数），支持分次退款。',
+            {
+              amount: cny(remainingAmount),
+            },
+          )}
         />
         {refundState && (
           <div className="grid gap-2">
             <div className="grid gap-2 sm:grid-cols-3">
               <div>
-                <div className={styles.muted}>{f('originalAmount')}</div>
+                <div className={styles.muted}>
+                  {t('finance.originalAmount', '原实际收付')}
+                </div>
                 <strong>{cny(refundState.originalAmount)}</strong>
               </div>
               <div>
-                <div className={styles.muted}>{f('refundedAmount')}</div>
+                <div className={styles.muted}>
+                  {t('finance.refundedAmount', '累计真实已退')}
+                </div>
                 <strong>{cny(refundState.refundedAmount)}</strong>
               </div>
               <div>
-                <div className={styles.muted}>{f('remainingAmount')}</div>
+                <div className={styles.muted}>
+                  {t('finance.remainingAmount', '剩余可退金额')}
+                </div>
                 <strong>{cny(refundState.remainingAmount)}</strong>
               </div>
             </div>
             {refundState.refunds.length > 0 && (
               <div>
-                <div className={styles.muted}>{f('refundRecords')}</div>
+                <div className={styles.muted}>
+                  {t('finance.refundRecords', '真实退款记录')}
+                </div>
                 {refundState.refunds.map((item) => (
                   <div key={String(item.id)}>
                     {item.ledgerNumber ?? '—'} · {cny(absAmount(item.amount))} ·{' '}
@@ -224,10 +274,13 @@ export function RefundModal({
           <Alert
             showIcon
             type="warning"
-            title={f('submissionUncertain')}
+            title={t(
+              'finance.submissionUncertain',
+              '提交结果不确定，表单已锁定；请先核对原结果，或按原内容重试并沿用原请求标识，避免重复处理。',
+            )}
             action={
               <Button onClick={() => void verifyRefund()}>
-                {f('verifyOriginalResult')}
+                {t('finance.verifyOriginalResult', '核对原结果')}
               </Button>
             }
           />
@@ -247,10 +300,13 @@ export function RefundModal({
           onValuesChange={() => setDirty(true)}
         >
           <Form.Item
-            label={f('refundAmount')}
+            label={t('finance.refundAmount', '本次退款金额')}
             name="amount"
             rules={[
-              { required: true, message: f('required') },
+              {
+                required: true,
+                message: t('finance.required', '此项为必填项'),
+              },
               {
                 validator: (_, value?: string) => {
                   const parsed = parseAmountResult(value ?? '', {
@@ -259,11 +315,17 @@ export function RefundModal({
                   if (parsed.value === undefined) {
                     return Promise.reject(
                       new Error(
-                        f(
-                          amountErrorKey(
+                        t(
+                          `finance.${amountErrorKey(
                             parsed.reason,
                             'amountPositiveInvalid',
-                          ),
+                          )}`,
+                          (financeZh as Record<string, string>)[
+                            amountErrorKey(
+                              parsed.reason,
+                              'amountPositiveInvalid',
+                            )
+                          ],
                         ),
                       ),
                     );
@@ -271,9 +333,13 @@ export function RefundModal({
                   if ((toCents(parsed.value) ?? 0n) > remainingCents) {
                     return Promise.reject(
                       new Error(
-                        f('refundExceedsAmount', {
-                          amount: cny(remainingAmount),
-                        }),
+                        t(
+                          'finance.refundExceedsAmount',
+                          '本次退款金额不能超过剩余可退金额 {amount}。',
+                          {
+                            amount: cny(remainingAmount),
+                          },
+                        ),
                       ),
                     );
                   }
@@ -285,22 +351,37 @@ export function RefundModal({
             <Input inputMode="decimal" prefix="¥" />
           </Form.Item>
           <Form.Item
-            label={f('occurredAt')}
+            label={t('finance.occurredAt', '实际发生时间')}
             name="occurredAt"
             rules={[
-              { required: true, message: f('required') },
+              {
+                required: true,
+                message: t('finance.required', '此项为必填项'),
+              },
               {
                 validator: (_, value?: Dayjs) => {
                   if (!value) return Promise.resolve();
                   if (value.isAfter(dayjs())) {
-                    return Promise.reject(new Error(f('occurredAtFuture')));
+                    return Promise.reject(
+                      new Error(
+                        t(
+                          'finance.occurredAtFuture',
+                          '实际发生时间不能晚于当前时间。',
+                        ),
+                      ),
+                    );
                   }
                   if (
                     record.occurredAt &&
                     value.isBefore(dayjs(record.occurredAt))
                   ) {
                     return Promise.reject(
-                      new Error(f('refundTimeBeforeOriginal')),
+                      new Error(
+                        t(
+                          'finance.refundTimeBeforeOriginal',
+                          '退款时间不能早于原交易发生时间。',
+                        ),
+                      ),
                     );
                   }
                   return Promise.resolve();
@@ -311,16 +392,23 @@ export function RefundModal({
             <DatePicker showTime className="w-full" />
           </Form.Item>
           <Form.Item
-            label={f('refundAccount')}
+            label={t('finance.refundAccount', '退款公司账户')}
             name="accountId"
-            extra={f('refundAccountHint', {
-              account: record.accountTitle ?? '—',
-            })}
+            extra={t(
+              'finance.refundAccountHint',
+              '不选则默认沿用原流水账户（{account}），只能选择启用、已启账且用途兼容的公司账户。',
+              {
+                account: record.accountTitle ?? '—',
+              },
+            )}
           >
             <Select
               allowClear
               loading={options.isPending}
-              placeholder={f('defaultOriginalAccount')}
+              placeholder={t(
+                'finance.defaultOriginalAccount',
+                '默认沿用原流水账户',
+              )}
               options={(options.data ?? []).map((account) => ({
                 value: account.id,
                 label: account.title,
@@ -328,24 +416,39 @@ export function RefundModal({
             />
           </Form.Item>
           <Form.Item
-            label={f('reason')}
+            label={t('finance.reason', '原因')}
             name="reason"
             rules={[
-              { required: true, message: f('required') },
-              { max: 1024, message: f('tooLong') },
+              {
+                required: true,
+                message: t('finance.required', '此项为必填项'),
+              },
+              {
+                max: 1024,
+                message: t('finance.tooLong', '文本超出允许长度'),
+              },
             ]}
           >
             <Input maxLength={1024} />
           </Form.Item>
           <Form.Item
             className="col-span-2"
-            label={f('remark')}
+            label={t('finance.remark', '备注')}
             name="remark"
-            rules={[{ max: 1024, message: f('tooLong') }]}
+            rules={[
+              {
+                max: 1024,
+                message: t('finance.tooLong', '文本超出允许长度'),
+              },
+            ]}
           >
             <Input.TextArea rows={2} maxLength={1024} />
           </Form.Item>
-          <Form.Item className="col-span-2" label={f('voucher')} required>
+          <Form.Item
+            className="col-span-2"
+            label={t('finance.voucher', '凭证')}
+            required
+          >
             <VoucherUpload
               files={files}
               disabled={submitting || uncertain}
@@ -354,7 +457,12 @@ export function RefundModal({
                 setDirty(true);
               }}
             />
-            <span className={styles.muted}>{f('voucherHint')}</span>
+            <span className={styles.muted}>
+              {t(
+                'finance.voucherHint',
+                '上传成功后才可提交；失败附件不会作为有效凭证。',
+              )}
+            </span>
           </Form.Item>
         </Form>
       </div>

@@ -3,14 +3,15 @@ import { Alert, App, Input, Modal } from 'antd';
 import { useRef, useState } from 'react';
 import { Field } from '@/components/Field';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
+import financeZh from '@/locales/zh-CN/finance';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
   type IdempotentSubmission,
   isUncertainError,
   isVersionConflict,
   nextSubmissionSafely,
-  useFinanceText,
 } from '@/pages/finance-manager/shared';
 import {
   approveAgentPayout,
@@ -44,7 +45,7 @@ export default function PayoutActionModal({
   onDone: (updated: PayoutData) => void;
   onConflict: () => void;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { message } = App.useApp();
   const refreshFinance = useFinanceRefresh();
   useRestoreFocus();
@@ -99,13 +100,15 @@ export default function PayoutActionModal({
         'payrollNumber' in updated
           ? updated.payrollNumber
           : updated.payoutNumber;
-      if (action === 'receiver') message.success(f('payoutReceiverSaved'));
+      if (action === 'receiver')
+        message.success(t('finance.payoutReceiverSaved', '收款资料快照已保存'));
       else if (action === 'submit')
-        message.success(f('payoutReviewSubmitDone'));
-      else if (action === 'reject') message.success(f('payoutRejectDone'));
+        message.success(t('finance.payoutReviewSubmitDone', '已提交复核'));
+      else if (action === 'reject')
+        message.success(t('finance.payoutRejectDone', '已退回该发放单'));
       else {
         message.success(
-          f('payoutApproveDone', {
+          t('finance.payoutApproveDone', '复核已通过，已生成付款单 {number}', {
             number:
               updated.paymentNumber ||
               ('paymentNumber' in updated ? updated.paymentNumber : '') ||
@@ -120,16 +123,31 @@ export default function PayoutActionModal({
     onError: (cause) => {
       submitLockRef.current = false;
       if (isVersionConflict(cause)) {
-        setError(f('payoutVersionConflict'));
+        setError(
+          t(
+            'finance.payoutVersionConflict',
+            '数据版本已更新，已重新读取最新详情，请核对后再提交',
+          ),
+        );
         onConflict();
         return;
       }
       if (isUncertainError(cause)) {
-        setError(f('payoutUncertain'));
+        setError(
+          t(
+            'finance.payoutUncertain',
+            '提交结果不确定，已保留输入；请刷新详情核对，确认未生效后可用相同内容重试（沿用原请求标识）',
+          ),
+        );
         onConflict();
         return;
       }
-      setError(errorMessage(cause, f('payoutActionFailed')));
+      setError(
+        errorMessage(
+          cause,
+          t('finance.payoutActionFailed', '操作失败，请重试'),
+        ),
+      );
     },
   });
 
@@ -140,12 +158,15 @@ export default function PayoutActionModal({
 
   const validationError = () => {
     if (action === 'receiver') {
-      if (!accountName.trim()) return f('payoutReceiverNameRequired');
-      if (!bankName.trim()) return f('payoutReceiverBankRequired');
-      if (!accountNo.trim()) return f('payoutReceiverAccountRequired');
+      if (!accountName.trim())
+        return t('finance.payoutReceiverNameRequired', '请填写收款户名');
+      if (!bankName.trim())
+        return t('finance.payoutReceiverBankRequired', '请填写开户银行');
+      if (!accountNo.trim())
+        return t('finance.payoutReceiverAccountRequired', '请填写收款账号');
     }
     if (action === 'reject' && !reason.trim()) {
-      return f('payoutRejectReasonRequired');
+      return t('finance.payoutRejectReasonRequired', '请填写退回原因');
     }
     return undefined;
   };
@@ -176,7 +197,12 @@ export default function PayoutActionModal({
           : { id: String(payout.id), version: Number(payout.version) };
     const submission = nextSubmissionSafely(submissionRef.current, core);
     if (!submission) {
-      setError(f('secureRandomUnavailable'));
+      setError(
+        t(
+          'finance.secureRandomUnavailable',
+          '当前环境缺少安全随机数能力，无法生成提交标识；请使用 HTTPS 或支持安全随机数的浏览器后重试。',
+        ),
+      );
       return;
     }
     submissionRef.current = submission;
@@ -226,20 +252,37 @@ export default function PayoutActionModal({
       open
       destroyOnHidden
       width={560}
-      title={f(titleKey)}
+      title={t(
+        `finance.${titleKey}`,
+        (financeZh as Record<string, string>)[titleKey],
+      )}
       onCancel={close}
       onOk={handleConfirm}
-      okText={f(confirmKey)}
-      cancelText={f('cancel')}
+      okText={t(
+        `finance.${confirmKey}`,
+        (financeZh as Record<string, string>)[confirmKey],
+      )}
+      cancelText={t('finance.cancel', '取消')}
       confirmLoading={busy}
       okButtonProps={{ danger: action === 'reject', disabled: busy }}
       cancelButtonProps={{ disabled: busy }}
     >
       <div className="grid min-w-0 gap-3" inert={busy}>
-        <Alert showIcon type="info" title={f(hintKey, hintValues)} />
+        <Alert
+          showIcon
+          type="info"
+          title={t(
+            `finance.${hintKey}`,
+            (financeZh as Record<string, string>)[hintKey],
+            hintValues,
+          )}
+        />
         {action === 'receiver' && (
           <div className="grid min-w-0 gap-3">
-            <Field label={f('payoutReceiverNameLabel')} required>
+            <Field
+              label={t('finance.payoutReceiverNameLabel', '收款户名')}
+              required
+            >
               {(id) => (
                 <Input
                   id={id}
@@ -252,7 +295,10 @@ export default function PayoutActionModal({
                 />
               )}
             </Field>
-            <Field label={f('payoutReceiverBankLabel')} required>
+            <Field
+              label={t('finance.payoutReceiverBankLabel', '开户银行')}
+              required
+            >
               {(id) => (
                 <Input
                   id={id}
@@ -265,7 +311,10 @@ export default function PayoutActionModal({
                 />
               )}
             </Field>
-            <Field label={f('payoutReceiverAccountLabel')} required>
+            <Field
+              label={t('finance.payoutReceiverAccountLabel', '收款账号')}
+              required
+            >
               {(id) => (
                 <Input
                   id={id}
@@ -282,7 +331,7 @@ export default function PayoutActionModal({
           </div>
         )}
         {action === 'reject' && (
-          <Field label={f('payoutRejectReason')} required>
+          <Field label={t('finance.payoutRejectReason', '退回原因')} required>
             {(id) => (
               <Input.TextArea
                 id={id}

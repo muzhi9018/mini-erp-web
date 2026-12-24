@@ -2,14 +2,21 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Form, Input, Pagination, Select } from 'antd';
 import { useEffect, useState } from 'react';
 import { paginationItemRender } from '@/components/Paginator';
+import { useI18n } from '@/hooks/useI18n';
+import teamZhBase from '@/locales/zh-CN/team';
+import teamAgentZh from '@/locales/zh-CN/teamAgent';
+import teamMineZh from '@/locales/zh-CN/teamMySalespeople';
+import teamSalesZh from '@/locales/zh-CN/teamSalesperson';
 import { getAgent, listAgents } from '@/services/team/agent';
 import { useStyles } from './index.style';
-import {
-  errorMessage,
-  useTeamIdentity,
-  useTeamPermissions,
-  useTeamText,
-} from './shared';
+import { errorMessage, useTeamIdentity, useTeamPermissions } from './shared';
+
+const teamZh: Record<string, string> = {
+  ...teamZhBase,
+  ...teamAgentZh,
+  ...teamMineZh,
+  ...teamSalesZh,
+};
 
 function AgentFilter({
   value,
@@ -22,7 +29,7 @@ function AgentFilter({
   id?: string;
   disabled: boolean;
 }) {
-  const t = useTeamText();
+  const t = useI18n();
   const identity = useTeamIdentity();
   const [query, setQuery] = useState({ keyword: '', pageNum: 1, pageSize: 15 });
   const agents = useQuery({
@@ -42,7 +49,7 @@ function AgentFilter({
   const options = (agents.isError ? [] : (agents.data?.records ?? [])).map(
     (agent) => ({
       value: agent.id,
-      label: `${agent.name} · ${agent.id}${agent.status === 'DISABLED' ? `（${t('disabled')}）` : ''}`,
+      label: `${agent.name} · ${agent.id}${agent.status === 'DISABLED' ? `（${t('team.disabled', '停用')}）` : ''}`,
     }),
   );
   if (
@@ -52,7 +59,7 @@ function AgentFilter({
   )
     options.unshift({
       value,
-      label: `${selected.data.name} · ${value}${selected.data.status === 'DISABLED' ? `（${t('disabled')}）` : ''}`,
+      label: `${selected.data.name} · ${value}${selected.data.status === 'DISABLED' ? `（${t('team.disabled', '停用')}）` : ''}`,
     });
   return (
     <Select
@@ -60,33 +67,45 @@ function AgentFilter({
       value={value ?? ''}
       onChange={(selected) => onChange?.(selected || undefined)}
       disabled={disabled}
-      placeholder={t('allAgents')}
+      placeholder={t('team.allAgents', '全部代理')}
       loading={agents.isFetching}
       showSearch={{
         filterOption: false,
         onSearch: (keyword) => setQuery({ ...query, keyword, pageNum: 1 }),
       }}
-      options={[{ value: '', label: t('allAgents') }, ...options]}
+      options={[
+        {
+          value: '',
+          label: t('team.allAgents', '全部代理'),
+        },
+        ...options,
+      ]}
       notFoundContent={
         agents.isError ? (
           <div role="alert">
-            {errorMessage(agents.error, t('loadFailed'))}
+            {errorMessage(
+              agents.error,
+              t('team.loadFailed', '查询失败，请重试。'),
+            )}
             <Button type="link" onClick={() => void agents.refetch()}>
-              {t('retry')}
+              {t('team.retry', '重新查询')}
             </Button>
           </div>
         ) : agents.isPending ? (
-          t('loading')
+          t('team.loading', '正在加载…')
         ) : (
-          t('pickerEmpty')
+          t('team.pickerEmpty', '没有符合条件的可选对象。')
         )
       }
       popupRender={(menu) =>
         agents.isError ? (
           <div className="p-3" role="alert">
-            {errorMessage(agents.error, t('loadFailed'))}
+            {errorMessage(
+              agents.error,
+              t('team.loadFailed', '查询失败，请重试。'),
+            )}
             <Button type="link" onClick={() => void agents.refetch()}>
-              {t('retry')}
+              {t('team.retry', '重新查询')}
             </Button>
           </div>
         ) : (
@@ -103,8 +122,8 @@ function AgentFilter({
                   total={agents.data?.total ?? 0}
                   onChange={(page) => setQuery({ ...query, pageNum: page })}
                   itemRender={paginationItemRender({
-                    previous: t('previousPage'),
-                    next: t('nextPage'),
+                    previous: t('team.previousPage', '上一页'),
+                    next: t('team.nextPage', '下一页'),
                   })}
                 />
               </div>
@@ -125,7 +144,7 @@ export default function Filters({
   query: Team.Query;
   onQuery: (query: Team.Query) => void;
 }) {
-  const t = useTeamText();
+  const t = useI18n();
   const { styles } = useStyles();
   const permissions = useTeamPermissions('salesperson');
   const [form] = Form.useForm<
@@ -169,40 +188,69 @@ export default function Filters({
     >
       <Form.Item
         name="keyword"
-        label={t(kind === 'mine' ? 'mine.keyword' : `${kind}.filterLabel`)}
+        label={t(
+          `team.${kind === 'mine' ? 'mine.keyword' : `${kind}.filterLabel`}`,
+          teamZh[
+            `team.${kind === 'mine' ? 'mine.keyword' : `${kind}.filterLabel`}`
+          ],
+        )}
       >
-        <Input type="search" placeholder={t(`${kind}.searchPlaceholder`)} />
+        <Input
+          type="search"
+          placeholder={t(
+            `team.${`${kind}.searchPlaceholder`}`,
+            teamZh[`team.${`${kind}.searchPlaceholder`}`],
+          )}
+        />
       </Form.Item>
-      <Form.Item name="status" label={t('status')}>
+      <Form.Item name="status" label={t('team.status', '状态')}>
         <Select
-          placeholder={t('allStatuses')}
+          placeholder={t('team.allStatuses', '全部状态')}
           options={[
-            { value: '', label: t('allStatuses') },
-            { value: 'ENABLED', label: t('enabled') },
-            { value: 'DISABLED', label: t('disabled') },
+            {
+              value: '',
+              label: t('team.allStatuses', '全部状态'),
+            },
+            {
+              value: 'ENABLED',
+              label: t('team.enabled', '启用'),
+            },
+            {
+              value: 'DISABLED',
+              label: t('team.disabled', '停用'),
+            },
           ]}
         />
       </Form.Item>
       {kind === 'salesperson' && (
-        <Form.Item name="agentId" label={t('agent')}>
+        <Form.Item name="agentId" label={t('team.agent', '所属代理')}>
           <AgentFilter disabled={!permissions.agents} />
         </Form.Item>
       )}
       {kind !== 'mine' && (
-        <Form.Item name="accountBound" label={t('account')}>
+        <Form.Item name="accountBound" label={t('team.account', '关联账号')}>
           <Select
-            placeholder={t('all')}
+            placeholder={t('team.all', '全部')}
             options={[
-              { value: '', label: t('all') },
-              { value: true, label: t('bound') },
-              { value: false, label: t('unbound') },
+              {
+                value: '',
+                label: t('team.all', '全部'),
+              },
+              {
+                value: true,
+                label: t('team.bound', '已关联'),
+              },
+              {
+                value: false,
+                label: t('team.unbound', '未关联'),
+              },
             ]}
           />
         </Form.Item>
       )}
       <div className="flex gap-2">
         <Button htmlType="submit" type="primary">
-          {t('query')}
+          {t('team.query', '查询')}
         </Button>
         <Button
           onClick={() => {
@@ -216,7 +264,7 @@ export default function Filters({
             onQuery({ pageNum: 1, pageSize: query.pageSize });
           }}
         >
-          {t('reset')}
+          {t('team.reset', '重置')}
         </Button>
       </div>
     </Form>

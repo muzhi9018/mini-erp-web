@@ -13,7 +13,9 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Field } from '@/components/Field';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import problemZh from '@/locales/zh-CN/problem';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import {
   centsText,
@@ -57,7 +59,6 @@ import {
   problemPath,
   problemTypeKey,
   summarizeLossItems,
-  useProblemText,
   validateFinancialDraft,
 } from './shared';
 
@@ -124,7 +125,7 @@ export default function ProblemForm({
   onPendingChange?: (pending: boolean) => void;
   onPickingOrderChange?: (picking: boolean) => void;
 }) {
-  const t = useProblemText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const refreshFinance = useFinanceRefresh();
@@ -255,13 +256,11 @@ export default function ProblemForm({
       isEdit ? updateProblem(payload) : createProblem(payload),
     onSuccess: (saved, variables) => {
       message.success(
-        t(
-          isEdit
-            ? 'msgUpdated'
-            : variables.submit
-              ? 'msgCreated'
-              : 'msgDraftSaved',
-        ),
+        isEdit
+          ? t('problem.msgUpdated', '已保存问题单修改')
+          : variables.submit
+            ? t('problem.msgCreated', '已创建并提交问题单')
+            : t('problem.msgDraftSaved', '已保存问题单草稿'),
       );
       allowNavigation();
       refreshFinance(['problem', 'ledger']);
@@ -271,10 +270,20 @@ export default function ProblemForm({
     onError: (causeErr) => {
       if (isVersionConflict(causeErr)) {
         setReloadableError(true);
-        setError(t('valVersionConflict'));
+        setError(
+          t(
+            'problem.valVersionConflict',
+            '数据已被其他操作更新，请先重新加载最新数据核对后再提交（已保留当前输入）。',
+          ),
+        );
       } else {
         setReloadableError(isReloadableProblemError(causeErr));
-        setError(errorMessage(causeErr, t('actionFailed')));
+        setError(
+          errorMessage(
+            causeErr,
+            t('problem.actionFailed', '操作失败，请稍后重试'),
+          ),
+        );
       }
     },
   });
@@ -362,27 +371,32 @@ export default function ProblemForm({
     setError(undefined);
     setReloadableError(false);
     if (!orderCtx) {
-      setError(t('valOrderRequired'));
+      setError(t('problem.valOrderRequired', '请选择关联原销售订单'));
       return;
     }
     if (!title.trim()) {
-      setError(t('valTitleRequired'));
+      setError(t('problem.valTitleRequired', '请输入问题标题'));
       return;
     }
     if (!discoveredDate?.isValid()) {
-      setError(t('valDiscoveredDateRequired'));
+      setError(t('problem.valDiscoveredDateRequired', '请选择发现日期'));
       return;
     }
     if (discoveredDate.isAfter(dayjs(), 'day')) {
-      setError(t('valDiscoveredDateFuture'));
+      setError(t('problem.valDiscoveredDateFuture', '发现日期不能晚于今天'));
       return;
     }
     if (!description.trim()) {
-      setError(t('valDescriptionRequired'));
+      setError(t('problem.valDescriptionRequired', '请输入具体情况描述'));
       return;
     }
     if (!cause.trim()) {
-      setError(t('valCauseRequired'));
+      setError(
+        t(
+          'problem.valCauseRequired',
+          '请输入产生原因（未明确时可填写“待核实”）',
+        ),
+      );
       return;
     }
 
@@ -392,7 +406,12 @@ export default function ProblemForm({
         allowZero: true,
       });
       if (parsedOrig.value == null) {
-        setError(t('valOriginalLossInvalid'));
+        setError(
+          t(
+            'problem.valOriginalLossInvalid',
+            '原币损失须为非负数字，最多两位小数',
+          ),
+        );
         return;
       }
       originalLossAmount = parsedOrig.value;
@@ -420,7 +439,13 @@ export default function ProblemForm({
         },
       );
       if (!checked.ok) {
-        setError(t(checked.errorKey, checked.errorValues));
+        setError(
+          t(
+            `problem.${checked.errorKey}`,
+            (problemZh as Record<string, string>)[checked.errorKey],
+            checked.errorValues,
+          ),
+        );
         return;
       }
       if (!checked.empty && checked.payload) {
@@ -446,7 +471,12 @@ export default function ProblemForm({
 
     const sub = nextSubmissionSafely(submissionRef.current, corePayload);
     if (!sub) {
-      setError(t('valRandomUnavailable'));
+      setError(
+        t(
+          'problem.valRandomUnavailable',
+          '当前浏览器不支持安全随机生成，无法创建幂等请求键',
+        ),
+      );
       return;
     }
     submissionRef.current = sub;
@@ -462,7 +492,10 @@ export default function ProblemForm({
           <Alert
             showIcon
             type="info"
-            title={t('confirmedFormReadonlyNotice')}
+            title={t(
+              'problem.confirmedFormReadonlyNotice',
+              '当前问题单已完成财务确认，此处仅修改基础问题信息与原币溯源记录；如需调整人民币损失、赔付总额或例外扣成决定，请前往详情页执行「变更财务方案」并填写变更原因。',
+            )}
           />
         )}
 
@@ -473,8 +506,13 @@ export default function ProblemForm({
               1
             </span>
             <div>
-              <h3>{t('card1Title')}</h3>
-              <p>{t('card1Subtitle')}</p>
+              <h3>{t('problem.card1Title', '关联订单与问题描述')}</h3>
+              <p>
+                {t(
+                  'problem.card1Subtitle',
+                  '一张问题单关联一张原订单，同一订单可建多张问题单；不复制或改写原订单',
+                )}
+              </p>
             </div>
           </header>
           <div className={styles.problemFormCardBody}>
@@ -488,12 +526,15 @@ export default function ProblemForm({
             />
             <div className="grid gap-3 border-t border-[var(--ant-color-border-secondary)] pt-3 sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <Field label={t('fieldTitle')} required>
+                <Field label={t('problem.fieldTitle', '问题标题')} required>
                   {(id) => (
                     <Input
                       id={id}
                       maxLength={256}
-                      placeholder={t('fieldTitlePlaceholder')}
+                      placeholder={t(
+                        'problem.fieldTitlePlaceholder',
+                        '简明概括本次订单问题（最多 256 字）',
+                      )}
                       value={title}
                       onChange={(e) => {
                         setTitle(e.target.value);
@@ -503,17 +544,25 @@ export default function ProblemForm({
                   )}
                 </Field>
               </div>
-              <Field label={t('fieldProblemType')}>
+              <Field label={t('problem.fieldProblemType', '问题类型')}>
                 {(id) => (
                   <Select
                     id={id}
                     className="w-full"
                     allowClear
-                    placeholder={t('fieldProblemTypePlaceholder')}
+                    placeholder={t(
+                      'problem.fieldProblemTypePlaceholder',
+                      '请选择问题类型（选填）',
+                    )}
                     value={problemType}
                     options={PROBLEM_TYPES.map((pt) => ({
                       value: pt,
-                      label: t(problemTypeKey(pt)),
+                      label: t(
+                        `problem.${problemTypeKey(pt)}`,
+                        (problemZh as Record<string, string>)[
+                          problemTypeKey(pt)
+                        ],
+                      ),
                     }))}
                     onChange={(v) => {
                       setProblemType(v);
@@ -522,7 +571,10 @@ export default function ProblemForm({
                   />
                 )}
               </Field>
-              <Field label={t('fieldDiscoveredDate')} required>
+              <Field
+                label={t('problem.fieldDiscoveredDate', '发现日期')}
+                required
+              >
                 {(id) => (
                   <DatePicker
                     id={id}
@@ -538,13 +590,19 @@ export default function ProblemForm({
                 )}
               </Field>
               <div className="sm:col-span-2">
-                <Field label={t('fieldDescription')} required>
+                <Field
+                  label={t('problem.fieldDescription', '具体情况')}
+                  required
+                >
                   {(id) => (
                     <Input.TextArea
                       id={id}
                       rows={3}
                       maxLength={4096}
-                      placeholder={t('fieldDescriptionPlaceholder')}
+                      placeholder={t(
+                        'problem.fieldDescriptionPlaceholder',
+                        '描述问题发生的客观经过与影响',
+                      )}
                       value={description}
                       onChange={(e) => {
                         setDescription(e.target.value);
@@ -555,14 +613,17 @@ export default function ProblemForm({
                 </Field>
               </div>
               <div className="sm:col-span-2">
-                <Field label={t('fieldCause')} required>
+                <Field label={t('problem.fieldCause', '产生原因')} required>
                   {(id) => (
                     <div className="grid gap-1.5">
                       <Input.TextArea
                         id={id}
                         rows={2}
                         maxLength={4096}
-                        placeholder={t('fieldCausePlaceholder')}
+                        placeholder={t(
+                          'problem.fieldCausePlaceholder',
+                          '说明产生原因；尚未查明时可填写“待核实”',
+                        )}
                         value={cause}
                         onChange={(e) => {
                           setCause(e.target.value);
@@ -575,11 +636,11 @@ export default function ProblemForm({
                           type="link"
                           className="!h-auto !p-0 text-xs"
                           onClick={() => {
-                            setCause(t('causePendingValue'));
+                            setCause(t('problem.causePendingValue', '待核实'));
                             setDirty(true);
                           }}
                         >
-                          {t('fillCausePending')}
+                          {t('problem.fillCausePending', '填入「待核实」')}
                         </Button>
                       </div>
                     </div>
@@ -587,13 +648,16 @@ export default function ProblemForm({
                 </Field>
               </div>
               <div className="sm:col-span-2">
-                <Field label={t('fieldResolution')}>
+                <Field label={t('problem.fieldResolution', '处理说明')}>
                   {(id) => (
                     <Input.TextArea
                       id={id}
                       rows={3}
                       maxLength={4096}
-                      placeholder={t('fieldResolutionPlaceholder')}
+                      placeholder={t(
+                        'problem.fieldResolutionPlaceholder',
+                        '记录协商结果、补救措施或结案说明（关闭前必填）',
+                      )}
                       value={resolution}
                       onChange={(e) => {
                         setResolution(e.target.value);
@@ -604,7 +668,7 @@ export default function ProblemForm({
                 </Field>
               </div>
               <div className="sm:col-span-2">
-                <Field label={t('fieldAttachments')}>
+                <Field label={t('problem.fieldAttachments', '问题证明附件')}>
                   {() => (
                     <div className="grid gap-1">
                       <VoucherUpload
@@ -616,7 +680,10 @@ export default function ProblemForm({
                         }}
                       />
                       <span className={styles.muted}>
-                        {t('fieldAttachmentsHint')}
+                        {t(
+                          'problem.fieldAttachmentsHint',
+                          '支持上传图片或 PDF 证明材料；无需上传换汇凭证。',
+                        )}
                       </span>
                     </div>
                   )}
@@ -633,19 +700,29 @@ export default function ProblemForm({
               2
             </span>
             <div>
-              <h3>{t('card2Title')}</h3>
-              <p>{t('card2Subtitle')}</p>
+              <h3>{t('problem.card2Title', '双币种损失与计损来源')}</h3>
+              <p>
+                {t(
+                  'problem.card2Subtitle',
+                  '销售币种仅溯源、人民币进入经营核算；两种金额独立填写，无汇率、不换算、不相加',
+                )}
+              </p>
             </div>
           </header>
           <div className={styles.problemFormCardBody}>
             <div className="grid gap-3 sm:grid-cols-2">
-              <Field label={`${t('fieldOriginalLossAmount')} (${currency})`}>
+              <Field
+                label={`${t('problem.fieldOriginalLossAmount', '原销售币种损失金额（选填）')} (${currency})`}
+              >
                 {(id) => (
                   <Input
                     id={id}
                     prefix={currencySymbol(currency)}
                     inputMode="decimal"
-                    placeholder={t('fieldOriginalLossPlaceholder')}
+                    placeholder={t(
+                      'problem.fieldOriginalLossPlaceholder',
+                      '资料不足可留空（未记录）；无原币损失可显式填 0',
+                    )}
                     value={originalLossRaw}
                     onChange={(e) => {
                       setOriginalLossRaw(e.target.value);
@@ -658,7 +735,10 @@ export default function ProblemForm({
                 <Alert
                   showIcon
                   type="info"
-                  title={t('fieldOriginalLossHint')}
+                  title={t(
+                    'problem.fieldOriginalLossHint',
+                    '币种由原订单带入，仅用于业务记录与溯源。留空表示「未记录」，填写 0 表示「0.00」。严禁按汇率自动折算人民币损失。',
+                  )}
                 />
               </div>
             </div>
@@ -666,19 +746,25 @@ export default function ProblemForm({
               {everConfirmed ? (
                 <dl className="grid gap-3 sm:grid-cols-3">
                   <div>
-                    <dt className={styles.muted}>{t('fieldLossAmount')}</dt>
+                    <dt className={styles.muted}>
+                      {t('problem.fieldLossAmount', '人民币确认损失（CNY）')}
+                    </dt>
                     <dd className="m-0 font-semibold tabular-nums">
                       {cny(problem?.confirmedLossAmount)}
                     </dd>
                   </div>
                   <div>
-                    <dt className={styles.muted}>{t('statNewLoss')}</dt>
+                    <dt className={styles.muted}>
+                      {t('problem.statNewLoss', '本次新增计损')}
+                    </dt>
                     <dd className="m-0 font-semibold tabular-nums">
                       {cny(problem?.confirmedNewLossAmount)}
                     </dd>
                   </div>
                   <div>
-                    <dt className={styles.muted}>{t('fieldLossRemark')}</dt>
+                    <dt className={styles.muted}>
+                      {t('problem.fieldLossRemark', '损失组成及核对说明')}
+                    </dt>
                     <dd className="m-0">
                       {problem?.confirmedRevision?.lossRemark || '—'}
                     </dd>
@@ -734,8 +820,13 @@ export default function ProblemForm({
               3
             </span>
             <div>
-              <h3>{t('card3Title')}</h3>
-              <p>{t('card3Subtitle')}</p>
+              <h3>{t('problem.card3Title', '赔付决定与例外扣成')}</h3>
+              <p>
+                {t(
+                  'problem.card3Subtitle',
+                  '默认全部损失由公司承担，不改变原销售提成、代理佣金及员工工资',
+                )}
+              </p>
             </div>
           </header>
           <div className={styles.problemFormCardBody}>
@@ -744,7 +835,10 @@ export default function ProblemForm({
                 <dl className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <dt className={styles.muted}>
-                      {t('fieldCompensationAmount')}
+                      {t(
+                        'problem.fieldCompensationAmount',
+                        '确认人民币赔付总额（CNY）',
+                      )}
                     </dt>
                     <dd className="m-0 font-semibold tabular-nums">
                       {cny(problem?.confirmedCompensationAmount ?? 0)}
@@ -752,7 +846,7 @@ export default function ProblemForm({
                   </div>
                   <div>
                     <dt className={styles.muted}>
-                      {t('fieldCompensationRemark')}
+                      {t('problem.fieldCompensationRemark', '赔付说明')}
                     </dt>
                     <dd className="m-0">
                       {problem?.confirmedRevision?.compensationRemark || '—'}
@@ -764,23 +858,31 @@ export default function ProblemForm({
                   {lossCents != null && lossCents > 0n && (
                     <div className="flex flex-wrap items-center gap-4 rounded bg-[var(--ant-color-fill-quaternary)] px-3 py-2 text-xs tabular-nums">
                       <span>
-                        {t('fieldLossAmount')}：
-                        <strong>{cny(centsText(lossCents))}</strong>
+                        {t('problem.fieldLossAmount', '人民币确认损失（CNY）')}
+                        ：<strong>{cny(centsText(lossCents))}</strong>
                       </span>
                       <span>
-                        {t('lossSummaryNewLoss')}：
+                        {t('problem.lossSummaryNewLoss', '本次新增计损')}：
                         <strong>
                           {cny(centsText(compLimit.newLossCents))}
                         </strong>
                       </span>
                       <span>
-                        {t('lossSummaryReferenced')}：
+                        {t(
+                          'problem.lossSummaryReferenced',
+                          '已计损引用（不重复扣减）',
+                        )}
+                        ：
                         <strong>
                           {cny(centsText(compLimit.referencedCents))}
                         </strong>
                       </span>
                       <span>
-                        {t('lossSummaryMaxCompensable')}：
+                        {t(
+                          'problem.lossSummaryMaxCompensable',
+                          '当前可赔付上限',
+                        )}
+                        ：
                         <strong
                           className={
                             compSourcesVerified &&
@@ -795,7 +897,10 @@ export default function ProblemForm({
                                   compLimit.effectiveMaxCompensableCents,
                                 ),
                               )
-                            : t('lossSummaryCompensableUnverified')}
+                            : t(
+                                'problem.lossSummaryCompensableUnverified',
+                                '来源未就绪（待加载核验）',
+                              )}
                         </strong>
                       </span>
                     </div>
@@ -824,14 +929,21 @@ export default function ProblemForm({
                   />
                 </>
               )}
-              <Alert showIcon type="info" title={t('compensationNotice')} />
+              <Alert
+                showIcon
+                type="info"
+                title={t(
+                  'problem.compensationNotice',
+                  '确认赔付属于人民币确认损失的组成部分，不能超过人民币确认损失；后续实际执行赔付仅扣减公司账户余额，不会再次扣减经营结果。',
+                )}
+              />
             </div>
             <div className="grid gap-3 border-t border-[var(--ant-color-border-secondary)] pt-3">
               {everConfirmed ? (
                 <dl className="grid gap-3 sm:grid-cols-3">
                   <div>
                     <dt className={styles.muted}>
-                      {t('fieldPlannedCompanyBear')}
+                      {t('problem.fieldPlannedCompanyBear', '计划公司承担金额')}
                     </dt>
                     <dd className="m-0 font-semibold tabular-nums">
                       {cny(problem?.plannedCompanyBearAmount)}
@@ -839,7 +951,10 @@ export default function ProblemForm({
                   </div>
                   <div>
                     <dt className={styles.muted}>
-                      {t('fieldDeductionAmount')}
+                      {t(
+                        'problem.fieldDeductionAmount',
+                        '本次拟扣人民币金额（CNY）',
+                      )}
                     </dt>
                     <dd className="m-0 font-semibold tabular-nums">
                       {cny(problem?.confirmedDeductionAmount ?? 0)}
@@ -847,7 +962,7 @@ export default function ProblemForm({
                   </div>
                   <div>
                     <dt className={styles.muted}>
-                      {t('fieldDeductionReason')}
+                      {t('problem.fieldDeductionReason', '扣成原因')}
                     </dt>
                     <dd className="m-0">
                       {problem?.confirmedRevision?.deductionReason || '—'}
@@ -865,19 +980,30 @@ export default function ProblemForm({
                   summary={
                     <div className="flex flex-wrap gap-4 rounded bg-[var(--ant-color-fill-quaternary)] px-3 py-2 text-xs">
                       <span>
-                        {t('fieldDeductionSalesperson')}：
+                        {t('problem.fieldDeductionSalesperson', '关联销售员')}：
                         <strong>{orderCtx?.salespersonName || '—'}</strong>
                       </span>
                       <span>
-                        {t('fieldDeductionAvailable')}：
+                        {t(
+                          'problem.fieldDeductionAvailable',
+                          '原订单剩余可扣销售提成额度',
+                        )}
+                        ：
                         <strong className="tabular-nums">
                           {orderCtx?.salesCommissionDeductible
                             ? cny(orderCtx.salesCommissionAvailable)
-                            : t('fieldDeductionUnavailable')}
+                            : t(
+                                'problem.fieldDeductionUnavailable',
+                                '原订单未入账或无剩余正数销售提成，当前无有效可扣依据',
+                              )}
                         </strong>
                       </span>
                       <span>
-                        {t('fieldPlannedCompanyBear')}：
+                        {t(
+                          'problem.fieldPlannedCompanyBear',
+                          '计划公司承担金额',
+                        )}
+                        ：
                         <strong className="tabular-nums">
                           {plannedBearCents != null
                             ? cny(centsText(plannedBearCents))
@@ -907,7 +1033,7 @@ export default function ProblemForm({
                       onReload?.();
                     }}
                   >
-                    {t('reloadLatest')}
+                    {t('problem.reloadLatest', '重新加载最新数据')}
                   </Button>
                 ) : undefined
               }
@@ -919,8 +1045,9 @@ export default function ProblemForm({
           <div className="text-xs tabular-nums text-[var(--ant-color-text-secondary)]">
             {!everConfirmed && lossCents != null && (
               <>
-                {t('fieldLossAmount')} {cny(centsText(lossCents))} ·{' '}
-                {t('statNewLoss')}{' '}
+                {t('problem.fieldLossAmount', '人民币确认损失（CNY）')}{' '}
+                {cny(centsText(lossCents))} ·{' '}
+                {t('problem.statNewLoss', '本次新增计损')}{' '}
                 {lossCents === 0n
                   ? cny(0)
                   : cny(centsText(summary.newLossCents))}
@@ -940,7 +1067,7 @@ export default function ProblemForm({
                   );
               }}
             >
-              {t('cancel')}
+              {t('problem.cancel', '取消')}
             </Button>
             {isEdit ? (
               <Button
@@ -948,7 +1075,7 @@ export default function ProblemForm({
                 loading={mutation.isPending}
                 onClick={() => handleSave(false)}
               >
-                {t('saveChanges')}
+                {t('problem.saveChanges', '保存修改')}
               </Button>
             ) : (
               <>
@@ -956,14 +1083,14 @@ export default function ProblemForm({
                   loading={mutation.isPending}
                   onClick={() => handleSave(false)}
                 >
-                  {t('saveDraft')}
+                  {t('problem.saveDraft', '保存草稿')}
                 </Button>
                 <Button
                   type="primary"
                   loading={mutation.isPending}
                   onClick={() => handleSave(true)}
                 >
-                  {t('saveAndSubmit')}
+                  {t('problem.saveAndSubmit', '保存并提交处理')}
                 </Button>
               </>
             )}
@@ -985,10 +1112,13 @@ export default function ProblemForm({
     <WorkspacePage
       title={
         isEdit
-          ? `${t('editTitle')} · ${problem?.problemNumber}`
-          : t('createTitle')
+          ? `${t('problem.editTitle', '编辑问题单')} · ${problem?.problemNumber}`
+          : t('problem.createTitle', '新建问题单')
       }
-      subtitle={t('subtitle')}
+      subtitle={t(
+        'problem.subtitle',
+        '独立记录订单问题、原因、双币种损失与人民币赔付；默认公司承担，不自动改写原提成或工资。',
+      )}
       actions={
         <div className="flex flex-wrap gap-2">
           <Button
@@ -998,11 +1128,11 @@ export default function ProblemForm({
               )
             }
           >
-            {t('backToList')}
+            {t('problem.backToList', '返回列表')}
           </Button>
           {everConfirmed && problem && (
             <Button onClick={() => history.push(problemDetailPath(problem.id))}>
-              {t('goFinancialChange')}
+              {t('problem.goFinancialChange', '前往详情变更财务方案')}
             </Button>
           )}
         </div>

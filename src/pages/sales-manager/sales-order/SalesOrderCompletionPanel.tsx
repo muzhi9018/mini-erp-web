@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useAccess, useModel } from '@umijs/max';
 import { Alert, Button } from 'antd';
 import { type ReactNode, useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import FundDetailModal from '@/pages/finance-manager/fund-transaction/FundDetailModal';
 import { cny, cny6, financeRoleAllowed } from '@/pages/finance-manager/shared';
 import {
@@ -31,7 +32,6 @@ import {
 import SalesOrderCompletionModal from './SalesOrderCompletionModal';
 import SalesOrderPostingModal from './SalesOrderPostingModal';
 import SalesOrderRevisionModal from './SalesOrderRevisionModal';
-import { useOrderText } from './shared';
 
 export default function SalesOrderCompletionPanel({
   order,
@@ -58,7 +58,7 @@ export default function SalesOrderCompletionPanel({
   refresh: () => void;
   onShowPayments: () => void;
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   const { styles } = useOrderStyles();
   const { hasPermission } = useAccess();
   const { initialState } = useModel('@@initialState');
@@ -115,26 +115,26 @@ export default function SalesOrderCompletionPanel({
   const receiptSummary = (
     <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
       <Fact
-        label={t('completionOriginalAmount')}
+        label={t('order.completionOriginalAmount', '订单原币金额')}
         value={money(order.totalAmount, order.currency)}
       />
       <Fact
-        label={t('completionTax')}
+        label={t('order.completionTax', '订单税金')}
         value={money(order.taxAmount, order.currency)}
       />
       <Fact
-        label={t('completionReceivable')}
+        label={t('order.completionReceivable', '订单应收')}
         value={money(
           order.receivableAmount ?? order.totalAmount + order.taxAmount,
           order.currency,
         )}
       />
       <Fact
-        label={t('completionEffective')}
+        label={t('order.completionEffective', '当前有效收款')}
         value={money(order.effectivePaymentAmount ?? 0, order.currency)}
       />
       <Fact
-        label={t('completionPendingPayments')}
+        label={t('order.completionPendingPayments', '待审核收款')}
         value={money(order.pendingPaymentAmount ?? 0, order.currency)}
       />
     </dl>
@@ -142,30 +142,36 @@ export default function SalesOrderCompletionPanel({
 
   const identitySnapshot = (
     <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-      <Fact label={t('salesperson')} value={order.salespersonName || '—'} />
-      <Fact label={t('agent')} value={order.agentName || t('noAgent')} />
       <Fact
-        label={t('snapshotSalesRate')}
+        label={t('order.salesperson', '所属销售员')}
+        value={order.salespersonName || '—'}
+      />
+      <Fact
+        label={t('order.agent', '下单时代理')}
+        value={order.agentName || t('order.noAgent', '无代理')}
+      />
+      <Fact
+        label={t('order.snapshotSalesRate', '销售提成比例')}
         value={
           order.salespersonCommissionRate != null
             ? `${order.salespersonCommissionRate}%`
-            : t('notApplicable')
+            : t('order.notApplicable', '不适用')
         }
       />
       <Fact
-        label={t('snapshotAgentSalesRate')}
+        label={t('order.snapshotAgentSalesRate', '代理销售分配比例')}
         value={
           order.agentId && order.agentCommissionShareRate != null
             ? `${order.agentCommissionShareRate}%`
-            : t('notApplicable')
+            : t('order.notApplicable', '不适用')
         }
       />
       <Fact
-        label={t('snapshotAgentProfitRate')}
+        label={t('order.snapshotAgentProfitRate', '代理公司分配比例')}
         value={
           order.agentId && order.agentProfitShareRate != null
             ? `${order.agentProfitShareRate}%`
-            : t('notApplicable')
+            : t('order.notApplicable', '不适用')
         }
       />
     </dl>
@@ -173,13 +179,16 @@ export default function SalesOrderCompletionPanel({
 
   if (order.status === 'CANCELLED') {
     return (
-      <Panel title={t('completionRecord')}>
+      <Panel title={t('order.completionRecord', '完结记录')}>
         <div className={`${styles.stack} pt-4`}>
           <Alert
             showIcon
             type="info"
-            title={t('completionNotYet')}
-            description={t('completionNotYetHint')}
+            title={t('order.completionNotYet', '尚未完结')}
+            description={t(
+              'order.completionNotYetHint',
+              '订单尚未财务完结；此处不显示正式入账结果。',
+            )}
           />
         </div>
       </Panel>
@@ -189,7 +198,7 @@ export default function SalesOrderCompletionPanel({
   if (!completion) {
     if (completionPending || completionError) {
       return (
-        <Panel title={t('completionRecord')}>
+        <Panel title={t('order.completionRecord', '完结记录')}>
           <div className="pt-4">
             <QueryStatus
               pending={completionPending}
@@ -202,15 +211,23 @@ export default function SalesOrderCompletionPanel({
     }
     return (
       <div className={styles.stack}>
-        <Panel title={t('eligibilityTitle')}>
+        <Panel title={t('order.eligibilityTitle', '完结资格与阻断')}>
           <div className={`${styles.stack} pt-4`}>
             <Alert
               showIcon
               type="info"
-              title={t('completionNotYet')}
-              description={t('completionNotYetHint')}
+              title={t('order.completionNotYet', '尚未完结')}
+              description={t(
+                'order.completionNotYetHint',
+                '订单尚未财务完结；此处不显示正式入账结果。',
+              )}
             />
-            <p className={styles.muted}>{t('completionReceiptNote')}</p>
+            <p className={styles.muted}>
+              {t(
+                'order.completionReceiptNote',
+                '客户收款仅作订单收款核对，审核通过不产生公司内部流水或余额变化。',
+              )}
+            </p>
             {receiptSummary}
             <CompletionBlockers
               orderId={order.id}
@@ -222,7 +239,7 @@ export default function SalesOrderCompletionPanel({
             />
             <div>
               <h3 className="mb-3 font-semibold">
-                {t('completionIdentityTitle')}
+                {t('order.completionIdentityTitle', '业务身份与比例快照')}
               </h3>
               {identitySnapshot}
             </div>
@@ -231,7 +248,7 @@ export default function SalesOrderCompletionPanel({
               eligibilityQuery.data?.completable && (
                 <div>
                   <Button type="primary" onClick={() => setCompleting(true)}>
-                    {t('completeOrder')}
+                    {t('order.completeOrder', '完结订单')}
                   </Button>
                 </div>
               )}
@@ -256,10 +273,10 @@ export default function SalesOrderCompletionPanel({
   const isPosted = postingStatus === 'POSTED';
   const isPending = postingStatus === 'PENDING_POSTING';
   const title = isLegacy
-    ? t('completionLegacyTitle')
+    ? t('order.completionLegacyTitle', '历史完结记录')
     : isPosted
-      ? t('completionPostedTitle')
-      : t('completionPendingTitle');
+      ? t('order.completionPostedTitle', '订单完结与已入账记录')
+      : t('order.completionPendingTitle', '订单完结与待入账');
   const accountText = [
     completion.accountTitle,
     completion.accountName,
@@ -270,13 +287,13 @@ export default function SalesOrderCompletionPanel({
     .join(' · ');
   const rateText =
     completion.referenceRate == null
-      ? t('rateNotApplicable')
+      ? t('order.rateNotApplicable', '不适用')
       : `${completion.referenceRate} · ${
           completion.referenceRateSource === 'MANUAL'
-            ? t('rateManual')
+            ? t('order.rateManual', '手填')
             : completion.referenceRateSource === 'DERIVED'
-              ? t('rateDerived')
-              : t('rateNotApplicable')
+              ? t('order.rateDerived', '推导')
+              : t('order.rateNotApplicable', '不适用')
         }`;
   const costList = completion.costs ?? costs ?? [];
   const canRetry =
@@ -292,13 +309,13 @@ export default function SalesOrderCompletionPanel({
     const rows: DiffRow[] = [
       diffRow(
         'settlement',
-        t('settlementAmount'),
+        t('order.settlementAmount', '实际人民币结算金额（CNY）'),
         cny(before.settlementAmount),
         cny(after.settlementAmount),
       ),
       diffRow(
         'account',
-        t('completionCompanyAccount'),
+        t('order.completionCompanyAccount', '公司入账账户'),
         before.accountId
           ? `${before.accountId} · V${before.accountVersion ?? '—'}`
           : '—',
@@ -308,83 +325,83 @@ export default function SalesOrderCompletionPanel({
       ),
       diffRow(
         'settledAt',
-        t('settledAt'),
+        t('order.settledAt', '实际结算时间'),
         revisionTime(before.settledAt),
         revisionTime(after.settledAt),
       ),
       diffRow(
         'rate',
-        t('referenceRateLabel'),
+        t('order.referenceRateLabel', '结算参考汇率'),
         before.referenceRate == null
-          ? t('rateNotApplicable')
+          ? t('order.rateNotApplicable', '不适用')
           : String(before.referenceRate),
         after.referenceRate == null
-          ? t('rateNotApplicable')
+          ? t('order.rateNotApplicable', '不适用')
           : String(after.referenceRate),
       ),
       diffRow(
         'remark',
-        t('settlementRemark'),
+        t('order.settlementRemark', '结算说明'),
         before.settlementRemark || '—',
         after.settlementRemark || '—',
       ),
       diffRow(
         'purchaseCost',
-        t('purchaseCost'),
+        t('order.purchaseCost', '采购成本'),
         cny(before.purchaseCostAmount),
         cny(after.purchaseCostAmount),
       ),
       diffRow(
         'otherCost',
-        t('otherCost'),
+        t('order.otherCost', '其他成本'),
         cny(before.otherCostAmount),
         cny(after.otherCostAmount),
       ),
       diffRow(
         'totalCost',
-        t('totalCost'),
+        t('order.totalCost', '总成本'),
         cny(before.totalCostAmount),
         cny(after.totalCostAmount),
       ),
       diffRow(
         'profit',
-        t('profit'),
+        t('order.profit', '利润'),
         cny(before.profitAmount),
         cny(after.profitAmount),
       ),
       diffRow(
         'gross',
-        t('grossCommission'),
+        t('order.grossCommission', '原始销售提成 S'),
         cny6(before.grossCommission),
         cny6(after.grossCommission),
       ),
       diffRow(
         'a1',
-        t('agentCommissionShare'),
+        t('order.agentCommissionShare', '代理销售分配 A1'),
         cny6(before.agentCommissionShare),
         cny6(after.agentCommissionShare),
       ),
       diffRow(
         'a2',
-        t('agentProfitShare'),
+        t('order.agentProfitShare', '代理公司分配 A2'),
         cny6(before.agentProfitShare),
         cny6(after.agentProfitShare),
       ),
       diffRow(
         'sales',
-        t('salesNetCommission'),
+        t('order.salesNetCommission', '销售净提成'),
         cny(before.salespersonAmount),
         cny(after.salespersonAmount),
       ),
       diffRow(
         'agent',
-        t('agentCommission'),
+        t('order.agentCommission', '代理佣金'),
         cny(before.agentAmount),
         cny(after.agentAmount),
       ),
       diffRow(
         'final',
-        t('finalProfit'),
+        t('order.finalProfit', '公司最终利润'),
         cny(before.finalProfitAmount),
         cny(after.finalProfitAmount),
       ),
@@ -409,45 +426,73 @@ export default function SalesOrderCompletionPanel({
             }
             title={
               isPosted
-                ? t('postingPostedAlert')
+                ? t(
+                    'order.postingPostedAlert',
+                    '订单已入账，收入流水、销售提成、代理佣金与公司最终利润已冻结。',
+                  )
                 : isLegacy
-                  ? t('postingLegacyAlert')
+                  ? t(
+                      'order.postingLegacyAlert',
+                      '历史完结记录只读；不参与自动入账和正式计提。',
+                    )
                   : completion.hasPostingFailure
-                    ? t('postingFailedAlert')
-                    : t('postingPendingAlert')
+                    ? t(
+                        'order.postingFailedAlert',
+                        '最近一次入账失败，订单仍为待入账；余额、流水及计提未形成部分结果。',
+                      )
+                    : t(
+                        'order.postingPendingAlert',
+                        '订单已完结，当前为待入账状态；尚未增加公司账户余额，也未生成正式计提。',
+                      )
             }
           />
           {isPending && completion.hasPostingFailure && (
             <Alert
               showIcon
               type="warning"
-              title={t('postingFailedRetry')}
+              title={t(
+                'order.postingFailedRetry',
+                '入账失败，请核对失败原因后重试。',
+              )}
               description={
                 completion.lastPostingFailure?.failureReason ||
-                t('postingFailedHint')
+                t(
+                  'order.postingFailedHint',
+                  '入账失败仍属于待入账，核对失败原因后可重试。',
+                )
               }
             />
           )}
-          <p className={styles.muted}>{t('completionReceiptNote')}</p>
+          <p className={styles.muted}>
+            {t(
+              'order.completionReceiptNote',
+              '客户收款仅作订单收款核对，审核通过不产生公司内部流水或余额变化。',
+            )}
+          </p>
           {receiptSummary}
           <div>
             <h3 className="mb-3 font-semibold">
-              {t('completionIdentityTitle')}
+              {t('order.completionIdentityTitle', '业务身份与比例快照')}
             </h3>
             {identitySnapshot}
           </div>
         </div>
       </Panel>
 
-      <Panel title={t('completionSettlementTitle')}>
+      <Panel
+        title={t(
+          'order.completionSettlementTitle',
+          '服务商人民币结算与入账进度',
+        )}
+      >
         <div className={`${styles.stack} pt-4`}>
           <dl className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             <Fact
-              label={t('settlementAmount')}
+              label={t('order.settlementAmount', '实际人民币结算金额（CNY）')}
               value={cny(completion.settlementAmount)}
             />
             <Fact
-              label={t('postingStatusLabel')}
+              label={t('order.postingStatusLabel', '入账状态')}
               value={
                 <PostingStatusTag
                   status={completion.postingStatus}
@@ -456,26 +501,32 @@ export default function SalesOrderCompletionPanel({
               }
             />
             <Fact
-              label={t('postingCurrentVersion')}
+              label={t('order.postingCurrentVersion', '当前完结版本')}
               value={`V${completion.version}`}
             />
             <Fact
-              label={t('settledAt')}
+              label={t('order.settledAt', '实际结算时间')}
               value={
                 completion.settledAt ? dateText(completion.settledAt) : '—'
               }
             />
-            <Fact label={t('referenceRateLabel')} value={rateText} />
             <Fact
-              label={t('completedBy')}
+              label={t('order.referenceRateLabel', '结算参考汇率')}
+              value={rateText}
+            />
+            <Fact
+              label={t('order.completedBy', '完结人 / 时间')}
               value={`${completion.creatorName || '—'} · ${dateText(completion.gmtCreate)}`}
             />
             <Fact
-              label={t('completionRevisionCount')}
+              label={t('order.completionRevisionCount', '修订次数')}
               value={String(revisionCount)}
             />
             <Fact
-              label={t('completionMonthPayout')}
+              label={t(
+                'order.completionMonthPayout',
+                '完结月份 / 计划发放月份',
+              )}
               value={
                 completion.completionMonth
                   ? `${completion.completionMonth}${completion.payoutMonth ? ` / ${completion.payoutMonth}` : ''}`
@@ -484,50 +535,50 @@ export default function SalesOrderCompletionPanel({
             />
             {!isLegacy && (
               <Fact
-                label={t('postingPlanAt')}
+                label={t('order.postingPlanAt', '计划自动入账时间')}
                 value={
                   completion.autoPostAt ? dateText(completion.autoPostAt) : '—'
                 }
               />
             )}
             <Fact
-              label={t('postingActualAt')}
+              label={t('order.postingActualAt', '实际入账时间')}
               value={completion.postedAt ? dateText(completion.postedAt) : '—'}
             />
             <Fact
-              label={t('postingSourceLabel')}
+              label={t('order.postingSourceLabel', '入账方式')}
               value={
                 completion.postingSource === 'AUTO'
-                  ? t('postingSourceAuto')
+                  ? t('order.postingSourceAuto', '自动入账')
                   : completion.postingSource === 'MANUAL'
-                    ? t('postingSourceManual')
+                    ? t('order.postingSourceManual', '手动入账')
                     : '—'
               }
             />
             <Fact
-              label={t('postingOperator')}
+              label={t('order.postingOperator', '入账操作人')}
               value={
                 completion.postingSource === 'AUTO'
-                  ? t('postingSystemTask')
+                  ? t('order.postingSystemTask', '系统任务')
                   : completion.postedByName || '—'
               }
             />
             {finance && (
               <>
                 <Fact
-                  label={t('completionCompanyAccount')}
+                  label={t('order.completionCompanyAccount', '公司入账账户')}
                   value={accountText || '—'}
                 />
                 <Fact
-                  label={t('settlementRemark')}
+                  label={t('order.settlementRemark', '结算说明')}
                   value={completion.settlementRemark || '—'}
                 />
                 <Fact
-                  label={t('settlementVoucher')}
+                  label={t('order.settlementVoucher', '结算凭证')}
                   value={
                     <VoucherLinks
                       attachments={completion.attachments}
-                      empty={t('revisionNoVoucher')}
+                      empty={t('order.revisionNoVoucher', '无凭证')}
                     />
                   }
                 />
@@ -535,11 +586,18 @@ export default function SalesOrderCompletionPanel({
             )}
           </dl>
           {!finance && (
-            <p className={styles.muted}>{t('completionNoLedger')}</p>
+            <p className={styles.muted}>
+              {t(
+                'order.completionNoLedger',
+                '入账后生成唯一收入流水；需具备资金流水查询权限才可回查。',
+              )}
+            </p>
           )}
           {finance && (
             <div className="grid gap-2">
-              <h4 className="font-semibold">{t('completionFundingSource')}</h4>
+              <h4 className="font-semibold">
+                {t('order.completionFundingSource', '资金来源回查')}
+              </h4>
               {completion.fundTransactionId && canFund ? (
                 <div>
                   <Button
@@ -549,34 +607,46 @@ export default function SalesOrderCompletionPanel({
                       setLedgerId(String(completion.fundTransactionId))
                     }
                   >
-                    {t('completionViewLedger')}
+                    {t('order.completionViewLedger', '查看收入流水')}
                   </Button>
                 </div>
               ) : (
-                <p className={styles.muted}>{t('completionNoLedger')}</p>
+                <p className={styles.muted}>
+                  {t(
+                    'order.completionNoLedger',
+                    '入账后生成唯一收入流水；需具备资金流水查询权限才可回查。',
+                  )}
+                </p>
               )}
             </div>
           )}
           <div className="flex flex-wrap gap-2">
             {isPending && canPost && completion.canPost && (
               <Button type="primary" onClick={() => setPostingMode('post')}>
-                {canRetry ? t('retryPosting') : t('manualPost')}
+                {canRetry
+                  ? t('order.retryPosting', '重试手动入账')
+                  : t('order.manualPost', '手动入账')}
               </Button>
             )}
             {isPending && canRevise && completion.canRevise && (
               <Button onClick={() => setRevising(true)}>
-                {t('reviseBeforePosting')}
+                {t('order.reviseBeforePosting', '修订入账前数据')}
               </Button>
             )}
             <Button onClick={() => setPostingMode('result')}>
-              {t('postingResult')}
+              {t('order.postingResult', '查看入账结果')}
             </Button>
           </div>
-          <p className={styles.muted}>{t('postingFlowNotice')}</p>
+          <p className={styles.muted}>
+            {t(
+              'order.postingFlowNotice',
+              '入账由后端手动操作或到期自动任务执行；页面只展示真实状态与触发正式请求，不使用本地计时器判断自动入账。',
+            )}
+          </p>
         </div>
       </Panel>
 
-      <Panel title={t('completionProfitTitle')}>
+      <Panel title={t('order.completionProfitTitle', '提成计算与公司最终利润')}>
         <div className="pt-4">
           <CompletionBreakdown
             data={completion}
@@ -586,7 +656,7 @@ export default function SalesOrderCompletionPanel({
         </div>
       </Panel>
 
-      <Panel title={t('completionCostsTitle')}>
+      <Panel title={t('order.completionCostsTitle', '订单成本快照')}>
         <div className="pt-4">
           {completion.costs?.length || costs?.length ? (
             <CompletionCostsTable costs={costList} />
@@ -595,13 +665,15 @@ export default function SalesOrderCompletionPanel({
           ) : costsError ? (
             <QueryStatus error={costsError} retry={retryCosts} />
           ) : (
-            <p className={styles.muted}>{t('settlementCostsEmpty')}</p>
+            <p className={styles.muted}>
+              {t('order.settlementCostsEmpty', '暂无订单成本。')}
+            </p>
           )}
         </div>
       </Panel>
 
       {canPostingQuery && completion.hasPostingFailure && (
-        <Panel title={t('postingFailureHistory')}>
+        <Panel title={t('order.postingFailureHistory', '入账失败记录')}>
           <div className="pt-4">
             {failuresQuery.isPending || failuresQuery.isError ? (
               <QueryStatus
@@ -614,10 +686,10 @@ export default function SalesOrderCompletionPanel({
                 <GridTable
                   minimum={760}
                   headers={[
-                    t('postingActualAt'),
-                    t('postingOperator'),
-                    t('postingFailureVersion'),
-                    t('postingFailureReason'),
+                    t('order.postingActualAt', '实际入账时间'),
+                    t('order.postingOperator', '入账操作人'),
+                    t('order.postingFailureVersion', '尝试版本'),
+                    t('order.postingFailureReason', '失败原因'),
                   ]}
                 >
                   {failuresQuery.data.records.map((failure) => (
@@ -627,7 +699,7 @@ export default function SalesOrderCompletionPanel({
                       </td>
                       <td>
                         {failure.createRoleCode === 'SYSTEM'
-                          ? t('postingSystemTask')
+                          ? t('order.postingSystemTask', '系统任务')
                           : failure.operatorName || '—'}
                         {failure.createRoleCode &&
                           failure.createRoleCode !== 'SYSTEM' && (
@@ -650,14 +722,16 @@ export default function SalesOrderCompletionPanel({
                 />
               </>
             ) : (
-              <p className={styles.muted}>{t('postingFailureEmpty')}</p>
+              <p className={styles.muted}>
+                {t('order.postingFailureEmpty', '暂无入账失败记录。')}
+              </p>
             )}
           </div>
         </Panel>
       )}
 
       {canHistory && (
-        <Panel title={t('completionRevisionsTitle')}>
+        <Panel title={t('order.completionRevisionsTitle', '入账前修订历史')}>
           <div className={`${styles.stack} pt-4`}>
             {revisionsQuery.isPending || revisionsQuery.isError ? (
               <QueryStatus
@@ -675,7 +749,7 @@ export default function SalesOrderCompletionPanel({
                     >
                       <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                         <strong>
-                          {t('revisionVersionLabel', {
+                          {t('order.revisionVersionLabel', '版本 V{version}', {
                             version: revision.targetVersion,
                           })}
                         </strong>
@@ -686,7 +760,7 @@ export default function SalesOrderCompletionPanel({
                         </span>
                       </header>
                       <p className="whitespace-pre-wrap break-words">
-                        {t('revisionReason')}:{' '}
+                        {t('order.revisionReason', '修订原因')}:{' '}
                         {revision.afterData?.revisionReason || '—'}
                       </p>
                       <CompletionDiff rows={snapshotRows(revision)} />
@@ -695,7 +769,7 @@ export default function SalesOrderCompletionPanel({
                         <div className="grid gap-3 lg:grid-cols-2">
                           <div className="min-w-0">
                             <h4 className="mb-1 font-semibold">
-                              {t('revisionCostsBefore')}
+                              {t('order.revisionCostsBefore', '修订前成本')}
                             </h4>
                             <CompletionCostsTable
                               costs={revision.beforeData?.costs ?? []}
@@ -703,7 +777,7 @@ export default function SalesOrderCompletionPanel({
                           </div>
                           <div className="min-w-0">
                             <h4 className="mb-1 font-semibold">
-                              {t('revisionCostsAfter')}
+                              {t('order.revisionCostsAfter', '修订后成本')}
                             </h4>
                             <CompletionCostsTable
                               costs={revision.afterData?.costs ?? []}
@@ -714,20 +788,22 @@ export default function SalesOrderCompletionPanel({
                       <div className="grid gap-3 sm:grid-cols-2">
                         <div>
                           <h4 className="mb-1 font-semibold">
-                            {t('revisionBefore')} · {t('settlementVoucher')}
+                            {t('order.revisionBefore', '原值')} ·{' '}
+                            {t('order.settlementVoucher', '结算凭证')}
                           </h4>
                           <VoucherLinks
                             attachments={revision.beforeAttachments}
-                            empty={t('revisionNoVoucher')}
+                            empty={t('order.revisionNoVoucher', '无凭证')}
                           />
                         </div>
                         <div>
                           <h4 className="mb-1 font-semibold">
-                            {t('revisionAfter')} · {t('settlementVoucher')}
+                            {t('order.revisionAfter', '新值')} ·{' '}
+                            {t('order.settlementVoucher', '结算凭证')}
                           </h4>
                           <VoucherLinks
                             attachments={revision.afterAttachments}
-                            empty={t('revisionNoVoucher')}
+                            empty={t('order.revisionNoVoucher', '无凭证')}
                           />
                         </div>
                       </div>
@@ -741,7 +817,9 @@ export default function SalesOrderCompletionPanel({
                 />
               </>
             ) : (
-              <p className={styles.muted}>{t('completionRevisionsEmpty')}</p>
+              <p className={styles.muted}>
+                {t('order.completionRevisionsEmpty', '暂无入账前修订记录。')}
+              </p>
             )}
           </div>
         </Panel>

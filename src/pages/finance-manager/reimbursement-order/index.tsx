@@ -7,6 +7,7 @@ import { Paginator } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
 import ExecutePaymentModal from '@/pages/finance-manager/payment-order/ExecutePaymentModal';
 import UnknownResolveModal from '@/pages/finance-manager/payment-order/UnknownResolveModal';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
@@ -21,7 +22,6 @@ import {
   purchaseDetailPath,
   type RowActionItem,
   reimbursementDetailPath,
-  usePurchaseText,
 } from '@/pages/purchase-manager/shared/ui';
 import {
   getReimbursementOrder,
@@ -85,7 +85,7 @@ export default function ReimbursementsPage() {
 }
 
 function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const financeWriter = useFinanceWriter();
@@ -298,7 +298,7 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
     const items: RowActionItem[] = [
       {
         key: 'detail',
-        label: p('detail'),
+        label: t('purchase.detail', '详情'),
         onClick: () => history.push(reimbursementDetailPath(row.id)),
       },
     ];
@@ -312,9 +312,11 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
     if (row.status === 'PENDING' && canReview) {
       items.push({
         key: 'review',
-        label: p('reimbActionReview'),
+        label: t('purchase.reimbActionReview', '财务报销核对'),
         disabled: row.hasPendingChange,
-        disabledReason: row.hasPendingChange ? p('payPaused') : undefined,
+        disabledReason: row.hasPendingChange
+          ? t('purchase.payPaused', '采购变更暂停')
+          : undefined,
         onClick: () => {
           rememberTrigger(row);
           setReviewId(row.id);
@@ -327,9 +329,11 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
     ) {
       items.push({
         key: 'supplement',
-        label: p('reimbActionSupplement'),
+        label: t('purchase.reimbActionSupplement', '补正垫付凭证'),
         disabled: row.hasPendingChange,
-        disabledReason: row.hasPendingChange ? p('payPaused') : undefined,
+        disabledReason: row.hasPendingChange
+          ? t('purchase.payPaused', '采购变更暂停')
+          : undefined,
         onClick: () => {
           rememberTrigger(row);
           setSupplementId(row.id);
@@ -342,25 +346,25 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
       if (row.hasUnknownPayment && canExecutePay) {
         items.push({
           key: 'resolve',
-          label: p('reimbActionResolveUnknown'),
+          label: t('purchase.reimbActionResolveUnknown', '核对原结果'),
           onClick: () => setResolveId(targetPaymentId),
         });
       }
       const payDisabledReason = row.hasUnknownPayment
-        ? p('reimbResolveFirst')
+        ? t('purchase.reimbResolveFirst', '结果待核对，请先核对原付款结果')
         : !row.executable
           ? row.hasPendingChange
-            ? p('payPaused')
+            ? t('purchase.payPaused', '采购变更暂停')
             : row.executionStatus === 'PAID'
-              ? p('payPaid')
-              : p('reimbPayBlocked')
+              ? t('purchase.payPaid', '已支付')
+              : t('purchase.reimbPayBlocked', '暂不满足执行支付条件')
           : undefined;
       items.push({
         key: 'pay',
-        label: p('reimbActionPay'),
+        label: t('purchase.reimbActionPay', '执行支付'),
         disabled: !canExecutePay || Boolean(payDisabledReason),
         disabledReason: !canExecutePay
-          ? p('financeRoleRequired')
+          ? t('purchase.financeRoleRequired', '仅财务或管理员角色可执行此操作')
           : payDisabledReason,
         onClick: () => setPayId(targetPaymentId),
       });
@@ -369,9 +373,11 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
     if (canInvoice && canPurchaseQuery) {
       items.push({
         key: 'invoice',
-        label: p('reimbActionInvoice'),
+        label: t('purchase.reimbActionInvoice', '补充 / 补正发票'),
         disabled: row.hasPendingChange,
-        disabledReason: row.hasPendingChange ? p('payPaused') : undefined,
+        disabledReason: row.hasPendingChange
+          ? t('purchase.payPaused', '采购变更暂停')
+          : undefined,
         onClick: () => setInvoicePoId(row.purchaseOrderId ?? row.sourceId),
       });
     }
@@ -381,11 +387,17 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
 
   return (
     <WorkspacePage
-      title={p('reimbursementsTitle')}
+      title={t('purchase.reimbursementsTitle', '报销单')}
       subtitle={
         financeWriter
-          ? p('reimbursementsSubtitle')
-          : p('reimbursementsSubtitleSelf')
+          ? t(
+              'purchase.reimbursementsSubtitle',
+              '处理采购报销核对与凭证补正，核对通过后自动生成员工付款单。',
+            )
+          : t(
+              'purchase.reimbursementsSubtitleSelf',
+              '查看本人采购报销、补正凭证及实际到账回执。',
+            )
       }
     >
       <div className={styles.stack}>
@@ -394,28 +406,37 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
             {
               key: 'total',
               label: financeWriter
-                ? p('reimbStatTotal')
-                : p('reimbStatTotalSelf'),
+                ? t('purchase.reimbStatTotal', '报销金额')
+                : t('purchase.reimbStatTotalSelf', '本人报销金额'),
               value: cny(statQuery.data?.totalAmount),
-              hint: p('reimbStatTotalHint'),
+              hint: t(
+                'purchase.reimbStatTotalHint',
+                '来自已审批采购的实际垫付',
+              ),
             },
             {
               key: 'paid',
-              label: p('reimbStatPaid'),
+              label: t('purchase.reimbStatPaid', '已实际报销'),
               value: cny(statQuery.data?.reimbursedAmount),
-              hint: p('reimbStatPaidHint'),
+              hint: t('purchase.reimbStatPaidHint', '按员工付款单实付回写'),
             },
             {
               key: 'pending',
-              label: p('reimbStatPending'),
+              label: t('purchase.reimbStatPending', '待报销核对'),
               value: statQuery.data?.pendingCount ?? '—',
-              hint: p('reimbStatPendingHint'),
+              hint: t(
+                'purchase.reimbStatPendingHint',
+                '核对垫付凭证、金额和员工',
+              ),
             },
             {
               key: 'rejected',
-              label: p('reimbStatRejected'),
+              label: t('purchase.reimbStatRejected', '已驳回'),
               value: statQuery.data?.rejectedCount ?? '—',
-              hint: p('reimbStatRejectedHint'),
+              hint: t(
+                'purchase.reimbStatRejectedHint',
+                '补正凭证后回原核对节点',
+              ),
             },
           ].map((item) => (
             <div key={item.key} className={styles.stat}>
@@ -427,7 +448,10 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
         </div>
 
         <div className={`${styles.groupHint} !mb-0`} role="note">
-          {p('reimbHint')}
+          {t(
+            'purchase.reimbHint',
+            '当前仅支持采购报销。采购审批通过且有员工实际垫付时自动生成；不等收货或发票。核对通过后自动生成员工付款单，可在本页或付款管理“员工报销”／“付款汇总”点击“执行支付”；原报销单继续保留并同步回写实付。',
+          )}
         </div>
 
         <section
@@ -441,26 +465,29 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
             }}
           >
             <div className="erp-query-field">
-              <span>{p('reimbFilterKeyword')}</span>
+              <span>{t('purchase.reimbFilterKeyword', '采购 / 单据编号')}</span>
               <Input
                 allowClear
-                aria-label={p('reimbFilterKeyword')}
-                placeholder={p('reimbFilterKeywordPlaceholder')}
+                aria-label={t('purchase.reimbFilterKeyword', '采购 / 单据编号')}
+                placeholder={t(
+                  'purchase.reimbFilterKeywordPlaceholder',
+                  '输入采购单号或报销单号',
+                )}
                 value={keywordInput}
                 onChange={(e) => setKeywordInput(e.target.value)}
               />
             </div>
             {canFilterEmployees && (
               <div className="erp-query-field">
-                <span>{p('reimbFilterEmployee')}</span>
+                <span>{t('purchase.reimbFilterEmployee', '垫付员工')}</span>
                 <Select
                   allowClear
                   showSearch={{
                     filterOption: false,
                     onSearch: setEmployeeSearch,
                   }}
-                  aria-label={p('reimbFilterEmployee')}
-                  placeholder={p('reimbFilterEmployee')}
+                  aria-label={t('purchase.reimbFilterEmployee', '垫付员工')}
+                  placeholder={t('purchase.reimbFilterEmployee', '垫付员工')}
                   value={employeeIdInput}
                   loading={employeeQuery.isFetching}
                   options={employeeOptions}
@@ -478,37 +505,52 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
             )}
             {!canFilterEmployees && (
               <div className="erp-query-field">
-                <span>{p('reimbFilterEmployee')}</span>
+                <span>{t('purchase.reimbFilterEmployee', '垫付员工')}</span>
                 <Input
                   disabled
-                  aria-label={p('reimbFilterEmployee')}
+                  aria-label={t('purchase.reimbFilterEmployee', '垫付员工')}
                   value={currentUser?.realName || currentUser?.username || ''}
-                  placeholder={p('reimbFilterEmployeeSelf')}
+                  placeholder={t(
+                    'purchase.reimbFilterEmployeeSelf',
+                    '仅查看本人',
+                  )}
                 />
               </div>
             )}
             <div className="erp-query-field">
-              <span>{p('reimbFilterStatus')}</span>
+              <span>{t('purchase.reimbFilterStatus', '单据状态')}</span>
               <Select
-                aria-label={p('reimbFilterStatus')}
+                aria-label={t('purchase.reimbFilterStatus', '单据状态')}
                 allowClear
-                placeholder={p('reimbFilterStatusAll')}
+                placeholder={t('purchase.reimbFilterStatusAll', '全部状态')}
                 value={statusInput}
                 options={[
-                  { value: 'PENDING', label: p('reimbPending') },
-                  { value: 'REJECTED', label: p('reimbRejected') },
-                  { value: 'APPROVED', label: p('reimbApproved') },
-                  { value: 'VOIDED', label: p('reimbVoided') },
+                  {
+                    value: 'PENDING',
+                    label: t('purchase.reimbPending', '待报销核对'),
+                  },
+                  {
+                    value: 'REJECTED',
+                    label: t('purchase.reimbRejected', '已驳回'),
+                  },
+                  {
+                    value: 'APPROVED',
+                    label: t('purchase.reimbApproved', '已核对通过'),
+                  },
+                  {
+                    value: 'VOIDED',
+                    label: t('purchase.reimbVoided', '已作废'),
+                  },
                 ]}
                 onChange={setStatusInput}
               />
             </div>
             <div className="erp-query-actions">
               <Button type="primary" htmlType="submit">
-                {p('query')}
+                {t('purchase.query', '查询')}
               </Button>
               <Button htmlType="button" onClick={handleReset}>
-                {p('reset')}
+                {t('purchase.reset', '重置筛选')}
               </Button>
             </div>
           </form>
@@ -519,13 +561,13 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
                 minimum={920}
                 alignRight={[2, 3, 4]}
                 headers={[
-                  p('reimbColDoc'),
-                  p('reimbColEmployee'),
-                  p('reimbColAmount'),
-                  p('reimbColPaid'),
-                  p('reimbColUnpaid'),
-                  p('status'),
-                  p('actions'),
+                  t('purchase.reimbColDoc', '报销单 / 采购'),
+                  t('purchase.reimbColEmployee', '垫付员工'),
+                  t('purchase.reimbColAmount', '报销金额'),
+                  t('purchase.reimbColPaid', '已付'),
+                  t('purchase.reimbColUnpaid', '未付'),
+                  t('purchase.status', '状态'),
+                  t('purchase.actions', '操作'),
                 ]}
               >
                 {listQuery.data.records.map((row) => (
@@ -573,7 +615,9 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
               </GridTable>
               <footer className={styles.listPager}>
                 <span className={styles.muted}>
-                  {p('recordCount', { count: listQuery.data.total })}
+                  {t('purchase.recordCount', '共 {count} 条', {
+                    count: listQuery.data.total,
+                  })}
                 </span>
                 <Paginator
                   page={page}
@@ -586,12 +630,12 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
             <div className="grid justify-items-center gap-3 px-4 py-10 text-center">
               <p className={`${styles.muted} m-0`}>
                 {applied.keyword || applied.status || applied.employeeId
-                  ? p('reimbEmpty')
-                  : p('reimbEmptyNoData')}
+                  ? t('purchase.reimbEmpty', '暂无符合条件的采购报销单')
+                  : t('purchase.reimbEmptyNoData', '暂无报销单')}
               </p>
               {(applied.keyword || applied.status || applied.employeeId) && (
                 <Button size="small" onClick={handleReset}>
-                  {p('reset')}
+                  {t('purchase.reset', '重置筛选')}
                 </Button>
               )}
             </div>
@@ -611,7 +655,7 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
         !modalDetailQuery.data ? (
           <Modal
             open
-            title={p('reimbDetailTitle')}
+            title={t('purchase.reimbDetailTitle', '报销单详情')}
             onCancel={() => {
               setReviewId(undefined);
               setSupplementId(undefined);
@@ -623,7 +667,7 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
                   setSupplementId(undefined);
                 }}
               >
-                {p('close')}
+                {t('purchase.close', '关闭')}
               </Button>
             }
           >
@@ -671,11 +715,11 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
         !invoicePoQuery.data ? (
           <Modal
             open
-            title={p('reimbActionInvoice')}
+            title={t('purchase.reimbActionInvoice', '补充 / 补正发票')}
             onCancel={() => setInvoicePoId(undefined)}
             footer={
               <Button onClick={() => setInvoicePoId(undefined)}>
-                {p('close')}
+                {t('purchase.close', '关闭')}
               </Button>
             }
           >

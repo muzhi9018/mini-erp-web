@@ -8,8 +8,10 @@ import { Panel } from '@/components/Panel';
 import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { useUserScopeKey } from '@/hooks/useUserScopeKey';
+import purchaseZh from '@/locales/zh-CN/purchase';
 import ExecutePaymentModal from '@/pages/finance-manager/payment-order/ExecutePaymentModal';
 import UnknownResolveModal from '@/pages/finance-manager/payment-order/UnknownResolveModal';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
@@ -48,7 +50,6 @@ import {
   reimbursementDetailPath,
   reimbursementPath,
   stageLabelKey,
-  usePurchaseText,
   WriteoffStatusTag,
 } from '../../shared/ui';
 import CancelPurchaseOrderModal, {
@@ -92,7 +93,7 @@ function ExternalNumberEditModal({
   onCancel: () => void;
   onSave: () => void;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   useRestoreFocus();
   return (
@@ -100,18 +101,21 @@ function ExternalNumberEditModal({
       open
       destroyOnHidden
       width="min(880px, calc(100vw - 32px))"
-      title={p('editExternalNumberShort')}
+      title={t('purchase.editExternalNumberShort', '修改第三方单号')}
       onCancel={() => !pending && onCancel()}
       onOk={onSave}
-      okText={p('save')}
-      cancelText={p('cancel')}
+      okText={t('purchase.save', '保存')}
+      cancelText={t('purchase.cancel', '取消')}
       confirmLoading={pending}
       cancelButtonProps={{ disabled: pending }}
     >
       <div className={`${styles.groupHint} !mb-3`} role="note">
-        {p('externalNumberNotice')}
+        {t(
+          'purchase.externalNumberNotice',
+          '第三方采购单号仅用于追溯留痕，不改变采购金额、锁定拆分、付款、验收或发票。',
+        )}
       </div>
-      <Field label={p('externalNumber')}>
+      <Field label={t('purchase.externalNumber', '第三方采购单号')}>
         {(fieldId) => (
           <Input
             id={fieldId}
@@ -135,7 +139,7 @@ function PurchaseDetailContent({
   id: string;
   scopeKey: string;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const financeWriter = useFinanceWriter();
@@ -188,7 +192,8 @@ function PurchaseDetailContent({
   const extMutation = useMutation({
     mutationFn: () => {
       const current = detailQuery.data;
-      if (!current) throw new Error(p('actionFailed'));
+      if (!current)
+        throw new Error(t('purchase.actionFailed', '操作失败，请稍后重试'));
       return updateExternalNumber({
         id: current.id,
         version: current.version,
@@ -196,14 +201,22 @@ function PurchaseDetailContent({
       });
     },
     onSuccess: () => {
-      message.success(p('externalNumberSaved'));
+      message.success(
+        t('purchase.externalNumberSaved', '第三方采购单号已更新'),
+      );
       refreshAll();
     },
     onError: (cause) => {
       message.error(
         isVersionConflict(cause)
-          ? p('versionConflict')
-          : errorMessage(cause, p('actionFailed')),
+          ? t(
+              'purchase.versionConflict',
+              '记录已被更新，已刷新最新数据，请确认后重试',
+            )
+          : errorMessage(
+              cause,
+              t('purchase.actionFailed', '操作失败，请稍后重试'),
+            ),
       );
       refreshFinance(['purchase']);
     },
@@ -213,10 +226,10 @@ function PurchaseDetailContent({
   if (!order) {
     return (
       <WorkspacePage
-        title={p('purchaseDetailTitle')}
+        title={t('purchase.purchaseDetailTitle', '采购单详情')}
         actions={
           <Button onClick={() => history.push(purchasePath)}>
-            {p('back')}
+            {t('purchase.back', '返回列表')}
           </Button>
         }
       >
@@ -334,27 +347,30 @@ function PurchaseDetailContent({
       const balPay = byStage.get('BALANCE');
       const balNeed: string[] = [];
       if (order.receiptStatus !== 'ACCEPTED')
-        balNeed.push(p('scheduleNeedReceipt'));
+        balNeed.push(t('purchase.scheduleNeedReceipt', '待验收通过'));
       if (rev.invoiceRequired && order.invoiceStatus !== 'MATCHED') {
-        balNeed.push(p('scheduleNeedInvoice'));
+        balNeed.push(t('purchase.scheduleNeedInvoice', '待发票核对完成'));
       }
       return [
         {
           stage: 'DEPOSIT' as const,
           amount: rev.depositAmount ?? 0,
-          condition: p('revApproved'),
-          progress: depPay ? p('scheduleGenerated') : p('revPending'),
+          condition: t('purchase.revApproved', '已通过'),
+          progress: depPay
+            ? t('purchase.scheduleGenerated', '已生成')
+            : t('purchase.revPending', '待审批'),
           payment: depPay,
         },
         {
           stage: 'BALANCE' as const,
           amount: rev.balanceAmount ?? 0,
           condition: rev.invoiceRequired
-            ? `${p('receiptAccepted')} + ${p('invoiceMatched')}`
-            : p('receiptAccepted'),
+            ? `${t('purchase.receiptAccepted', '验收通过')} + ${t('purchase.invoiceMatched', '核对完成')}`
+            : t('purchase.receiptAccepted', '验收通过'),
           progress: balPay
-            ? p('scheduleGenerated')
-            : balNeed.join(' / ') || p('scheduleWaitCondition'),
+            ? t('purchase.scheduleGenerated', '已生成')
+            : balNeed.join(' / ') ||
+              t('purchase.scheduleWaitCondition', '条件满足后自动生成'),
           payment: balPay,
         },
       ];
@@ -365,10 +381,10 @@ function PurchaseDetailContent({
       rev.paymentTerm === 'ON_ACCEPTANCE' &&
       order.receiptStatus !== 'ACCEPTED'
     ) {
-      need.push(p('scheduleNeedReceipt'));
+      need.push(t('purchase.scheduleNeedReceipt', '待验收通过'));
     }
     if (rev.invoiceRequired && order.invoiceStatus !== 'MATCHED') {
-      need.push(p('scheduleNeedInvoice'));
+      need.push(t('purchase.scheduleNeedInvoice', '待发票核对完成'));
     }
     return [
       {
@@ -377,14 +393,15 @@ function PurchaseDetailContent({
         condition:
           rev.paymentTerm === 'ON_ACCEPTANCE'
             ? rev.invoiceRequired
-              ? `${p('receiptAccepted')} + ${p('invoiceMatched')}`
-              : p('receiptAccepted')
+              ? `${t('purchase.receiptAccepted', '验收通过')} + ${t('purchase.invoiceMatched', '核对完成')}`
+              : t('purchase.receiptAccepted', '验收通过')
             : rev.invoiceRequired
-              ? `${p('revApproved')} + ${p('invoiceMatched')}`
-              : p('revApproved'),
+              ? `${t('purchase.revApproved', '已通过')} + ${t('purchase.invoiceMatched', '核对完成')}`
+              : t('purchase.revApproved', '已通过'),
         progress: fullPay
-          ? p('scheduleGenerated')
-          : need.join(' / ') || p('scheduleWaitCondition'),
+          ? t('purchase.scheduleGenerated', '已生成')
+          : need.join(' / ') ||
+            t('purchase.scheduleWaitCondition', '条件满足后自动生成'),
         payment: fullPay,
       },
     ];
@@ -394,13 +411,15 @@ function PurchaseDetailContent({
 
   return (
     <WorkspacePage
-      title={order.purchaseNumber || p('unnumberedDraft')}
-      subtitle={`${order.orderNumber ? `${order.orderNumber}${order.orderStatus === 'CANCELLED' ? `（${p('sourceOrderCancelledTag')}）` : ''}` : p('independentShort')} · ${rev?.supplierName || '—'}`}
+      title={
+        order.purchaseNumber || t('purchase.unnumberedDraft', '未编号草稿')
+      }
+      subtitle={`${order.orderNumber ? `${order.orderNumber}${order.orderStatus === 'CANCELLED' ? `（${t('purchase.sourceOrderCancelledTag', '原订单已取消')}）` : ''}` : t('purchase.independentShort', '独立采购 · 公司内部支出')} · ${rev?.supplierName || '—'}`}
       badge={<PurchaseBusinessTag order={order} />}
       actions={
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => history.push(purchasePath)}>
-            {p('back')}
+            {t('purchase.back', '返回列表')}
           </Button>
           {order.orderId && (
             <Button
@@ -412,36 +431,43 @@ function PurchaseDetailContent({
               }}
             >
               {order.orderStatus === 'CANCELLED'
-                ? p('viewCancelledOrder')
-                : p('viewLinkedOrder')}
+                ? t('purchase.viewCancelledOrder', '回查原取消订单')
+                : t('purchase.viewLinkedOrder', '查看关联订单')}
             </Button>
           )}
           {canUnlink && (
             <Button onClick={() => setModalMode('unlink')}>
-              {p('unlinkOrder')}
+              {t('purchase.unlinkOrder', '解除订单关联')}
             </Button>
           )}
           {canEditDraft && (
             <Button type="primary" onClick={() => setModalMode('edit')}>
-              {p('editPurchase')}
+              {t('purchase.editPurchase', '编辑采购单')}
             </Button>
           )}
           {canDoReview && (
             <Button type="primary" onClick={() => setModalMode('review')}>
-              {order.hasPendingChange ? p('reviewChange') : p('reviewPurchase')}
+              {order.hasPendingChange
+                ? t('purchase.reviewChange', '审批变更')
+                : t('purchase.reviewPurchase', '业务审批')}
             </Button>
           )}
           {canStartChange && (
             <Tooltip
               title={
-                order.hasUnknownPayment ? p('unknownBlockPayHint') : undefined
+                order.hasUnknownPayment
+                  ? t(
+                      'purchase.unknownBlockPayHint',
+                      '存在结果待核对交易，禁止重复支付，请先点击「核对原结果」',
+                    )
+                  : undefined
               }
             >
               <Button
                 disabled={order.hasUnknownPayment}
                 onClick={() => setModalMode('change')}
               >
-                {p('changePurchase')}
+                {t('purchase.changePurchase', '发起采购变更')}
               </Button>
             </Tooltip>
           )}
@@ -450,7 +476,14 @@ function PurchaseDetailContent({
               title={
                 cancelBlockers.length > 0
                   ? cancelBlockers
-                      .map((code) => p(cancelBlockerTextKey(code)))
+                      .map((code) =>
+                        t(
+                          `purchase.${cancelBlockerTextKey(code)}`,
+                          (purchaseZh as Record<string, string>)[
+                            cancelBlockerTextKey(code)
+                          ],
+                        ),
+                      )
                       .join('；')
                   : undefined
               }
@@ -460,7 +493,7 @@ function PurchaseDetailContent({
                 disabled={cancelBlockers.length > 0}
                 onClick={() => setModalMode('cancel')}
               >
-                {p('cancelPurchase')}
+                {t('purchase.cancelPurchase', '取消采购')}
               </Button>
             </Tooltip>
           )}
@@ -482,11 +515,15 @@ function PurchaseDetailContent({
           <Alert
             showIcon
             type="error"
-            title={p('bannerCancelledTitle')}
-            description={p('bannerCancelledDesc', {
-              reason: order.cancelReason || '—',
-              time: order.cancelledAt ? dateText(order.cancelledAt) : '—',
-            })}
+            title={t('purchase.bannerCancelledTitle', '该采购单已取消')}
+            description={t(
+              'purchase.bannerCancelledDesc',
+              '取消原因：{reason} · 取消时间：{time}',
+              {
+                reason: order.cancelReason || '—',
+                time: order.cancelledAt ? dateText(order.cancelledAt) : '—',
+              },
+            )}
           />
         )}
         {!order.cancelled &&
@@ -495,28 +532,44 @@ function PurchaseDetailContent({
             <Alert
               showIcon
               type="warning"
-              title={p('bannerOrderCancelledTitle')}
-              description={p('bannerOrderCancelledDesc')}
+              title={t(
+                'purchase.bannerOrderCancelledTitle',
+                '关联销售订单已取消',
+              )}
+              description={t(
+                'purchase.bannerOrderCancelledDesc',
+                '采购单不随销售订单取消作废，仍可继续推进或显式解除订单关联；不再向该已取消订单新增成本或提成。',
+              )}
             />
           )}
         {!order.orderId && unlinkedChange && (
           <Alert
             showIcon
             type="info"
-            title={p('bannerUnlinkedTitle')}
-            description={`${unlinkedFromOrder ? p('unlinkedOrderLabel', { order: unlinkedFromOrder }) : ''} · ${unlinkedChange.operatorName || '—'} · ${dateText(unlinkedChange.gmtCreate)}`}
+            title={t(
+              'purchase.bannerUnlinkedTitle',
+              '已解除订单关联（当前为独立采购）',
+            )}
+            description={`${unlinkedFromOrder ? t('purchase.unlinkedOrderLabel', '无关联 · 原 {order}（已解除）', { order: unlinkedFromOrder }) : ''} · ${unlinkedChange.operatorName || '—'} · ${dateText(unlinkedChange.gmtCreate)}`}
           />
         )}
         {order.hasPendingChange && openRev && (
           <Alert
             showIcon
             type="warning"
-            title={p('bannerPendingChangeTitle')}
-            description={p('bannerPendingChangeDesc', {
-              before: cny(rev?.totalAmount),
-              after: cny(openRev.totalAmount),
-              reason: openRev.changeReason || '—',
-            })}
+            title={t(
+              'purchase.bannerPendingChangeTitle',
+              '存在待审批的采购变更',
+            )}
+            description={t(
+              'purchase.bannerPendingChangeDesc',
+              '变更前总额 {before} → 变更后总额 {after} · 原因：{reason}。审批期间下游操作已暂停。',
+              {
+                before: cny(rev?.totalAmount),
+                after: cny(openRev.totalAmount),
+                reason: openRev.changeReason || '—',
+              },
+            )}
           />
         )}
         {!order.cancelled &&
@@ -525,10 +578,14 @@ function PurchaseDetailContent({
             <Alert
               showIcon
               type="warning"
-              title={p('costMismatchBanner', {
-                confirmed: cny(order.confirmedCostAmount),
-                approved: cny(rev?.totalAmount),
-              })}
+              title={t(
+                'purchase.costMismatchBanner',
+                '已确认订单采购成本（{confirmed}）与当前批准总额（{approved}）不一致，请财务核对并更正成本。',
+                {
+                  confirmed: cny(order.confirmedCostAmount),
+                  approved: cny(rev?.totalAmount),
+                },
+              )}
               action={
                 canReview ? (
                   <Button
@@ -536,27 +593,42 @@ function PurchaseDetailContent({
                     type="primary"
                     onClick={() => setModalMode('reconcile-cost')}
                   >
-                    {p('reconcileCostBtn')}
+                    {t('purchase.reconcileCostBtn', '更正订单采购成本')}
                   </Button>
                 ) : undefined
               }
             />
           )}
         {!order.cancelled && order.closed && (
-          <Alert showIcon type="success" title={p('bannerClosedTitle')} />
+          <Alert
+            showIcon
+            type="success"
+            title={t(
+              'purchase.bannerClosedTitle',
+              '整单已闭环（付款已付清 · 收货验收通过 · 发票核对完成）',
+            )}
+          />
         )}
 
         {/* 4. 采购进度三卡独立展示 */}
         {!order.cancelled && (
-          <Panel title={p('progressTitle')} hint={p('progressPanelHint')}>
+          <Panel
+            title={t('purchase.progressTitle', '采购进度（三项独立推进）')}
+            hint={t(
+              'purchase.progressPanelHint',
+              '资料完整后可在系统内完成整单闭环；当前按实际进度独立推进。',
+            )}
+          >
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
               <div className="rounded-lg border border-[var(--ant-color-border-secondary)] p-3">
                 <div className="mb-1 text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('progressPayment')}
+                  {t('purchase.progressPayment', '公司付款')}
                 </div>
                 <div className="flex items-center gap-2">
                   {order.hasUnknownPayment ? (
-                    <Tag color="orange">{p('payUnknown')}</Tag>
+                    <Tag color="orange">
+                      {t('purchase.payUnknown', '结果待核对')}
+                    </Tag>
                   ) : (
                     <WriteoffStatusTag status={order.writeoffStatus} />
                   )}
@@ -565,25 +637,34 @@ function PurchaseDetailContent({
                   </span>
                 </div>
                 <div className={`${styles.muted} mt-2`}>
-                  {p('progressPaymentHint')}
+                  {t(
+                    'purchase.progressPaymentHint',
+                    '汇总公司实际报销与直付净额',
+                  )}
                 </div>
               </div>
               <div className="rounded-lg border border-[var(--ant-color-border-secondary)] p-3">
                 <div className="mb-1 text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('progressReceipt')}
+                  {t('purchase.progressReceipt', '收货验收')}
                 </div>
                 <ReceiptStatusTag status={order.receiptStatus} />
                 <div className={`${styles.muted} mt-2`}>
-                  {p('progressReceiptHint')}
+                  {t(
+                    'purchase.progressReceiptHint',
+                    '按实际到货登记，不等付款或发票',
+                  )}
                 </div>
               </div>
               <div className="rounded-lg border border-[var(--ant-color-border-secondary)] p-3">
                 <div className="mb-1 text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('progressInvoice')}
+                  {t('purchase.progressInvoice', '发票核对')}
                 </div>
                 <InvoiceStatusTag status={order.invoiceStatus} />
                 <div className={`${styles.muted} mt-2`}>
-                  {p('progressInvoiceHint')}
+                  {t(
+                    'purchase.progressInvoiceHint',
+                    '票到随时补齐，同一采购统一核对',
+                  )}
                 </div>
               </div>
             </div>
@@ -609,20 +690,22 @@ function PurchaseDetailContent({
 
         {/* 6. 采购明细卡 */}
         <Panel
-          title={p('itemsCard')}
-          hint={p('itemsCount', { count: rev?.items?.length ?? 0 })}
+          title={t('purchase.itemsCard', '采购明细')}
+          hint={t('purchase.itemsCount', '共 {count} 项', {
+            count: rev?.items?.length ?? 0,
+          })}
         >
           <div className="mt-3">
             <GridTable
               minimum={940}
               alignRight={[2, 4]}
               headers={[
-                p('itemSourceTitle'),
-                p('itemSpec'),
-                p('itemUnitPrice'),
-                p('orderedQty'),
-                p('itemSubtotal'),
-                p('itemRemark'),
+                t('purchase.itemSourceTitle', '来源 / 采购项'),
+                t('purchase.itemSpec', '规格说明'),
+                t('purchase.itemUnitPrice', '采购单价（CNY）'),
+                t('purchase.orderedQty', '采购数量'),
+                t('purchase.itemSubtotal', '小计（CNY）'),
+                t('purchase.itemRemark', '行备注'),
               ]}
             >
               {(rev?.items ?? []).map((item, idx) => (
@@ -630,11 +713,9 @@ function PurchaseDetailContent({
                   <td>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <Tag color={item.orderItemId ? 'blue' : 'default'}>
-                        {p(
-                          item.orderItemId
-                            ? 'itemSourceOrder'
-                            : 'itemSourceManual',
-                        )}
+                        {item.orderItemId
+                          ? t('purchase.itemSourceOrder', '订单带入')
+                          : t('purchase.itemSourceManual', '手动录入')}
                       </Tag>
                       <strong>{item.productName}</strong>
                     </div>
@@ -653,11 +734,14 @@ function PurchaseDetailContent({
             </GridTable>
             <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
               <span className={styles.muted}>
-                {p('itemsCount', { count: rev?.items?.length ?? 0 })} ·{' '}
-                {p('itemsLockedFooter')}
+                {t('purchase.itemsCount', '共 {count} 项', {
+                  count: rev?.items?.length ?? 0,
+                })}{' '}
+                · {t('purchase.itemsLockedFooter', '审批后明细与单价锁定')}
               </span>
               <strong>
-                {p('itemsTotalLabel')}：{cny(rev?.totalAmount)}
+                {t('purchase.itemsTotalLabel', '采购项合计')}：
+                {cny(rev?.totalAmount)}
               </strong>
             </div>
           </div>
@@ -665,22 +749,29 @@ function PurchaseDetailContent({
 
         {/* 7. 供应商付款约定卡（仅公司直付 > 0 展示，无人工申请或审批按钮） */}
         {supplierScheduleRows.length > 0 && (
-          <Panel title={p('supplierScheduleTitle')}>
+          <Panel title={t('purchase.supplierScheduleTitle', '供应商付款约定')}>
             <div className="mt-3">
               <GridTable
                 minimum={660}
                 alignRight={[1]}
                 headers={[
-                  p('scheduleStage'),
-                  p('scheduleAmount'),
-                  p('scheduleCondition'),
-                  p('scheduleProgress'),
-                  p('schedulePaymentDoc'),
+                  t('purchase.scheduleStage', '阶段'),
+                  t('purchase.scheduleAmount', '阶段金额'),
+                  t('purchase.scheduleCondition', '付款条件'),
+                  t('purchase.scheduleProgress', '当前进度'),
+                  t('purchase.schedulePaymentDoc', '付款单'),
                 ]}
               >
                 {supplierScheduleRows.map((row) => (
                   <tr key={row.stage}>
-                    <td>{p(stageLabelKey(row.stage))}</td>
+                    <td>
+                      {t(
+                        `purchase.${stageLabelKey(row.stage)}`,
+                        (purchaseZh as Record<string, string>)[
+                          stageLabelKey(row.stage)
+                        ],
+                      )}
+                    </td>
                     <td className="quote-right">{cny(row.amount)}</td>
                     <td>{row.condition}</td>
                     <td>{row.progress}</td>
@@ -695,7 +786,10 @@ function PurchaseDetailContent({
                         )
                       ) : (
                         <span className={styles.muted}>
-                          {p('scheduleWaitCondition')}
+                          {t(
+                            'purchase.scheduleWaitCondition',
+                            '条件满足后自动生成',
+                          )}
                         </span>
                       )}
                     </td>
@@ -724,7 +818,7 @@ function PurchaseDetailContent({
         {/* 9. 双栏区 2：下游单据与付款 + 审批及变更记录 */}
         <div className={styles.dualAt1100}>
           <Panel
-            title={p('downstreamTitle')}
+            title={t('purchase.downstreamTitle', '下游单据与付款')}
             action={
               <div className="flex flex-wrap gap-1.5">
                 {canReimbQuery && (
@@ -732,7 +826,7 @@ function PurchaseDetailContent({
                     size="small"
                     onClick={() => history.push(reimbursementPath)}
                   >
-                    {p('viewReimbursements')}
+                    {t('purchase.viewReimbursements', '查看报销单')}
                   </Button>
                 )}
                 {canPaymentQuery && (
@@ -740,7 +834,7 @@ function PurchaseDetailContent({
                     size="small"
                     onClick={() => history.push(paymentPath)}
                   >
-                    {p('goPayments')}
+                    {t('purchase.goPayments', '进入付款管理')}
                   </Button>
                 )}
               </div>
@@ -764,7 +858,8 @@ function PurchaseDetailContent({
                       )}
                     </div>
                     <div className={styles.muted}>
-                      {p('payableColDoc')} · {cny(order.payable.totalAmount)}
+                      {t('purchase.payableColDoc', '供应商应付')} ·{' '}
+                      {cny(order.payable.totalAmount)}
                     </div>
                   </div>
                   <WriteoffStatusTag
@@ -789,7 +884,8 @@ function PurchaseDetailContent({
                       )}
                     </div>
                     <div className={styles.muted}>
-                      {p('reimbColDoc')} · {order.reimbursement.employeeName} ·{' '}
+                      {t('purchase.reimbColDoc', '报销单 / 采购')} ·{' '}
+                      {order.reimbursement.employeeName} ·{' '}
                       {cny(order.reimbursement.amount)}
                     </div>
                   </div>
@@ -813,8 +909,14 @@ function PurchaseDetailContent({
                       )}
                     </div>
                     <div className={styles.muted}>
-                      {p(paymentKindLabelKey(pay))} · {pay.payeeName} ·{' '}
-                      {cny(pay.amount)}（{p('payColPaid')}{' '}
+                      {t(
+                        `purchase.${paymentKindLabelKey(pay)}`,
+                        (purchaseZh as Record<string, string>)[
+                          paymentKindLabelKey(pay)
+                        ],
+                      )}{' '}
+                      · {pay.payeeName} · {cny(pay.amount)}（
+                      {t('purchase.payColPaid', '已执行')}{' '}
                       {cny(pay.netPaidAmount)}）
                     </div>
                   </div>
@@ -826,7 +928,7 @@ function PurchaseDetailContent({
                         size="small"
                         onClick={() => setResolvePaymentId(pay.id)}
                       >
-                        {p('reimbActionResolveUnknown')}
+                        {t('purchase.reimbActionResolveUnknown', '核对原结果')}
                       </Button>
                     )}
                     {canExecutePay &&
@@ -836,7 +938,8 @@ function PurchaseDetailContent({
                         <Tooltip
                           title={
                             !pay.executable
-                              ? pay.blockReason || p('payPaused')
+                              ? pay.blockReason ||
+                                t('purchase.payPaused', '采购变更暂停')
                               : undefined
                           }
                         >
@@ -847,7 +950,7 @@ function PurchaseDetailContent({
                               disabled={!pay.executable}
                               onClick={() => setExecPaymentId(pay.id)}
                             >
-                              {p('reimbActionPay')}
+                              {t('purchase.reimbActionPay', '执行支付')}
                             </Button>
                           </span>
                         </Tooltip>
@@ -859,12 +962,14 @@ function PurchaseDetailContent({
               {!order.payable &&
                 !order.reimbursement &&
                 !order.payments?.length && (
-                  <p className={styles.muted}>{p('empty')}</p>
+                  <p className={styles.muted}>
+                    {t('purchase.empty', '暂无数据')}
+                  </p>
                 )}
             </div>
           </Panel>
 
-          <Panel title={p('auditTimelineTitle')}>
+          <Panel title={t('purchase.auditTimelineTitle', '采购审批及变更记录')}>
             <div className="mt-3">
               <ChangeTimeline changes={changesQuery.data?.records} />
             </div>

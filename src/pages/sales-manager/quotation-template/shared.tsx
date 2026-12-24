@@ -2,6 +2,7 @@ import { DeleteOutlined } from '@ant-design/icons';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
 import { App, Button } from 'antd';
+import { useI18n } from '@/hooks/useI18n';
 import {
   deleteTemplate,
   getTemplate,
@@ -11,7 +12,6 @@ import {
   templateDetailPath,
   templatePath,
   templatePermission,
-  useText,
 } from '../shared/ui';
 
 export const scopePath = (scope: Sales.Scope) => `${templatePath}/${scope}`;
@@ -100,7 +100,7 @@ export function useTemplateDelete(
   scope: Sales.Scope,
   afterDelete: () => unknown,
 ) {
-  const t = useText();
+  const t = useI18n();
   const { hasPermission } = useAccess();
   const { message, modal } = App.useApp();
   const client = useQueryClient();
@@ -114,9 +114,11 @@ export function useTemplateDelete(
         icon={!compact && <DeleteOutlined aria-hidden="true" />}
         onClick={() =>
           modal.confirm({
-            title: t('deleteTemplate'),
-            content: t('deleteHint', { name: row.name }),
-            okText: t('delete'),
+            title: t('quotation.deleteTemplate', '删除模板？'),
+            content: t('quotation.deleteHint', '将删除「{name}」。', {
+              name: row.name,
+            }),
+            okText: t('quotation.delete', '删除'),
             okButtonProps: { danger: true },
             width: 520,
             onOk: async () => {
@@ -136,7 +138,7 @@ export function useTemplateDelete(
                     queryKey: ['quotation-templates', scope],
                   });
                 }
-                message.success(t('templateDeleted'));
+                message.success(t('quotation.templateDeleted', '模板已删除'));
               } catch {
                 /* Global request handler reports errors; keep the list unchanged for retry. */
               }
@@ -144,7 +146,7 @@ export function useTemplateDelete(
           })
         }
       >
-        {t('delete')}
+        {t('quotation.delete', '删除')}
       </Button>
     );
 }

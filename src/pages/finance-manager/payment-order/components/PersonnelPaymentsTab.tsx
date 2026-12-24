@@ -1,10 +1,12 @@
 import type { UseQueryResult } from '@tanstack/react-query';
-import { history, Link, useIntl } from '@umijs/max';
+import { history, Link } from '@umijs/max';
 import { Alert, Button, Empty, Input, Select, Tag, Tooltip } from 'antd';
 import { GridTable } from '@/components/GridTable';
 import { Paginator } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
+import purchaseZh from '@/locales/zh-CN/purchase';
 import {
   businessMonthText,
   cny,
@@ -13,7 +15,6 @@ import {
 import {
   type PurchaseTextKey,
   paymentDetailPath,
-  usePurchaseText,
 } from '@/pages/purchase-manager/shared/ui';
 import { payoutDetailPath, payoutListPath } from '../../payouts/path';
 import {
@@ -95,8 +96,7 @@ export function PersonnelPaymentsTab({
   onExecute: (id: Finance.Id) => void;
   onResolve: (id: Finance.Id) => void;
 }) {
-  const p = usePurchaseText();
-  const intl = useIntl();
+  const t = useI18n();
   const { styles } = useStyles();
   const {
     canPersonnelPayment,
@@ -126,21 +126,35 @@ export function PersonnelPaymentsTab({
       <div className={styles.filters}>
         <div className="grid gap-1.5">
           <span className="text-xs text-[var(--ant-color-text-secondary)]">
-            {p(
-              isPayroll ? 'payPayrollFilterQuery' : 'payCommissionFilterQuery',
-            )}
+            {isPayroll
+              ? t('purchase.payPayrollFilterQuery', '工资单号 / 来源单号')
+              : t(
+                  'purchase.payCommissionFilterQuery',
+                  '佣金结算单号 / 来源单号',
+                )}
           </span>
           <Input
             style={{ width: 230, maxWidth: '100%' }}
             allowClear
-            aria-label={p(
-              isPayroll ? 'payPayrollFilterQuery' : 'payCommissionFilterQuery',
-            )}
-            placeholder={p(
+            aria-label={
               isPayroll
-                ? 'payPayrollFilterQueryPlaceholder'
-                : 'payCommissionFilterQueryPlaceholder',
-            )}
+                ? t('purchase.payPayrollFilterQuery', '工资单号 / 来源单号')
+                : t(
+                    'purchase.payCommissionFilterQuery',
+                    '佣金结算单号 / 来源单号',
+                  )
+            }
+            placeholder={
+              isPayroll
+                ? t(
+                    'purchase.payPayrollFilterQueryPlaceholder',
+                    '输入工资单号或来源单号',
+                  )
+                : t(
+                    'purchase.payCommissionFilterQueryPlaceholder',
+                    '输入佣金结算单号或来源单号',
+                  )
+            }
             value={draft.keyword}
             onChange={(event) =>
               onDraftChange({ ...draft, keyword: event.target.value })
@@ -150,21 +164,29 @@ export function PersonnelPaymentsTab({
         </div>
         <div className="grid gap-1.5">
           <span className="text-xs text-[var(--ant-color-text-secondary)]">
-            {p(
-              isPayroll ? 'payPayrollFilterParty' : 'payCommissionFilterParty',
-            )}
+            {isPayroll
+              ? t('purchase.payPayrollFilterParty', '销售员')
+              : t('purchase.payCommissionFilterParty', '代理')}
           </span>
           <Input
             style={{ width: 190, maxWidth: '100%' }}
             allowClear
-            aria-label={p(
-              isPayroll ? 'payPayrollFilterParty' : 'payCommissionFilterParty',
-            )}
-            placeholder={p(
+            aria-label={
               isPayroll
-                ? 'payPayrollFilterPartyPlaceholder'
-                : 'payCommissionFilterPartyPlaceholder',
-            )}
+                ? t('purchase.payPayrollFilterParty', '销售员')
+                : t('purchase.payCommissionFilterParty', '代理')
+            }
+            placeholder={
+              isPayroll
+                ? t(
+                    'purchase.payPayrollFilterPartyPlaceholder',
+                    '输入销售员姓名',
+                  )
+                : t(
+                    'purchase.payCommissionFilterPartyPlaceholder',
+                    '输入代理名称',
+                  )
+            }
             value={draft.payeeName}
             onChange={(event) =>
               onDraftChange({ ...draft, payeeName: event.target.value })
@@ -174,13 +196,13 @@ export function PersonnelPaymentsTab({
         </div>
         <div className="grid gap-1.5">
           <span className="text-xs text-[var(--ant-color-text-secondary)]">
-            {p('payPayrollStatusLabel')}
+            {t('purchase.payPayrollStatusLabel', '发放状态')}
           </span>
           <Select
             style={{ width: 170 }}
             allowClear
-            aria-label={p('payPayrollStatusLabel')}
-            placeholder={p('reimbFilterStatusAll')}
+            aria-label={t('purchase.payPayrollStatusLabel', '发放状态')}
+            placeholder={t('purchase.reimbFilterStatusAll', '全部状态')}
             value={draft.executionStatus}
             options={(
               Object.keys(
@@ -188,7 +210,12 @@ export function PersonnelPaymentsTab({
               ) as Finance.PaymentExecutionStatus[]
             ).map((value) => ({
               value,
-              label: p(payoutStatusLabelKey[value]),
+              label: t(
+                `purchase.${payoutStatusLabelKey[value]}`,
+                (purchaseZh as Record<string, string>)[
+                  payoutStatusLabelKey[value]
+                ],
+              ),
             }))}
             onChange={(val) =>
               onDraftChange({ ...draft, executionStatus: val })
@@ -203,7 +230,11 @@ export function PersonnelPaymentsTab({
 
       {!canPersonnelPayment ? (
         <div className="p-4">
-          <Alert showIcon type="warning" title={p('noAccess')} />
+          <Alert
+            showIcon
+            type="warning"
+            title={t('purchase.noAccess', '当前身份暂无可用采购功能权限')}
+          />
         </div>
       ) : query.isPending ? (
         <QueryStatus pending />
@@ -213,28 +244,42 @@ export function PersonnelPaymentsTab({
         <div className="grid justify-items-center gap-3 py-10">
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={p(
+            description={
               hasFilter
                 ? isPayroll
-                  ? 'payPayrollNoMatch'
-                  : 'payCommissionNoMatch'
+                  ? t(
+                      'purchase.payPayrollNoMatch',
+                      '暂无符合条件的销售工资发放单',
+                    )
+                  : t(
+                      'purchase.payCommissionNoMatch',
+                      '暂无符合条件的代理佣金发放单',
+                    )
                 : isPayroll
-                  ? 'payPayrollEmpty'
-                  : 'payCommissionEmpty',
-            )}
+                  ? t('purchase.payPayrollEmpty', '暂无销售工资发放单')
+                  : t('purchase.payCommissionEmpty', '暂无代理佣金发放单')
+            }
           />
           {hasFilter ? (
-            <Button onClick={reset}>{p('reset')}</Button>
+            <Button onClick={reset}>{t('purchase.reset', '重置筛选')}</Button>
           ) : (
             <>
               <span className={`${styles.muted} max-w-[520px] text-center`}>
-                {p(
-                  isPayroll ? 'payPayrollEmptyHint' : 'payCommissionEmptyHint',
-                )}
+                {isPayroll
+                  ? t(
+                      'purchase.payPayrollEmptyHint',
+                      '销售工资按完结月份在“销售薪资”生成，基本工资＋上月完结订单销售提成复核通过后，次月 15 日整单全额发放；此处不手工建单。',
+                    )
+                  : t(
+                      'purchase.payCommissionEmptyHint',
+                      '代理佣金按完结月份在“代理发放”归集生成结算单，复核通过后次月 15 日整单全额发放；此处不手工建单。',
+                    )}
               </span>
               {(isPayroll ? canGoPayroll : canGoAgentPayout) && (
                 <Button onClick={() => history.push(payoutListPath(tabKey))}>
-                  {p(isPayroll ? 'payGoPayroll' : 'payGoAgentPayout')}
+                  {isPayroll
+                    ? t('purchase.payGoPayroll', '前往销售薪资')
+                    : t('purchase.payGoAgentPayout', '前往代理发放')}
                 </Button>
               )}
             </>
@@ -251,13 +296,17 @@ export function PersonnelPaymentsTab({
             }
             alignRight={[4]}
             headers={[
-              p(isPayroll ? 'payColPayrollDoc' : 'payColCommissionDoc'),
-              p(isPayroll ? 'payColPayrollParty' : 'payColCommissionParty'),
-              p('payColAttribution'),
-              p('payColReceiptAccount'),
-              p('payColTotalDue'),
-              p('status'),
-              p('actions'),
+              isPayroll
+                ? t('purchase.payColPayrollDoc', '工资单号')
+                : t('purchase.payColCommissionDoc', '佣金结算单号'),
+              isPayroll
+                ? t('purchase.payColPayrollParty', '销售员')
+                : t('purchase.payColCommissionParty', '代理'),
+              t('purchase.payColAttribution', '归属与来源'),
+              t('purchase.payColReceiptAccount', '收款资料'),
+              t('purchase.payColTotalDue', '整单应发'),
+              t('purchase.status', '状态'),
+              t('purchase.actions', '操作'),
             ]}
           >
             {rows.map((row) => {
@@ -289,7 +338,12 @@ export function PersonnelPaymentsTab({
                 : detail && 'agentId' in detail
                   ? detail.agentId
                   : '';
-              const statusLabel = p(personnelStatusLabelKey(row));
+              const statusLabel = t(
+                `purchase.${personnelStatusLabelKey(row)}`,
+                (purchaseZh as Record<string, string>)[
+                  personnelStatusLabelKey(row)
+                ],
+              );
               const canShowPay =
                 canExecutePay &&
                 !row.hasUnknownTransaction &&
@@ -317,7 +371,7 @@ export function PersonnelPaymentsTab({
                     )}
                     <span className="text-xs text-[var(--ant-color-text-secondary)]">
                       {detail?.plannedPaymentDate ? (
-                        p('payPlannedPayout', {
+                        t('purchase.payPlannedPayout', '计划 {date} 发放', {
                           date: detail.plannedPaymentDate,
                         })
                       ) : sourceFailed ? (
@@ -327,17 +381,17 @@ export function PersonnelPaymentsTab({
                           className="!h-auto !p-0 text-xs"
                           onClick={() => void sourceQuery?.refetch()}
                         >
-                          {intl.formatMessage({
-                            id: 'component.retry',
-                            defaultMessage: '重试',
-                          })}
+                          {t('component.retry', '重试')}
                         </Button>
                       ) : (
                         <span
                           title={
                             canReadSource
                               ? undefined
-                              : p('payPayoutNoSourceDetail')
+                              : t(
+                                  'purchase.payPayoutNoSourceDetail',
+                                  '缺少来源发放单查询权限，无法展开底薪/笔数明细',
+                                )
                           }
                         >
                           {sourceLoading ? '…' : '—'}
@@ -357,25 +411,34 @@ export function PersonnelPaymentsTab({
                     {detail ? (
                       <>
                         <div>
-                          {p('payMonthMeta', {
+                          {t('purchase.payMonthMeta', '{month} 月结 · {type}', {
                             month: businessMonthText(detail.payoutMonth),
-                            type: p(
-                              isPayroll
-                                ? 'payPayrollSourceLabel'
-                                : 'payCommissionSourceLabel',
-                            ),
+                            type: isPayroll
+                              ? t('purchase.payPayrollSourceLabel', '销售薪资')
+                              : t(
+                                  'purchase.payCommissionSourceLabel',
+                                  '代理发放',
+                                ),
                           })}
                         </div>
                         <div className={`${styles.muted} text-xs`}>
                           {isPayroll && 'baseSalary' in detail
-                            ? p('paySalarySplit', {
-                                base: cny(detail.baseSalary),
-                                commission: cny(detail.commissionAmount),
-                              })
+                            ? t(
+                                'purchase.paySalarySplit',
+                                '基本工资 {base} ＋ 提成 {commission}',
+                                {
+                                  base: cny(detail.baseSalary),
+                                  commission: cny(detail.commissionAmount),
+                                },
+                              )
                             : detail && 'items' in detail
-                              ? p('payCommissionItems', {
-                                  count: detail.items?.length ?? 0,
-                                })
+                              ? t(
+                                  'purchase.payCommissionItems',
+                                  '共 {count} 笔订单佣金',
+                                  {
+                                    count: detail.items?.length ?? 0,
+                                  },
+                                )
                               : '—'}
                         </div>
                       </>
@@ -419,7 +482,7 @@ export function PersonnelPaymentsTab({
                           )
                         }
                       >
-                        {p('detail')}
+                        {t('purchase.detail', '详情')}
                       </Button>
                       {canExecutePay && row.hasUnknownTransaction && (
                         <Button
@@ -427,14 +490,21 @@ export function PersonnelPaymentsTab({
                           size="small"
                           onClick={() => onResolve(row.id)}
                         >
-                          {p('reimbActionResolveUnknown')}
+                          {t(
+                            'purchase.reimbActionResolveUnknown',
+                            '核对原结果',
+                          )}
                         </Button>
                       )}
                       {canShowPay && (
                         <Tooltip
                           title={
                             !row.executable
-                              ? row.blockReason || p('payPayoutNotApproved')
+                              ? row.blockReason ||
+                                t(
+                                  'purchase.payPayoutNotApproved',
+                                  '来源发放单尚未复核通过',
+                                )
                               : undefined
                           }
                         >
@@ -445,7 +515,7 @@ export function PersonnelPaymentsTab({
                               disabled={!row.executable}
                               onClick={() => onExecute(row.id)}
                             >
-                              {p('payActionFullPay')}
+                              {t('purchase.payActionFullPay', '整单全额发放')}
                             </Button>
                           </span>
                         </Tooltip>
@@ -459,7 +529,7 @@ export function PersonnelPaymentsTab({
                           )
                         }
                       >
-                        {p('payActionPaymentRecord')}
+                        {t('purchase.payActionPaymentRecord', '发放记录')}
                       </Button>
                     </div>
                   </td>
@@ -469,7 +539,9 @@ export function PersonnelPaymentsTab({
           </GridTable>
           <footer className={styles.listPager}>
             <span className={styles.muted}>
-              {p('recordCount', { count: query.data?.total ?? rows.length })}
+              {t('purchase.recordCount', '共 {count} 条', {
+                count: query.data?.total ?? rows.length,
+              })}
             </span>
             <Paginator
               page={applied.page}

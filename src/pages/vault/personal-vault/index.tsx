@@ -1,5 +1,4 @@
 import { PageContainer } from '@ant-design/pro-components';
-import { useIntl } from '@umijs/max';
 import { Alert, Button } from 'antd';
 import {
   ArrowUpRight,
@@ -11,17 +10,15 @@ import {
   UnlockKeyhole,
 } from 'lucide-react';
 import React from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import { useStyles } from './index.style';
 
 declare const VAULT_SITE_URL: string;
 
 export default function PersonalVaultEntry() {
-  const intl = useIntl();
+  const t = useI18n();
   const { styles } = useStyles();
-  const title = intl.formatMessage({
-    id: 'vaultEntry.title',
-    defaultMessage: '个人密码库',
-  });
+  const title = t('vaultEntry.title', '个人密码库');
   let target: URL | undefined;
   try {
     const url = new URL(VAULT_SITE_URL);
@@ -48,29 +45,17 @@ export default function PersonalVaultEntry() {
             <div className={styles.copy}>
               <div className={`${styles.eyebrow} flex items-center gap-2`}>
                 <ShieldCheck size={16} aria-hidden="true" />
-                {intl.formatMessage({
-                  id: 'vaultEntry.eyebrow',
-                  defaultMessage: '专属于你的私密空间',
-                })}
+                {t('vaultEntry.eyebrow', '专属于你的私密空间')}
               </div>
               <h1 id="vault-entry-heading" className={styles.heading}>
-                {intl.formatMessage({
-                  id: 'vaultEntry.headline',
-                  defaultMessage: '重要的密码，',
-                })}
-                <span>
-                  {intl.formatMessage({
-                    id: 'vaultEntry.headlineAccent',
-                    defaultMessage: '值得妥善保管。',
-                  })}
-                </span>
+                {t('vaultEntry.headline', '重要的密码，')}
+                <span>{t('vaultEntry.headlineAccent', '值得妥善保管。')}</span>
               </h1>
               <p className={styles.description}>
-                {intl.formatMessage({
-                  id: 'vaultEntry.description',
-                  defaultMessage:
-                    '为你的账号与密码留一处私密空间。在独立站点完成身份验证，用主密码与账户密钥，在本地解锁。',
-                })}
+                {t(
+                  'vaultEntry.description',
+                  '为你的账号与密码留一处私密空间。在独立站点完成身份验证，用主密码与账户密钥，在本地解锁。',
+                )}
               </p>
               <Button
                 className={styles.openButton}
@@ -84,16 +69,10 @@ export default function PersonalVaultEntry() {
                 rel="noopener noreferrer"
                 referrerPolicy="no-referrer"
               >
-                {intl.formatMessage({
-                  id: 'vaultEntry.open',
-                  defaultMessage: '打开个人密码库',
-                })}
+                {t('vaultEntry.open', '打开个人密码库')}
               </Button>
               <p className={styles.linkHint}>
-                {intl.formatMessage({
-                  id: 'vaultEntry.newTab',
-                  defaultMessage: '将在新标签页打开 · 需要独立登录',
-                })}
+                {t('vaultEntry.newTab', '将在新标签页打开 · 需要独立登录')}
               </p>
             </div>
             <div className={styles.artwork} aria-hidden="true">
@@ -169,16 +148,10 @@ export default function PersonalVaultEntry() {
                 <div className="min-w-0">
                   <h2 className={styles.stepTitle}>
                     <span className={styles.stepNumber}>0{index + 1}</span>
-                    {intl.formatMessage({
-                      id: `vaultEntry.${step.key}.title`,
-                      defaultMessage: step.title,
-                    })}
+                    {t(`vaultEntry.${step.key}.title`, step.title)}
                   </h2>
                   <p className={styles.stepDescription}>
-                    {intl.formatMessage({
-                      id: `vaultEntry.${step.key}.description`,
-                      defaultMessage: step.description,
-                    })}
+                    {t(`vaultEntry.${step.key}.description`, step.description)}
                   </p>
                 </div>
               </li>
@@ -189,17 +162,13 @@ export default function PersonalVaultEntry() {
           <KeyRound size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
           <div>
             <h2 className={styles.noticeTitle}>
-              {intl.formatMessage({
-                id: 'vaultEntry.reminder',
-                defaultMessage: '进入之前，请记得',
-              })}
+              {t('vaultEntry.reminder', '进入之前，请记得')}
             </h2>
             <p className={styles.noticeDescription}>
-              {intl.formatMessage({
-                id: 'vaultEntry.independent',
-                defaultMessage:
-                  '请妥善保管账户密钥和恢复文件，并将它们分开离线保存。',
-              })}
+              {t(
+                'vaultEntry.independent',
+                '请妥善保管账户密钥和恢复文件，并将它们分开离线保存。',
+              )}
             </p>
           </div>
         </aside>
@@ -207,10 +176,10 @@ export default function PersonalVaultEntry() {
           <Alert
             type="warning"
             showIcon
-            title={intl.formatMessage({
-              id: 'vaultEntry.configure',
-              defaultMessage: '请先配置密码库独立站点的 HTTPS 地址。',
-            })}
+            title={t(
+              'vaultEntry.configure',
+              '请先配置密码库独立站点的 HTTPS 地址。',
+            )}
           />
         )}
       </div>

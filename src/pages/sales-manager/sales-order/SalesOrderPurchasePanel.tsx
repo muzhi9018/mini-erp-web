@@ -6,13 +6,13 @@ import { useState } from 'react';
 import { GridTable } from '@/components/GridTable';
 import { Panel } from '@/components/Panel';
 import { QueryStatus } from '@/components/QueryStatus';
+import { useI18n } from '@/hooks/useI18n';
 import { cny } from '@/pages/finance-manager/shared';
 import PurchaseOrderFormModal from '@/pages/purchase-manager/purchase-order/PurchaseOrderFormModal';
 import {
   InvoiceStatusTag,
   purchaseDetailPath,
   ReceiptStatusTag,
-  usePurchaseText,
   WriteoffStatusTag,
 } from '@/pages/purchase-manager/shared/ui';
 import {
@@ -29,7 +29,7 @@ export default function SalesOrderPurchasePanel({
   order: Sales.Order;
   onSaved: () => void;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const [creatingPurchase, setCreatingPurchase] = useState(false);
@@ -71,7 +71,7 @@ export default function SalesOrderPurchasePanel({
   return (
     <div className={styles.stack}>
       <Panel
-        title={p('orderPurchasesTitle')}
+        title={t('purchase.orderPurchasesTitle', '关联采购单')}
         action={
           isOpen && canCreatePurchase ? (
             <Button
@@ -80,7 +80,7 @@ export default function SalesOrderPurchasePanel({
               icon={<PlusOutlined aria-hidden="true" />}
               onClick={() => setCreatingPurchase(true)}
             >
-              {p('createPurchaseFromOrder')}
+              {t('purchase.createPurchaseFromOrder', '从本订单新建采购')}
             </Button>
           ) : undefined
         }
@@ -90,7 +90,10 @@ export default function SalesOrderPurchasePanel({
             <Alert
               showIcon
               type="warning"
-              title={p('orderCancelledPurchaseNotice')}
+              title={t(
+                'purchase.orderCancelledPurchaseNotice',
+                '原销售订单已取消，关联采购单不随订单取消作废或暂停，仍独立推进；不再向本订单新增成本或提成，有权限可在采购侧显式解除订单关联。',
+              )}
             />
           )}
 
@@ -98,7 +101,10 @@ export default function SalesOrderPurchasePanel({
             <Alert
               showIcon
               type="warning"
-              title={p('orderCompletionBlockersTitle')}
+              title={t(
+                'purchase.orderCompletionBlockersTitle',
+                '以下关联采购尚未整单闭环，暂不能完结销售订单：',
+              )}
               description={
                 <ul className="m-0 pl-4">
                   {summary.blockers.map((blocker) => (
@@ -127,14 +133,14 @@ export default function SalesOrderPurchasePanel({
               minimum={900}
               alignRight={[2, 3, 4, 5]}
               headers={[
-                p('filterPurchaseNumber'),
-                p('colSupplier'),
-                p('colTotalAmount'),
-                p('reimbColPaid'),
-                p('reimbColUnpaid'),
-                p('progressPayment'),
-                p('progressReceipt'),
-                p('progressInvoice'),
+                t('purchase.filterPurchaseNumber', '采购单号'),
+                t('purchase.colSupplier', '供应商'),
+                t('purchase.colTotalAmount', '采购总额'),
+                t('purchase.reimbColPaid', '已付'),
+                t('purchase.reimbColUnpaid', '未付'),
+                t('purchase.progressPayment', '公司付款'),
+                t('purchase.progressReceipt', '收货验收'),
+                t('purchase.progressInvoice', '发票核对'),
               ]}
             >
               {summary.purchases.map((item) => (
@@ -142,10 +148,14 @@ export default function SalesOrderPurchasePanel({
                   <td className={styles.listTitle}>
                     {canOpenPurchase ? (
                       <Link to={purchaseDetailPath(item.purchaseOrderId)}>
-                        {item.purchaseNumber || p('unnumberedDraft')}
+                        {item.purchaseNumber ||
+                          t('purchase.unnumberedDraft', '未编号草稿')}
                       </Link>
                     ) : (
-                      <span>{item.purchaseNumber || p('unnumberedDraft')}</span>
+                      <span>
+                        {item.purchaseNumber ||
+                          t('purchase.unnumberedDraft', '未编号草稿')}
+                      </span>
                     )}
                     <div className="mt-0.5 flex flex-wrap gap-1">
                       {item.externalNumber && (
@@ -154,13 +164,19 @@ export default function SalesOrderPurchasePanel({
                         </span>
                       )}
                       {item.cancelled && (
-                        <Tag color="red">{p('revCancelled')}</Tag>
+                        <Tag color="red">
+                          {t('purchase.revCancelled', '已取消')}
+                        </Tag>
                       )}
                       {item.hasPendingChange && (
-                        <Tag color="orange">{p('revPendingChange')}</Tag>
+                        <Tag color="orange">
+                          {t('purchase.revPendingChange', '变更待审批')}
+                        </Tag>
                       )}
                       {item.closed && (
-                        <Tag color="green">{p('revFulfilled')}</Tag>
+                        <Tag color="green">
+                          {t('purchase.revFulfilled', '履约完成')}
+                        </Tag>
                       )}
                     </div>
                   </td>
@@ -183,22 +199,27 @@ export default function SalesOrderPurchasePanel({
               ))}
             </GridTable>
           ) : (
-            <p className={styles.muted}>{p('orderPurchasesEmpty')}</p>
+            <p className={styles.muted}>
+              {t(
+                'purchase.orderPurchasesEmpty',
+                '本订单暂无关联采购单；如无需采购，可直接按收款与成本条件完结订单。',
+              )}
+            </p>
           )}
         </div>
       </Panel>
 
       {unlinkedRecords.length > 0 && (
-        <Panel title={p('unlinkedHistoryTitle')}>
+        <Panel title={t('purchase.unlinkedHistoryTitle', '已解除采购关联回查')}>
           <div className="mt-3">
             <GridTable
               minimum={720}
               headers={[
-                p('filterPurchaseNumber'),
-                p('unlinkedHistoryRelation'),
-                p('unlinkedHistoryOperator'),
-                p('unlinkedHistoryTime'),
-                p('remark'),
+                t('purchase.filterPurchaseNumber', '采购单号'),
+                t('purchase.unlinkedHistoryRelation', '解除前后关系'),
+                t('purchase.unlinkedHistoryOperator', '操作人 / 角色'),
+                t('purchase.unlinkedHistoryTime', '解除时间'),
+                t('purchase.remark', '备注'),
               ]}
             >
               {unlinkedRecords.map((entry) => {
@@ -218,7 +239,8 @@ export default function SalesOrderPurchasePanel({
                       )}
                     </td>
                     <td>
-                      {order.orderNumber} → {p('unlinkAfterValue')}
+                      {order.orderNumber} →{' '}
+                      {t('purchase.unlinkAfterValue', '无关联订单（独立采购）')}
                     </td>
                     <td>
                       {entry.operatorName || '—'}

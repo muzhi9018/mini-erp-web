@@ -5,6 +5,8 @@ import { history, Link, Navigate, useAccess, useParams } from '@umijs/max';
 import { Alert, Button, Tabs } from 'antd';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
+import quotationZh from '@/locales/zh-CN/quotation';
 import { listTemplates } from '@/services/sales/quotationTemplate';
 import {
   createQuotationPagination,
@@ -22,7 +24,6 @@ import {
   templateDetailPath,
   templatePermission,
   useSearch,
-  useText,
 } from '../shared/ui';
 import {
   applyPath,
@@ -37,7 +38,7 @@ import {
 } from './shared';
 
 export default function QuotationTemplates() {
-  const t = useText();
+  const t = useI18n();
   const { hasPermission } = useAccess();
   const { scope: segment } = useParams<{ scope: Sales.Scope }>();
   const available = scopes.filter((scope) =>
@@ -48,8 +49,15 @@ export default function QuotationTemplates() {
     segment === 'personal' || segment === 'public' ? segment : fallback;
   if (!available.length)
     return (
-      <WorkspacePage title={t('templates')}>
-        <Alert type="warning" showIcon title={t('noTemplateScope')} />
+      <WorkspacePage title={t('quotation.templates', '报价模板')}>
+        <Alert
+          type="warning"
+          showIcon
+          title={t(
+            'quotation.noTemplateScope',
+            '当前账号没有可访问的模板页签。',
+          )}
+        />
       </WorkspacePage>
     );
   if (!available.includes(scope))
@@ -64,7 +72,7 @@ function TemplateList({
   scope: Sales.Scope;
   available: Sales.Scope[];
 }) {
-  const t = useText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const canQuery = hasPermission(templatePermission(scope, 'query'));
@@ -169,7 +177,7 @@ function TemplateList({
   const deleteAction = useTemplateDelete(scope, deletePageFallback);
   const columns: ProColumns<Sales.TemplateSummary>[] = [
     {
-      title: t('templateName'),
+      title: t('quotation.templateName', '模板名称'),
       key: 'name',
       render: (_, row) => {
         const detail = templateDetailPath(scope, String(row.id));
@@ -183,12 +191,12 @@ function TemplateList({
       },
     },
     {
-      title: t('title'),
+      title: t('quotation.title', '报价标题'),
       dataIndex: 'title',
       key: 'title',
     },
     {
-      title: t('lines'),
+      title: t('quotation.lines', '商品明细'),
       key: 'lines',
       render: (_, _row, index) => {
         const result = lineCounts[index];
@@ -196,20 +204,26 @@ function TemplateList({
         return (
           <span
             className={styles.money}
-            title={result?.isError ? t('lineCountUnavailable') : undefined}
+            title={
+              result?.isError
+                ? t('quotation.lineCountUnavailable', '明细数量暂不可用')
+                : undefined
+            }
           >
-            {count === undefined ? '—' : t('lineCount', { count })}
+            {count === undefined
+              ? '—'
+              : t('quotation.lineCount', '{count} 行', { count })}
           </span>
         );
       },
     },
     {
-      title: t('templateStatus'),
+      title: t('quotation.templateStatus', '当前可用性'),
       key: 'status',
       render: (_, row) => <TemplateStatus {...row} />,
     },
     {
-      title: t('templateUpdated'),
+      title: t('quotation.templateUpdated', '更新时间'),
       dataIndex: 'gmtModified',
       key: 'gmtModified',
       render: (_, row) => (
@@ -217,7 +231,7 @@ function TemplateList({
       ),
     },
     {
-      title: t('actions'),
+      title: t('quotation.actions', '操作'),
       key: 'actions',
       valueType: 'option',
       render: (_, row) => {
@@ -233,7 +247,7 @@ function TemplateList({
                 history.push(detail);
               }}
             >
-              {t('view')}
+              {t('quotation.view', '详情')}
             </Button>
             {canUpdate && (
               <Button
@@ -244,7 +258,9 @@ function TemplateList({
                   history.push(editPath(scope, id));
                 }}
               >
-                {t(row.usable ? 'edit' : 'templateRepairAction')}
+                {row.usable
+                  ? t('quotation.edit', '修改')
+                  : t('quotation.templateRepairAction', '修复')}
               </Button>
             )}
             {canApply && (
@@ -257,7 +273,7 @@ function TemplateList({
                   history.push(applyPath(scope, id, 'list'));
                 }}
               >
-                {t('templateApplyAction')}
+                {t('quotation.templateApplyAction', '套用')}
               </Button>
             )}
             {deleteAction(row, true)}
@@ -268,10 +284,18 @@ function TemplateList({
   ];
   return (
     <WorkspacePage
-      title={t('templates')}
-      subtitle={t(
-        scope === 'personal' ? 'personalTemplatesHint' : 'publicTemplatesHint',
-      )}
+      title={t('quotation.templates', '报价模板')}
+      subtitle={
+        scope === 'personal'
+          ? t(
+              'quotation.personalTemplatesHint',
+              '维护自己常用的报价标题、商品组合和折扣。',
+            )
+          : t(
+              'quotation.publicTemplatesHint',
+              '查看或维护 ERP 登录用户可套用的报价模板。',
+            )
+      }
       actions={
         canCreate && (
           <Button
@@ -282,7 +306,7 @@ function TemplateList({
               history.push(`${scopePath(scope)}/create`);
             }}
           >
-            {t('newTemplate')}
+            {t('quotation.newTemplate', '新建模板')}
           </Button>
         )
       }
@@ -294,14 +318,20 @@ function TemplateList({
             activeKey={scope}
             items={available.map((value) => ({
               key: value,
-              label: t(value),
+              label: t(
+                `quotation.${value}`,
+                (quotationZh as Record<string, string>)[value],
+              ),
               children:
                 value === scope &&
                 (canQuery ? (
                   <>
                     <div className={styles.filters}>
                       <Search
-                        label={t('findTemplate')}
+                        label={t(
+                          'quotation.findTemplate',
+                          '搜索模板名称或报价标题',
+                        )}
                         value={search.value}
                         onChange={search.setValue}
                       />
@@ -336,8 +366,14 @@ function TemplateList({
                           />
                         ) : query.data ? (
                           <TemplateEmpty
-                            title={t('noTemplates')}
-                            hint={t('templateSearchHint')}
+                            title={t(
+                              'quotation.noTemplates',
+                              '没有符合条件的模板',
+                            )}
+                            hint={t(
+                              'quotation.templateSearchHint',
+                              '试试其他模板名称或报价标题。',
+                            )}
                           />
                         ) : (
                           <QueryStatus pending />
@@ -347,7 +383,14 @@ function TemplateList({
                     />
                   </>
                 ) : (
-                  <Alert type="info" showIcon title={t('noTemplateQuery')} />
+                  <Alert
+                    type="info"
+                    showIcon
+                    title={t(
+                      'quotation.noTemplateQuery',
+                      '当前账号没有此范围的模板查询权限。',
+                    )}
+                  />
                 )),
             }))}
             onChange={(value) => switchScope(value as Sales.Scope)}

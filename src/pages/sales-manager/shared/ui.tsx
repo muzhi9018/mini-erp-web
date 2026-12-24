@@ -1,11 +1,13 @@
 import { FileSearchOutlined, SearchOutlined } from '@ant-design/icons';
-import { history, useIntl } from '@umijs/max';
+import { history } from '@umijs/max';
 import { Input, Tag } from 'antd';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useFieldStyles } from '@/components/Field/index.style';
 import { GridTable } from '@/components/GridTable';
+import { useI18n } from '@/hooks/useI18n';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
-import zh from '@/locales/zh-CN/quotation';
+import type zh from '@/locales/zh-CN/quotation';
+import quotationZh from '@/locales/zh-CN/quotation';
 import { currencySymbol, money } from '@/utils/money';
 import { type Amounts, discountAmounts, rateToFold } from './model';
 import { useStyles } from './style';
@@ -43,14 +45,6 @@ export const customerFields = {
   shippingAddress: 512,
 } as const;
 type TextKey = keyof typeof zh;
-export function useText() {
-  const intl = useIntl();
-  return (key: TextKey, values?: Record<string, string | number>) =>
-    intl.formatMessage(
-      { id: `quotation.${key}`, defaultMessage: zh[key] },
-      values,
-    );
-}
 
 export function QuotationLineTable({
   edit = false,
@@ -59,22 +53,22 @@ export function QuotationLineTable({
   edit?: boolean;
   children: ReactNode;
 }) {
-  const t = useText();
+  const t = useI18n();
   const headers = [
-    t('index'),
-    t('sku'),
-    t('price'),
-    t('quantity'),
-    t('discount'),
-    t('amount'),
-    t('remark'),
+    t('quotation.index', '序号'),
+    t('quotation.sku', '商品/SKU'),
+    t('quotation.price', '单价'),
+    t('quotation.quantity', '数量'),
+    t('quotation.discount', '优惠'),
+    t('quotation.amount', '金额'),
+    t('quotation.remark', '备注'),
   ];
   const widths = [52, undefined, 112, 124, 260, 224, undefined];
   return (
     <GridTable
       edit={edit}
       minimum={edit ? 1224 : 1128}
-      headers={edit ? [...headers, t('actions')] : headers}
+      headers={edit ? [...headers, t('quotation.actions', '操作')] : headers}
       widths={edit ? [...widths, 96] : widths}
       alignRight={edit ? [2, 5, 7] : [2, 5]}
     >
@@ -111,7 +105,7 @@ export function QuotationLineAmount({
   original?: string | number;
   currency: Sales.Currency;
 }) {
-  const t = useText();
+  const t = useI18n();
   const { styles } = useStyles();
   const final = money(amount, currency);
   const before = money(original, currency);
@@ -120,7 +114,7 @@ export function QuotationLineAmount({
       <strong className="block">{final}</strong>
       {final !== '—' && before !== '—' && final !== before && (
         <div className={styles.amountCaption}>
-          {t('originalShort', { amount: before })}
+          {t('quotation.originalShort', '原价 {amount}', { amount: before })}
         </div>
       )}
     </td>
@@ -200,7 +194,7 @@ export function ProductLabel({
   specification?: string | null;
   historical?: boolean;
 }) {
-  const t = useText();
+  const t = useI18n();
   const { styles } = useStyles();
   return (
     <div>
@@ -212,7 +206,10 @@ export function ProductLabel({
       )}
       {(specification || historical) && (
         <div className={styles.muted}>
-          {[specification, historical && t('historical')]
+          {[
+            specification,
+            historical && t('quotation.historical', '原报价快照'),
+          ]
             .filter(Boolean)
             .join(' · ')}
         </div>
@@ -223,13 +220,15 @@ export function ProductLabel({
 
 export function QuoteStatus({ generated }: { generated: boolean }) {
   const { styles } = useStyles();
-  const t = useText();
+  const t = useI18n();
   return (
     <Tag
       className={styles.templateStatus}
       color={generated ? 'green' : 'default'}
     >
-      {t(generated ? 'generated' : 'open')}
+      {generated
+        ? t('quotation.generated', '已生成订单')
+        : t('quotation.open', '未生成订单')}
     </Tag>
   );
 }
@@ -239,14 +238,14 @@ export function TemplateStatus({
   issueCount,
 }: Pick<Sales.TemplateSummary, 'usable' | 'issueCount'>) {
   const { styles } = useStyles();
-  const t = useText();
+  const t = useI18n();
   return (
     <Tag className={styles.templateStatus} color={usable ? 'green' : 'orange'}>
       {usable
-        ? t('templateUsable')
+        ? t('quotation.templateUsable', '可套用')
         : issueCount
-          ? t('unusable', { count: issueCount })
-          : t('templateUnavailable')}
+          ? t('quotation.unusable', '{count} 行异常', { count: issueCount })
+          : t('quotation.templateUnavailable', '不可套用')}
     </Tag>
   );
 }
@@ -284,18 +283,23 @@ const issueKeys = new Set<string>([
 export function TemplateLineStatus({ issues }: { issues?: string[] | null }) {
   const { styles } = useStyles();
   const { styles: fieldStyles } = useFieldStyles();
-  const t = useText();
+  const t = useI18n();
   return issues?.length ? (
     <div className={fieldStyles.error}>
       {issues.map((issue) => (
         <div key={issue}>
-          {t((issueKeys.has(issue) ? issue : 'OPTION_UNAVAILABLE') as TextKey)}
+          {t(
+            `quotation.${(issueKeys.has(issue) ? issue : 'OPTION_UNAVAILABLE') as TextKey}`,
+            (quotationZh as Record<string, string>)[
+              (issueKeys.has(issue) ? issue : 'OPTION_UNAVAILABLE') as TextKey
+            ],
+          )}
         </div>
       ))}
     </div>
   ) : (
     <Tag className={styles.templateStatus} color="green">
-      {t('usable')}
+      {t('quotation.usable', '可用')}
     </Tag>
   );
 }
@@ -307,9 +311,9 @@ export function DiscountText({
   discount?: Sales.Discount | null;
   currency?: Sales.Currency;
 }) {
-  const t = useText();
+  const t = useI18n();
   if (discount?.discountRate != null)
-    return t('foldFormat', {
+    return t('quotation.foldFormat', '{value} 折', {
       value: rateToFold(String(discount.discountRate)),
     });
   if (discount?.discountedAmount != null)
@@ -325,30 +329,30 @@ export function Totals({
   currency?: Sales.Currency;
 }) {
   const { styles } = useStyles();
-  const t = useText();
+  const t = useI18n();
   const discounts = discountAmounts(values);
   const final = money(values.totalAmount);
   const symbol = final !== '—' ? currencySymbol(currency) : undefined;
   return (
     <dl className={styles.total} aria-live="polite">
       <div>
-        <dt>{t('original')}</dt>
+        <dt>{t('quotation.original', '商品原价合计')}</dt>
         <dd>{money(values.originalAmount, currency)}</dd>
       </div>
       <div>
-        <dt>{t('lineDiscount')}</dt>
+        <dt>{t('quotation.lineDiscount', '商品优惠')}</dt>
         <dd>{money(discounts.lineDiscountAmount, currency)}</dd>
       </div>
       <div>
-        <dt>{t('subtotal')}</dt>
+        <dt>{t('quotation.subtotal', '商品小计')}</dt>
         <dd>{money(values.subtotalAmount, currency)}</dd>
       </div>
       <div>
-        <dt>{t('orderDiscount')}</dt>
+        <dt>{t('quotation.orderDiscount', '整单优惠')}</dt>
         <dd>{money(discounts.orderDiscountAmount, currency)}</dd>
       </div>
       <div>
-        <dt>{t('total')}</dt>
+        <dt>{t('quotation.total', '报价总额')}</dt>
         <dd>
           <strong className={final.length > 13 ? styles.longTotal : undefined}>
             {symbol && (

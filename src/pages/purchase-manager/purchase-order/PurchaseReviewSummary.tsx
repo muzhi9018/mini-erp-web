@@ -1,11 +1,9 @@
 import { Alert } from 'antd';
 import { GridTable } from '@/components/GridTable';
+import { useI18n } from '@/hooks/useI18n';
+import purchaseZh from '@/locales/zh-CN/purchase';
 import { cny } from '@/pages/finance-manager/shared';
-import {
-  termLabelKey,
-  usePurchaseText,
-  VoucherPreviewTrigger,
-} from '../shared/ui';
+import { termLabelKey, VoucherPreviewTrigger } from '../shared/ui';
 
 export function PurchaseReviewSummary({
   order,
@@ -18,23 +16,25 @@ export function PurchaseReviewSummary({
   targetRev: Purchase.PurchaseOrderRevision;
   prevRev?: Purchase.PurchaseOrderRevision | null;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const termText = (rev: Purchase.PurchaseOrderRevision) => {
     if (!((rev.directAmount ?? 0) > 0)) return '—';
-    const base = p(termLabelKey(rev.paymentTerm));
+    const base = t(
+      `purchase.${termLabelKey(rev.paymentTerm)}`,
+      (purchaseZh as Record<string, string>)[termLabelKey(rev.paymentTerm)],
+    );
     if (rev.paymentTerm === 'SPLIT') {
-      return `${base}：${p('stageDeposit')} ${cny(rev.depositAmount)} + ${p('stageBalance')} ${cny(rev.balanceAmount)}`;
+      return `${base}：${t('purchase.stageDeposit', '供应商订金')} ${cny(rev.depositAmount)} + ${t('purchase.stageBalance', '供应商尾款')} ${cny(rev.balanceAmount)}`;
     }
     return base;
   };
   const invoiceConditionText = (rev: Purchase.PurchaseOrderRevision) => {
     if (!((rev.directAmount ?? 0) > 0)) return '—';
-    if (!rev.invoiceRequired) return p('invoiceNotRequired');
-    return p(
-      rev.paymentTerm === 'SPLIT'
-        ? 'invoiceRequiredSplitLabel'
-        : 'invoiceRequiredLabel',
-    );
+    if (!rev.invoiceRequired)
+      return t('purchase.invoiceNotRequired', '不要求见票付款');
+    return rev.paymentTerm === 'SPLIT'
+      ? t('purchase.invoiceRequiredSplitLabel', '尾款须票后付款（订金不等票）')
+      : t('purchase.invoiceRequiredLabel', '须票后付款');
   };
   return (
     <>
@@ -42,17 +42,21 @@ export function PurchaseReviewSummary({
         <Alert
           showIcon
           type="warning"
-          title={`${p('changeReason')}：${targetRev.changeReason}`}
+          title={`${t('purchase.changeReason', '变更原因')}：${targetRev.changeReason}`}
         />
       )}
 
       {isChange && prevRev ? (
         <GridTable
           minimum={560}
-          headers={[p('diffField'), p('diffBefore'), p('diffAfter')]}
+          headers={[
+            t('purchase.diffField', '核对项'),
+            t('purchase.diffBefore', '变更前（已锁版本）'),
+            t('purchase.diffAfter', '变更后（待审版本）'),
+          ]}
         >
           <tr>
-            <td>{p('colSupplier')}</td>
+            <td>{t('purchase.colSupplier', '供应商')}</td>
             <td>{prevRev.supplierName}</td>
             <td
               className={
@@ -65,7 +69,7 @@ export function PurchaseReviewSummary({
             </td>
           </tr>
           <tr>
-            <td>{p('colTotalAmount')}</td>
+            <td>{t('purchase.colTotalAmount', '采购总额')}</td>
             <td>{cny(prevRev.totalAmount)}</td>
             <td
               className={
@@ -78,7 +82,7 @@ export function PurchaseReviewSummary({
             </td>
           </tr>
           <tr>
-            <td>{p('colEmployeeAdvance')}</td>
+            <td>{t('purchase.colEmployeeAdvance', '员工垫付')}</td>
             <td>
               {cny(prevRev.advanceAmount)}
               {prevRev.employeeName ? ` · ${prevRev.employeeName}` : ''}
@@ -110,7 +114,7 @@ export function PurchaseReviewSummary({
             </td>
           </tr>
           <tr>
-            <td>{p('colCompanyDirect')}</td>
+            <td>{t('purchase.colCompanyDirect', '公司直付额')}</td>
             <td>{cny(prevRev.directAmount)}</td>
             <td
               className={
@@ -126,7 +130,7 @@ export function PurchaseReviewSummary({
             (targetRev.directAmount ?? 0) > 0) && (
             <>
               <tr>
-                <td>{p('supplierPaymentTerm')}</td>
+                <td>{t('purchase.supplierPaymentTerm', '供应商付款约定')}</td>
                 <td>{termText(prevRev)}</td>
                 <td
                   className={
@@ -140,7 +144,7 @@ export function PurchaseReviewSummary({
                 </td>
               </tr>
               <tr>
-                <td>{p('invoiceRequiredLabel')}</td>
+                <td>{t('purchase.invoiceRequiredLabel', '须票后付款')}</td>
                 <td>{invoiceConditionText(prevRev)}</td>
                 <td>{invoiceConditionText(targetRev)}</td>
               </tr>
@@ -151,35 +155,36 @@ export function PurchaseReviewSummary({
         <dl className="grid gap-3 rounded border border-[var(--ant-color-border-secondary)] p-3 sm:grid-cols-2">
           <div>
             <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-              {p('filterPurchaseNumber')}
+              {t('purchase.filterPurchaseNumber', '采购单号')}
             </dt>
             <dd className="m-0 font-semibold">
-              {order.purchaseNumber || p('unnumberedDraft')}
+              {order.purchaseNumber ||
+                t('purchase.unnumberedDraft', '未编号草稿')}
             </dd>
           </div>
           <div>
             <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-              {p('externalNumber')}
+              {t('purchase.externalNumber', '第三方采购单号')}
             </dt>
             <dd className="m-0 font-mono">
-              {order.externalNumber || p('notFilled')}
+              {order.externalNumber || t('purchase.notFilled', '未填写')}
             </dd>
           </div>
           <div>
             <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-              {p('colSupplier')}
+              {t('purchase.colSupplier', '供应商')}
             </dt>
             <dd className="m-0 font-semibold">{targetRev.supplierName}</dd>
           </div>
           <div>
             <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-              {p('colTotalAmount')}
+              {t('purchase.colTotalAmount', '采购总额')}
             </dt>
             <dd className="m-0 font-semibold">{cny(targetRev.totalAmount)}</dd>
           </div>
           <div>
             <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-              {p('colEmployeeAdvance')}
+              {t('purchase.colEmployeeAdvance', '员工垫付')}
             </dt>
             <dd className="m-0">
               {cny(targetRev.advanceAmount)}
@@ -197,19 +202,19 @@ export function PurchaseReviewSummary({
             <>
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('colCompanyDirect')}
+                  {t('purchase.colCompanyDirect', '公司直付额')}
                 </dt>
                 <dd className="m-0">{cny(targetRev.directAmount)}</dd>
               </div>
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('supplierPaymentTerm')}
+                  {t('purchase.supplierPaymentTerm', '供应商付款约定')}
                 </dt>
                 <dd className="m-0">{termText(targetRev)}</dd>
               </div>
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('invoiceRequiredLabel')}
+                  {t('purchase.invoiceRequiredLabel', '须票后付款')}
                 </dt>
                 <dd className="m-0">{invoiceConditionText(targetRev)}</dd>
               </div>

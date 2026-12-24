@@ -1,6 +1,6 @@
 import { EditOutlined, PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { history, Link, useAccess, useIntl, useModel } from '@umijs/max';
+import { history, Link, useAccess, useModel } from '@umijs/max';
 import { App, Button, Form, Input, Modal, Tag } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { GridTable } from '@/components/GridTable';
@@ -8,7 +8,9 @@ import { Paginator } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
 import { useUserScopeKey } from '@/hooks/useUserScopeKey';
+import purchaseZh from '@/locales/zh-CN/purchase';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import { useFinanceWriter } from '@/pages/finance-manager/role';
 import { cny, isVersionConflict } from '@/pages/finance-manager/shared';
@@ -31,7 +33,6 @@ import {
   PurchaseBusinessTag,
   purchaseDetailPath,
   type RowActionItem,
-  usePurchaseText,
 } from '../shared/ui';
 import CancelPurchaseOrderModal, {
   cancelBlockerTextKey,
@@ -72,8 +73,7 @@ export default function PurchaseListPage() {
 }
 
 function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
-  const p = usePurchaseText();
-  const intl = useIntl();
+  const t = useI18n();
   const [filterForm] = Form.useForm<PurchaseFilterForm>();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
@@ -249,7 +249,9 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
       externalNumber: string | null;
     }) => updateExternalNumber(payload),
     onSuccess: (_updated, payload) => {
-      message.success(p('externalNumberSaved'));
+      message.success(
+        t('purchase.externalNumberSaved', '第三方采购单号已更新'),
+      );
       pendingExtFocusRef.current = String(payload.id);
       setEditingExtId(undefined);
       client.invalidateQueries({ queryKey: ['purchase-orders'] });
@@ -257,8 +259,14 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
     onError: (cause) => {
       message.error(
         isVersionConflict(cause)
-          ? p('versionConflict')
-          : errorMessage(cause, p('actionFailed')),
+          ? t(
+              'purchase.versionConflict',
+              '记录已被更新，已刷新最新数据，请确认后重试',
+            )
+          : errorMessage(
+              cause,
+              t('purchase.actionFailed', '操作失败，请稍后重试'),
+            ),
       );
       client.invalidateQueries({ queryKey: ['purchase-orders'] });
     },
@@ -311,13 +319,17 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
           )}
           {row.orderStatus === 'CANCELLED' && (
             <Tag color="red" className="!m-0 !text-[11px]">
-              {p('sourceOrderCancelledTag')}
+              {t('purchase.sourceOrderCancelledTag', '原订单已取消')}
             </Tag>
           )}
         </div>
       );
     }
-    return <div className={styles.muted}>{p('independentPurchase')}</div>;
+    return (
+      <div className={styles.muted}>
+        {t('purchase.independentPurchase', '无关联订单 · 公司内部支出')}
+      </div>
+    );
   };
 
   const hasActiveFilters = Boolean(
@@ -334,7 +346,7 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
     const items: RowActionItem[] = [
       {
         key: 'detail',
-        label: p('detail'),
+        label: t('purchase.detail', '详情'),
         onClick: () => {
           saveSnapshot();
           history.push(purchaseDetailPath(row.id));
@@ -348,7 +360,9 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
     if (canReview && (row.hasPendingChange || revStatus === 'PENDING')) {
       items.push({
         key: 'review',
-        label: row.hasPendingChange ? p('reviewChange') : p('reviewPurchase'),
+        label: row.hasPendingChange
+          ? t('purchase.reviewChange', '审批变更')
+          : t('purchase.reviewPurchase', '业务审批'),
         onClick: () => setActiveAction({ id: row.id, type: 'review' }),
       });
     }
@@ -361,7 +375,7 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
     ) {
       items.push({
         key: 'edit',
-        label: p('editPurchase'),
+        label: t('purchase.editPurchase', '编辑采购单'),
         onClick: () => setActiveAction({ id: row.id, type: 'edit' }),
       });
     }
@@ -375,7 +389,7 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
     ) {
       items.push({
         key: 'unlink',
-        label: p('unlinkOrder'),
+        label: t('purchase.unlinkOrder', '解除订单关联'),
         onClick: () => setActiveAction({ id: row.id, type: 'unlink' }),
       });
     }
@@ -392,8 +406,8 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
           key: 'receipt',
           label:
             row.receiptStatus === 'EXCEPTION'
-              ? p('updateReceipt')
-              : p('recordReceipt'),
+              ? t('purchase.updateReceipt', '更新收货验收')
+              : t('purchase.recordReceipt', '登记收货验收'),
           onClick: () => setActiveAction({ id: row.id, type: 'receipt' }),
         });
       }
@@ -402,32 +416,35 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
           key: 'invoice',
           label:
             row.invoiceStatus && row.invoiceStatus !== 'MISSING'
-              ? p('updateInvoice')
-              : p('registerInvoice'),
+              ? t('purchase.updateInvoice', '补正发票')
+              : t('purchase.registerInvoice', '登记发票'),
           onClick: () => setActiveAction({ id: row.id, type: 'invoice' }),
         });
       }
       if (maintainable && canReceipt && !receiptNotAccepted) {
         items.push({
           key: 'receipt-update',
-          label: p('updateReceipt'),
+          label: t('purchase.updateReceipt', '更新收货验收'),
           onClick: () => setActiveAction({ id: row.id, type: 'receipt' }),
         });
       }
       if (maintainable && canInvoice && row.invoiceStatus === 'MATCHED') {
         items.push({
           key: 'invoice-update',
-          label: p('updateInvoice'),
+          label: t('purchase.updateInvoice', '补正发票'),
           onClick: () => setActiveAction({ id: row.id, type: 'invoice' }),
         });
       }
       if (maintainable && canChange) {
         items.push({
           key: 'change',
-          label: p('changePurchase'),
+          label: t('purchase.changePurchase', '发起采购变更'),
           disabled: row.hasUnknownPayment,
           disabledReason: row.hasUnknownPayment
-            ? p('unknownBlockPayHint')
+            ? t(
+                'purchase.unknownBlockPayHint',
+                '存在结果待核对交易，禁止重复支付，请先点击「核对原结果」',
+              )
             : undefined,
           onClick: () => setActiveAction({ id: row.id, type: 'change' }),
         });
@@ -439,12 +456,21 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
       const blockers = computeCancelBlockers(row);
       items.push({
         key: 'cancel',
-        label: p('cancelPurchase'),
+        label: t('purchase.cancelPurchase', '取消采购'),
         danger: true,
         disabled: blockers.length > 0,
         disabledReason:
           blockers.length > 0
-            ? blockers.map((code) => p(cancelBlockerTextKey(code))).join('；')
+            ? blockers
+                .map((code) =>
+                  t(
+                    `purchase.${cancelBlockerTextKey(code)}`,
+                    (purchaseZh as Record<string, string>)[
+                      cancelBlockerTextKey(code)
+                    ],
+                  ),
+                )
+                .join('；')
             : undefined,
         onClick: () => setActiveAction({ id: row.id, type: 'cancel' }),
       });
@@ -455,8 +481,11 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
 
   return (
     <WorkspacePage
-      title={p('purchasesTitle')}
-      subtitle={p('purchasesSubtitle')}
+      title={t('purchase.purchasesTitle', '采购单')}
+      subtitle={t(
+        'purchase.purchasesSubtitle',
+        '业务审批只在采购单完成；审批后锁定拆分，付款由下游自动生成。',
+      )}
       actions={
         canCreate && (
           <Button
@@ -464,7 +493,7 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
             icon={<PlusOutlined aria-hidden="true" />}
             onClick={() => setCreating(true)}
           >
-            {p('newPurchase')}
+            {t('purchase.newPurchase', '新建采购单')}
           </Button>
         )
       }
@@ -474,25 +503,25 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
           {[
             {
               key: 'total',
-              label: p('statTotalPurchases'),
+              label: t('purchase.statTotalPurchases', '全部采购单'),
               value: statAllQuery.data?.total ?? '—',
               hint: 'list.purchase.totalHint',
             },
             {
               key: 'review',
-              label: p('statPendingReview'),
+              label: t('purchase.statPendingReview', '待业务审批'),
               value: statPendingQuery.data?.total ?? '—',
               hint: 'list.purchase.reviewHint',
             },
             {
               key: 'receipt',
-              label: p('statPendingReceipt'),
+              label: t('purchase.statPendingReceipt', '待收货验收'),
               value: pendingReceiptTotal,
               hint: 'list.purchase.receiptHint',
             },
             {
               key: 'reimburse',
-              label: p('statPendingReimbursement'),
+              label: t('purchase.statPendingReimbursement', '待报销核对'),
               value: canReimbQuery
                 ? (statReimbQuery.data?.pendingCount ?? '—')
                 : '—',
@@ -502,12 +531,7 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
             <div key={item.key} className={styles.stat}>
               <span>{item.label}</span>
               <strong>{item.value}</strong>
-              <small>
-                {intl.formatMessage({
-                  id: item.hint,
-                  defaultMessage: item.hint,
-                })}
-              </small>
+              <small>{t(item.hint, item.hint)}</small>
             </div>
           ))}
         </div>
@@ -525,23 +549,35 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
             {[
               {
                 name: 'purchaseNumber',
-                label: p('filterPurchaseNumber'),
-                placeholder: p('filterPurchaseNumberPlaceholder'),
+                label: t('purchase.filterPurchaseNumber', '采购单号'),
+                placeholder: t(
+                  'purchase.filterPurchaseNumberPlaceholder',
+                  '输入采购单号',
+                ),
               },
               {
                 name: 'externalNumber',
-                label: p('filterExternalNumber'),
-                placeholder: p('filterExternalNumberPlaceholder'),
+                label: t('purchase.filterExternalNumber', '第三方采购单号'),
+                placeholder: t(
+                  'purchase.filterExternalNumberPlaceholder',
+                  '输入第三方采购单号',
+                ),
               },
               {
                 name: 'orderNumber',
-                label: p('filterOrderNumber'),
-                placeholder: p('filterOrderNumberPlaceholder'),
+                label: t('purchase.filterOrderNumber', '订单编号'),
+                placeholder: t(
+                  'purchase.filterOrderNumberPlaceholder',
+                  '输入订单编号',
+                ),
               },
               {
                 name: 'supplierName',
-                label: p('filterSupplier'),
-                placeholder: p('filterSupplierPlaceholder'),
+                label: t('purchase.filterSupplier', '供应商'),
+                placeholder: t(
+                  'purchase.filterSupplierPlaceholder',
+                  '输入供应商名称',
+                ),
               },
             ].map((field) => (
               <Form.Item key={field.name} name={field.name} label={field.label}>
@@ -555,9 +591,11 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
             ))}
             <div className="erp-query-actions">
               <Button type="primary" htmlType="submit">
-                {p('query')}
+                {t('purchase.query', '查询')}
               </Button>
-              <Button htmlType="reset">{p('reset')}</Button>
+              <Button htmlType="reset">
+                {t('purchase.reset', '重置筛选')}
+              </Button>
             </div>
           </Form>
 
@@ -567,15 +605,15 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
                 minimum={1240}
                 alignRight={[4, 6, 7]}
                 headers={[
-                  p('colPurchaseOrder'),
-                  p('colExternalNumber'),
-                  p('colSupplier'),
-                  p('colApprovalFulfillment'),
-                  p('colTotalAmount'),
-                  p('colAdvanceMode'),
-                  p('colEmployeeAdvance'),
-                  p('colCompanyDirect'),
-                  p('actions'),
+                  t('purchase.colPurchaseOrder', '采购 / 订单'),
+                  t('purchase.colExternalNumber', '第三方采购单号'),
+                  t('purchase.colSupplier', '供应商'),
+                  t('purchase.colApprovalFulfillment', '审批 / 履约'),
+                  t('purchase.colTotalAmount', '采购总额'),
+                  t('purchase.colAdvanceMode', '垫付方式'),
+                  t('purchase.colEmployeeAdvance', '员工垫付'),
+                  t('purchase.colCompanyDirect', '公司直付额'),
+                  t('purchase.actions', '操作'),
                 ]}
               >
                 {listQuery.data.records.map((row) => {
@@ -598,7 +636,8 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
                           className="whitespace-nowrap font-mono"
                           onClick={saveSnapshot}
                         >
-                          {row.purchaseNumber || p('unnumberedDraft')}
+                          {row.purchaseNumber ||
+                            t('purchase.unnumberedDraft', '未编号草稿')}
                         </Link>
                         {renderOrderSubtext(row)}
                       </td>
@@ -644,7 +683,7 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
                                 });
                               }}
                             >
-                              {p('save')}
+                              {t('purchase.save', '保存')}
                             </Button>
                             <Button
                               type="link"
@@ -655,7 +694,7 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
                                 setEditingExtId(undefined);
                               }}
                             >
-                              {p('cancel')}
+                              {t('purchase.cancel', '取消')}
                             </Button>
                           </div>
                         ) : (
@@ -667,14 +706,18 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
                                   : styles.muted
                               }
                             >
-                              {row.externalNumber || p('notFilled')}
+                              {row.externalNumber ||
+                                t('purchase.notFilled', '未填写')}
                             </span>
                             {canQuickEditExt && (
                               <Button
                                 type="link"
                                 size="small"
                                 className="!px-1"
-                                aria-label={p('editExternalNumber')}
+                                aria-label={t(
+                                  'purchase.editExternalNumber',
+                                  '填写 / 修改第三方采购单号',
+                                )}
                                 ref={(node) => {
                                   if (node) {
                                     extTriggerRefs.current.set(
@@ -689,11 +732,9 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
                                 }}
                               >
                                 <EditOutlined aria-hidden="true" />
-                                {p(
-                                  row.externalNumber
-                                    ? 'editExternalEdit'
-                                    : 'editExternalFill',
-                                )}
+                                {row.externalNumber
+                                  ? t('purchase.editExternalEdit', '修改')
+                                  : t('purchase.editExternalFill', '填写')}
                               </Button>
                             )}
                           </div>
@@ -709,13 +750,11 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
                         <strong>{cny(rev?.totalAmount)}</strong>
                       </td>
                       <td className="whitespace-nowrap">
-                        {p(
-                          advMode === 'FULL'
-                            ? 'advanceFull'
-                            : advMode === 'PARTIAL'
-                              ? 'advancePartial'
-                              : 'advanceNone',
-                        )}
+                        {advMode === 'FULL'
+                          ? t('purchase.advanceFull', '全额垫付')
+                          : advMode === 'PARTIAL'
+                            ? t('purchase.advancePartial', '部分垫付')
+                            : t('purchase.advanceNone', '不垫付')}
                       </td>
                       <td className="quote-right whitespace-nowrap tabular-nums">
                         {cny(rev?.advanceAmount)}
@@ -732,7 +771,9 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
               </GridTable>
               <footer className={styles.listPager}>
                 <span className={styles.muted}>
-                  {p('recordCount', { count: listQuery.data.total })}
+                  {t('purchase.recordCount', '共 {count} 条', {
+                    count: listQuery.data.total,
+                  })}
                 </span>
                 <Paginator
                   page={page}
@@ -744,11 +785,9 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
           ) : listQuery.data ? (
             <div className="grid justify-items-center gap-2 px-4 py-10 text-center">
               <p className={`${styles.muted} m-0`}>
-                {p(
-                  hasActiveFilters
-                    ? 'purchasesEmptyNoMatch'
-                    : 'purchasesEmptyNoData',
-                )}
+                {hasActiveFilters
+                  ? t('purchase.purchasesEmptyNoMatch', '没有符合条件的采购单')
+                  : t('purchase.purchasesEmptyNoData', '暂无采购单')}
               </p>
               {hasActiveFilters && (
                 <Button
@@ -758,7 +797,7 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
                     handleReset();
                   }}
                 >
-                  {p('reset')}
+                  {t('purchase.reset', '重置筛选')}
                 </Button>
               )}
             </div>
@@ -786,11 +825,11 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
         !actionDetailQuery.data ? (
           <Modal
             open
-            title={p('purchaseDetailTitle')}
+            title={t('purchase.purchaseDetailTitle', '采购单详情')}
             onCancel={() => setActiveAction(undefined)}
             footer={
               <Button onClick={() => setActiveAction(undefined)}>
-                {p('close')}
+                {t('purchase.close', '关闭')}
               </Button>
             }
           >

@@ -16,6 +16,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Field } from '@/components/Field';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { useUserScopeKey } from '@/hooks/useUserScopeKey';
 import {
@@ -52,7 +53,7 @@ import {
   validateChangePaidProtection,
   validateQuantity,
 } from '../shared/model';
-import { formatPaidProtectionViolation, usePurchaseText } from '../shared/ui';
+import { formatPaidProtectionViolation } from '../shared/ui';
 import OrderPickerModal from './OrderPickerModal';
 import { PurchaseOrderBasicFields } from './PurchaseOrderBasicFields';
 import {
@@ -111,7 +112,7 @@ export default function PurchaseOrderFormModal({
   onCancel: () => void;
   onSaved: (saved: Purchase.PurchaseOrder) => void;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message, modal } = App.useApp();
   const { initialState } = useModel('@@initialState');
@@ -234,10 +235,15 @@ export default function PurchaseOrderFormModal({
         setLines(fromOrderSourceItems(sourceItems));
       })
       .catch((cause) => {
-        message.error(errorMessage(cause, p('actionFailed')));
+        message.error(
+          errorMessage(
+            cause,
+            t('purchase.actionFailed', '操作失败，请稍后重试'),
+          ),
+        );
       })
       .finally(() => setImportingItems(false));
-  }, [message, mode, p, presetOrder?.id]);
+  }, [message, mode, t, presetOrder?.id]);
 
   const supplierOptions = useMemo(() => {
     const enabled = suppliersQuery.data ?? [];
@@ -252,11 +258,11 @@ export default function PurchaseOrderFormModal({
     ) {
       list.unshift({
         value: String(baseRev.supplierId),
-        label: `${baseRev.supplierName}${p('supplierDisabledRetain')}`,
+        label: `${baseRev.supplierName}${t('purchase.supplierDisabledRetain', '（已停用 · 保留原供应商）')}`,
       });
     }
     return list;
-  }, [baseRev?.supplierId, baseRev?.supplierName, p, suppliersQuery.data]);
+  }, [baseRev?.supplierId, baseRev?.supplierName, t, suppliersQuery.data]);
 
   const employeeOptions = useMemo(() => {
     const users = usersQuery.data?.records ?? [];
@@ -348,7 +354,9 @@ export default function PurchaseOrderFormModal({
       setDirty(true);
     } catch (cause) {
       if (seq !== importSeqRef.current) return;
-      message.error(errorMessage(cause, p('actionFailed')));
+      message.error(
+        errorMessage(cause, t('purchase.actionFailed', '操作失败，请稍后重试')),
+      );
     } finally {
       if (seq === importSeqRef.current) {
         setImportingItems(false);
@@ -366,10 +374,13 @@ export default function PurchaseOrderFormModal({
       return;
     }
     modal.confirm({
-      title: p('overwriteItemsTitle'),
-      content: p('overwriteItemsHint'),
-      okText: p('confirm'),
-      cancelText: p('cancel'),
+      title: t('purchase.overwriteItemsTitle', '确认覆盖当前采购明细？'),
+      content: t(
+        'purchase.overwriteItemsHint',
+        '重新带入订单商品将覆盖当前已编辑的采购明细，采购单价需重新填写；原销售订单资料不受影响。',
+      ),
+      okText: t('purchase.confirm', '确认'),
+      cancelText: t('purchase.cancel', '取消'),
       onOk: () => runImportFromOrder(orderId, label),
     });
   };
@@ -409,19 +420,19 @@ export default function PurchaseOrderFormModal({
     action: 'draft' | 'submit' | 'change',
   ): Purchase.PurchaseOrderFormInput | null => {
     if (action === 'change' && !changeReason.trim()) {
-      setError(p('changeReasonRequired'));
+      setError(t('purchase.changeReasonRequired', '请输入变更原因'));
       return null;
     }
     if (!supplierId) {
-      setError(p('validationSupplierRequired'));
+      setError(t('purchase.validationSupplierRequired', '请选择供应商'));
       return null;
     }
     if (!businessDate) {
-      setError(p('validationBusinessDateRequired'));
+      setError(t('purchase.validationBusinessDateRequired', '请选择业务日期'));
       return null;
     }
     if (!lines.length) {
-      setError(p('validationItemsRequired'));
+      setError(t('purchase.validationItemsRequired', '请至少添加一项采购明细'));
       return null;
     }
 
@@ -431,7 +442,13 @@ export default function PurchaseOrderFormModal({
       const line = lines[i];
       const idx = i + 1;
       if (!line.productName.trim()) {
-        setError(p('validationItemNameRequired', { index: idx }));
+        setError(
+          t(
+            'purchase.validationItemNameRequired',
+            '第 {index} 行请填写采购项名称',
+            { index: idx },
+          ),
+        );
         return null;
       }
       const maxScale =
@@ -440,22 +457,42 @@ export default function PurchaseOrderFormModal({
       if (!qtyCheck.ok) {
         setError(
           qtyCheck.reason === 'scale'
-            ? p('validationItemQtyScale', {
-                index: idx,
-                scale: qtyCheck.maxScale,
-              })
-            : p('validationItemQtyInvalid', { index: idx }),
+            ? t(
+                'purchase.validationItemQtyScale',
+                '第 {index} 行数量最多允许 {scale} 位小数，禁止自动舍入',
+                {
+                  index: idx,
+                  scale: qtyCheck.maxScale,
+                },
+              )
+            : t(
+                'purchase.validationItemQtyInvalid',
+                '第 {index} 行数量必须大于 0',
+                { index: idx },
+              ),
         );
         return null;
       }
       const priceRes = parseAmountResult(line.unitPrice, { allowZero: true });
       if (priceRes.value == null) {
-        setError(p('validationItemPriceInvalid', { index: idx }));
+        setError(
+          t(
+            'purchase.validationItemPriceInvalid',
+            '第 {index} 行采购单价须为不小于 0 且最多 2 位小数的金额',
+            { index: idx },
+          ),
+        );
         return null;
       }
       const lineCents = calcLineAmountCents(line.quantity, line.unitPrice);
       if (lineCents == null) {
-        setError(p('validationItemPriceInvalid', { index: idx }));
+        setError(
+          t(
+            'purchase.validationItemPriceInvalid',
+            '第 {index} 行采购单价须为不小于 0 且最多 2 位小数的金额',
+            { index: idx },
+          ),
+        );
         return null;
       }
       computedTotal += lineCents;
@@ -474,7 +511,7 @@ export default function PurchaseOrderFormModal({
     }
 
     if (computedTotal <= 0n) {
-      setError(p('validationTotalPositive'));
+      setError(t('purchase.validationTotalPositive', '采购总额必须大于 0'));
       return null;
     }
 
@@ -491,7 +528,12 @@ export default function PurchaseOrderFormModal({
         split.advanceCents <= 0n ||
         split.advanceCents >= computedTotal
       ) {
-        setError(p('validationAdvanceAmountInvalid'));
+        setError(
+          t(
+            'purchase.validationAdvanceAmountInvalid',
+            '部分垫付金额须大于 0 且严格小于采购总额',
+          ),
+        );
         return null;
       }
       advanceCentsVal = split.advanceCents;
@@ -504,15 +546,27 @@ export default function PurchaseOrderFormModal({
 
     if (hasAdvance) {
       if (!employeeId) {
-        setError(p('validationEmployeeRequired'));
+        setError(
+          t('purchase.validationEmployeeRequired', '请选择实际垫付员工'),
+        );
         return null;
       }
       if (!advancedAt || advancedAt.isAfter(dayjs())) {
-        setError(p('validationAdvancedAtRequired'));
+        setError(
+          t(
+            'purchase.validationAdvancedAtRequired',
+            '请选择实际垫付时间且不得晚于当前时间',
+          ),
+        );
         return null;
       }
       if (!uploadsReady(advanceFiles)) {
-        setError(p('validationAdvanceVoucherRequired'));
+        setError(
+          t(
+            'purchase.validationAdvanceVoucherRequired',
+            '请上传员工垫付凭证并等待上传完成',
+          ),
+        );
         return null;
       }
     }
@@ -523,7 +577,9 @@ export default function PurchaseOrderFormModal({
 
     if (hasDirect) {
       if (!paymentTerm) {
-        setError(p('validationPaymentTermRequired'));
+        setError(
+          t('purchase.validationPaymentTermRequired', '请选择供应商付款约定'),
+        );
         return null;
       }
       finalTerm = paymentTerm;
@@ -536,7 +592,12 @@ export default function PurchaseOrderFormModal({
           split.depositCents <= 0n ||
           split.depositCents >= directCentsVal
         ) {
-          setError(p('validationDepositInvalid'));
+          setError(
+            t(
+              'purchase.validationDepositInvalid',
+              '订金金额须大于 0 且严格小于公司直付金额',
+            ),
+          );
           return null;
         }
         finalDeposit = depRes.value;
@@ -544,7 +605,7 @@ export default function PurchaseOrderFormModal({
     }
 
     if (action === 'change' && paidViolations.length > 0) {
-      setError(formatPaidProtectionViolation(paidViolations[0], p));
+      setError(formatPaidProtectionViolation(paidViolations[0], t));
       return null;
     }
 
@@ -603,7 +664,13 @@ export default function PurchaseOrderFormModal({
         action,
         payload,
       });
-      if (!submission) throw new Error(p('randomUnavailable'));
+      if (!submission)
+        throw new Error(
+          t(
+            'purchase.randomUnavailable',
+            '当前浏览器环境不支持安全随机数，无法生成幂等请求标识',
+          ),
+        );
       submissionRef.current = submission;
       const body = { ...payload, requestId: submission.requestId };
       if (action === 'draft') return savePurchaseDraft(body);
@@ -613,10 +680,10 @@ export default function PurchaseOrderFormModal({
     onSuccess: (saved, action) => {
       message.success(
         action === 'draft'
-          ? p('draftSaved')
+          ? t('purchase.draftSaved', '采购草稿已保存')
           : action === 'change'
-            ? p('changeSubmittedSuccess')
-            : p('submittedSuccess'),
+            ? t('purchase.changeSubmittedSuccess', '采购变更已提交审批')
+            : t('purchase.submittedSuccess', '已提交采购审批'),
       );
       allowNavigation();
       onSaved(saved);
@@ -624,11 +691,26 @@ export default function PurchaseOrderFormModal({
     onError: (cause) => {
       if (cause instanceof Error && cause.message === '__VALIDATION__') return;
       if (isVersionConflict(cause)) {
-        setError(p('versionConflict'));
+        setError(
+          t(
+            'purchase.versionConflict',
+            '记录已被更新，已刷新最新数据，请确认后重试',
+          ),
+        );
       } else if (isUncertainError(cause)) {
-        setError(p('uncertainResult'));
+        setError(
+          t(
+            'purchase.uncertainResult',
+            '请求结果不确定（网络超时或服务中断），请先刷新核对，切勿重复提交',
+          ),
+        );
       } else {
-        setError(errorMessage(cause, p('actionFailed')));
+        setError(
+          errorMessage(
+            cause,
+            t('purchase.actionFailed', '操作失败，请稍后重试'),
+          ),
+        );
       }
     },
   });
@@ -638,10 +720,10 @@ export default function PurchaseOrderFormModal({
 
   const modalTitle =
     mode === 'change'
-      ? p('changePurchase')
+      ? t('purchase.changePurchase', '发起采购变更')
       : mode === 'edit'
-        ? p('editPurchase')
-        : p('newPurchase');
+        ? t('purchase.editPurchase', '编辑采购单')
+        : t('purchase.newPurchase', '新建采购单');
 
   const purchaserLabel =
     order?.purchaserName ||
@@ -650,15 +732,17 @@ export default function PurchaseOrderFormModal({
     '—';
 
   const summaryFooterText = useMemo(() => {
-    const parts = [`${p('colTotalAmount')}: ${cny(centsText(totalCents))}`];
+    const parts = [
+      `${t('purchase.colTotalAmount', '采购总额')}: ${cny(centsText(totalCents))}`,
+    ];
     if (split.advanceCents != null) {
       parts.push(
-        `${p('splitSummaryEmployee')}: ${cny(centsText(split.advanceCents))}`,
+        `${t('purchase.splitSummaryEmployee', '员工垫付')}: ${cny(centsText(split.advanceCents))}`,
       );
     }
     if (split.directCents != null) {
       parts.push(
-        `${p('splitSummaryDirect')}: ${cny(centsText(split.directCents))}`,
+        `${t('purchase.splitSummaryDirect', '公司直付')}: ${cny(centsText(split.directCents))}`,
       );
     }
     if (
@@ -668,11 +752,11 @@ export default function PurchaseOrderFormModal({
       split.balanceCents != null
     ) {
       parts.push(
-        `${p('stageDeposit')} ${cny(centsText(split.depositCents))} + ${p('stageBalance')} ${cny(centsText(split.balanceCents))}`,
+        `${t('purchase.stageDeposit', '供应商订金')} ${cny(centsText(split.depositCents))} + ${t('purchase.stageBalance', '供应商尾款')} ${cny(centsText(split.balanceCents))}`,
       );
     }
     return parts.join(' · ');
-  }, [advanceMode, p, paymentTerm, split, totalCents]);
+  }, [advanceMode, t, paymentTerm, split, totalCents]);
 
   return (
     <>
@@ -702,7 +786,7 @@ export default function PurchaseOrderFormModal({
             </div>
             <div className="flex flex-wrap gap-2">
               <Button onClick={close} disabled={busy}>
-                {p('cancel')}
+                {t('purchase.cancel', '取消')}
               </Button>
               {mode !== 'change' && (
                 <Button
@@ -713,7 +797,7 @@ export default function PurchaseOrderFormModal({
                   disabled={busy}
                   onClick={() => submitMutation.mutate('draft')}
                 >
-                  {p('saveDraft')}
+                  {t('purchase.saveDraft', '保存草稿')}
                 </Button>
               )}
               <Button
@@ -729,7 +813,9 @@ export default function PurchaseOrderFormModal({
                   submitMutation.mutate(mode === 'change' ? 'change' : 'submit')
                 }
               >
-                {mode === 'change' ? p('submitChange') : p('submitApproval')}
+                {mode === 'change'
+                  ? t('purchase.submitChange', '提交变更审批')
+                  : t('purchase.submitApproval', '提交采购审批')}
               </Button>
             </div>
           </div>
@@ -741,7 +827,7 @@ export default function PurchaseOrderFormModal({
             <section className={`${styles.panel} ${styles.padded}`}>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="m-0 text-base font-semibold">
-                  {p('changeSectionTitle')}
+                  {t('purchase.changeSectionTitle', '采购变更说明')}
                 </h3>
                 <span className={styles.muted}>
                   {order?.purchaseNumber} · {cny(baseRev?.totalAmount)}
@@ -751,14 +837,17 @@ export default function PurchaseOrderFormModal({
                 showIcon
                 type="warning"
                 className="mb-3"
-                title={p('changeSectionHint')}
+                title={t(
+                  'purchase.changeSectionHint',
+                  '变更审批期间将暂停下游报销核对、付款执行、收货验收与核票；已发生的实付流水与历史记录完整保留。',
+                )}
               />
               {paidViolations.length > 0 && (
                 <Alert
                   showIcon
                   type="error"
                   className="mb-3"
-                  title={p('paidProtectionTitle')}
+                  title={t('purchase.paidProtectionTitle', '已实付保护校验')}
                   description={
                     <ul className="m-0 pl-4">
                       {paidViolations.map((v) => (
@@ -769,20 +858,23 @@ export default function PurchaseOrderFormModal({
                               : v.code
                           }
                         >
-                          {formatPaidProtectionViolation(v, p)}
+                          {formatPaidProtectionViolation(v, t)}
                         </li>
                       ))}
                     </ul>
                   }
                 />
               )}
-              <Field label={p('changeReason')} required>
+              <Field label={t('purchase.changeReason', '变更原因')} required>
                 {(id) => (
                   <Input.TextArea
                     id={id}
                     rows={2}
                     maxLength={1024}
-                    placeholder={p('changeReasonPlaceholder')}
+                    placeholder={t(
+                      'purchase.changeReasonPlaceholder',
+                      '请说明价格、数量、供应商或付款约定的调整原因',
+                    )}
                     value={changeReason}
                     onChange={(e) => {
                       setChangeReason(e.target.value);
@@ -860,35 +952,47 @@ export default function PurchaseOrderFormModal({
               </span>
               <div>
                 <h3 className="m-0 text-base font-semibold">
-                  {p('paymentPlanCard')}
+                  {t('purchase.paymentPlanCard', '付款安排')}
                 </h3>
                 <div className={`${styles.muted} mt-1`}>
-                  {p('paymentPlanSubtitle')}
+                  {t(
+                    'purchase.paymentPlanSubtitle',
+                    '先确认员工垫付方式，再安排公司付款条件；审批后自动锁定，下游不重复业务审批',
+                  )}
                 </div>
               </div>
             </div>
 
             {/* 1. 员工垫付方式三态卡片 */}
             <div className="mb-2 text-xs font-medium text-[var(--ant-color-text)]">
-              {p('advanceModeLabel')}
+              {t('purchase.advanceModeLabel', '员工垫付方式')}
             </div>
             <div className="mb-4 grid gap-3 sm:grid-cols-3">
               {(
                 [
                   {
                     value: 'NONE' as const,
-                    title: p('advanceNone'),
-                    desc: p('advanceNoneDesc'),
+                    title: t('purchase.advanceNone', '不垫付'),
+                    desc: t(
+                      'purchase.advanceNoneDesc',
+                      '全部由公司直接支付给供应商',
+                    ),
                   },
                   {
                     value: 'PARTIAL' as const,
-                    title: p('advancePartial'),
-                    desc: p('advancePartialDesc'),
+                    title: t('purchase.advancePartial', '部分垫付'),
+                    desc: t(
+                      'purchase.advancePartialDesc',
+                      '员工垫付一部分，余款由公司直付',
+                    ),
                   },
                   {
                     value: 'FULL' as const,
-                    title: p('advanceFull'),
-                    desc: p('advanceFullDesc'),
+                    title: t('purchase.advanceFull', '全额垫付'),
+                    desc: t(
+                      'purchase.advanceFullDesc',
+                      '全部由员工先行垫付，审批后走报销',
+                    ),
                   },
                 ] as const
               ).map((opt) => {
@@ -921,17 +1025,26 @@ export default function PurchaseOrderFormModal({
               <div className="mb-4 rounded-lg border border-[var(--ant-color-success-border)] bg-[var(--ant-color-success-bg)] p-4">
                 <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold text-[var(--ant-color-success-text-active)]">
-                    {p('employeeAdvanceCard')}
+                    {t('purchase.employeeAdvanceCard', '员工垫付信息')}
                   </span>
                   <span className="text-xs font-medium text-[var(--ant-color-success-text-active)]">
-                    {p('employeeAdvanceBadge')}
+                    {t('purchase.employeeAdvanceBadge', '审批后自动生成报销单')}
                   </span>
                 </div>
                 <p className={`${styles.muted} mb-3`}>
-                  {p('employeeAdvanceSubtitle')}
+                  {t(
+                    'purchase.employeeAdvanceSubtitle',
+                    '登记员工已实际支付的金额、时间与凭证，审批后自动生成报销单',
+                  )}
                 </p>
                 <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                  <Field label={p('employeeAdvanceAmount')} required>
+                  <Field
+                    label={t(
+                      'purchase.employeeAdvanceAmount',
+                      '员工实际垫付金额（CNY）',
+                    )}
+                    required
+                  >
                     {(id) => (
                       <div>
                         <Input
@@ -953,14 +1066,23 @@ export default function PurchaseOrderFormModal({
                         />
                         <div className="mt-1 text-xs text-[var(--ant-color-text-secondary)]">
                           {advanceMode === 'FULL'
-                            ? p('advanceFullReadonlyHint')
-                            : p('advancePartialHint')}
+                            ? t(
+                                'purchase.advanceFullReadonlyHint',
+                                '全额垫付自动等于采购总额',
+                              )
+                            : t(
+                                'purchase.advancePartialHint',
+                                '须大于 0 且小于采购总额，剩余部分自动计为公司直付',
+                              )}
                         </div>
                       </div>
                     )}
                   </Field>
 
-                  <Field label={p('advanceEmployee')} required>
+                  <Field
+                    label={t('purchase.advanceEmployee', '实际垫付员工')}
+                    required
+                  >
                     {(id) => (
                       <Select
                         id={id}
@@ -975,7 +1097,10 @@ export default function PurchaseOrderFormModal({
                     )}
                   </Field>
 
-                  <Field label={p('advanceTime')} required>
+                  <Field
+                    label={t('purchase.advanceTime', '实际垫付时间')}
+                    required
+                  >
                     {(id) => (
                       <DatePicker
                         id={id}
@@ -992,7 +1117,10 @@ export default function PurchaseOrderFormModal({
                   </Field>
                 </div>
                 <div className="mt-3">
-                  <Field label={p('advanceVoucher')} required>
+                  <Field
+                    label={t('purchase.advanceVoucher', '员工垫付凭证')}
+                    required
+                  >
                     {() => (
                       <VoucherUpload
                         model={PURCHASE_VOUCHER_MODEL}
@@ -1014,40 +1142,56 @@ export default function PurchaseOrderFormModal({
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <span className="font-semibold text-[var(--ant-color-primary-text)]">
-                      {p('companyDirectCard')}
+                      {t('purchase.companyDirectCard', '公司直付供应商')}
                     </span>
                     <p className={`${styles.muted} mt-1`}>
-                      {p('companyDirectSubtitle')}
+                      {t(
+                        'purchase.companyDirectSubtitle',
+                        '剩余款项（采购总额 − 员工垫付）由公司按约定条件直接支付给供应商',
+                      )}
                     </p>
                   </div>
                   <span className="text-sm font-semibold text-[var(--ant-color-primary-text)]">
-                    {p('companyDirectAmountLabelAuto')}：
+                    {t(
+                      'purchase.companyDirectAmountLabelAuto',
+                      '公司直付金额 · 自动计算',
+                    )}
+                    ：
                     {split.directCents != null
                       ? cny(centsText(split.directCents))
-                      : p('directWaitingCalc')}
+                      : t('purchase.directWaitingCalc', '待计算')}
                   </span>
                 </div>
 
                 <div className="mb-2 text-xs font-medium text-[var(--ant-color-text)]">
-                  {p('supplierPaymentTerm')}
+                  {t('purchase.supplierPaymentTerm', '供应商付款约定')}
                 </div>
                 <div className="mb-3 grid gap-3 sm:grid-cols-3">
                   {(
                     [
                       {
                         value: 'PREPAID' as const,
-                        title: p('termPrepaid'),
-                        hint: p('termPrepaidHint'),
+                        title: t('purchase.termPrepaid', '先付款后收货'),
+                        hint: t(
+                          'purchase.termPrepaidHint',
+                          '业务审批通过后自动生成全款待付',
+                        ),
                       },
                       {
                         value: 'ON_ACCEPTANCE' as const,
-                        title: p('termOnAcceptance'),
-                        hint: p('termOnAcceptanceHint'),
+                        title: t('purchase.termOnAcceptance', '验收后付款'),
+                        hint: t(
+                          'purchase.termOnAcceptanceHint',
+                          '审批及验收通过后自动生成全款待付',
+                        ),
                       },
                       {
                         value: 'SPLIT' as const,
-                        title: p('termSplit'),
-                        hint: p('termSplitHint'),
+                        title: t('purchase.termSplit', '订金＋尾款'),
+                        hint: t(
+                          'purchase.termSplitHint',
+                          '审批通过生成订金，验收通过生成尾款',
+                        ),
                       },
                     ] as const
                   ).map((opt) => {
@@ -1078,7 +1222,10 @@ export default function PurchaseOrderFormModal({
                 {paymentTerm === 'SPLIT' && (
                   <div className="mb-3 grid items-end gap-3 lg:grid-cols-[1fr_auto_1fr_auto_1fr]">
                     <div>
-                      <Field label={p('depositAmount')} required>
+                      <Field
+                        label={t('purchase.depositAmount', '订金金额（CNY）')}
+                        required
+                      >
                         {(id) => (
                           <Input
                             id={id}
@@ -1093,7 +1240,10 @@ export default function PurchaseOrderFormModal({
                         )}
                       </Field>
                       <div className={`${styles.muted} mt-1`}>
-                        {p('depositHint')}
+                        {t(
+                          'purchase.depositHint',
+                          '须大于 0 且小于公司直付额，审批通过后生成',
+                        )}
                       </div>
                     </div>
                     <span className="hidden pb-2 text-center font-semibold text-[var(--ant-color-text-tertiary)] lg:block">
@@ -1101,12 +1251,15 @@ export default function PurchaseOrderFormModal({
                     </span>
                     <div className="rounded border border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-bg-container)] px-3 py-2">
                       <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                        {p('balanceAmountAuto')}
+                        {t(
+                          'purchase.balanceAmountAuto',
+                          '尾款金额（验收后生成）',
+                        )}
                       </div>
                       <div className="font-semibold tabular-nums">
                         {split.balanceCents != null
                           ? cny(centsText(split.balanceCents))
-                          : p('directWaitingCalc')}
+                          : t('purchase.directWaitingCalc', '待计算')}
                       </div>
                     </div>
                     <span className="hidden pb-2 text-center font-semibold text-[var(--ant-color-text-tertiary)] lg:block">
@@ -1114,12 +1267,12 @@ export default function PurchaseOrderFormModal({
                     </span>
                     <div className="rounded border border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-bg-container)] px-3 py-2">
                       <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                        {p('directTotalLabel')}
+                        {t('purchase.directTotalLabel', '公司直付总额')}
                       </div>
                       <div className="font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
                         {split.directCents != null
                           ? cny(centsText(split.directCents))
-                          : p('directWaitingCalc')}
+                          : t('purchase.directWaitingCalc', '待计算')}
                       </div>
                     </div>
                   </div>
@@ -1135,12 +1288,18 @@ export default function PurchaseOrderFormModal({
                   >
                     <span className="text-sm font-medium">
                       {paymentTerm === 'SPLIT'
-                        ? p('invoiceRequiredSplitLabel')
-                        : p('invoiceRequiredLabel')}
+                        ? t(
+                            'purchase.invoiceRequiredSplitLabel',
+                            '尾款须票后付款（订金不等票）',
+                          )
+                        : t('purchase.invoiceRequiredLabel', '须票后付款')}
                     </span>
                   </Checkbox>
                   <div className="mt-1 pl-6 text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('invoiceRequiredHint')}
+                    {t(
+                      'purchase.invoiceRequiredHint',
+                      '未勾选时发票可后补，不阻断已满足条件的付款。',
+                    )}
                   </div>
                 </div>
               </div>
@@ -1165,42 +1324,48 @@ export default function PurchaseOrderFormModal({
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('splitSummaryTotal')}
+                    {t('purchase.splitSummaryTotal', '采购总额')}
                   </div>
                   <div className="font-semibold tabular-nums">
                     {cny(centsText(totalCents))}
                   </div>
                   <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('splitTotalHint')} · {split.advancePercent}% /{' '}
-                    {split.directPercent}%
+                    {t('purchase.splitTotalHint', '审批后锁定')} ·{' '}
+                    {split.advancePercent}% / {split.directPercent}%
                   </div>
                 </div>
                 <div>
                   <div className="inline-flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
                     <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
-                    {p('splitSummaryEmployee')}
+                    {t('purchase.splitSummaryEmployee', '员工垫付')}
                   </div>
                   <div className="font-semibold tabular-nums text-[var(--ant-color-success)]">
                     {split.advanceCents != null
                       ? cny(centsText(split.advanceCents))
-                      : p('directWaitingCalc')}
+                      : t('purchase.directWaitingCalc', '待计算')}
                   </div>
                   <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('splitSummaryEmployeeHint')}
+                    {t(
+                      'purchase.splitSummaryEmployeeHint',
+                      '审批后自动生成报销单',
+                    )}
                   </div>
                 </div>
                 <div>
                   <div className="inline-flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
                     <span className="inline-block h-2 w-2 rounded-full bg-blue-500" />
-                    {p('splitSummaryDirect')}
+                    {t('purchase.splitSummaryDirect', '公司直付')}
                   </div>
                   <div className="font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
                     {split.directCents != null
                       ? cny(centsText(split.directCents))
-                      : p('directWaitingCalc')}
+                      : t('purchase.directWaitingCalc', '待计算')}
                   </div>
                   <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('splitSummaryDirectHint')}
+                    {t(
+                      'purchase.splitSummaryDirectHint',
+                      '按供应商付款约定生成待付',
+                    )}
                   </div>
                 </div>
               </div>

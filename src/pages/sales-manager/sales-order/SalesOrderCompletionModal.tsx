@@ -3,6 +3,8 @@ import { Alert, App, Button, Modal, type UploadFile } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useRef, useState } from 'react';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
+import orderZh from '@/locales/zh-CN/order';
 import { isUncertainError } from '@/pages/finance-manager/shared';
 import { useCompanyAccountOptions } from '@/pages/finance-manager/useCompanyAccountOptions';
 import {
@@ -22,7 +24,6 @@ import {
   type SettlementFieldValues,
 } from './completionShared';
 import { SalesOrderCompletionPreview } from './SalesOrderCompletionPreview';
-import { useOrderText } from './shared';
 
 export default function SalesOrderCompletionModal({
   order,
@@ -33,7 +34,7 @@ export default function SalesOrderCompletionModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const [settlementAmount, setSettlementAmount] = useState('');
@@ -77,10 +78,13 @@ export default function SalesOrderCompletionModal({
     ) || !settledAt.isSame(initialSettledAt.current);
   const busy = previewing || submitting;
   const { allowNavigation, close } = useDirtyClose(dirty, busy, onCancel, {
-    discardTitle: t('discardDraft'),
-    discardDescription: t('discardDraftHint'),
-    confirm: t('confirm'),
-    cancel: t('cancel'),
+    discardTitle: t('order.discardDraft', '放弃未保存的修改？'),
+    discardDescription: t(
+      'order.discardDraftHint',
+      '关闭后将丢失当前输入，提交结果不明时请先核对结果。',
+    ),
+    confirm: t('order.confirm', '确认'),
+    cancel: t('order.cancel', '取消'),
   });
 
   const invalidatePreview = (markStale = true) => {
@@ -119,7 +123,13 @@ export default function SalesOrderCompletionModal({
       settlementRemark,
       files,
     });
-    if (!result.form) return { error: t(result.error) };
+    if (!result.form)
+      return {
+        error: t(
+          `order.${result.error}`,
+          (orderZh as Record<string, string>)[result.error],
+        ),
+      };
     return { form: result.form };
   };
 
@@ -141,7 +151,9 @@ export default function SalesOrderCompletionModal({
     } catch (cause) {
       if (current !== sequence.current) return;
       setPreview(undefined);
-      setPreviewError(errorMessage(cause, t('previewFailed')));
+      setPreviewError(
+        errorMessage(cause, t('order.previewFailed', '预览失败，请重试。')),
+      );
     } finally {
       if (current === sequence.current) setPreviewing(false);
     }
@@ -161,7 +173,9 @@ export default function SalesOrderCompletionModal({
   const submit = async () => {
     if (submittingRef.current) return;
     if (eligibilityBlocked) {
-      setError(t('completeBlocked'));
+      setError(
+        t('order.completeBlocked', '当前订单存在完结阻断项，处理后重新核对。'),
+      );
       return;
     }
     const result = buildForm();
@@ -170,7 +184,9 @@ export default function SalesOrderCompletionModal({
       return;
     }
     if (!preview?.previewVersion) {
-      setError(t('completionPreviewRequired'));
+      setError(
+        t('order.completionPreviewRequired', '请先获取并核对后端预览结果。'),
+      );
       return;
     }
     submittingRef.current = true;
@@ -182,7 +198,7 @@ export default function SalesOrderCompletionModal({
         previewVersion: preview.previewVersion,
       });
       allowNavigation();
-      message.success(t('completedSuccess'));
+      message.success(t('order.completedSuccess', '完结结果已保存。'));
       onSaved();
     } catch (cause) {
       if (isUncertainError(cause)) {
@@ -190,7 +206,7 @@ export default function SalesOrderCompletionModal({
           const latest = await getCompletion(order.id);
           if (latest) {
             allowNavigation();
-            message.success(t('completedSuccess'));
+            message.success(t('order.completedSuccess', '完结结果已保存。'));
             onSaved();
             return;
           }
@@ -198,12 +214,19 @@ export default function SalesOrderCompletionModal({
           // Keep the original uncertainty and let the user reconcile.
         }
         setUncertain(true);
-        setError(t('postingResultUncertain'));
+        setError(
+          t(
+            'order.postingResultUncertain',
+            '入账结果尚未确认，已重新读取订单真实状态；请核对后再操作，不要重复入账。',
+          ),
+        );
         invalidatePreview(false);
         return;
       }
       const code = errorCode(cause);
-      setError(errorMessage(cause, t('completeFailed')));
+      setError(
+        errorMessage(cause, t('order.completeFailed', '完结失败，请重试。')),
+      );
       if (
         code === 'order.completion.exists' ||
         code === 'order.completion.not-pending'
@@ -212,7 +235,7 @@ export default function SalesOrderCompletionModal({
           const latest = await getCompletion(order.id);
           if (latest) {
             allowNavigation();
-            message.success(t('completedSuccess'));
+            message.success(t('order.completedSuccess', '完结结果已保存。'));
             onSaved();
             return;
           }
@@ -241,26 +264,26 @@ export default function SalesOrderCompletionModal({
 
   const rateSource =
     preview?.referenceRateSource === 'MANUAL'
-      ? t('rateManual')
+      ? t('order.rateManual', '手填')
       : preview?.referenceRateSource === 'DERIVED'
-        ? t('rateDerived')
-        : t('rateNotApplicable');
+        ? t('order.rateDerived', '推导')
+        : t('order.rateNotApplicable', '不适用');
 
   return (
     <Modal
       open
       width={760}
-      title={t('completeOrder')}
+      title={t('order.completeOrder', '完结订单')}
       onCancel={close}
       footer={
         <div className="flex flex-wrap justify-end gap-2">
-          <Button onClick={close}>{t('cancel')}</Button>
+          <Button onClick={close}>{t('order.cancel', '取消')}</Button>
           <Button
             disabled={busy || eligibilityBlocked}
             loading={previewing}
             onClick={startPreview}
           >
-            {t('previewProfit')}
+            {t('order.previewProfit', '预览利润')}
           </Button>
           <Button
             type="primary"
@@ -274,24 +297,35 @@ export default function SalesOrderCompletionModal({
             loading={submitting}
             onClick={() => void submit()}
           >
-            {t('confirmComplete')}
+            {t('order.confirmComplete', '确认完结')}
           </Button>
         </div>
       }
     >
       <div className={styles.stack} inert={busy}>
-        <Alert showIcon type="info" title={t('completionImpactNotice')} />
+        <Alert
+          showIcon
+          type="info"
+          title={t(
+            'order.completionImpactNotice',
+            '完结成功后进入待入账：不增加账户余额、不生成收入流水或正式计提；原完结时间满 10 个自然日后自动入账，也可由财务提前手动入账。',
+          )}
+        />
         {pendingPayments && (
           <Alert
             showIcon
             type="warning"
-            title={t('completionHint', {
-              receivable: money(
-                order.receivableAmount ?? order.totalAmount + order.taxAmount,
-                order.currency,
-              ),
-              paid: money(order.effectivePaymentAmount ?? 0, order.currency),
-            })}
+            title={t(
+              'order.completionHint',
+              '订单应收 {receivable}，生效收款 {paid}。填写服务商实际 CNY 结算金额；税金仅作溯源，不另加减或自动换汇。',
+              {
+                receivable: money(
+                  order.receivableAmount ?? order.totalAmount + order.taxAmount,
+                  order.currency,
+                ),
+                paid: money(order.effectivePaymentAmount ?? 0, order.currency),
+              },
+            )}
           />
         )}
         <CompletionBlockers
@@ -329,16 +363,44 @@ export default function SalesOrderCompletionModal({
             title={`${selectedAccount.title} · ${selectedAccount.accountName} · ${selectedAccount.accountNo}${selectedAccount.bankName ? ` · ${[selectedAccount.bankName, selectedAccount.branchName].filter(Boolean).join(' / ')}` : ''}`}
           />
         )}
-        <p className={styles.muted}>{t('settlementAmountHint')}</p>
-        <p className={styles.muted}>{t('referenceRateHint')}</p>
+        <p className={styles.muted}>
+          {t(
+            'order.settlementAmountHint',
+            '固定 CNY，允许 0，最多两位小数；同一金额用于内部收入与后续入账。',
+          )}
+        </p>
+        <p className={styles.muted}>
+          {t('order.referenceRateHint', '仅用于核对溯源，不自动改写结算金额。')}
+        </p>
         {stalePreview && !preview && !previewing && (
-          <Alert showIcon type="warning" title={t('settlementPreviewStale')} />
+          <Alert
+            showIcon
+            type="warning"
+            title={t(
+              'order.settlementPreviewStale',
+              '输入已变化，原预览已失效，请重新预览。',
+            )}
+          />
         )}
         {reconfirm && (
-          <Alert showIcon type="warning" title={t('completionReconfirm')} />
+          <Alert
+            showIcon
+            type="warning"
+            title={t(
+              'order.completionReconfirm',
+              '完结未提交成功。请核对重新加载的预览后再次确认；原结算输入已保留。',
+            )}
+          />
         )}
         {uncertain && (
-          <Alert showIcon type="warning" title={t('postingResultUncertain')} />
+          <Alert
+            showIcon
+            type="warning"
+            title={t(
+              'order.postingResultUncertain',
+              '入账结果尚未确认，已重新读取订单真实状态；请核对后再操作，不要重复入账。',
+            )}
+          />
         )}
         {previewError && <Alert showIcon type="error" title={previewError} />}
         {preview && (

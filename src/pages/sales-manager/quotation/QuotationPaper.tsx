@@ -2,6 +2,8 @@ import { Button, ConfigProvider, theme } from 'antd';
 import { ArrowLeft, Bookmark, Camera, Minimize2, Save } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useI18n } from '@/hooks/useI18n';
+import quotationZh from '@/locales/zh-CN/quotation';
 import { normalizeDecimal } from '@/utils/decimal';
 import { discountAmounts } from '../shared/model';
 import {
@@ -10,7 +12,6 @@ import {
   DiscountText,
   dateText,
   money,
-  useText,
 } from '../shared/ui';
 import styles from './QuotationPaper.module.css';
 
@@ -31,7 +32,7 @@ function PaperRemark({
   text?: string | null;
   screenshot: boolean;
 }) {
-  const t = useText();
+  const t = useI18n();
   const remarkId = useId();
   const rowRef = useRef<HTMLDivElement>(null);
   const textRef = useRef<HTMLParagraphElement>(null);
@@ -99,7 +100,9 @@ function PaperRemark({
           aria-expanded={expanded}
           onClick={() => setExpanded((previous) => !previous)}
         >
-          {t(expanded ? 'collapseRemark' : 'expandRemark')}
+          {expanded
+            ? t('quotation.collapseRemark', '收起')
+            : t('quotation.expandRemark', '展开')}
         </button>
       )}
     </div>
@@ -117,7 +120,7 @@ function PaperLine({
   currency: Sales.Currency;
   screenshot: boolean;
 }) {
-  const t = useText();
+  const t = useI18n();
   const [failedImage, setFailedImage] = useState<string>();
   const cover =
     item.images?.find(
@@ -145,7 +148,10 @@ function PaperLine({
     item.model &&
     !specs.some((spec) => /^(型号|型號|model)$/i.test(spec.name.trim()))
   ) {
-    specs.unshift({ name: t('model'), value: item.model });
+    specs.unshift({
+      name: t('quotation.model', '型号'),
+      value: item.model,
+    });
   }
   const unitPrice = money(item.unitPrice, currency);
   return (
@@ -182,7 +188,7 @@ function PaperLine({
       </td>
       <td className={styles.numeric}>
         <span className={styles.cellLabel} aria-hidden="true">
-          {t('price')}
+          {t('quotation.price', '单价')}
         </span>
         {unitPrice}
         {unitPrice !== '—' && (
@@ -191,24 +197,24 @@ function PaperLine({
       </td>
       <td className={styles.numeric}>
         <span className={styles.cellLabel} aria-hidden="true">
-          {t('quantity')}
+          {t('quotation.quantity', '数量')}
         </span>
         {item.quantity} {item.unitName}
       </td>
       <td className={styles.numeric}>
         <span className={styles.cellLabel} aria-hidden="true">
-          {t('discount')}
+          {t('quotation.discount', '优惠')}
         </span>
         <DiscountText discount={item} currency={currency} />
       </td>
       <td className={styles.numeric}>
         <span className={styles.cellLabel} aria-hidden="true">
-          {t('amount')}
+          {t('quotation.amount', '金额')}
         </span>
         <strong>{money(item.lineAmount, currency)}</strong>
         {item.originalAmount > item.lineAmount && (
           <span className={styles.secondary}>
-            {t('originalShort', {
+            {t('quotation.originalShort', '原价 {amount}', {
               amount: money(item.originalAmount, currency),
             })}
           </span>
@@ -216,7 +222,7 @@ function PaperLine({
       </td>
       <td className={styles.lineNote}>
         <span className={styles.cellLabel} aria-hidden="true">
-          {t('remark')}
+          {t('quotation.remark', '备注')}
         </span>
         <PaperRemark text={item.remark} screenshot={screenshot} />
       </td>
@@ -231,7 +237,7 @@ function PaperSummary({
   document: Sales.Document;
   screenshot: boolean;
 }) {
-  const t = useText();
+  const t = useI18n();
   const { currency } = document;
   const values = document;
   const discounts = discountAmounts(values);
@@ -243,30 +249,33 @@ function PaperSummary({
       <div>
         {document.remark?.trim() && (
           <>
-            <h2>{t('quoteRemark')}</h2>
+            <h2>{t('quotation.quoteRemark', '报价备注')}</h2>
             <PaperRemark text={document.remark} screenshot={screenshot} />
           </>
         )}
       </div>
-      <dl className={styles.totals} aria-label={t('summary')}>
+      <dl
+        className={styles.totals}
+        aria-label={t('quotation.summary', '报价汇总')}
+      >
         <div>
-          <dt>{t('original')}</dt>
+          <dt>{t('quotation.original', '商品原价合计')}</dt>
           <dd>{money(values.originalAmount, currency)}</dd>
         </div>
         {hasLineDiscount && (
           <div>
-            <dt>{t('lineDiscount')}</dt>
+            <dt>{t('quotation.lineDiscount', '商品优惠')}</dt>
             <dd>−{money(discounts.lineDiscountAmount, currency)}</dd>
           </div>
         )}
         <div>
-          <dt>{t('subtotal')}</dt>
+          <dt>{t('quotation.subtotal', '商品小计')}</dt>
           <dd>{money(values.subtotalAmount, currency)}</dd>
         </div>
         {(hasOrderDiscount || document.discountRate != null) && (
           <div>
             <dt>
-              {t('orderDiscount')}
+              {t('quotation.orderDiscount', '整单优惠')}
               {document.discountRate != null && (
                 <>
                   {' '}
@@ -281,7 +290,7 @@ function PaperSummary({
           </div>
         )}
         <div className={styles.final}>
-          <dt>{t('total')}</dt>
+          <dt>{t('quotation.total', '报价总额')}</dt>
           <dd>
             {total !== '—' && <small>{currencySymbol(currency)} </small>}
             {total}
@@ -299,7 +308,7 @@ function PaperDocument({
   document: Sales.Document;
   screenshot: boolean;
 }) {
-  const t = useText();
+  const t = useI18n();
   const id = useId();
   const fields = (
     Object.keys(customerFields) as (keyof Sales.Customer)[]
@@ -331,13 +340,13 @@ function PaperDocument({
         </div>
         <dl className={styles.meta}>
           <div>
-            <dt>{t('paperQuoteNumber')}</dt>
+            <dt>{t('quotation.paperQuoteNumber', '报价单号')}</dt>
             <dd className={styles.mono}>
-              {document.quoteNumber || t('noNumber')}
+              {document.quoteNumber || t('quotation.noNumber', '未编号')}
             </dd>
           </div>
           <div>
-            <dt>{t('date')}</dt>
+            <dt>{t('quotation.date', '报价时间')}</dt>
             <dd>
               <time dateTime={document.quotedAt}>
                 {dateText(document.quotedAt)}
@@ -351,7 +360,7 @@ function PaperDocument({
           className={`${styles.section} ${styles.customer}`}
           aria-labelledby={`${id}-customer`}
         >
-          <h2 id={`${id}-customer`}>{t('recipient')}</h2>
+          <h2 id={`${id}-customer`}>{t('quotation.recipient', '客户信息')}</h2>
           <dl className={styles.customerFields}>
             {fields.map((field) => (
               <div
@@ -360,7 +369,12 @@ function PaperDocument({
                   field === 'shippingAddress' ? styles.address : undefined
                 }
               >
-                <dt>{t(field)}</dt>
+                <dt>
+                  {t(
+                    `quotation.${field}`,
+                    (quotationZh as Record<string, string>)[field],
+                  )}
+                </dt>
                 <dd>{document[field]}</dd>
               </div>
             ))}
@@ -368,7 +382,7 @@ function PaperDocument({
         </section>
       )}
       <section className={styles.section} aria-labelledby={`${id}-items`}>
-        <h2 id={`${id}-items`}>{t('lines')}</h2>
+        <h2 id={`${id}-items`}>{t('quotation.lines', '商品明细')}</h2>
         <table className={styles.table} aria-labelledby={`${id}-items`}>
           <colgroup>
             {columns.map(({ label, width }) => (
@@ -389,7 +403,10 @@ function PaperDocument({
                         : undefined
                   }
                 >
-                  {t(label)}
+                  {t(
+                    `quotation.${label}`,
+                    (quotationZh as Record<string, string>)[label],
+                  )}
                 </th>
               ))}
             </tr>
@@ -428,7 +445,7 @@ export default function QuotationPaper({
   saving?: boolean;
   onSaveTemplate?: () => void;
 }) {
-  const t = useText();
+  const t = useI18n();
   const [shot, setShot] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -445,7 +462,7 @@ export default function QuotationPaper({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={t('viewPaper')}
+        aria-label={t('quotation.viewPaper', '查看客户版')}
         className={`${styles.viewport} ${shot ? styles.screenshotViewport : ''}`}
         ref={viewport}
         tabIndex={-1}
@@ -463,7 +480,7 @@ export default function QuotationPaper({
               icon={<Minimize2 size={15} />}
               onClick={() => setShot(false)}
             >
-              {t('exitScreenshot')}
+              {t('quotation.exitScreenshot', '退出截图视图')}
             </Button>
           </div>
         ) : (
@@ -475,16 +492,21 @@ export default function QuotationPaper({
                   disabled={saving}
                   onClick={onBack}
                 >
-                  {backLabel ?? t('backDetail')}
+                  {backLabel ?? t('quotation.backDetail', '返回详情')}
                 </Button>
                 <strong className={styles.toolbarTitle}>
-                  {t(onSave ? 'paperPreviewTitle' : 'paperDocTitle')}
+                  {onSave
+                    ? t('quotation.paperPreviewTitle', '客户版预览')
+                    : t('quotation.paperDocTitle', '客户版报价单')}
                 </strong>
                 <span className={`${styles.toolbarMeta} ${styles.mono}`}>
-                  {document.quoteNumber || t('noNumber')}
+                  {document.quoteNumber || t('quotation.noNumber', '未编号')}
                 </span>
                 <span className={styles.toolbarMeta}>
-                  · {t('paperItemCount', { count: document.items.length })}
+                  ·{' '}
+                  {t('quotation.paperItemCount', '{count} 项商品', {
+                    count: document.items.length,
+                  })}
                 </span>
               </div>
               <div className={styles.tools}>
@@ -493,14 +515,14 @@ export default function QuotationPaper({
                     icon={<Bookmark size={16} />}
                     onClick={onSaveTemplate}
                   >
-                    {t('saveAs')}
+                    {t('quotation.saveAs', '另存为模板')}
                   </Button>
                 )}
                 <Button
                   icon={<Camera size={16} />}
                   onClick={() => setShot(true)}
                 >
-                  {t('screenshot')}
+                  {t('quotation.screenshot', '进入截图视图')}
                 </Button>
                 {onSave && (
                   <Button
@@ -509,7 +531,7 @@ export default function QuotationPaper({
                     loading={saving}
                     onClick={onSave}
                   >
-                    {t('saveQuote')}
+                    {t('quotation.saveQuote', '保存报价单')}
                   </Button>
                 )}
               </div>

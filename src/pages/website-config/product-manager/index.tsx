@@ -9,6 +9,7 @@ import { useIntl } from '@umijs/max';
 import { Button, Modal, message, Popconfirm, Select } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { Access, useAccess } from 'umi';
+import { useI18n } from '@/hooks/useI18n';
 import { getSystemLocales } from '@/services/system/locale';
 import {
   deleteProduct,
@@ -32,12 +33,7 @@ type ProductLanguageSelector = {
 const ProductManager = () => {
   const { hasPermission } = useAccess();
   const intl = useIntl();
-  const t = (
-    key: string,
-    defaultMessage: string,
-    values?: Record<string, string | number>,
-  ) =>
-    intl.formatMessage({ id: `productManager.${key}`, defaultMessage }, values);
+  const t = useI18n();
   const actionRef = useRef<ActionType>(undefined);
   const [editor, setEditor] = useState<ProductEditor>();
   const [loadingLocalesProductId, setLoadingLocalesProductId] =
@@ -63,16 +59,28 @@ const ProductManager = () => {
     };
   }, []);
   const columns: ProColumns<Website.Product>[] = [
-    { title: t('id', '商品 ID'), dataIndex: 'id', width: 100 },
-    { title: t('name', '商品名称'), dataIndex: 'name', width: 100 },
-    { title: t('slug', '商品标识'), dataIndex: 'slug', width: 100 },
     {
-      title: t('categoryId', '所属分类 ID'),
+      title: t('productManager.id', '商品 ID'),
+      dataIndex: 'id',
+      width: 100,
+    },
+    {
+      title: t('productManager.name', '商品名称'),
+      dataIndex: 'name',
+      width: 100,
+    },
+    {
+      title: t('productManager.slug', '商品标识'),
+      dataIndex: 'slug',
+      width: 100,
+    },
+    {
+      title: t('productManager.categoryId', '所属分类 ID'),
       dataIndex: 'categoryId',
       width: 190,
     },
     {
-      title: t('language', '内容语言'),
+      title: t('productManager.language', '内容语言'),
       dataIndex: 'locale',
       width: 120,
       valueEnum: Object.fromEntries(
@@ -82,18 +90,28 @@ const ProductManager = () => {
         ]),
       ),
     },
-    { title: t('sortOrder', '展示排序'), dataIndex: 'sortOrder', width: 100 },
     {
-      title: t('status', '官网状态'),
+      title: t('productManager.sortOrder', '展示排序'),
+      dataIndex: 'sortOrder',
+      width: 100,
+    },
+    {
+      title: t('productManager.status', '官网状态'),
       dataIndex: 'isShow',
       width: 100,
       valueEnum: {
-        true: { text: t('visible', '展示'), status: 'Success' },
-        false: { text: t('hidden', '隐藏'), status: 'Default' },
+        true: {
+          text: t('productManager.visible', '展示'),
+          status: 'Success',
+        },
+        false: {
+          text: t('productManager.hidden', '隐藏'),
+          status: 'Default',
+        },
       },
     },
     {
-      title: t('actions', '操作'),
+      title: t('productManager.actions', '操作'),
       valueType: 'option',
       width: 280,
       fixed: 'right',
@@ -118,7 +136,10 @@ const ProductManager = () => {
                 const locales = await listProductLocales(product.id);
                 if (!locales.length) {
                   messageApi.warning(
-                    t('noConfiguredLanguage', '该商品暂未配置可修改的语言。'),
+                    t(
+                      'productManager.noConfiguredLanguage',
+                      '该商品暂未配置可修改的语言。',
+                    ),
                   );
                   return;
                 }
@@ -130,7 +151,7 @@ const ProductManager = () => {
               }
             }}
           >
-            {t('edit', '修改')}
+            {t('productManager.edit', '修改')}
           </Button>
         </Access>,
         <Access
@@ -146,7 +167,7 @@ const ProductManager = () => {
             }
             onClick={() => setEditor({ mode: 'addLanguage', product })}
           >
-            {t('addLanguage', '添加商品语言')}
+            {t('productManager.addLanguage', '添加商品语言')}
           </Button>
         </Access>,
         <Access
@@ -155,15 +176,19 @@ const ProductManager = () => {
         >
           <Popconfirm
             key="delete"
-            title={t('deleteConfirmTitle', '删除商品“{name}”？', {
-              name: product.name,
-            })}
+            title={t(
+              'productManager.deleteConfirmTitle',
+              '删除商品“{name}”？',
+              {
+                name: product.name,
+              },
+            )}
             description={t(
-              'deleteConfirmDescription',
+              'productManager.deleteConfirmDescription',
               '删除后，该商品及其全部语言内容将被永久移除，且无法恢复。',
             )}
-            okText={t('confirmDelete', '确认删除')}
-            cancelText={t('cancel', '取消')}
+            okText={t('productManager.confirmDelete', '确认删除')}
+            cancelText={t('productManager.cancel', '取消')}
             okButtonProps={{
               danger: true,
               loading: deletingProductId === product.id,
@@ -177,7 +202,7 @@ const ProductManager = () => {
               try {
                 await deleteProduct(product.id);
                 messageApi.success(
-                  t('deleteSuccess', '商品已删除（{name}）', {
+                  t('productManager.deleteSuccess', '商品已删除（{name}）', {
                     name: product.name,
                   }),
                 );
@@ -199,7 +224,7 @@ const ProductManager = () => {
                 deletingProductId !== undefined
               }
             >
-              {t('delete', '删除')}
+              {t('productManager.delete', '删除')}
             </Button>
           </Popconfirm>
         </Access>,
@@ -211,7 +236,7 @@ const ProductManager = () => {
     <>
       {contextHolder}
       <Modal
-        title={t('selectEditLanguage', '选择修改语言')}
+        title={t('productManager.selectEditLanguage', '选择修改语言')}
         open={Boolean(languageSelector)}
         destroyOnHidden
         centered
@@ -225,7 +250,7 @@ const ProductManager = () => {
       >
         <p>
           {t(
-            'selectEditLanguageDescription',
+            'productManager.selectEditLanguageDescription',
             '请选择要修改的“{name}”内容语言。',
             {
               name: languageSelector?.product.name ?? '',
@@ -233,14 +258,17 @@ const ProductManager = () => {
           )}
         </p>
         <label htmlFor="product-edit-locale">
-          {t('editLanguageLabel', '商品语言')}
+          {t('productManager.editLanguageLabel', '商品语言')}
         </label>
         <Select
           id="product-edit-locale"
           className="mt-2 w-full"
           disabled={loadingProductDetail}
           loading={loadingProductDetail}
-          placeholder={t('editLanguagePlaceholder', '请选择商品语言')}
+          placeholder={t(
+            'productManager.editLanguagePlaceholder',
+            '请选择商品语言',
+          )}
           value={languageSelector?.selectedLocale}
           options={languageSelector?.locales.map(
             ({ code, nativeName, name }) => ({
@@ -272,7 +300,7 @@ const ProductManager = () => {
             disabled={loadingProductDetail}
             onClick={() => setLanguageSelector(undefined)}
           >
-            {t('cancel', '取消')}
+            {t('productManager.cancel', '取消')}
           </Button>
         </div>
       </Modal>
@@ -284,16 +312,28 @@ const ProductManager = () => {
           onSuccess={(_locale, languageName) => {
             messageApi.success(
               editor.mode === 'edit'
-                ? t('updateSuccess', '商品已修改（{language}）', {
-                    language: languageName,
-                  })
+                ? t(
+                    'productManager.updateSuccess',
+                    '商品已修改（{language}）',
+                    {
+                      language: languageName,
+                    },
+                  )
                 : editor.mode === 'addLanguage'
-                  ? t('languageSuccess', '商品语言已添加（{language}）', {
-                      language: languageName,
-                    })
-                  : t('createSuccess', '商品已创建（{language}）', {
-                      language: languageName,
-                    }),
+                  ? t(
+                      'productManager.languageSuccess',
+                      '商品语言已添加（{language}）',
+                      {
+                        language: languageName,
+                      },
+                    )
+                  : t(
+                      'productManager.createSuccess',
+                      '商品已创建（{language}）',
+                      {
+                        language: languageName,
+                      },
+                    ),
             );
             setEditor(undefined);
             void actionRef.current?.reload();
@@ -301,16 +341,19 @@ const ProductManager = () => {
         />
       ) : (
         <PageContainer
-          title={t('title', '商品管理')}
-          subTitle={t('subtitleList', '管理官网商品及各语言的展示内容')}
+          title={t('productManager.title', '商品管理')}
+          subTitle={t(
+            'productManager.subtitleList',
+            '管理官网商品及各语言的展示内容',
+          )}
         >
           <ProTable<Website.Product>
             actionRef={actionRef}
             rowKey="id"
-            headerTitle={t('list', '商品列表')}
+            headerTitle={t('productManager.list', '商品列表')}
             columns={columns}
             tooltip={t(
-              'listHint',
+              'productManager.listHint',
               '列表按当前界面语言展示。新增其他语言后，可切换界面语言查看。',
             )}
             toolBarRender={() => [
@@ -326,7 +369,7 @@ const ProductManager = () => {
                   icon={<PlusOutlined />}
                   onClick={() => setEditor({ mode: 'create' })}
                 >
-                  {t('create', '新增商品')}
+                  {t('productManager.create', '新增商品')}
                 </Button>
               </Access>,
             ]}
@@ -340,13 +383,7 @@ const ProductManager = () => {
             pagination={{
               defaultPageSize: 10,
               showTotal: (total) =>
-                intl.formatMessage(
-                  {
-                    id: 'productManager.total',
-                    defaultMessage: '共 {total} 条',
-                  },
-                  { total },
-                ),
+                t('productManager.total', '共 {total} 条', { total }),
             }}
             scroll={{ x: 1200 }}
           />

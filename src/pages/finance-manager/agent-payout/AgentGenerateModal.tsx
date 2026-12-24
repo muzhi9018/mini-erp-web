@@ -4,14 +4,15 @@ import { Alert, Button, DatePicker, Empty, Modal, Spin, Tag } from 'antd';
 import { useState } from 'react';
 import { GridTable } from '@/components/GridTable';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
+import financeZh from '@/locales/zh-CN/finance';
 import { useFinanceScopeKey } from '@/pages/finance-manager/role';
 import {
   businessMonthText,
   cny,
   cny6,
   toCents,
-  useFinanceText,
 } from '@/pages/finance-manager/shared';
 import { previewAgentPayouts } from '@/services/finance/payouts';
 import { dateText } from '@/utils/date';
@@ -43,7 +44,7 @@ export default function AgentGenerateModal({
   onClose: () => void;
   onFinished: () => Promise<unknown> | unknown;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   const scopeKey = useFinanceScopeKey();
   useRestoreFocus();
@@ -80,19 +81,30 @@ export default function AgentGenerateModal({
     amount: Number.isFinite(Number(row.amount))
       ? Number(row.amount)
       : undefined,
-    detail: `${f('payoutPreviewOrderCount')} ${row.orderCount} · ${f('payoutAmount')} ${cny(row.amount)}`,
+    detail: `${t('finance.payoutPreviewOrderCount', '佣金笔数')} ${row.orderCount} · ${t('finance.payoutAmount', '应发合计')} ${cny(row.amount)}`,
     disabledReason:
       row.payoutId != null || !row.canGenerate
-        ? f('payoutBlockCommissionExisting')
+        ? t(
+            'finance.payoutBlockCommissionExisting',
+            '本期代理佣金单均已生成，已生成单据不覆盖、不重建。',
+          )
         : !preview?.canGenerate
-          ? preview?.blockMessage || f('payoutGenerateCommissionNoPermission')
+          ? preview?.blockMessage ||
+            t(
+              'finance.payoutGenerateCommissionNoPermission',
+              '当前账号无权生成代理佣金单，仅可查看月度预览。',
+            )
           : undefined,
   });
   const blockKey = payoutBlockKey(preview?.blockCode);
   const blockText =
     preview?.blockMessage ||
     (blockKey
-      ? f(blockKey, { month: businessMonthText(preview?.payoutMonth) })
+      ? t(
+          `finance.${blockKey}`,
+          (financeZh as Record<string, string>)[blockKey],
+          { month: businessMonthText(preview?.payoutMonth) },
+        )
       : undefined);
 
   return (
@@ -100,22 +112,34 @@ export default function AgentGenerateModal({
       <Modal
         open
         width={880}
-        title={f('payoutAgentGenerateTitle')}
+        title={t('finance.payoutAgentGenerateTitle', '生成月度佣金结算')}
         onCancel={onClose}
-        footer={<Button onClick={onClose}>{f('payoutGenerateClose')}</Button>}
+        footer={
+          <Button onClick={onClose}>
+            {t('finance.payoutGenerateClose', '关闭')}
+          </Button>
+        }
         styles={{ body: { padding: '16px 22px 22px' } }}
       >
         <div className="grid gap-3.5">
           <div className={`${styles.groupHint} !mb-0`} role="note">
-            {f('payoutAgentGenerateSubtitle')}
+            {t(
+              'finance.payoutAgentGenerateSubtitle',
+              '选择发放月份后，归集该代理上月全部完结订单佣金（含 A1 与 A2），核对后一次全额发放。',
+            )}
           </div>
           <div className="flex flex-wrap items-end justify-between gap-3 rounded-lg border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-3.5 py-3">
             <div className="grid gap-[5px] text-xs text-[var(--ant-color-text-secondary)]">
-              <span>{f('payoutAgentGenerateMonth')}</span>
+              <span>
+                {t('finance.payoutAgentGenerateMonth', '计划发放月份')}
+              </span>
               <DatePicker
                 picker="month"
                 format="YYYY-MM"
-                aria-label={f('payoutAgentGenerateMonth')}
+                aria-label={t(
+                  'finance.payoutAgentGenerateMonth',
+                  '计划发放月份',
+                )}
                 value={monthToDayjs(month)}
                 onChange={(value) => {
                   if (value) setMonth(value.format('YYYY-MM'));
@@ -124,9 +148,13 @@ export default function AgentGenerateModal({
             </div>
             {inherited && (
               <span className="text-xs text-[var(--ant-color-text-secondary)]">
-                {f('payoutAgentGenerateInherit', {
-                  month: businessMonthText(initialMonth),
-                })}
+                {t(
+                  'finance.payoutAgentGenerateInherit',
+                  '已继承当前列表的发放月份筛选：{month}',
+                  {
+                    month: businessMonthText(initialMonth),
+                  },
+                )}
               </span>
             )}
             {canGeneratePermission && generatable.length > 0 && (
@@ -134,12 +162,15 @@ export default function AgentGenerateModal({
                 type="primary"
                 onClick={() => setGenerateTargets(generatable.map(toTarget))}
               >
-                {f('payoutPreviewGenerateAll')}
+                {t('finance.payoutPreviewGenerateAll', '生成全部可生成佣金单')}
               </Button>
             )}
           </div>
           <p className="m-0 text-xs text-[var(--ant-color-text-secondary)]">
-            {f('payoutAgentGenerateDoneHint')}
+            {t(
+              'finance.payoutAgentGenerateDoneHint',
+              '生成后请继续核对、复核，并在付款管理按整单全额发放；本流程不自动付款。',
+            )}
           </p>
 
           {previewQuery.isPending ? (
@@ -150,13 +181,16 @@ export default function AgentGenerateModal({
             <Alert
               showIcon
               type="error"
-              title={errorMessage(previewQuery.error, f('payoutActionFailed'))}
+              title={errorMessage(
+                previewQuery.error,
+                t('finance.payoutActionFailed', '操作失败，请重试'),
+              )}
               action={
                 <Button
                   size="small"
                   onClick={() => void previewQuery.refetch()}
                 >
-                  {f('payoutQuery')}
+                  {t('finance.payoutQuery', '查询')}
                 </Button>
               }
             />
@@ -176,7 +210,10 @@ export default function AgentGenerateModal({
                 <Alert
                   showIcon
                   type="info"
-                  title={f('payoutGenerateCommissionNoPermission')}
+                  title={t(
+                    'finance.payoutGenerateCommissionNoPermission',
+                    '当前账号无权生成代理佣金单，仅可查看月度预览。',
+                  )}
                 />
               )}
               {canGeneratePermission &&
@@ -188,7 +225,10 @@ export default function AgentGenerateModal({
                   <Alert
                     showIcon
                     type="info"
-                    title={f('payoutBlockCommissionExisting')}
+                    title={t(
+                      'finance.payoutBlockCommissionExisting',
+                      '本期代理佣金单均已生成，已生成单据不覆盖、不重建。',
+                    )}
                   />
                 )}
               {agents.length ? (
@@ -215,27 +255,40 @@ export default function AgentGenerateModal({
                           <div className="flex flex-wrap items-center gap-2">
                             <strong>{agent.agentName}</strong>
                             <span className={`${styles.muted} text-xs`}>
-                              {f('payoutPreviewOrderCount')} {agent.orderCount}
+                              {t('finance.payoutPreviewOrderCount', '佣金笔数')}{' '}
+                              {agent.orderCount}
                             </span>
                             <span className="font-medium tabular-nums">
                               <span className={`${styles.muted} mr-1 text-xs`}>
-                                {f('payoutPreviewCurrentAmount')}
+                                {t(
+                                  'finance.payoutPreviewCurrentAmount',
+                                  '当前预览合计',
+                                )}
                               </span>
                               {cny(agent.amount)}
                             </span>
                             {hasGeneratedPayout && (
                               <span className="text-xs tabular-nums">
                                 <span className={`${styles.muted} mr-1`}>
-                                  {f('payoutPreviewExistingAmount')}
+                                  {t(
+                                    'finance.payoutPreviewExistingAmount',
+                                    '已生成单据金额',
+                                  )}
                                 </span>
                                 {existingAmountMissing
-                                  ? f('payoutPreviewExistingAmountUnavailable')
+                                  ? t(
+                                      'finance.payoutPreviewExistingAmountUnavailable',
+                                      '暂时无法获取',
+                                    )
                                   : cny(agent.existingPayoutAmount)}
                               </span>
                             )}
                             {mismatch && (
                               <Tag color="orange">
-                                {f('payoutPreviewAmountMismatch')}
+                                {t(
+                                  'finance.payoutPreviewAmountMismatch',
+                                  '金额不一致',
+                                )}
                               </Tag>
                             )}
                             {hasGeneratedPayout ? (
@@ -248,7 +301,12 @@ export default function AgentGenerateModal({
                                 />
                               </>
                             ) : (
-                              <Tag>{f('payoutPreviewNotGenerated')}</Tag>
+                              <Tag>
+                                {t(
+                                  'finance.payoutPreviewNotGenerated',
+                                  '未生成',
+                                )}
+                              </Tag>
                             )}
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
@@ -259,7 +317,8 @@ export default function AgentGenerateModal({
                                   agent.payoutId,
                                 )}
                               >
-                                {agent.payoutNumber || f('payoutOpenPayout')}
+                                {agent.payoutNumber ||
+                                  t('finance.payoutOpenPayout', '查看佣金单')}
                               </Link>
                             )}
                             {!hasGeneratedPayout &&
@@ -275,7 +334,10 @@ export default function AgentGenerateModal({
                                     setGenerateTargets([toTarget(agent)])
                                   }
                                 >
-                                  {f('payoutActionGenerateAgent')}
+                                  {t(
+                                    'finance.payoutActionGenerateAgent',
+                                    '生成佣金单',
+                                  )}
                                 </Button>
                               )}
                           </div>
@@ -285,10 +347,14 @@ export default function AgentGenerateModal({
                             showIcon
                             type="warning"
                             className="mt-2"
-                            title={f('payoutPreviewAmountMismatchNote', {
-                              generated: cny(agent.existingPayoutAmount),
-                              preview: cny(agent.amount),
-                            })}
+                            title={t(
+                              'finance.payoutPreviewAmountMismatchNote',
+                              '已生成单据金额 {generated}，当前预览金额 {preview}；原单不自动覆盖，差额请按正向补发处理。',
+                              {
+                                generated: cny(agent.existingPayoutAmount),
+                                preview: cny(agent.amount),
+                              },
+                            )}
                           />
                         )}
                         {existingAmountMissing && (
@@ -296,13 +362,16 @@ export default function AgentGenerateModal({
                             showIcon
                             type="warning"
                             className="mt-2"
-                            title={f('payoutPreviewExistingAmountMissingNote')}
+                            title={t(
+                              'finance.payoutPreviewExistingAmountMissingNote',
+                              '已生成佣金单，但已生成单据金额暂时无法获取，请重新读取预览或查看单据详情核对，切勿重复生成。',
+                            )}
                             action={
                               <Button
                                 size="small"
                                 onClick={() => void previewQuery.refetch()}
                               >
-                                {f('payoutQuery')}
+                                {t('finance.payoutQuery', '查询')}
                               </Button>
                             }
                           />
@@ -313,13 +382,16 @@ export default function AgentGenerateModal({
                               minimum={1080}
                               alignRight={[4, 5, 6]}
                               headers={[
-                                f('payoutOrderNumber'),
-                                f('payoutCustomer'),
-                                f('payoutColPerson'),
-                                f('payoutCompletionMonth'),
-                                f('payoutAgentA1'),
-                                f('payoutAgentA2'),
-                                f('payoutAgentAmount'),
+                                t('finance.payoutOrderNumber', '来源订单'),
+                                t('finance.payoutCustomer', '客户'),
+                                t('finance.payoutColPerson', '人员'),
+                                t(
+                                  'finance.payoutCompletionMonth',
+                                  '完结归属月',
+                                ),
+                                t('finance.payoutAgentA1', '逐单 A1 合计'),
+                                t('finance.payoutAgentA2', '逐单 A2 合计'),
+                                t('finance.payoutAgentAmount', '佣金合计'),
                               ]}
                             >
                               {(agent.items ?? []).map((item) => (
@@ -366,11 +438,14 @@ export default function AgentGenerateModal({
               ) : (
                 <Empty
                   image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description={f('payoutAgentGenerateNoSource')}
+                  description={t(
+                    'finance.payoutAgentGenerateNoSource',
+                    '该发放月没有已入账的代理佣金来源。',
+                  )}
                 />
               )}
               <PayoutFailureList
-                title={f('payoutPreviewFailures')}
+                title={t('finance.payoutPreviewFailures', '失败记录')}
                 failures={failures}
               />
             </div>
@@ -382,9 +457,13 @@ export default function AgentGenerateModal({
           kind="COMMISSION"
           payoutMonth={month}
           targets={generateTargets}
-          hint={f('payoutPreviewGenerateAllHint', {
-            count: generateTargets.length,
-          })}
+          hint={t(
+            'finance.payoutPreviewGenerateAllHint',
+            '将依次为 {count} 位代理逐人生成佣金单，每人独立请求，生成后需复核并整单发放，不自动付款。',
+            {
+              count: generateTargets.length,
+            },
+          )}
           onClose={() => setGenerateTargets(undefined)}
           onFinished={async () => {
             await previewQuery.refetch({ throwOnError: true });

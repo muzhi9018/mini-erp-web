@@ -1,5 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
+import teamZhBase from '@/locales/zh-CN/team';
+import teamAgentZh from '@/locales/zh-CN/teamAgent';
+import teamMineZh from '@/locales/zh-CN/teamMySalespeople';
+import teamSalesZh from '@/locales/zh-CN/teamSalesperson';
 import { useStyles } from './index.style';
 import { profileSnapshot, rateFields, visibleChanges } from './model';
 import {
@@ -13,8 +18,14 @@ import {
   type TextKey,
   useTeamIdentity,
   useTeamPermissions,
-  useTeamText,
 } from './shared';
+
+const teamZh: Record<string, string> = {
+  ...teamZhBase,
+  ...teamAgentZh,
+  ...teamMineZh,
+  ...teamSalesZh,
+};
 
 const fieldLabels = {
   name: 'name',
@@ -33,7 +44,7 @@ export function SnapshotDiff({
   beforeData,
   afterData,
 }: Pick<Team.Change, 'beforeData' | 'afterData'> & { kind: Team.Kind }) {
-  const t = useTeamText();
+  const t = useI18n();
   const { styles } = useStyles();
   const permissions = useTeamPermissions(kind);
   const fields = visibleChanges(
@@ -50,18 +61,20 @@ export function SnapshotDiff({
     if (key === 'base_salary') {
       const text = formatSalary(value);
       return text === null
-        ? t('salaryUnconfigured')
+        ? t('team.salaryUnconfigured', '未配置')
         : text === undefined
-          ? t('salaryInvalidValue')
+          ? t('team.salaryInvalidValue', '数据异常')
           : text;
     }
     if (key === 'status' && value)
-      return t(value === 'ENABLED' ? 'enabled' : 'disabled');
+      return value === 'ENABLED'
+        ? t('team.enabled', '启用')
+        : t('team.disabled', '停用');
     if (rateFields.some((field) => field === key)) {
       if (value != null) return `${value}%`;
       return key !== 'commission_rate' && !source?.agent_id
-        ? t('na')
-        : t('missing');
+        ? t('team.na', '不适用')
+        : t('team.missing', '数据缺失');
     }
     return value == null || value === '' ? '—' : String(value);
   };
@@ -69,8 +82,11 @@ export function SnapshotDiff({
     <div className={styles.muted}>
       {fields.map((key) => (
         <p key={key}>
-          <strong>{t(fieldLabels[key])}</strong>：{valueText(key, beforeData)}{' '}
-          <span role="img" aria-label={t('after')}>
+          <strong>
+            {t(`team.${fieldLabels[key]}`, teamZh[`team.${fieldLabels[key]}`])}
+          </strong>
+          ：{valueText(key, beforeData)}{' '}
+          <span role="img" aria-label={t('team.after', '变更后')}>
             →
           </span>{' '}
           {valueText(key, afterData)}
@@ -103,7 +119,7 @@ export default function ChangeHistory({
   kind: Team.Kind;
   id: string;
 }) {
-  const t = useTeamText();
+  const t = useI18n();
   const { styles } = useStyles();
   const identity = useTeamIdentity();
   const permissions = useTeamPermissions(kind);
@@ -125,7 +141,10 @@ export default function ChangeHistory({
         ).length,
     ) ?? [];
   return (
-    <Panel title={t('changes')} hint={t('changesHint')}>
+    <Panel
+      title={t('team.changes', '变化记录')}
+      hint={t('team.changesHint', '仅显示当前权限允许查询的字段。')}
+    >
       {query.isPending || query.isError ? (
         <div className="p-6">
           <QueryFeedback
@@ -141,7 +160,12 @@ export default function ChangeHistory({
               {records.map((change) => (
                 <li key={change.id}>
                   <div className="mb-2 flex flex-wrap gap-x-5 gap-y-1">
-                    <strong>{t(change.action as TextKey)}</strong>
+                    <strong>
+                      {t(
+                        `team.${change.action as TextKey}`,
+                        teamZh[`team.${change.action as TextKey}`],
+                      )}
+                    </strong>
                     <span className={styles.muted}>
                       {change.createUser || '—'} · {dateText(change.gmtCreate)}
                     </span>
@@ -155,7 +179,7 @@ export default function ChangeHistory({
               ))}
             </ol>
           ) : (
-            <QueryFeedback empty={t('emptyChanges')} />
+            <QueryFeedback empty={t('team.emptyChanges', '暂无可见变化记录')} />
           )}
           <Pager
             query={{ pageNum, pageSize: 15 }}

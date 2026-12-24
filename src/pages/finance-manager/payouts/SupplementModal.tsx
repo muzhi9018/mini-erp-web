@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Field } from '@/components/Field';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
 import { useFinanceScopeKey } from '@/pages/finance-manager/role';
@@ -19,7 +20,6 @@ import {
   normalizeBusinessMonth,
   parseAmountResult,
   toCents,
-  useFinanceText,
 } from '@/pages/finance-manager/shared';
 import {
   listAgentCommissions,
@@ -62,7 +62,7 @@ export default function SupplementModal({
   onClose: () => void;
   onDone: (created: PayoutData) => void;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { message } = App.useApp();
   const { hasPermission } = useAccess();
   const scopeKey = useFinanceScopeKey();
@@ -278,12 +278,16 @@ export default function SupplementModal({
     if (busy || submitLockRef.current) return;
     setError(undefined);
     if (!reason.trim()) {
-      setError(f('payoutSupplementReasonRequired'));
+      setError(
+        t('finance.payoutSupplementReasonRequired', '请填写补发原因及依据'),
+      );
       return;
     }
     const chosen = sources.filter((source) => selected[source.key]);
     if (!chosen.length) {
-      setError(f('payoutSupplementItemsRequired'));
+      setError(
+        t('finance.payoutSupplementItemsRequired', '请至少选择一项补发来源'),
+      );
       return;
     }
     const items: Finance.PersonnelPayoutSupplementItemInput[] = [];
@@ -302,15 +306,23 @@ export default function SupplementModal({
       if (parsed.value == null) {
         setError(
           source.origin === 'DIFF' && parsed.reason === 'precision'
-            ? f('amountPrecisionUnsafe')
-            : f('payoutSupplementAmountInvalid'),
+            ? t(
+                'finance.amountPrecisionUnsafe',
+                '金额超出前端可精确传输范围，请缩小金额后再提交。',
+              )
+            : t(
+                'finance.payoutSupplementAmountInvalid',
+                '补发金额必须大于 0 且最多两位小数',
+              ),
         );
         return;
       }
       const remaining = toCents(source.remainingAmount);
       const entered = toCents(parsed.value);
       if (remaining != null && entered != null && entered > remaining) {
-        setError(f('payoutSupplementExceeds'));
+        setError(
+          t('finance.payoutSupplementExceeds', '补发金额不能超过可补金额'),
+        );
         return;
       }
       items.push({
@@ -336,7 +348,12 @@ export default function SupplementModal({
     };
     const submission = nextSubmissionSafely(submissionRef.current, core);
     if (!submission) {
-      setError(f('secureRandomUnavailable'));
+      setError(
+        t(
+          'finance.secureRandomUnavailable',
+          '当前环境缺少安全随机数能力，无法生成提交标识；请使用 HTTPS 或支持安全随机数的浏览器后重试。',
+        ),
+      );
       return;
     }
     submissionRef.current = submission;
@@ -361,15 +378,31 @@ export default function SupplementModal({
         'payrollNumber' in created
           ? created.payrollNumber
           : created.payoutNumber;
-      message.success(f('payoutSupplementSuccess', { number }));
+      message.success(
+        t(
+          'finance.payoutSupplementSuccess',
+          '已生成补发单 {number}，仍需核对、复核后整单发放',
+          { number },
+        ),
+      );
       allowNavigation();
       onDone(created);
       refreshFinance(['account', 'ledger', 'purchase']);
     } catch (cause) {
       if (isUncertainError(cause)) {
-        setError(f('payoutUncertain'));
+        setError(
+          t(
+            'finance.payoutUncertain',
+            '提交结果不确定，已保留输入；请刷新详情核对，确认未生效后可用相同内容重试（沿用原请求标识）',
+          ),
+        );
       } else {
-        setError(errorMessage(cause, f('payoutActionFailed')));
+        setError(
+          errorMessage(
+            cause,
+            t('finance.payoutActionFailed', '操作失败，请重试'),
+          ),
+        );
       }
       if (
         isVersionConflict(cause) ||
@@ -414,14 +447,19 @@ export default function SupplementModal({
           </span>
           <span className="ml-auto text-xs">
             <span className="text-[var(--ant-color-text-secondary)]">
-              {f('payoutEntitledAmount')}：
+              {t('finance.payoutEntitledAmount', '冻结应得')}：
             </span>
             {cny(source.entitledAmount)}
           </span>
         </div>
         {isMissed ? (
           <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--ant-color-text-secondary)]">
-            <span>{f('payoutSupplementFullAmount')}</span>
+            <span>
+              {t(
+                'finance.payoutSupplementFullAmount',
+                '金额为冻结应得，漏计补发须全额',
+              )}
+            </span>
             <span className="ml-auto font-medium text-[var(--ant-color-text)]">
               {cny(source.entitledAmount)}
             </span>
@@ -429,14 +467,18 @@ export default function SupplementModal({
         ) : (
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-[var(--ant-color-text-secondary)]">
-              {f('payoutSupplementAllocated')}：{cny(source.allocatedAmount)}
+              {t('finance.payoutSupplementAllocated', '已补发累计')}：
+              {cny(source.allocatedAmount)}
               {' · '}
-              {f('payoutSupplementRemaining')}：{cny(source.remainingAmount)}
+              {t('finance.payoutSupplementRemaining', '剩余可补')}：
+              {cny(source.remainingAmount)}
             </span>
             <div className="ml-auto flex items-center gap-1">
-              <span className="text-xs">{f('payoutSupplementAmount')}</span>
+              <span className="text-xs">
+                {t('finance.payoutSupplementAmount', '补发金额')}
+              </span>
               <Input
-                aria-label={`${f('payoutSupplementAmount')}-${source.orderNumber}`}
+                aria-label={`${t('finance.payoutSupplementAmount', '补发金额')}-${source.orderNumber}`}
                 prefix="¥"
                 inputMode="decimal"
                 className="w-[150px]"
@@ -464,11 +506,11 @@ export default function SupplementModal({
       open
       destroyOnHidden
       width={860}
-      title={f('payoutActionSupplement')}
+      title={t('finance.payoutActionSupplement', '正向补发')}
       onCancel={close}
       onOk={() => void handleSubmit()}
-      okText={f('payoutSupplementSubmit')}
-      cancelText={f('cancel')}
+      okText={t('finance.payoutSupplementSubmit', '提交补发单')}
+      cancelText={t('finance.cancel', '取消')}
       confirmLoading={busy}
       okButtonProps={{ disabled: busy || sourcesLoading }}
       cancelButtonProps={{ disabled: busy }}
@@ -478,18 +520,27 @@ export default function SupplementModal({
           <Alert
             showIcon
             type="warning"
-            title={f('payoutSupplementRemainingUnknown')}
+            title={t(
+              'finance.payoutSupplementRemainingUnknown',
+              '已有补发记录未完整读取，请以服务端校验为准',
+            )}
           />
         )}
         {!canReadCommission && (
           <Alert
             showIcon
             type="info"
-            title={f(
+            title={
               kind === 'PAYROLL'
-                ? 'payoutSupplementNoSourcesPermission'
-                : 'payoutSupplementNoAgentSourcesPermission',
-            )}
+                ? t(
+                    'finance.payoutSupplementNoSourcesPermission',
+                    '缺少提成查询权限，无法读取漏计来源；仍可按原单明细核对差额。',
+                  )
+                : t(
+                    'finance.payoutSupplementNoAgentSourcesPermission',
+                    '缺少代理佣金查询权限，无法读取漏计来源；仍可按原单明细核对差额。',
+                  )
+            }
           />
         )}
         {sourcesError ? (
@@ -502,7 +553,7 @@ export default function SupplementModal({
           <>
             <section>
               <h3 className="mb-2 text-sm font-semibold">
-                {f('payoutSupplementOriginalItems')}
+                {t('finance.payoutSupplementOriginalItems', '原单差额明细')}
               </h3>
               {diffSources.length ? (
                 <div className="rounded border border-[var(--ant-color-border-secondary)]">
@@ -510,17 +561,24 @@ export default function SupplementModal({
                 </div>
               ) : (
                 <p className="text-sm text-[var(--ant-color-text-secondary)]">
-                  {f('payoutSupplementOriginalEmpty')}
+                  {t(
+                    'finance.payoutSupplementOriginalEmpty',
+                    '原单没有可差额补发的明细',
+                  )}
                 </p>
               )}
             </section>
             <section>
               <h3 className="mb-2 text-sm font-semibold">
-                {f(
-                  kind === 'PAYROLL'
-                    ? 'payoutSupplementMissed'
-                    : 'payoutSupplementMissedAgent',
-                )}
+                {kind === 'PAYROLL'
+                  ? t(
+                      'finance.payoutSupplementMissed',
+                      '漏计来源（待纳入提成）',
+                    )
+                  : t(
+                      'finance.payoutSupplementMissedAgent',
+                      '漏计来源（待纳入佣金）',
+                    )}
               </h3>
               {missedSources.length ? (
                 <div className="rounded border border-[var(--ant-color-border-secondary)]">
@@ -528,13 +586,19 @@ export default function SupplementModal({
                 </div>
               ) : (
                 <p className="text-sm text-[var(--ant-color-text-secondary)]">
-                  {f('payoutSupplementMissedEmpty')}
+                  {t(
+                    'finance.payoutSupplementMissedEmpty',
+                    '没有待纳入的漏计来源',
+                  )}
                 </p>
               )}
             </section>
           </>
         )}
-        <Field label={f('payoutSupplementReasonLabel')} required>
+        <Field
+          label={t('finance.payoutSupplementReasonLabel', '补发原因及依据')}
+          required
+        >
           {(id) => (
             <Input.TextArea
               id={id}

@@ -1,6 +1,6 @@
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
 import { centsText, cny } from '@/pages/finance-manager/shared';
-import { usePurchaseText } from '../../shared/ui';
 
 export function PurchaseOrderKpiCards({
   rev,
@@ -15,13 +15,15 @@ export function PurchaseOrderKpiCards({
   paidSupplierCents: bigint;
   remainingCents: bigint;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const settled = remainingCents <= 0n;
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       <div className={`${styles.panel} p-4`}>
-        <div className={styles.muted}>{p('kpiTotalAmount')}</div>
+        <div className={styles.muted}>
+          {t('purchase.kpiTotalAmount', '采购总额')}
+        </div>
         <div className="mt-1 text-xl font-bold tabular-nums">
           {cny(rev?.totalAmount)}
         </div>
@@ -38,38 +40,48 @@ export function PurchaseOrderKpiCards({
           />
         </div>
         <div className={`${styles.muted} mt-2`}>
-          {p('kpiTotalHint', { percent: paidPercent })}
+          {t('purchase.kpiTotalHint', '审批后锁定 · 已付 {percent}%', {
+            percent: paidPercent,
+          })}
         </div>
       </div>
       <div className={`${styles.panel} p-4`}>
         <div className="flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
           <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
-          {p('kpiPaidEmployee')}
+          {t('purchase.kpiPaidEmployee', '公司已付员工')}
         </div>
         <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-success)]">
           {cny(centsText(paidEmployeeCents))}
         </div>
-        <div className={`${styles.muted} mt-2`}>{p('kpiPaidEmployeeHint')}</div>
+        <div className={`${styles.muted} mt-2`}>
+          {t('purchase.kpiPaidEmployeeHint', '员工付款单实际执行净额')}
+        </div>
       </div>
       <div className={`${styles.panel} p-4`}>
         <div className="flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
           <span className="inline-block h-2 w-2 rounded-full bg-blue-500" />
-          {p('kpiPaidSupplier')}
+          {t('purchase.kpiPaidSupplier', '公司已付供应商')}
         </div>
         <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-primary-text)]">
           {cny(centsText(paidSupplierCents))}
         </div>
-        <div className={`${styles.muted} mt-2`}>{p('kpiPaidSupplierHint')}</div>
+        <div className={`${styles.muted} mt-2`}>
+          {t('purchase.kpiPaidSupplierHint', '公司直接付供应商的净额')}
+        </div>
       </div>
       <div className={`${styles.panel} p-4`}>
-        <div className={styles.muted}>{p('kpiRemainingUnpaid')}</div>
+        <div className={styles.muted}>
+          {t('purchase.kpiRemainingUnpaid', '公司剩余未付')}
+        </div>
         <div
           className={`mt-1 text-xl font-bold tabular-nums ${settled ? 'text-[var(--ant-color-success)]' : ''}`}
         >
           {cny(centsText(remainingCents))}
         </div>
         <div className={`${styles.muted} mt-2`}>
-          {p(settled ? 'kpiRemainingUnpaidSettled' : 'kpiRemainingUnpaidHint')}
+          {settled
+            ? t('purchase.kpiRemainingUnpaidSettled', '公司应付款项已全部付清')
+            : t('purchase.kpiRemainingUnpaidHint', '公司尚需报销及支付的合计')}
         </div>
       </div>
     </div>

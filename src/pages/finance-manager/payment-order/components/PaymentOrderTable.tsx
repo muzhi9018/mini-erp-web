@@ -5,6 +5,8 @@ import { GridTable } from '@/components/GridTable';
 import { Paginator } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
+import purchaseZh from '@/locales/zh-CN/purchase';
 import { cny } from '@/pages/finance-manager/shared';
 import {
   PaymentExecutionStatusTag,
@@ -13,7 +15,6 @@ import {
   reimbursementDetailPath,
   reimbursementPath,
   stageLabelKey,
-  usePurchaseText,
 } from '@/pages/purchase-manager/shared/ui';
 import { problemDetailPath } from '@/pages/sales-manager/problem-order/shared';
 import { orderDetailPath } from '@/pages/sales-manager/sales-order/shared';
@@ -63,7 +64,7 @@ export function PaymentOrderTable({
   onExecute: (id: Finance.Id) => void;
   onResolve: (id: Finance.Id) => void;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const {
     canPaymentList,
@@ -78,7 +79,10 @@ export function PaymentOrderTable({
   } = permissions;
   const sourceTypeOptions = paymentSourceTypes.map((value) => ({
     value,
-    label: p(paymentBusinessTypeKey(value)),
+    label: t(
+      `purchase.${paymentBusinessTypeKey(value)}`,
+      (purchaseZh as Record<string, string>)[paymentBusinessTypeKey(value)],
+    ),
   }));
   const hasFilter = Boolean(
     applied.keyword ||
@@ -87,11 +91,15 @@ export function PaymentOrderTable({
       applied.executionStatus,
   );
   const partyRoleKey = (sourceType: Finance.PaymentSourceType) => {
-    if (sourceType === 'PURCHASE') return p('payPartySupplier');
-    if (sourceType === 'REIMBURSEMENT') return p('payPartyEmployee');
-    if (sourceType === 'COMPENSATION') return p('payPartyCompensation');
-    if (sourceType === 'PAYROLL') return p('payPartyPayroll');
-    return p('payPartyCommission');
+    if (sourceType === 'PURCHASE')
+      return t('purchase.payPartySupplier', '供应商');
+    if (sourceType === 'REIMBURSEMENT')
+      return t('purchase.payPartyEmployee', '垫付员工');
+    if (sourceType === 'COMPENSATION')
+      return t('purchase.payPartyCompensation', '赔付收款人');
+    if (sourceType === 'PAYROLL')
+      return t('purchase.payPartyPayroll', '销售员');
+    return t('purchase.payPartyCommission', '代理');
   };
   return (
     <div
@@ -100,20 +108,21 @@ export function PaymentOrderTable({
       <div className={styles.filters}>
         <div className="grid gap-1.5">
           <span className="text-xs text-[var(--ant-color-text-secondary)]">
-            {p(
-              tabKey === 'EMPLOYEE'
-                ? 'payEmpFilterKeyword'
-                : 'payFilterKeyword',
-            )}
+            {tabKey === 'EMPLOYEE'
+              ? t('purchase.payEmpFilterKeyword', '付款单 / 报销 / 采购单号')
+              : t('purchase.payFilterKeyword', '付款单 / 来源单号')}
           </span>
           <Input
             style={{ width: 210, maxWidth: '100%' }}
             allowClear
-            placeholder={p(
+            placeholder={
               tabKey === 'EMPLOYEE'
-                ? 'payEmpFilterKeyword'
-                : 'payFilterKeywordPlaceholder',
-            )}
+                ? t('purchase.payEmpFilterKeyword', '付款单 / 报销 / 采购单号')
+                : t(
+                    'purchase.payFilterKeywordPlaceholder',
+                    '付款单、问题单、报销、采购或工资单号',
+                  )
+            }
             value={draft.keyword}
             onChange={(e) =>
               onDraftChange({ ...draft, keyword: e.target.value })
@@ -123,16 +132,21 @@ export function PaymentOrderTable({
         </div>
         <div className="grid gap-1.5">
           <span className="text-xs text-[var(--ant-color-text-secondary)]">
-            {p(tabKey === 'EMPLOYEE' ? 'payEmpFilterPayee' : 'payFilterPayee')}
+            {tabKey === 'EMPLOYEE'
+              ? t('purchase.payEmpFilterPayee', '收款员工')
+              : t('purchase.payFilterPayee', '收款对象')}
           </span>
           <Input
             style={{ width: 170, maxWidth: '100%' }}
             allowClear
-            placeholder={p(
+            placeholder={
               tabKey === 'EMPLOYEE'
-                ? 'payEmpFilterPayee'
-                : 'payFilterPayeePlaceholder',
-            )}
+                ? t('purchase.payEmpFilterPayee', '收款员工')
+                : t(
+                    'purchase.payFilterPayeePlaceholder',
+                    '供应商、员工、代理或赔付收款人',
+                  )
+            }
             value={draft.payeeName}
             onChange={(e) =>
               onDraftChange({ ...draft, payeeName: e.target.value })
@@ -143,13 +157,13 @@ export function PaymentOrderTable({
         {tabKey === 'ALL' && (
           <div className="grid gap-1.5">
             <span className="text-xs text-[var(--ant-color-text-secondary)]">
-              {p('payFilterType')}
+              {t('purchase.payFilterType', '付款类型')}
             </span>
             <Select
               style={{ width: 160 }}
               allowClear
-              aria-label={p('payFilterType')}
-              placeholder={p('payFilterType')}
+              aria-label={t('purchase.payFilterType', '付款类型')}
+              placeholder={t('purchase.payFilterType', '付款类型')}
               value={draft.sourceType}
               options={sourceTypeOptions}
               onChange={(val) => onDraftChange({ ...draft, sourceType: val })}
@@ -158,7 +172,7 @@ export function PaymentOrderTable({
         )}
         <div className="grid gap-1.5">
           <span className="text-xs text-[var(--ant-color-text-secondary)]">
-            {p('payFilterStatus')}
+            {t('purchase.payFilterStatus', '付款状态')}
           </span>
           <PaymentStatusSelect
             value={draft.executionStatus}
@@ -179,7 +193,11 @@ export function PaymentOrderTable({
 
       {!(tabKey === 'EMPLOYEE' ? canPaymentList : canPaymentQuery) ? (
         <div className="p-4">
-          <Alert showIcon type="warning" title={p('noAccess')} />
+          <Alert
+            showIcon
+            type="warning"
+            title={t('purchase.noAccess', '当前身份暂无可用采购功能权限')}
+          />
         </div>
       ) : query.data?.records.length ? (
         <>
@@ -194,25 +212,25 @@ export function PaymentOrderTable({
             headers={
               tabKey === 'EMPLOYEE'
                 ? [
-                    p('payColDocNo'),
-                    p('payColSourceReimb'),
-                    p('payColSourcePurchase'),
-                    p('payEmpFilterPayee'),
-                    p('payColLocked'),
-                    p('payColPaidShort'),
-                    p('payColRemainingShort'),
-                    p('payFilterStatus'),
-                    p('actions'),
+                    t('purchase.payColDocNo', '付款单号'),
+                    t('purchase.payColSourceReimb', '源报销单号'),
+                    t('purchase.payColSourcePurchase', '源采购单号'),
+                    t('purchase.payEmpFilterPayee', '收款员工'),
+                    t('purchase.payColLocked', '锁定金额'),
+                    t('purchase.payColPaidShort', '已付'),
+                    t('purchase.payColRemainingShort', '未付'),
+                    t('purchase.payFilterStatus', '付款状态'),
+                    t('purchase.actions', '操作'),
                   ]
                 : [
-                    p('payColDoc'),
-                    p('payColPayee'),
-                    p('payColSource'),
-                    p('payColLocked'),
-                    p('payColPaid'),
-                    p('payColRemaining'),
-                    p('status'),
-                    p('actions'),
+                    t('purchase.payColDoc', '付款单 / 类型'),
+                    t('purchase.payColPayee', '收款对象'),
+                    t('purchase.payColSource', '业务来源'),
+                    t('purchase.payColLocked', '锁定金额'),
+                    t('purchase.payColPaid', '已执行'),
+                    t('purchase.payColRemaining', '未执行'),
+                    t('purchase.status', '状态'),
+                    t('purchase.actions', '操作'),
                   ]
             }
           >
@@ -250,12 +268,17 @@ export function PaymentOrderTable({
                                   : 'bg-violet-500'
                           }`}
                         />
-                        {p(paymentBusinessTypeKey(row.sourceType))}
+                        {t(
+                          `purchase.${paymentBusinessTypeKey(row.sourceType)}`,
+                          (purchaseZh as Record<string, string>)[
+                            paymentBusinessTypeKey(row.sourceType)
+                          ],
+                        )}
                         {stage
-                          ? ` · ${p(stageLabelKey(stage))}`
+                          ? ` · ${t(`purchase.${stageLabelKey(stage)}`, (purchaseZh as Record<string, string>)[stageLabelKey(stage)])}`
                           : row.sourceType === 'PAYROLL' ||
                               row.sourceType === 'COMMISSION'
-                            ? ` · ${p('payActionFullPay')}`
+                            ? ` · ${t('purchase.payActionFullPay', '整单全额发放')}`
                             : ''}
                       </span>
                     )}
@@ -310,7 +333,10 @@ export function PaymentOrderTable({
                               </div>
                               {purchaseNumber && (
                                 <div className={styles.muted}>
-                                  {p('paySourcePurchaseLabel')}{' '}
+                                  {t(
+                                    'purchase.paySourcePurchaseLabel',
+                                    '采购单',
+                                  )}{' '}
                                   {purchaseOrderId && canPurchaseQuery ? (
                                     <Link
                                       to={purchaseDetailPath(purchaseOrderId)}
@@ -341,7 +367,7 @@ export function PaymentOrderTable({
                               <div className={styles.muted}>
                                 {row.orderNumber ? (
                                   <>
-                                    {p('paySourceOrderLabel')}{' '}
+                                    {t('purchase.paySourceOrderLabel', '订单')}{' '}
                                     {row.orderId && canOrderQuery ? (
                                       <Link to={orderDetailPath(row.orderId)}>
                                         {row.orderNumber}
@@ -351,7 +377,7 @@ export function PaymentOrderTable({
                                     )}
                                   </>
                                 ) : (
-                                  p('payNoLinkedOrder')
+                                  t('purchase.payNoLinkedOrder', '无关联订单')
                                 )}
                               </div>
                             </>
@@ -377,11 +403,9 @@ export function PaymentOrderTable({
                                 )}
                               </div>
                               <div className={styles.muted}>
-                                {p(
-                                  row.sourceType === 'PAYROLL'
-                                    ? 'payTabPayroll'
-                                    : 'payTabCommission',
-                                )}
+                                {row.sourceType === 'PAYROLL'
+                                  ? t('purchase.payTabPayroll', '员工薪资')
+                                  : t('purchase.payTabCommission', '代理佣金')}
                               </div>
                             </>
                           ) : row.sourceType === 'COMPENSATION' ? (
@@ -399,7 +423,10 @@ export function PaymentOrderTable({
                               </div>
                               {row.orderNumber && (
                                 <div className={styles.muted}>
-                                  {p('paySourceProblemOrderLabel')}{' '}
+                                  {t(
+                                    'purchase.paySourceProblemOrderLabel',
+                                    '原订单',
+                                  )}{' '}
                                   {row.orderId && canOrderQuery ? (
                                     <Link to={orderDetailPath(row.orderId)}>
                                       {row.orderNumber}
@@ -436,7 +463,7 @@ export function PaymentOrderTable({
                       fromTab={tabKey}
                       canExecutePay={canExecutePay}
                       requirePositiveRemaining
-                      blockedFallback={p('payPaused')}
+                      blockedFallback={t('purchase.payPaused', '采购变更暂停')}
                       onExecute={onExecute}
                       onResolve={onResolve}
                     />
@@ -447,7 +474,9 @@ export function PaymentOrderTable({
           </GridTable>
           <footer className={styles.listPager}>
             <span className={styles.muted}>
-              {p('recordCount', { count: query.data.total })}
+              {t('purchase.recordCount', '共 {count} 条', {
+                count: query.data.total,
+              })}
             </span>
             <Paginator
               page={applied.page}
@@ -462,15 +491,15 @@ export function PaymentOrderTable({
         <div className="grid justify-items-center gap-3 py-10">
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={p(
+            description={
               tabKey === 'EMPLOYEE'
                 ? hasFilter
-                  ? 'payEmpNoMatch'
-                  : 'payEmpEmpty'
+                  ? t('purchase.payEmpNoMatch', '暂无符合条件的报销付款单')
+                  : t('purchase.payEmpEmpty', '暂无报销付款单')
                 : hasFilter
-                  ? 'payAllNoMatch'
-                  : 'payAllEmptyTitle',
-            )}
+                  ? t('purchase.payAllNoMatch', '暂无符合条件的付款单')
+                  : t('purchase.payAllEmptyTitle', '暂无付款单')
+            }
           />
           {hasFilter ? (
             <Button
@@ -480,22 +509,28 @@ export function PaymentOrderTable({
                 onAppliedChange(clean);
               }}
             >
-              {p('reset')}
+              {t('purchase.reset', '重置筛选')}
             </Button>
           ) : tabKey === 'EMPLOYEE' ? (
             <>
               <span className={`${styles.muted} text-center`}>
-                {p('payEmpEmptyHint')}
+                {t(
+                  'purchase.payEmpEmptyHint',
+                  '采购报销须先在“报销单”完成财务核对通过后，才会自动生成员工报销付款单进入本页签；此处不提供手工新建付款单。',
+                )}
               </span>
               {canReimbQuery && (
                 <Button onClick={() => history.push(reimbursementPath)}>
-                  {p('goReimbursements')}
+                  {t('purchase.goReimbursements', '前往报销单')}
                 </Button>
               )}
             </>
           ) : (
             <span className={`${styles.muted} text-center`}>
-              {p('payAllEmptyHint')}
+              {t(
+                'purchase.payAllEmptyHint',
+                '采购审批、报销核对、问题单赔付安排或工资／佣金月结生成后，对应付款与发放单会自动汇总到此处。',
+              )}
             </span>
           )}
         </div>

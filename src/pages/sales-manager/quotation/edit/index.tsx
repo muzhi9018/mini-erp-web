@@ -7,19 +7,19 @@ import {
 } from '@umijs/max';
 import { Alert, Button } from 'antd';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
 import { fromDetail } from '../../shared/model';
 import {
   QueryStatus,
   quoteDetailPath,
   quotePath,
   quotePermission,
-  useText,
 } from '../../shared/ui';
 import QuotationEditor from '../QuotationEditor';
 import { useQuotationDetail } from '../shared';
 
 export default function QuotationEdit() {
-  const t = useText();
+  const t = useI18n();
   const { id = '' } = useParams<{ id: string }>();
   const { search } = useLocation();
   const { hasPermission } = useAccess();
@@ -34,9 +34,11 @@ export default function QuotationEdit() {
   if (!authorized || !query.data)
     return (
       <WorkspacePage
-        title={t('editQuote')}
+        title={t('quotation.editQuote', '修改报价单')}
         actions={
-          <Button onClick={() => history.push(back)}>{t('back')}</Button>
+          <Button onClick={() => history.push(back)}>
+            {t('quotation.back', '返回')}
+          </Button>
         }
       >
         {authorized ? (
@@ -46,7 +48,11 @@ export default function QuotationEdit() {
             retry={() => query.refetch()}
           />
         ) : (
-          <Alert type="warning" showIcon title={t('operationFailed')} />
+          <Alert
+            type="warning"
+            showIcon
+            title={t('quotation.operationFailed', '操作失败')}
+          />
         )}
       </WorkspacePage>
     );

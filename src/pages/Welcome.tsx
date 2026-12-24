@@ -1,5 +1,6 @@
-import { Link, useAccess, useIntl } from '@umijs/max';
+import { Link, useAccess } from '@umijs/max';
 import WorkspaceBreadcrumb from '@/components/WorkspaceBreadcrumb';
+import { useI18n } from '@/hooks/useI18n';
 import styles from './Welcome.module.css';
 
 type ShortcutKey = 'product' | 'sales' | 'finance' | 'team';
@@ -101,10 +102,8 @@ function ShortcutIcon({ name }: { name: ShortcutKey }) {
 }
 
 export default function Welcome() {
-  const intl = useIntl();
+  const t = useI18n();
   const { hasPermission } = useAccess();
-  const t = (id: string, defaultMessage: string) =>
-    intl.formatMessage({ id, defaultMessage });
   const visibleShortcuts = shortcuts.filter((item) =>
     hasPermission(item.access),
   );
@@ -114,8 +113,15 @@ export default function Welcome() {
       <div className={styles.crumb}>
         <WorkspaceBreadcrumb
           items={[
-            { key: 'workspace', label: t('shell.workspace', '工作区') },
-            { key: 'welcome', label: t('menu.welcome', '欢迎'), current: true },
+            {
+              key: 'workspace',
+              label: t('shell.workspace', '工作区'),
+            },
+            {
+              key: 'welcome',
+              label: t('menu.welcome', '欢迎'),
+              current: true,
+            },
           ]}
         />
       </div>
@@ -144,12 +150,8 @@ export default function Welcome() {
             {visibleShortcuts.map((item) => (
               <Link key={item.key} to={item.path} className={styles.shortcut}>
                 <ShortcutIcon name={item.key} />
-                <strong>
-                  {t(item.titleId, intl.formatMessage({ id: item.titleId }))}
-                </strong>
-                <span>
-                  {t(item.descId, intl.formatMessage({ id: item.descId }))}
-                </span>
+                <strong>{t(item.titleId)}</strong>
+                <span>{t(item.descId)}</span>
               </Link>
             ))}
           </div>

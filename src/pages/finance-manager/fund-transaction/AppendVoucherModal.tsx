@@ -2,11 +2,11 @@ import { Alert, App, Modal, type UploadFile } from 'antd';
 import { useRef, useState } from 'react';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { linkFundTransactionAttachments } from '@/services/finance/fundTransactionAttachment';
 import { errorMessage } from '@/utils/error';
 import { useFinanceRefresh } from '../refresh';
-import { useFinanceText } from '../shared';
 import VoucherUpload, { uploadedIds, uploadsReady } from '../VoucherUpload';
 import { recordsAttachments } from './fundActionHelpers';
 
@@ -19,7 +19,7 @@ export function AppendVoucherModal({
   onClose: () => void;
   onDone: () => void;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const refresh = useFinanceRefresh();
@@ -34,7 +34,7 @@ export function AppendVoucherModal({
   const submit = async () => {
     if (inFlight.current || submitting) return;
     if (!uploadsReady(files)) {
-      setError(f('voucherRequired'));
+      setError(t('finance.voucherRequired', '请至少上传一份凭证。'));
       return;
     }
     inFlight.current = true;
@@ -45,12 +45,14 @@ export function AppendVoucherModal({
         id: record.id,
         attachmentIds: uploadedIds(files),
       });
-      message.success(f('voucherAppended'));
+      message.success(t('finance.voucherAppended', '凭证已追加。'));
       refresh(['voucher']);
       onDone();
       onClose();
     } catch (cause) {
-      setError(errorMessage(cause, f('actionFailed')));
+      setError(
+        errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。')),
+      );
     } finally {
       inFlight.current = false;
       setSubmitting(false);
@@ -66,11 +68,11 @@ export function AppendVoucherModal({
           overflowY: 'auto',
         },
       }}
-      title={f('appendVoucherTitle')}
+      title={t('finance.appendVoucherTitle', '追加凭证')}
       onCancel={close}
       onOk={() => void submit()}
-      okText={f('save')}
-      cancelText={f('cancel')}
+      okText={t('finance.save', '保存')}
+      cancelText={t('finance.cancel', '取消')}
       confirmLoading={submitting}
       cancelButtonProps={{ disabled: submitting }}
     >
@@ -78,13 +80,19 @@ export function AppendVoucherModal({
         <Alert
           showIcon
           type="info"
-          title={f('appendVoucherHint', {
-            ledger: record.ledgerNumber ?? '—',
-          })}
+          title={t(
+            'finance.appendVoucherHint',
+            '追加到流水 {ledger}，保留原有凭证及顺序。',
+            {
+              ledger: record.ledgerNumber ?? '—',
+            },
+          )}
         />
         {existing.length > 0 && (
           <div>
-            <div className={styles.muted}>{f('existingVouchers')}</div>
+            <div className={styles.muted}>
+              {t('finance.existingVouchers', '已有凭证')}
+            </div>
             {existing.map((file) => (
               <div key={String(file.id)}>{file.originalName}</div>
             ))}
@@ -99,7 +107,12 @@ export function AppendVoucherModal({
             setDirty(true);
           }}
         />
-        <span className={styles.muted}>{f('voucherHint')}</span>
+        <span className={styles.muted}>
+          {t(
+            'finance.voucherHint',
+            '上传成功后才可提交；失败附件不会作为有效凭证。',
+          )}
+        </span>
       </div>
     </Modal>
   );

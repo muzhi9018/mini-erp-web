@@ -1,7 +1,9 @@
-import { Link, useIntl } from '@umijs/max';
+import { Link } from '@umijs/max';
 import { Empty, Tag, Timeline } from 'antd';
 import { GridTable } from '@/components/GridTable';
-import zh from '@/locales/zh-CN/problem';
+import { useI18n } from '@/hooks/useI18n';
+import type zh from '@/locales/zh-CN/problem';
+import problemZh from '@/locales/zh-CN/problem';
 import {
   centsText,
   cny,
@@ -24,15 +26,6 @@ export const problemEditPath = (id: Sales.Id) =>
   `${problemPath}/${encodeURIComponent(String(id))}/edit`;
 
 export type ProblemTextKey = keyof typeof zh;
-
-export function useProblemText() {
-  const intl = useIntl();
-  return (key: ProblemTextKey, values?: Record<string, string | number>) =>
-    intl.formatMessage(
-      { id: `problem.${key}`, defaultMessage: zh[key] },
-      values,
-    );
-}
 
 export const PROBLEM_TYPES: Sales.ProblemType[] = [
   'QUALITY',
@@ -127,13 +120,15 @@ export function ProblemStatusTag({
 }: {
   status?: Sales.ProblemStatus | null;
 }) {
-  const t = useProblemText();
-  if (status === 'CLOSED') return <Tag color="green">{t('statusClosed')}</Tag>;
-  if (status === 'VOIDED') return <Tag color="red">{t('statusVoided')}</Tag>;
+  const t = useI18n();
+  if (status === 'CLOSED')
+    return <Tag color="green">{t('problem.statusClosed', '已关闭')}</Tag>;
+  if (status === 'VOIDED')
+    return <Tag color="red">{t('problem.statusVoided', '已作废')}</Tag>;
   if (status === 'PROCESSING') {
-    return <Tag color="blue">{t('statusProcessing')}</Tag>;
+    return <Tag color="blue">{t('problem.statusProcessing', '处理中')}</Tag>;
   }
-  return <Tag color="orange">{t('statusDraft')}</Tag>;
+  return <Tag color="orange">{t('problem.statusDraft', '草稿')}</Tag>;
 }
 
 export function FinanceConfirmStatusTag({
@@ -141,14 +136,18 @@ export function FinanceConfirmStatusTag({
 }: {
   status?: Sales.ProblemFinanceConfirmStatus | null;
 }) {
-  const t = useProblemText();
+  const t = useI18n();
   if (status === 'CONFIRMED') {
-    return <Tag color="green">{t('confirmConfirmed')}</Tag>;
+    return <Tag color="green">{t('problem.confirmConfirmed', '已确认')}</Tag>;
   }
   if (status === 'CHANGE_PENDING') {
-    return <Tag color="orange">{t('confirmChangePending')}</Tag>;
+    return (
+      <Tag color="orange">
+        {t('problem.confirmChangePending', '变更待确认')}
+      </Tag>
+    );
   }
-  return <Tag color="default">{t('confirmUnconfirmed')}</Tag>;
+  return <Tag color="default">{t('problem.confirmUnconfirmed', '未确认')}</Tag>;
 }
 
 export function CompensationProgressTag({
@@ -158,21 +157,24 @@ export function CompensationProgressTag({
   progress?: Sales.ProblemCompensationProgress | null;
   financeConfirmStatus?: Sales.ProblemFinanceConfirmStatus | null;
 }) {
-  const t = useProblemText();
+  const t = useI18n();
   if (financeConfirmStatus === 'UNCONFIRMED') {
-    return <Tag color="default">{t('compUnconfirmed')}</Tag>;
+    return <Tag color="default">{t('problem.compUnconfirmed', '待确认')}</Tag>;
   }
-  if (progress === 'PAID') return <Tag color="green">{t('compPaid')}</Tag>;
+  if (progress === 'PAID')
+    return <Tag color="green">{t('problem.compPaid', '已付清')}</Tag>;
   if (progress === 'NO_COMPENSATION') {
-    return <Tag color="green">{t('compNoCompensation')}</Tag>;
+    return (
+      <Tag color="green">{t('problem.compNoCompensation', '无需赔付')}</Tag>
+    );
   }
   if (progress === 'UNKNOWN') {
-    return <Tag color="red">{t('compUnknown')}</Tag>;
+    return <Tag color="red">{t('problem.compUnknown', '结果待核对')}</Tag>;
   }
   if (progress === 'PARTIAL') {
-    return <Tag color="orange">{t('compPartial')}</Tag>;
+    return <Tag color="orange">{t('problem.compPartial', '部分已付')}</Tag>;
   }
-  return <Tag color="orange">{t('compPending')}</Tag>;
+  return <Tag color="orange">{t('problem.compPending', '待支付')}</Tag>;
 }
 
 export function DeductionStatusTag({
@@ -180,11 +182,13 @@ export function DeductionStatusTag({
 }: {
   status?: Sales.ProblemDeductionStatus | null;
 }) {
-  const t = useProblemText();
+  const t = useI18n();
   if (status === 'PENDING') {
-    return <Tag color="orange">{t('deductionPending')}</Tag>;
+    return <Tag color="orange">{t('problem.deductionPending', '待处理')}</Tag>;
   }
-  return <Tag color="default">{t('deductionNone')}</Tag>;
+  return (
+    <Tag color="default">{t('problem.deductionNone', '不扣（公司承担）')}</Tag>
+  );
 }
 
 export type LossItemDraft = {
@@ -636,21 +640,26 @@ export function ProblemDiffTable({
   rows: RevisionDiffRow[];
   minimum?: number;
 }) {
-  const t = useProblemText();
+  const t = useI18n();
   return (
     <GridTable
       minimum={minimum}
       alignRight={[1, 2, 3]}
       headers={[
-        t('detailDiffField'),
-        t('detailDiffBefore'),
-        t('detailDiffAfter'),
-        t('detailDiffDelta'),
+        t('problem.detailDiffField', '核对项'),
+        t('problem.detailDiffBefore', '当前生效值'),
+        t('problem.detailDiffAfter', '待确认新值'),
+        t('problem.detailDiffDelta', '差额'),
       ]}
     >
       {rows.map((row) => (
         <tr key={row.key}>
-          <td>{t(row.labelKey)}</td>
+          <td>
+            {t(
+              `problem.${row.labelKey}`,
+              (problemZh as Record<string, string>)[row.labelKey],
+            )}
+          </td>
           <td className="quote-right tabular-nums">{cny(row.before)}</td>
           <td className="quote-right font-semibold tabular-nums">
             {cny(row.after)}
@@ -776,10 +785,13 @@ export function ProblemChangeTimeline({
   changes?: Sales.ProblemChange[] | null;
   canViewPayment?: boolean;
 }) {
-  const t = useProblemText();
+  const t = useI18n();
   if (!changes?.length) {
     return (
-      <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t('none')} />
+      <Empty
+        image={Empty.PRESENTED_IMAGE_SIMPLE}
+        description={t('problem.none', '无')}
+      />
     );
   }
   return (
@@ -789,12 +801,14 @@ export function ProblemChangeTimeline({
         const deltas: string[] = [];
         if (after?.lossDelta != null && Number(after.lossDelta) !== 0) {
           deltas.push(
-            t('historyDeltaLoss', { delta: signedDeltaText(after.lossDelta) }),
+            t('problem.historyDeltaLoss', '损失差额 {delta}', {
+              delta: signedDeltaText(after.lossDelta),
+            }),
           );
         }
         if (after?.newLossDelta != null && Number(after.newLossDelta) !== 0) {
           deltas.push(
-            t('historyDeltaNewLoss', {
+            t('problem.historyDeltaNewLoss', '新增计损差额 {delta}', {
               delta: signedDeltaText(after.newLossDelta),
             }),
           );
@@ -804,7 +818,7 @@ export function ProblemChangeTimeline({
           Number(after.compensationDelta) !== 0
         ) {
           deltas.push(
-            t('historyDeltaComp', {
+            t('problem.historyDeltaComp', '赔付差额 {delta}', {
               delta: signedDeltaText(after.compensationDelta),
             }),
           );
@@ -814,7 +828,7 @@ export function ProblemChangeTimeline({
           Number(after.deductionDelta) !== 0
         ) {
           deltas.push(
-            t('historyDeltaDeduction', {
+            t('problem.historyDeltaDeduction', '扣成差额 {delta}', {
               delta: signedDeltaText(after.deductionDelta),
             }),
           );
@@ -824,7 +838,14 @@ export function ProblemChangeTimeline({
           content: (
             <div className="grid gap-1 text-xs">
               <div className="flex flex-wrap items-center gap-2">
-                <strong>{t(changeActionKey(item.action))}</strong>
+                <strong>
+                  {t(
+                    `problem.${changeActionKey(item.action)}`,
+                    (problemZh as Record<string, string>)[
+                      changeActionKey(item.action)
+                    ],
+                  )}
+                </strong>
                 <span className="text-[var(--ant-color-text-secondary)]">
                   {item.operatorName || '—'}
                   {item.operatorRoleCode ? ` (${item.operatorRoleCode})` : ''}
@@ -855,29 +876,35 @@ export function ProblemChangeTimeline({
                   {after.paymentNumber &&
                     (canViewPayment && after.paymentOrderId ? (
                       <Link to={paymentDetailPath(after.paymentOrderId)}>
-                        {t('historyPaymentRef', {
+                        {t('problem.historyPaymentRef', '付款单 {number}', {
                           number: after.paymentNumber,
                         })}
                       </Link>
                     ) : (
                       <span>
-                        {t('historyPaymentRef', {
+                        {t('problem.historyPaymentRef', '付款单 {number}', {
                           number: after.paymentNumber,
                         })}
                       </span>
                     ))}
                   {after.actionAmount != null && (
                     <span className="tabular-nums">
-                      {t('historyAmount', { amount: cny(after.actionAmount) })}
+                      {t('problem.historyAmount', '本次金额 {amount}', {
+                        amount: cny(after.actionAmount),
+                      })}
                     </span>
                   )}
                 </div>
               )}
               {after?.voidedPaymentIds && after.voidedPaymentIds.length > 0 && (
                 <div className="text-[var(--ant-color-warning-text-active)]">
-                  {t('historyVoidedPayments', {
-                    count: after.voidedPaymentIds.length,
-                  })}
+                  {t(
+                    'problem.historyVoidedPayments',
+                    '联动释放作废 {count} 张未执行付款单',
+                    {
+                      count: after.voidedPaymentIds.length,
+                    },
+                  )}
                 </div>
               )}
               {after?.adjustedPayments && after.adjustedPayments.length > 0 && (
@@ -888,18 +915,22 @@ export function ProblemChangeTimeline({
                       className="flex flex-wrap items-center gap-1.5 tabular-nums"
                     >
                       <span>
-                        {t('historyAdjustedPayment', {
-                          number:
-                            adj.paymentNumber ||
-                            String(adj.paymentOrderId ?? '—'),
-                          before: cny(adj.beforeAmount),
-                          after: cny(adj.afterAmount),
-                          paid: cny(adj.paymentNetPaid),
-                        })}
+                        {t(
+                          'problem.historyAdjustedPayment',
+                          '联动调减付款单 {number}：原锁定 {before} → 调整后 {after}（当时已付 {paid}）',
+                          {
+                            number:
+                              adj.paymentNumber ||
+                              String(adj.paymentOrderId ?? '—'),
+                            before: cny(adj.beforeAmount),
+                            after: cny(adj.afterAmount),
+                            paid: cny(adj.paymentNetPaid),
+                          },
+                        )}
                       </span>
                       {canViewPayment && adj.paymentOrderId && (
                         <Link to={paymentDetailPath(adj.paymentOrderId)}>
-                          {t('actionDetail')}
+                          {t('problem.actionDetail', '详情')}
                         </Link>
                       )}
                     </div>
@@ -908,15 +939,27 @@ export function ProblemChangeTimeline({
               )}
               {after?.reopenedFromClosed && (
                 <div className="rounded bg-[var(--ant-color-warning-bg)] px-2 py-1 text-[var(--ant-color-warning-text-active)]">
-                  <Tag color="orange">{t('historyReopenedBadge')}</Tag>
-                  <span>{after.reopenReason || t('reopenDefaultReason')}</span>
+                  <Tag color="orange">
+                    {t('problem.historyReopenedBadge', '已关闭 → 处理中')}
+                  </Tag>
+                  <span>
+                    {after.reopenReason ||
+                      t(
+                        'problem.reopenDefaultReason',
+                        '赔付资金发生退款、冲正或更正后有效已付净额低于确认赔付总额，问题单已自动恢复为处理中',
+                      )}
+                  </span>
                 </div>
               )}
               {item.action === 'CLOSE' && after?.problemNetPaid != null && (
                 <div className="tabular-nums text-[var(--ant-color-text-secondary)]">
-                  {t('historyClosePaidSnapshot', {
-                    paid: cny(after.problemNetPaid),
-                  })}
+                  {t(
+                    'problem.historyClosePaidSnapshot',
+                    '关闭时有效已付净额：{paid}',
+                    {
+                      paid: cny(after.problemNetPaid),
+                    },
+                  )}
                 </div>
               )}
               {(item.action === 'FUND_REFUND' ||
@@ -925,10 +968,14 @@ export function ProblemChangeTimeline({
                 item.beforeData?.problemNetPaid != null &&
                 after?.problemNetPaid != null && (
                   <div className="tabular-nums text-[var(--ant-color-text-secondary)]">
-                    {t('historyNetPaidTransition', {
-                      before: cny(item.beforeData.problemNetPaid),
-                      after: cny(after.problemNetPaid),
-                    })}
+                    {t(
+                      'problem.historyNetPaidTransition',
+                      '问题单有效已付净额：{before} → {after}',
+                      {
+                        before: cny(item.beforeData.problemNetPaid),
+                        after: cny(after.problemNetPaid),
+                      },
+                    )}
                   </div>
                 )}
             </div>

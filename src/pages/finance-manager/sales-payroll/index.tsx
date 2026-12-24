@@ -5,6 +5,8 @@ import { useEffect, useState } from 'react';
 import { GridTable } from '@/components/GridTable';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
+import financeZh from '@/locales/zh-CN/finance';
 import {
   useFinanceScopeKey,
   useFinanceWriter,
@@ -13,7 +15,6 @@ import {
   businessDateText,
   businessMonthText,
   cny,
-  useFinanceText,
 } from '@/pages/finance-manager/shared';
 import {
   getSalesPayrollMonth,
@@ -55,7 +56,7 @@ export default function SalesPayrollListPage() {
 }
 
 function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const financeWriter = useFinanceWriter();
@@ -130,8 +131,15 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
 
   if (!allowed) {
     return (
-      <WorkspacePage title={f('payoutsTitle')}>
-        <Alert showIcon type="warning" title={f('payoutNoAccess')} />
+      <WorkspacePage title={t('finance.payoutsTitle', '销售薪资')}>
+        <Alert
+          showIcon
+          type="warning"
+          title={t(
+            'finance.payoutNoAccess',
+            '当前账号没有查看该发放单的权限。',
+          )}
+        />
       </WorkspacePage>
     );
   }
@@ -164,12 +172,18 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
   const blockText =
     monthData?.blockMessage ||
     (blockKey
-      ? f(blockKey, { month: businessMonthText(monthData?.payoutMonth) })
+      ? t(
+          `finance.${blockKey}`,
+          (financeZh as Record<string, string>)[blockKey],
+          { month: businessMonthText(monthData?.payoutMonth) },
+        )
       : undefined);
   const missingReasonText = (row: Finance.PersonnelPayoutMissing) => {
     if (row.reasonMessage) return row.reasonMessage;
     const key = payoutMissingReasonKey(row.reasonCode);
-    return key ? f(key) : '—';
+    return key
+      ? t(`finance.${key}`, (financeZh as Record<string, string>)[key])
+      : '—';
   };
   const targets: GenerateTarget[] = missing.map((row) => {
     const salaryMissing = row.baseSalary == null;
@@ -181,18 +195,36 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
       !salaryMissing;
     const reasonKey = payoutMissingReasonKey(row.reasonCode);
     const reasonText =
-      row.reasonMessage || (reasonKey ? f(reasonKey) : undefined);
+      row.reasonMessage ||
+      (reasonKey
+        ? t(
+            `finance.${reasonKey}`,
+            (financeZh as Record<string, string>)[reasonKey],
+          )
+        : undefined);
     const detailParts: string[] = [];
     if (salaryMissing) {
-      detailParts.push(reasonText || f('payoutMissingSalaryUnset'));
+      detailParts.push(
+        reasonText ||
+          t(
+            'finance.payoutMissingSalaryUnset',
+            '基本工资未配置，请先到销售档案补齐',
+          ),
+      );
     } else {
-      detailParts.push(`${f('payoutBaseSalary')} ${cny(row.baseSalary)}`);
+      detailParts.push(
+        `${t('finance.payoutBaseSalary', '基本工资（生成时快照）')} ${cny(row.baseSalary)}`,
+      );
       if (Number(row.baseSalary) === 0) {
-        detailParts.push(f('payoutMissingSalaryZeroHint'));
+        detailParts.push(
+          t('finance.payoutMissingSalaryZeroHint', '显式 0 为有效值'),
+        );
       }
     }
     if (row.lastFailureReason) {
-      detailParts.push(`${f('payoutLastFailure')}：${row.lastFailureReason}`);
+      detailParts.push(
+        `${t('finance.payoutLastFailure', '最近失败')}：${row.lastFailureReason}`,
+      );
     }
     return {
       id: row.payeeId,
@@ -200,9 +232,17 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
       eligible,
       detail: detailParts.join(' · '),
       disabledReason: salaryMissing
-        ? reasonText || f('payoutMissingSalaryUnset')
+        ? reasonText ||
+          t(
+            'finance.payoutMissingSalaryUnset',
+            '基本工资未配置，请先到销售档案补齐',
+          )
         : !eligible
-          ? reasonText || f('payoutGenerateStale')
+          ? reasonText ||
+            t(
+              'finance.payoutGenerateStale',
+              '月度结果已变化，请重新读取后再生成',
+            )
           : undefined,
     };
   });
@@ -212,21 +252,43 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
 
   return (
     <WorkspacePage
-      title={financeWriter ? f('payoutsTitle') : f('payoutsTitleSelf')}
-      subtitle={financeWriter ? f('payoutsSubtitle') : f('payoutSelfSubtitle')}
+      title={
+        financeWriter
+          ? t('finance.payoutsTitle', '销售薪资')
+          : t('finance.payoutsTitleSelf', '销售薪资（本人只读）')
+      }
+      subtitle={
+        financeWriter
+          ? t(
+              'finance.payoutsSubtitle',
+              '查看与核对销售工资单（基本工资＋上月完结订单销售提成），复核通过后于次月 15 日整单全额发放。',
+            )
+          : t(
+              'finance.payoutSelfSubtitle',
+              '仅查看本人工资构成、订单提成来源及发放回执；不扩大到全员工资或财务操作。',
+            )
+      }
       actions={
         hasPermission('finance-manager:sales-commission:query') ? (
           <Button
             onClick={() => history.push('/finance-manager/sales-commission')}
           >
-            {f('payoutViewSalesCommission')}
+            {t('finance.payoutViewSalesCommission', '查看销售提成')}
           </Button>
         ) : undefined
       }
     >
       <div className={styles.stack}>
         <div className={`${styles.groupHint} !mb-0`} role="note">
-          {financeWriter ? f('payoutRuleNotice') : f('payoutSelfScopeHint')}
+          {financeWriter
+            ? t(
+                'finance.payoutRuleNotice',
+                '归完结月份、次月 15 日整单全额发放：11 月完结订单归入 12 月 15 日发放，12 月完结订单归入次年 1 月 15 日发放。已生成单据继续原单核对及支付，不提供普通撤销、释放来源或重建。',
+              )
+            : t(
+                'finance.payoutSelfScopeHint',
+                '当前为本人只读范围：仅展示本人发放单、构成、来源、进度及回执。',
+              )}
         </div>
 
         <section
@@ -246,19 +308,17 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
             retry={() => void listQuery.refetch()}
             empty={
               !listQuery.data?.records.length
-                ? f(
-                    Object.keys(clean).length
-                      ? 'payoutEmptyFiltered'
-                      : financeWriter
-                        ? 'payoutNoGenerated'
-                        : 'payoutNoGeneratedSelf',
-                  )
+                ? Object.keys(clean).length
+                  ? t('finance.payoutEmptyFiltered', '暂无符合条件的发放单')
+                  : financeWriter
+                    ? t('finance.payoutNoGenerated', '尚未生成任何工资单')
+                    : t('finance.payoutNoGeneratedSelf', '暂无本人工资单')
                 : undefined
             }
             emptyAction={
               !listQuery.data?.records.length && Object.keys(clean).length ? (
                 <Button onClick={resetFilters}>
-                  {f('payoutResetFilters')}
+                  {t('finance.payoutResetFilters', '重置筛选')}
                 </Button>
               ) : undefined
             }
@@ -268,7 +328,7 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
                 <GridTable
                   minimum={1020}
                   alignRight={[4, 5, 6]}
-                  headers={payoutListHeaders(f, 'PAYROLL')}
+                  headers={payoutListHeaders(t, 'PAYROLL')}
                 >
                   {listQuery.data.records.map((row) => {
                     const actions = payoutPaymentActions(canPaymentQuery, row);
@@ -283,20 +343,28 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
                             {row.payrollNumber}
                           </Link>
                           <span className={styles.muted}>
-                            {f(
-                              row.originalPayrollId != null
-                                ? 'payoutItemKindSupplement'
-                                : 'payoutKindMonthlyFull',
-                            )}
+                            {row.originalPayrollId != null
+                              ? t(
+                                  'finance.payoutItemKindSupplement',
+                                  '正向补发',
+                                )
+                              : t(
+                                  'finance.payoutKindMonthlyFull',
+                                  '月度全额发放',
+                                )}
                           </span>
                         </td>
                         <td>{row.salespersonName}</td>
                         <td className="whitespace-nowrap">
                           <strong>{businessMonthText(row.payoutMonth)}</strong>
                           <div className={styles.muted}>
-                            {f('payoutCompletionShort', {
-                              month: businessMonthText(row.completionMonth),
-                            })}
+                            {t(
+                              'finance.payoutCompletionShort',
+                              '完结 {month}',
+                              {
+                                month: businessMonthText(row.completionMonth),
+                              },
+                            )}
                           </div>
                         </td>
                         <td className="whitespace-nowrap">
@@ -347,22 +415,25 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
         {financeWriter && (
           <section
             className={styles.panel}
-            aria-label={f('payoutMonthResultTitle')}
+            aria-label={t('finance.payoutMonthResultTitle', '月度生成结果')}
           >
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-solid border-[var(--ant-color-border-secondary)] px-[22px] py-4 max-[800px]:px-4">
               <div>
                 <h2 className="m-0 text-base font-semibold">
-                  {f('payoutMonthPanelTitle')}
+                  {t('finance.payoutMonthPanelTitle', '月度生成结果')}
                 </h2>
                 <p className={`${styles.muted} mt-1 text-xs`}>
-                  {f('payoutMonthPanelHint')}
+                  {t(
+                    'finance.payoutMonthPanelHint',
+                    '正常由月度任务生成；仅失败月仍有缺失且当前角色有权时手动补发生成，只补未生成人员。',
+                  )}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <DatePicker
                   picker="month"
                   format="YYYY-MM"
-                  aria-label={f('payoutFilterMonth')}
+                  aria-label={t('finance.payoutFilterMonth', '发放月份')}
                   value={monthToDayjs(month)}
                   onChange={(value) => {
                     if (value) setMonth(value.format('YYYY-MM'));
@@ -372,11 +443,11 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
                   loading={monthQuery.isFetching}
                   onClick={() => void monthQuery.refetch()}
                 >
-                  {f('payoutRefreshMonth')}
+                  {t('finance.payoutRefreshMonth', '刷新月度结果')}
                 </Button>
                 {showManualGenerate && (
                   <Button type="primary" onClick={() => setGenerating(true)}>
-                    {f('payoutActionGenerate')}
+                    {t('finance.payoutActionGenerate', '手动生成工资')}
                   </Button>
                 )}
               </div>
@@ -392,28 +463,32 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
                   type="error"
                   title={errorMessage(
                     monthQuery.error,
-                    f('payoutActionFailed'),
+                    t('finance.payoutActionFailed', '操作失败，请重试'),
                   )}
                   action={
                     <Button
                       size="small"
                       onClick={() => void monthQuery.refetch()}
                     >
-                      {f('payoutQuery')}
+                      {t('finance.payoutQuery', '查询')}
                     </Button>
                   }
                 />
               ) : monthData ? (
                 <div className="grid min-w-0 grid-cols-1 gap-3">
                   <div className={`${styles.muted} text-xs`}>
-                    {f('payoutMonthResultMonth', {
-                      month: businessMonthText(monthData.payoutMonth),
-                      completionMonth: businessMonthText(
-                        monthData.completionMonth,
-                      ),
-                    })}
+                    {t(
+                      'finance.payoutMonthResultMonth',
+                      '{month} 发放月工资生成结果（归属 {completionMonth} 完结订单）',
+                      {
+                        month: businessMonthText(monthData.payoutMonth),
+                        completionMonth: businessMonthText(
+                          monthData.completionMonth,
+                        ),
+                      },
+                    )}
                     {' · '}
-                    {f('payoutMonthPlanDate', {
+                    {t('finance.payoutMonthPlanDate', '计划发放日 {date}', {
                       date: businessDateText(monthData.plannedPaymentDate),
                     })}
                   </div>
@@ -431,7 +506,10 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
                     <Alert
                       showIcon
                       type="info"
-                      title={f('payoutGenerateNoPermission')}
+                      title={t(
+                        'finance.payoutGenerateNoPermission',
+                        '当前账号无权手动生成工资，仅可查看月度结果。',
+                      )}
                     />
                   )}
                   {canGeneratePermission &&
@@ -443,21 +521,29 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
                       <Alert
                         showIcon
                         type="info"
-                        title={f('payoutBlockExistingOnly')}
+                        title={t(
+                          'finance.payoutBlockExistingOnly',
+                          '当前月份已有正常发放单且没有缺失人员，已生成单据不覆盖、不重建。',
+                        )}
                       />
                     )}
                   <div className={`${styles.muted} text-xs`}>
-                    {f('payoutGeneratedSummary', {
-                      count: generated.length,
-                      missing: missing.length,
-                      failures: failures.length,
-                    })}
+                    {t(
+                      'finance.payoutGeneratedSummary',
+                      '已生成 {count} 人 · 缺失 {missing} 人 · 失败记录 {failures} 条',
+                      {
+                        count: generated.length,
+                        missing: missing.length,
+                        failures: failures.length,
+                      },
+                    )}
                   </div>
 
                   {generated.length > 0 && (
                     <details className="min-w-0 text-xs">
                       <summary className="cursor-pointer text-sm font-semibold">
-                        {f('payoutGeneratedTitle')}（{generated.length}）
+                        {t('finance.payoutGeneratedTitle', '已生成发放单')}（
+                        {generated.length}）
                       </summary>
                       <div className="mt-2 grid min-w-0 gap-1">
                         {generated.map((row) => (
@@ -472,32 +558,43 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
                               {row.salespersonName} · {row.payrollNumber}
                             </Link>
                             <span className="tabular-nums">
-                              {f('payoutGeneratedAmount')} {cny(row.amount)}
+                              {t(
+                                'finance.payoutGeneratedAmount',
+                                '已生成单据金额',
+                              )}{' '}
+                              {cny(row.amount)}
                             </span>
                             <PayoutReviewStatusTag status={row.status} />
                           </div>
                         ))}
                       </div>
                       <p className={`${styles.muted} mt-1 text-xs`}>
-                        {f('payoutGeneratedKeepNote')}
+                        {t(
+                          'finance.payoutGeneratedKeepNote',
+                          '已生成单据保留生成时金额及来源，不按最新档案配置或最新预览覆盖；差额按正向补发处理。',
+                        )}
                       </p>
                     </details>
                   )}
 
                   <details className="min-w-0 max-w-full text-xs">
                     <summary className="cursor-pointer text-sm font-semibold">
-                      {f('payoutMissingExpand', { count: missing.length })}
+                      {t(
+                        'finance.payoutMissingExpand',
+                        '展开查看缺失人员与原因（{count} 人）',
+                        { count: missing.length },
+                      )}
                     </summary>
                     <div className="mt-2 min-w-0 max-w-full">
                       {missing.length ? (
                         <GridTable
                           minimum={900}
                           headers={[
-                            f('payoutColPerson'),
-                            f('payoutProfileStatus'),
-                            f('payoutSalaryColumn'),
-                            f('payoutReason'),
-                            f('payoutActions'),
+                            t('finance.payoutColPerson', '人员'),
+                            t('finance.payoutProfileStatus', '档案状态'),
+                            t('finance.payoutSalaryColumn', '基本工资'),
+                            t('finance.payoutReason', '原因 / 最新失败'),
+                            t('finance.payoutActions', '操作'),
                           ]}
                         >
                           {missing.map((row) => (
@@ -508,16 +605,25 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
                               <td>
                                 {row.profileStatus &&
                                 profileStatusKey(row.profileStatus)
-                                  ? f(
-                                      profileStatusKey(row.profileStatus) as
-                                        | 'payoutProfileEnabled'
-                                        | 'payoutProfileDisabled',
+                                  ? t(
+                                      `finance.${
+                                        profileStatusKey(row.profileStatus) as
+                                          | 'payoutProfileEnabled'
+                                          | 'payoutProfileDisabled'
+                                      }`,
+                                      (financeZh as Record<string, string>)[
+                                        profileStatusKey(row.profileStatus) as
+                                          | 'payoutProfileEnabled'
+                                          | 'payoutProfileDisabled'
+                                      ],
                                     )
                                   : '—'}
                               </td>
                               <td>
                                 {row.baseSalary == null ? (
-                                  <Tag color="red">{f('payoutUnsetShort')}</Tag>
+                                  <Tag color="red">
+                                    {t('finance.payoutUnsetShort', '未配置')}
+                                  </Tag>
                                 ) : (
                                   <span className="tabular-nums">
                                     {cny(row.baseSalary)}
@@ -525,7 +631,12 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
                                       <span
                                         className={`${styles.muted} ml-1 text-xs`}
                                       >
-                                        ({f('payoutMissingSalaryZeroHint')})
+                                        (
+                                        {t(
+                                          'finance.payoutMissingSalaryZeroHint',
+                                          '显式 0 为有效值',
+                                        )}
+                                        )
                                       </span>
                                     )}
                                   </span>
@@ -539,8 +650,11 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
                                   <div className="mt-1 space-y-1">
                                     {row.lastFailureReason && (
                                       <div className="text-[var(--ant-color-error)]">
-                                        {f('payoutLastFailure')}：
-                                        {row.lastFailureReason}
+                                        {t(
+                                          'finance.payoutLastFailure',
+                                          '最近失败',
+                                        )}
+                                        ：{row.lastFailureReason}
                                       </div>
                                     )}
                                     {row.lastFailureAt && (
@@ -557,7 +671,10 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
                               <td>
                                 {canOpenSalesperson && (
                                   <Link to="/team-manager/salesperson">
-                                    {f('payoutGoSalesperson')}
+                                    {t(
+                                      'finance.payoutGoSalesperson',
+                                      '前往销售档案',
+                                    )}
                                   </Link>
                                 )}
                               </td>
@@ -566,7 +683,7 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
                         </GridTable>
                       ) : (
                         <p className={`${styles.muted} text-sm`}>
-                          {f('payoutNoMissing')}
+                          {t('finance.payoutNoMissing', '本期没有缺失人员')}
                         </p>
                       )}
                     </div>
@@ -574,11 +691,15 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
 
                   <details className="min-w-0 text-xs">
                     <summary className="cursor-pointer text-sm font-semibold">
-                      {f('payoutFailureExpand', { count: failures.length })}
+                      {t(
+                        'finance.payoutFailureExpand',
+                        '展开查看失败记录（{count}）',
+                        { count: failures.length },
+                      )}
                     </summary>
                     <div className="mt-2">
                       <PayoutFailureList
-                        title={f('payoutFailuresTitle')}
+                        title={t('finance.payoutFailuresTitle', '失败记录')}
                         failures={failures}
                         payeeNames={nameById}
                       />
@@ -596,11 +717,15 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
           kind="PAYROLL"
           payoutMonth={month}
           targets={targets}
-          hint={f('payoutGeneratedSummary', {
-            count: generated.length,
-            missing: missing.length,
-            failures: failures.length,
-          })}
+          hint={t(
+            'finance.payoutGeneratedSummary',
+            '已生成 {count} 人 · 缺失 {missing} 人 · 失败记录 {failures} 条',
+            {
+              count: generated.length,
+              missing: missing.length,
+              failures: failures.length,
+            },
+          )}
           onClose={() => setGenerating(false)}
           onFinished={async () => {
             await Promise.all([

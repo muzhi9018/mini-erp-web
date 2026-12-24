@@ -1,6 +1,6 @@
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
 import { cny } from '@/pages/finance-manager/shared';
-import { usePurchaseText } from '@/pages/purchase-manager/shared/ui';
 
 export function PaymentOrderSummary({
   payableStat,
@@ -15,35 +15,45 @@ export function PaymentOrderSummary({
   canPaymentList: boolean;
   compensationCount?: number;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const cards = [
     {
       key: 'payable',
-      label: p('payStatPayableTotal'),
+      label: t('purchase.payStatPayableTotal', '供应商应付账面全额'),
       value: canPayableQuery ? cny(payableStat?.totalAmount) : '—',
-      hint: p('payStatPayableHint'),
+      hint: t('purchase.payStatPayableHint', '只有供应商应付，不建立员工应付'),
     },
     {
       key: 'writeoff',
-      label: p('payStatWriteoff'),
+      label: t('purchase.payStatWriteoff', '已实际核销'),
       value: canPayableQuery ? cny(payableStat?.paidAmount) : '—',
-      hint: p('payStatWriteoffHint'),
+      hint: t('purchase.payStatWriteoffHint', '付款执行后才生效'),
     },
     {
       key: 'count',
-      label: p('payStatPaymentCount'),
+      label: t('purchase.payStatPaymentCount', '付款单'),
       value: canPaymentList ? (allStat?.totalCount ?? '—') : '—',
-      hint: p('payStatPaymentCountHint'),
+      hint: t(
+        'purchase.payStatPaymentCountHint',
+        '采购、报销、赔付及工资／佣金全类型汇总',
+      ),
     },
     {
       key: 'executable',
-      label: p('payStatExecutableCount'),
+      label: t('purchase.payStatExecutableCount', '待执行付款单'),
       value: canPaymentList ? (allStat?.executableCount ?? '—') : '—',
       hint:
         compensationCount && compensationCount > 0
-          ? p('payStatExecutableHintProblem', { count: compensationCount })
-          : p('payStatExecutableHint'),
+          ? t(
+              'purchase.payStatExecutableHintProblem',
+              '含待赔付 {count} 笔 · 工资佣金按整单发放',
+              { count: compensationCount },
+            )
+          : t(
+              'purchase.payStatExecutableHint',
+              '采购／赔付可分笔，工资／佣金整单发放',
+            ),
     },
   ];
   return (

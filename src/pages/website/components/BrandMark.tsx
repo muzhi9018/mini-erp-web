@@ -1,5 +1,6 @@
-import { Link, useIntl } from '@umijs/max';
+import { Link } from '@umijs/max';
 import React from 'react';
+import { useI18n } from '@/hooks/useI18n';
 
 interface BrandMarkProps {
   compact?: boolean;
@@ -12,11 +13,11 @@ const BrandMark: React.FC<BrandMarkProps> = ({
   imageSrc,
   onClick,
 }) => {
-  const intl = useIntl();
+  const t = useI18n();
 
   return (
     <Link
-      aria-label={intl.formatMessage({ id: 'website.brand.homeAriaLabel' })}
+      aria-label={t('website.brand.homeAriaLabel')}
       className="zhulv-brand"
       onClick={onClick}
       to="/"
@@ -30,7 +31,7 @@ const BrandMark: React.FC<BrandMarkProps> = ({
       )}
       {!compact && (
         <span className="zhulv-brand__words">
-          <strong>{intl.formatMessage({ id: 'website.brand.name' })}</strong>
+          <strong>{t('website.brand.name')}</strong>
           <small>ZhuLv Decoration Materials</small>
         </span>
       )}

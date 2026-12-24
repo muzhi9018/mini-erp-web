@@ -1,5 +1,6 @@
 import { useIntl } from '@umijs/max';
 import React, { useEffect, useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import { listWebsiteProducts } from '@/services/website/product';
 import { listWebsiteCategories } from '@/services/website/productCategory';
 import ProductCard from '../components/ProductCard';
@@ -13,6 +14,7 @@ type CategoryFilter = Website.Category['id'] | 'all';
 
 const ProductCenterPage: React.FC = () => {
   const intl = useIntl();
+  const t = useI18n();
   const [category, setCategory] = useState<CategoryFilter>('all');
   const [categories, setCategories] = useState<Website.PublicCategory[]>([]);
   const [products, setProducts] = useState<Website.PublicProduct[]>([]);
@@ -67,7 +69,7 @@ const ProductCenterPage: React.FC = () => {
   const productCategories = [
     {
       id: 'all' as const,
-      name: intl.formatMessage({ id: 'website.productCategory.all' }),
+      name: t('website.productCategory.all'),
     },
     ...categories,
   ];
@@ -78,28 +80,20 @@ const ProductCenterPage: React.FC = () => {
       <section className="page-hero product-center-page__hero">
         <div className="page-hero__content">
           <span className="page-hero__eyebrow">PRODUCT CENTER</span>
-          <h1>{intl.formatMessage({ id: 'website.products.hero.title' })}</h1>
-          <p>
-            {intl.formatMessage({ id: 'website.products.hero.description' })}
-          </p>
+          <h1>{t('website.products.hero.title')}</h1>
+          <p>{t('website.products.hero.description')}</p>
         </div>
       </section>
       <section className="product-center-page__body">
         <SectionHeading
           eyebrow="MATERIAL COLLECTION"
-          title={intl.formatMessage({
-            id: 'website.products.collection.title',
-          })}
-          description={intl.formatMessage({
-            id: 'website.products.collection.description',
-          })}
+          title={t('website.products.collection.title')}
+          description={t('website.products.collection.description')}
         />
         <div
           className="product-center-page__filters"
           role="tablist"
-          aria-label={intl.formatMessage({
-            id: 'website.products.categoryFilter',
-          })}
+          aria-label={t('website.products.categoryFilter')}
         >
           {productCategories.map((item) => (
             <button
@@ -121,33 +115,23 @@ const ProductCenterPage: React.FC = () => {
         </div>
         {loadingProducts && (
           <p className="product-center-page__empty">
-            {intl.formatMessage({ id: 'website.products.loading' })}
+            {t('website.products.loading')}
           </p>
         )}
         {!loadingProducts && products.length === 0 && (
           <p className="product-center-page__empty">
-            {intl.formatMessage({ id: 'website.products.empty' })}
+            {t('website.products.empty')}
           </p>
         )}
       </section>
       <section className="product-center-page__consult">
         <div>
           <span>NEED A MATERIAL SOLUTION?</span>
-          <h2>
-            {intl.formatMessage({
-              id: 'website.products.consultation.title',
-            })}
-          </h2>
-          <p>
-            {intl.formatMessage({
-              id: 'website.products.consultation.description',
-            })}
-          </p>
+          <h2>{t('website.products.consultation.title')}</h2>
+          <p>{t('website.products.consultation.description')}</p>
         </div>
         <a className="site-button" href="/#contact">
-          {intl.formatMessage({
-            id: 'website.products.consultation.action',
-          })}{' '}
+          {t('website.products.consultation.action')}{' '}
           <b aria-hidden="true">→</b>
         </a>
       </section>

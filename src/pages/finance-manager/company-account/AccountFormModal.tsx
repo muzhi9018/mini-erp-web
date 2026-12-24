@@ -3,7 +3,9 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useRef, useState } from 'react';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
+import financeZh from '@/locales/zh-CN/finance';
 import {
   createCompanyAccount,
   getCompanyAccountDetail,
@@ -18,7 +20,6 @@ import {
   isUncertainError,
   isVersionConflict,
   parseAmountResult,
-  useFinanceText,
 } from '../shared';
 import { AccountFormFields } from './AccountFormFields';
 
@@ -131,7 +132,7 @@ export default function AccountFormModal({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const [form] = Form.useForm<AccountValues>();
@@ -204,7 +205,12 @@ export default function AccountFormModal({
   const submit = async () => {
     if (inFlight.current || submitting || uncertain || conflict) return;
     if (conflicts.some((item) => !choices[item.field])) {
-      setError(f('accountConflictChoiceRequired'));
+      setError(
+        t(
+          'finance.accountConflictChoiceRequired',
+          '请先选择所有冲突字段的最终值。',
+        ),
+      );
       return;
     }
     let values: AccountValues;
@@ -219,7 +225,14 @@ export default function AccountFormModal({
         allowZero: true,
       });
       if (parsed.value === undefined) {
-        setError(f(amountErrorKey(parsed.reason, 'amountNonNegative')));
+        setError(
+          t(
+            `finance.${amountErrorKey(parsed.reason, 'amountNonNegative')}`,
+            (financeZh as Record<string, string>)[
+              amountErrorKey(parsed.reason, 'amountNonNegative')
+            ],
+          ),
+        );
         return;
       }
       openingBalance = parsed.value;
@@ -231,7 +244,7 @@ export default function AccountFormModal({
       if (created) {
         // 账户已经创建成功，这里只重试启账，禁止重复创建账户。
         await confirmOpening(created.id, values, openingBalance as number);
-        message.success(f('accountOpened'));
+        message.success(t('finance.accountOpened', '公司账户已启账。'));
         allowNavigation();
         refreshAfterChange(created.id);
         onClose();
@@ -243,7 +256,7 @@ export default function AccountFormModal({
           version: version as Finance.Version,
           ...profile(values),
         });
-        message.success(f('accountSaved'));
+        message.success(t('finance.accountSaved', '公司账户资料已保存。'));
         allowNavigation();
         refreshAfterChange(account.id);
         onClose();
@@ -253,14 +266,14 @@ export default function AccountFormModal({
       setCreated(saved);
       refreshAfterChange(saved.id);
       if (!canOpening) {
-        message.success(f('accountCreated'));
+        message.success(t('finance.accountCreated', '账户已创建。'));
         allowNavigation();
         onClose();
         return;
       }
       try {
         await confirmOpening(saved.id, values, openingBalance as number);
-        message.success(f('accountOpened'));
+        message.success(t('finance.accountOpened', '公司账户已启账。'));
         allowNavigation();
         refreshAfterChange(saved.id);
         onClose();
@@ -268,11 +281,13 @@ export default function AccountFormModal({
         // 资料已保存，仅启账失败：保留已创建账户与表单，提示用户继续启账。
         setCreated(saved);
         setError(
-          `${f('accountCreatedOpeningFailed')} ${errorMessage(cause, f('actionFailed'))}`,
+          `${t('finance.accountCreatedOpeningFailed', '账户已创建，但启账确认失败：')} ${errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。'))}`,
         );
       }
     } catch (cause) {
-      setError(errorMessage(cause, f('actionFailed')));
+      setError(
+        errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。')),
+      );
       const versionConflict = isVersionConflict(cause);
       setConflict(versionConflict);
       if (versionConflict) {
@@ -321,7 +336,9 @@ export default function AccountFormModal({
       setError(undefined);
       setDirty(true);
     } catch (cause) {
-      setError(errorMessage(cause, f('actionFailed')));
+      setError(
+        errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。')),
+      );
     }
   };
 
@@ -341,13 +358,11 @@ export default function AccountFormModal({
   const conflictValueText = (field: AccountField, value: string | null) => {
     if (value == null || value === '') return '—';
     if (field === 'purpose') {
-      return f(
-        value === 'RECEIPT'
-          ? 'purposeReceipt'
-          : value === 'PAYMENT'
-            ? 'purposePayment'
-            : 'purposeBoth',
-      );
+      return value === 'RECEIPT'
+        ? t('finance.purposeReceipt', '仅收款')
+        : value === 'PAYMENT'
+          ? t('finance.purposePayment', '仅付款')
+          : t('finance.purposeBoth', '收支两用');
     }
     return value;
   };
@@ -371,20 +386,29 @@ export default function AccountFormModal({
       setUncertain(false);
       if (existing) {
         if (existing.opened) {
-          message.success(f('accountOpened'));
+          message.success(t('finance.accountOpened', '公司账户已启账。'));
           allowNavigation();
           refreshAfterChange(existing.id);
           onClose();
           return;
         }
         setCreated(existing);
-        message.info(f('createVerified'));
+        message.info(
+          t('finance.createVerified', '已核对到原账户创建结果，无需重复创建。'),
+        );
         refreshAfterChange(existing.id);
       } else {
-        message.info(f('createNotCreatedVerified'));
+        message.info(
+          t(
+            'finance.createNotCreatedVerified',
+            '已核对，未发现原创建结果，可继续创建。',
+          ),
+        );
       }
     } catch (cause) {
-      setError(errorMessage(cause, f('actionFailed')));
+      setError(
+        errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。')),
+      );
     }
   };
 
@@ -401,23 +425,23 @@ export default function AccountFormModal({
       width={720}
       title={
         account
-          ? f('companyAccountEdit')
+          ? t('finance.companyAccountEdit', '编辑公司账户')
           : created
-            ? f('confirmOpeningForAccount')
-            : f('companyAccountNew')
+            ? t('finance.confirmOpeningForAccount', '确认账户期初')
+            : t('finance.companyAccountNew', '新增公司账户')
       }
       onCancel={close}
       onOk={() => void submit()}
       okText={
         created
-          ? f('confirmOpening')
+          ? t('finance.confirmOpening', '确认期初')
           : account
-            ? f('save')
+            ? t('finance.save', '保存')
             : canOpening
-              ? f('createAndOpen')
-              : f('create')
+              ? t('finance.createAndOpen', '创建并确认启账')
+              : t('finance.create', '创建账户')
       }
-      cancelText={f('cancel')}
+      cancelText={t('finance.cancel', '取消')}
       confirmLoading={submitting}
       okButtonProps={{
         disabled:
@@ -434,29 +458,44 @@ export default function AccountFormModal({
     >
       <div className={styles.stack}>
         <div className={`${styles.groupHint} !mb-0`} role="note">
-          {f('companyAccountFormHint')}
+          {t(
+            'finance.companyAccountFormHint',
+            '修改公司账户资料不会覆盖已保存的历史资金流水快照。',
+          )}
         </div>
         {account?.opened && (
           <div className={`${styles.groupHint} !mb-0`} role="note">
-            {f('confirmedOpeningBalanceHint')}
+            {t(
+              'finance.confirmedOpeningBalanceHint',
+              '已确认的期初余额不能直接修改，请通过期初调整处理。',
+            )}
           </div>
         )}
         {created && (
           <Alert
             showIcon
             type="warning"
-            title={f('accountCreatedOpeningFailed')}
-            description={f('accountCreatedOpeningHint')}
+            title={t(
+              'finance.accountCreatedOpeningFailed',
+              '账户已创建，但启账确认失败：',
+            )}
+            description={t(
+              'finance.accountCreatedOpeningHint',
+              '账户资料已保存。请在当前弹窗核对并继续确认期初，或稍后在列表中点击“确认期初”；无需也不应重复创建账户。',
+            )}
           />
         )}
         {uncertain && (
           <Alert
             showIcon
             type="warning"
-            title={f('createResultUncertain')}
+            title={t(
+              'finance.createResultUncertain',
+              '提交结果不确定，请先刷新列表核对账户是否已创建，避免重复创建。',
+            )}
             action={
               <Button onClick={() => void verifyCreate()}>
-                {f('verifyOriginalResult')}
+                {t('finance.verifyOriginalResult', '核对原结果')}
               </Button>
             }
           />
@@ -465,7 +504,11 @@ export default function AccountFormModal({
           <Alert
             showIcon
             type="info"
-            title={f('latestVersionLoaded', { version: `V${latest.version}` })}
+            title={t(
+              'finance.latestVersionLoaded',
+              '已读取最新资料 {version}；未修改字段已采用服务器最新值，请核对后手动保存。',
+              { version: `V${latest.version}` },
+            )}
             description={`${latest.title} · ${latest.accountNo} · ${latest.accountName} · ${latest.bankName}`}
           />
         )}
@@ -473,10 +516,13 @@ export default function AccountFormModal({
           <Alert
             showIcon
             type="warning"
-            title={f('accountConflictDetected')}
+            title={t(
+              'finance.accountConflictDetected',
+              '账户资料已被其他人员修改，请重新读取最新资料并解决字段冲突后再保存。',
+            )}
             action={
               <Button size="small" onClick={() => void reloadLatest()}>
-                {f('reloadLatest')}
+                {t('finance.reloadLatest', '重新读取最新资料')}
               </Button>
             }
           />
@@ -485,12 +531,22 @@ export default function AccountFormModal({
           <Alert
             showIcon
             type="warning"
-            title={f('accountConflictFieldsTitle')}
+            title={t(
+              'finance.accountConflictFieldsTitle',
+              '以下字段双方修改结果不同，请选择最终采用的值',
+            )}
             description={
               <div className={styles.fields}>
                 {conflicts.map((item) => (
                   <div key={item.field} className="col-span-2 grid gap-1">
-                    <strong>{f(accountFieldKeys[item.field])}</strong>
+                    <strong>
+                      {t(
+                        `finance.${accountFieldKeys[item.field]}`,
+                        (financeZh as Record<string, string>)[
+                          accountFieldKeys[item.field]
+                        ],
+                      )}
+                    </strong>
                     <Radio.Group
                       value={choices[item.field]}
                       onChange={(event) =>
@@ -502,14 +558,14 @@ export default function AccountFormModal({
                       options={[
                         {
                           value: 'user',
-                          label: `${f('keepMyValue')}: ${conflictValueText(
+                          label: `${t('finance.keepMyValue', '保留我的修改')}: ${conflictValueText(
                             item.field,
                             item.user,
                           )}`,
                         },
                         {
                           value: 'server',
-                          label: `${f('useServerValue')}: ${conflictValueText(
+                          label: `${t('finance.useServerValue', '采用服务器最新值')}: ${conflictValueText(
                             item.field,
                             item.server,
                           )}`,

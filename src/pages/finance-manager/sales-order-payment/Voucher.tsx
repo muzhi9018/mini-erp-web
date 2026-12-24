@@ -1,7 +1,7 @@
 import { Alert, Button } from 'antd';
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import { loadAttachmentFile } from '@/services/httpClient';
-import { useFinanceText } from '../shared';
 
 export default function Voucher({
   file,
@@ -12,7 +12,7 @@ export default function Voucher({
   onStatus: (ready: boolean) => void;
   onRetry: () => void;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(
     'loading',
   );
@@ -64,13 +64,11 @@ export default function Voucher({
     <div className="grid min-w-0 gap-2 rounded border border-current/10 p-3">
       <strong>{file.originalName}</strong>
       <div role="status" aria-live="polite">
-        {f(
-          status === 'ready'
-            ? 'voucherReady'
-            : status === 'error'
-              ? 'voucherFailed'
-              : 'voucherLoading',
-        )}
+        {status === 'ready'
+          ? t('finance.voucherReady', '凭证已加载')
+          : status === 'error'
+            ? t('finance.voucherFailed', '凭证加载失败')
+            : t('finance.voucherLoading', '正在加载凭证…')}
       </div>
       {validUrl && !isPdf && status !== 'error' && (
         <img
@@ -96,15 +94,22 @@ export default function Voucher({
       )}
       {status === 'ready' && (
         <a href={pdf ?? url} target="_blank" rel="noreferrer">
-          {f('openVoucher')}
+          {t('finance.openVoucher', '打开凭证')}
         </a>
       )}
       {status === 'error' && (
         <Alert
           showIcon
           type="error"
-          title={f('voucherBlocked')}
-          action={<Button onClick={onRetry}>{f('retryVoucher')}</Button>}
+          title={t(
+            'finance.voucherBlocked',
+            '文件缺失、地址不可用或加载失败，不能审核通过。',
+          )}
+          action={
+            <Button onClick={onRetry}>
+              {t('finance.retryVoucher', '重试凭证')}
+            </Button>
+          }
         />
       )}
     </div>

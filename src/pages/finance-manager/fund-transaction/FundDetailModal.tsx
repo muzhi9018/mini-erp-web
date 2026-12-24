@@ -5,7 +5,9 @@ import { useEffect, useState } from 'react';
 import { GridTable } from '@/components/GridTable';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { type TranslateFn, useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
+import financeZh from '@/locales/zh-CN/finance';
 import { paymentDetailPath } from '@/pages/purchase-manager/shared/ui';
 import { problemDetailPath } from '@/pages/sales-manager/problem-order/shared';
 import {
@@ -17,7 +19,7 @@ import {
 import { dateText } from '@/utils/date';
 import { useFinanceScopeKey } from '../role';
 import Voucher from '../sales-order-payment/Voucher';
-import { absAmount, cny, useFinanceText } from '../shared';
+import { absAmount, cny } from '../shared';
 import {
   AppendVoucherModal,
   CorrectModal,
@@ -49,7 +51,7 @@ export default function FundDetailModal({
   canRefund: boolean;
   onClose: () => void;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const scopeKey = useFinanceScopeKey();
@@ -207,7 +209,9 @@ export default function FundDetailModal({
   const roleName = (code?: string | null) => {
     if (!code) return '—';
     const key = roleTextKey(code);
-    return key ? f(key) : code;
+    return key
+      ? t(`finance.${key}`, (financeZh as Record<string, string>)[key])
+      : code;
   };
   const refreshDetail = () => {
     void detailQuery.refetch();
@@ -217,10 +221,10 @@ export default function FundDetailModal({
   const stateReady = refundStateQuery.isSuccess && Boolean(refundState);
   const correctionBlockReason =
     record && refundState
-      ? correctionReason(record, refundState, f)
+      ? correctionReason(record, refundState, t)
       : undefined;
   const refundBlockReason =
-    record && refundState ? refundReason(record, refundState, f) : undefined;
+    record && refundState ? refundReason(record, refundState, t) : undefined;
   const canReverse = canCorrect && stateReady && !correctionBlockReason;
   const canRefundAction = canRefund && stateReady;
   const canRefundNow = canRefundAction && !refundBlockReason;
@@ -229,10 +233,10 @@ export default function FundDetailModal({
     record?.amount == null
       ? '—'
       : record.amount > 0
-        ? f('actualIncome')
+        ? t('finance.actualIncome', '实际收入')
         : record.amount < 0
-          ? f('actualExpense')
-          : f('zeroAmount');
+          ? t('finance.actualExpense', '实际支出')
+          : t('finance.zeroAmount', '零金额');
   const directionColor =
     record?.amount == null
       ? 'default'
@@ -244,62 +248,89 @@ export default function FundDetailModal({
   const refundBadge = refundState
     ? refundState.refunds.length
       ? refundState.remainingAmount && refundState.remainingAmount > 0
-        ? f('refundedBadge', {
+        ? t('finance.refundedBadge', '已退 {count} 笔 · {amount}', {
             count: refundState.refunds.length,
             amount: cny(refundState.refundedAmount),
           })
-        : f('refundExhausted')
-      : f('refundEmptyTitle')
+        : t('finance.refundExhausted', '已全额退回')
+      : t('finance.refundEmptyTitle', '尚无真实退款 / 退回记录')
     : '';
   const metadata = record
     ? [
-        [f('ledgerNumber'), record.ledgerNumber ?? '—', 'mono'],
         [
-          f('transactionType'),
-          f(transactionTypeKey(record.transactionType)),
+          t('finance.ledgerNumber', '流水编号'),
+          record.ledgerNumber ?? '—',
+          'mono',
+        ],
+        [
+          t('finance.transactionType', '流水类型'),
+          t(
+            `finance.${transactionTypeKey(record.transactionType)}`,
+            (financeZh as Record<string, string>)[
+              transactionTypeKey(record.transactionType)
+            ],
+          ),
           '',
         ],
         [
-          f('status'),
+          t('finance.status', '状态'),
           <TransactionStatusTag key="status" status={record.status} />,
           '',
         ],
         [
-          f('companyAccount'),
+          t('finance.companyAccount', '公司账户'),
           `${record.accountTitle ?? '—'}${
             record.accountVersion != null ? ` · V${record.accountVersion}` : ''
           }`,
           '',
         ],
-        [f('direction'), directionBadge, ''],
-        [f('amount'), cny(absAmount(record.amount)), 'mono'],
+        [t('finance.direction', '收支方向'), directionBadge, ''],
+        [t('finance.amount', '金额'), cny(absAmount(record.amount)), 'mono'],
         ...(canBalance
-          ? [[f('balanceBefore'), cny(record.balanceBefore), 'mono']]
+          ? [
+              [
+                t('finance.balanceBefore', '入账前余额'),
+                cny(record.balanceBefore),
+                'mono',
+              ],
+            ]
           : []),
         [
-          f('occurredAt'),
+          t('finance.occurredAt', '实际发生时间'),
           record.occurredAt ? dateText(record.occurredAt) : '—',
           'mono',
         ],
         [
-          f('postedAt'),
+          t('finance.postedAt', '系统入账时间'),
           record.postedAt ? dateText(record.postedAt) : '—',
           'mono',
         ],
-        [f('sourceId'), record.sourceId ?? '—', ''],
-        [f('sourceNumber'), record.sourceNumber ?? '—', 'mono'],
-        [f('sourceDetailId'), record.sourceDetailId ?? '—', ''],
-        [f('orderNumber'), record.orderNumber ?? '—', 'mono'],
-        [f('counterparty'), record.counterparty ?? '—', ''],
+        [t('finance.sourceId', '来源业务 ID'), record.sourceId ?? '—', ''],
         [
-          f('creator'),
+          t('finance.sourceNumber', '来源业务单号'),
+          record.sourceNumber ?? '—',
+          'mono',
+        ],
+        [
+          t('finance.sourceDetailId', '来源明细 ID'),
+          record.sourceDetailId ?? '—',
+          '',
+        ],
+        [
+          t('finance.orderNumber', '关联订单号'),
+          record.orderNumber ?? '—',
+          'mono',
+        ],
+        [t('finance.counterparty', '往来对象'), record.counterparty ?? '—', ''],
+        [
+          t('finance.creator', '登记人'),
           `${record.creatorName ?? '—'}${
             record.createRoleCode ? ` · ${roleName(record.createRoleCode)}` : ''
           }`,
           '',
         ],
         [
-          f('confirmer'),
+          t('finance.confirmer', '确认人'),
           `${record.confirmerName ?? '—'}${
             record.confirmRoleCode
               ? ` · ${roleName(record.confirmRoleCode)}`
@@ -308,12 +339,12 @@ export default function FundDetailModal({
           '',
         ],
         [
-          f('confirmedAt'),
+          t('finance.confirmedAt', '确认时间'),
           record.confirmedAt ? dateText(record.confirmedAt) : '—',
           'mono',
         ],
-        [f('reason'), record.reason ?? '—', ''],
-        [f('remark'), record.remark ?? '—', ''],
+        [t('finance.reason', '原因'), record.reason ?? '—', ''],
+        [t('finance.remark', '备注'), record.remark ?? '—', ''],
       ]
     : [];
   const isCorrectionRecord =
@@ -322,12 +353,21 @@ export default function FundDetailModal({
   const isReadOnly = !canCorrect && !canRefund;
   const emptyRefundHint =
     isReadOnly || (!canCorrect && !canRefund)
-      ? f('refundEmptyReadonlyHint')
+      ? t(
+          'finance.refundEmptyReadonlyHint',
+          '当前为只读权限，仅展示已发生的真实退回记录。',
+        )
       : record?.transactionType === 'REPLACEMENT' ||
           String(refundState?.effectiveTransactionId ?? '') !==
             String(record?.id)
-        ? f('correctionNoRefundHint')
-        : f('refundEmptyHint');
+        ? t(
+            'finance.correctionNoRefundHint',
+            '当前有效收付尚无真实退款／退回记录；记账账户更正不计入真实退回。',
+          )
+        : t(
+            'finance.refundEmptyHint',
+            '如需登记真实资金退回，可通过底部「实际 CNY 退款 / 退回」办理。',
+          );
   return (
     <Modal
       open
@@ -340,31 +380,35 @@ export default function FundDetailModal({
         },
         footer: { padding: '13px 22px' },
       }}
-      title={f('transactionDetailTitle', {
+      title={t('finance.transactionDetailTitle', '流水详情 · {ledger}', {
         ledger: record?.ledgerNumber ?? String(currentId),
       })}
       onCancel={onClose}
       footer={
         <div className="flex flex-wrap justify-end gap-2">
-          <Button onClick={onClose}>{f('close')}</Button>
+          <Button onClick={onClose}>{t('finance.close', '关闭')}</Button>
           {record && canAppend && (
             <Button
               onClick={() => setAppendOpen(true)}
-              title={f('appendVoucherHint', {
-                ledger: record.ledgerNumber ?? '—',
-              })}
+              title={t(
+                'finance.appendVoucherHint',
+                '追加到流水 {ledger}，保留原有凭证及顺序。',
+                {
+                  ledger: record.ledgerNumber ?? '—',
+                },
+              )}
             >
-              {f('appendVoucher')}
+              {t('finance.appendVoucher', '追加凭证')}
             </Button>
           )}
           {record && canReverse && (
             <Button onClick={() => setReverseOpen(true)}>
-              {f('reverseAction')}
+              {t('finance.reverseAction', '记账冲正')}
             </Button>
           )}
           {record && canReverse && (
             <Button onClick={() => setCorrectOpen(true)}>
-              {f('correctAction')}
+              {t('finance.correctAction', '更正记账账户')}
             </Button>
           )}
           {record && canRefundAction && (
@@ -374,7 +418,7 @@ export default function FundDetailModal({
               title={refundBlockReason}
               onClick={() => setRefundOpen(true)}
             >
-              {f('refundAction')}
+              {t('finance.refundAction', '实际 CNY 退款 / 退回')}
             </Button>
           )}
         </div>
@@ -391,25 +435,43 @@ export default function FundDetailModal({
         />
       ) : (
         <div className="grid gap-3.5">
-          <section aria-label={f('amountCny')} className={cardClass}>
+          <section
+            aria-label={t('finance.amountCny', '本笔流水金额（CNY）')}
+            className={cardClass}
+          >
             <header className={cardHeadClass}>
               <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <Tag color="blue">
-                  {f(transactionTypeKey(record.transactionType))}
+                  {t(
+                    `finance.${transactionTypeKey(record.transactionType)}`,
+                    (financeZh as Record<string, string>)[
+                      transactionTypeKey(record.transactionType)
+                    ],
+                  )}
                 </Tag>
                 <Tag color={directionColor}>{directionBadge}</Tag>
                 <TransactionStatusTag status={record.status} />
                 {isCorrectionRecord && (
-                  <Tag color="orange">{f('correctionBlockType')}</Tag>
+                  <Tag color="orange">
+                    {t(
+                      'finance.correctionBlockType',
+                      '退款、冲正、重记及期初调整流水不支持再次记账更正。',
+                    )}
+                  </Tag>
                 )}
                 {record.transactionType === 'REFUND' && (
-                  <Tag color="orange">{f('refundRecordHint')}</Tag>
+                  <Tag color="orange">
+                    {t(
+                      'finance.refundRecordHint',
+                      '该记录为真实退款流水，关联原有效流水并保留真实凭证。',
+                    )}
+                  </Tag>
                 )}
               </div>
               <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs">
                 <span className="inline-flex min-w-0 items-baseline gap-1.5 rounded-md border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-bg-container)] px-2 py-0.5">
                   <span className="text-[var(--ant-color-text-secondary)]">
-                    {f('companyAccount')}
+                    {t('finance.companyAccount', '公司账户')}
                   </span>
                   <strong className="truncate">
                     {record.accountTitle ?? '—'}
@@ -417,7 +479,7 @@ export default function FundDetailModal({
                 </span>
                 <span className="inline-flex min-w-0 items-baseline gap-1.5 rounded-md border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-bg-container)] px-2 py-0.5">
                   <span className="text-[var(--ant-color-text-secondary)]">
-                    {f('sourceNumber')}
+                    {t('finance.sourceNumber', '来源业务单号')}
                   </span>
                   <strong className="truncate">
                     {record.sourceNumber ?? '—'}
@@ -428,7 +490,7 @@ export default function FundDetailModal({
             <div className="flex flex-wrap items-end justify-between gap-4 px-[18px] py-4">
               <div className="min-w-0">
                 <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {f('amountCny')}
+                  {t('finance.amountCny', '本笔流水金额（CNY）')}
                 </div>
                 <strong
                   className={`block text-2xl leading-tight font-semibold tabular-nums ${
@@ -447,7 +509,7 @@ export default function FundDetailModal({
               {canBalance && (
                 <div>
                   <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {f('balanceAfter')}
+                    {t('finance.balanceAfter', '入账后余额')}
                   </div>
                   <strong className="block text-lg leading-tight font-semibold tabular-nums">
                     {cny(record.balanceAfter)}
@@ -470,9 +532,13 @@ export default function FundDetailModal({
                         setCurrentId(record.originalTransactionId as Finance.Id)
                       }
                     >
-                      {f('openOriginalTransaction', {
-                        ledger: originRecord?.ledgerNumber ?? '—',
-                      })}
+                      {t(
+                        'finance.openOriginalTransaction',
+                        '查看原流水 {ledger}',
+                        {
+                          ledger: originRecord?.ledgerNumber ?? '—',
+                        },
+                      )}
                     </Button>
                   )}
                 {refundState?.effectiveTransactionId &&
@@ -487,19 +553,26 @@ export default function FundDetailModal({
                         )
                       }
                     >
-                      {f('openEffectiveTransaction', {
-                        ledger: effectiveRecord?.ledgerNumber ?? '—',
-                      })}
+                      {t(
+                        'finance.openEffectiveTransaction',
+                        '查看当前有效记录 {ledger}',
+                        {
+                          ledger: effectiveRecord?.ledgerNumber ?? '—',
+                        },
+                      )}
                     </Button>
                   )}
               </div>
             )}
           </section>
 
-          <section aria-label={f('accountingDetails')} className={cardClass}>
+          <section
+            aria-label={t('finance.accountingDetails', '账务与凭证明细')}
+            className={cardClass}
+          >
             <header className={cardHeadClass}>
               <h3 className="m-0 text-sm font-semibold">
-                {f('accountingDetails')}
+                {t('finance.accountingDetails', '账务与凭证明细')}
               </h3>
             </header>
             <div className="grid gap-3 px-[18px] py-4">
@@ -522,7 +595,7 @@ export default function FundDetailModal({
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-lg border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-3.5 py-3">
                   <div className="mb-1.5 text-xs font-medium text-[var(--ant-color-text-secondary)]">
-                    {f('proofLabel')}
+                    {t('finance.proofLabel', '回单 / 凭证')}
                   </div>
                   {record.attachments?.length ? (
                     <div className="grid gap-2">
@@ -539,12 +612,14 @@ export default function FundDetailModal({
                       ))}
                     </div>
                   ) : (
-                    <span className={styles.muted}>{f('noVouchers')}</span>
+                    <span className={styles.muted}>
+                      {t('finance.noVouchers', '暂无凭证')}
+                    </span>
                   )}
                 </div>
                 <div className="rounded-lg border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-3.5 py-3">
                   <div className="mb-1.5 text-xs font-medium text-[var(--ant-color-text-secondary)]">
-                    {f('remarkNote')}
+                    {t('finance.remarkNote', '备注说明')}
                   </div>
                   <p
                     className={`m-0 text-[13px] break-words ${
@@ -553,21 +628,27 @@ export default function FundDetailModal({
                         : 'text-[var(--ant-color-text-secondary)]'
                     }`}
                   >
-                    {record.remark || f('noRemark')}
+                    {record.remark || t('finance.noRemark', '无备注')}
                   </p>
                 </div>
               </div>
             </div>
           </section>
 
-          <section aria-label={f('refundProgress')} className={cardClass}>
+          <section
+            aria-label={t('finance.refundProgress', '退款进度')}
+            className={cardClass}
+          >
             <header className={cardHeadClass}>
               <div className="min-w-0">
                 <h3 className="m-0 text-sm font-semibold">
-                  {f('refundProgress')}
+                  {t('finance.refundProgress', '退款进度')}
                 </h3>
                 <p className="mt-0.5 mb-0 text-xs text-[var(--ant-color-text-secondary)]">
-                  {f('refundProgressHint')}
+                  {t(
+                    'finance.refundProgressHint',
+                    '记账账户更正不计入真实退回，累计退回不超过原实际收付',
+                  )}
                 </p>
               </div>
               {refundBadge && (
@@ -589,7 +670,7 @@ export default function FundDetailModal({
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     <div className="rounded-lg border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-3 py-2.5">
                       <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                        {f('originalAmount')}
+                        {t('finance.originalAmount', '原实际收付')}
                       </div>
                       <strong className="block text-lg leading-tight font-semibold tabular-nums">
                         {cny(refundState.originalAmount)}
@@ -597,36 +678,47 @@ export default function FundDetailModal({
                       <small className="text-[11px] text-[var(--ant-color-text-secondary)]">
                         {directionBadge}
                         {refundState.effectiveTransactionId
-                          ? ` · ${f('openEffectiveTransaction', {
-                              ledger:
-                                String(refundState.effectiveTransactionId) ===
-                                String(record.id)
-                                  ? (record.ledgerNumber ?? '—')
-                                  : (effectiveRecord?.ledgerNumber ??
-                                    refundState.effectiveTransactionId),
-                            })}`
+                          ? ` · ${t(
+                              'finance.openEffectiveTransaction',
+                              '查看当前有效记录 {ledger}',
+                              {
+                                ledger:
+                                  String(refundState.effectiveTransactionId) ===
+                                  String(record.id)
+                                    ? (record.ledgerNumber ?? '—')
+                                    : (effectiveRecord?.ledgerNumber ??
+                                      refundState.effectiveTransactionId),
+                              },
+                            )}`
                           : ''}
                       </small>
                     </div>
                     <div className="rounded-lg border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-3 py-2.5">
                       <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                        {f('refundedAmount')}
+                        {t('finance.refundedAmount', '累计真实已退')}
                       </div>
                       <strong className="block text-lg leading-tight font-semibold tabular-nums">
                         {cny(refundState.refundedAmount)}
                       </strong>
                       <small className="text-[11px] text-[var(--ant-color-text-secondary)]">
                         {refundState.refunds.length
-                          ? f('refundedBadge', {
-                              count: refundState.refunds.length,
-                              amount: cny(refundState.refundedAmount),
-                            })
-                          : f('refundEmptyTitle')}
+                          ? t(
+                              'finance.refundedBadge',
+                              '已退 {count} 笔 · {amount}',
+                              {
+                                count: refundState.refunds.length,
+                                amount: cny(refundState.refundedAmount),
+                              },
+                            )
+                          : t(
+                              'finance.refundEmptyTitle',
+                              '尚无真实退款 / 退回记录',
+                            )}
                       </small>
                     </div>
                     <div className="col-span-2 rounded-lg border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-3 py-2.5 sm:col-span-1">
                       <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                        {f('remainingAmount')}
+                        {t('finance.remainingAmount', '剩余可退金额')}
                       </div>
                       <strong className="block text-lg leading-tight font-semibold tabular-nums text-[var(--ant-color-primary)]">
                         {cny(refundState.remainingAmount)}
@@ -634,19 +726,26 @@ export default function FundDetailModal({
                       <small className="text-[11px] text-[var(--ant-color-text-secondary)]">
                         {refundState.remainingAmount &&
                         refundState.remainingAmount <= 0
-                          ? f('refundExhausted')
+                          ? t('finance.refundExhausted', '已全额退回')
                           : canRefundNow
-                            ? f('refundRemainingHint', {
-                                amount: cny(refundState.remainingAmount),
-                              })
-                            : f('refundBlockNotEligible')}
+                            ? t(
+                                'finance.refundRemainingHint',
+                                '本次可退上限 {amount}（正数，最多两位小数），支持分次退款。',
+                                {
+                                  amount: cny(refundState.remainingAmount),
+                                },
+                              )
+                            : t(
+                                'finance.refundBlockNotEligible',
+                                '该流水不支持真实退款。',
+                              )}
                       </small>
                     </div>
                   </div>
                   {refundState.refunds.length > 0 ? (
                     <>
                       <h4 className="m-0 text-sm font-semibold">
-                        {f('refundRecords')}
+                        {t('finance.refundRecords', '真实退款记录')}
                       </h4>
                       {refundDetailsQuery.isPending && <Spin size="small" />}
                       {refundDetailsQuery.isError && (
@@ -659,12 +758,12 @@ export default function FundDetailModal({
                         minimum={1040}
                         alignRight={[3]}
                         headers={[
-                          f('ledgerNumber'),
-                          f('companyAccount'),
-                          f('occurredAt'),
-                          f('refundAmount'),
-                          f('voucher'),
-                          f('refundReason'),
+                          t('finance.ledgerNumber', '流水编号'),
+                          t('finance.companyAccount', '公司账户'),
+                          t('finance.occurredAt', '实际发生时间'),
+                          t('finance.refundAmount', '本次退款金额'),
+                          t('finance.voucher', '凭证'),
+                          t('finance.refundReason', '退款原因'),
                         ]}
                       >
                         {refundState.refunds.map((item) => {
@@ -685,7 +784,12 @@ export default function FundDetailModal({
                                   {item.ledgerNumber ?? '—'}
                                 </Button>
                                 <div className="text-xs">
-                                  {f(transactionTypeKey(item.transactionType))}
+                                  {t(
+                                    `finance.${transactionTypeKey(item.transactionType)}`,
+                                    (financeZh as Record<string, string>)[
+                                      transactionTypeKey(item.transactionType)
+                                    ],
+                                  )}
                                 </div>
                               </td>
                               <td>{item.accountTitle ?? '—'}</td>
@@ -707,7 +811,10 @@ export default function FundDetailModal({
                   ) : (
                     <div className="rounded-lg border border-dashed border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-4 py-4 text-center">
                       <strong className="block text-[13px]">
-                        {f('refundEmptyTitle')}
+                        {t(
+                          'finance.refundEmptyTitle',
+                          '尚无真实退款 / 退回记录',
+                        )}
                       </strong>
                       <span
                         className={`mt-1 inline-block text-xs ${styles.muted}`}
@@ -728,7 +835,7 @@ export default function FundDetailModal({
             <section className={cardClass}>
               <header className={cardHeadClass}>
                 <h3 className="m-0 text-sm font-semibold">
-                  {f('correctionChain')}
+                  {t('finance.correctionChain', '原流水、冲正与重记记录')}
                 </h3>
               </header>
               <div className="grid gap-2 px-[18px] py-4">
@@ -753,14 +860,16 @@ export default function FundDetailModal({
 
           <section className={cardClass}>
             <header className={`${cardHeadClass} !bg-transparent`}>
-              <h3 className="m-0 text-sm font-semibold">{f('sourceLookup')}</h3>
+              <h3 className="m-0 text-sm font-semibold">
+                {t('finance.sourceLookup', '来源单据及关联订单回查')}
+              </h3>
               {!sourceOpen && (
                 <Button
                   type="link"
                   size="small"
                   onClick={() => setSourceOpen(true)}
                 >
-                  {f('lookupSource')}
+                  {t('finance.lookupSource', '回查来源')}
                 </Button>
               )}
             </header>
@@ -778,7 +887,7 @@ export default function FundDetailModal({
                     {[
                       {
                         key: 'sourceNumber',
-                        label: f('sourceNumber'),
+                        label: t('finance.sourceNumber', '来源业务单号'),
                         value:
                           sourceQuery.data.sourceDetailId &&
                           hasPermission(
@@ -803,7 +912,7 @@ export default function FundDetailModal({
                       },
                       {
                         key: 'sourceId',
-                        label: f('sourceId'),
+                        label: t('finance.sourceId', '来源业务 ID'),
                         value: sourceQuery.data.sourceId ?? '—',
                       },
                       ...(sourceQuery.data.problemId ||
@@ -811,7 +920,7 @@ export default function FundDetailModal({
                         ? [
                             {
                               key: 'problem',
-                              label: f('problemNumber'),
+                              label: t('finance.problemNumber', '关联问题单号'),
                               value:
                                 sourceQuery.data.problemId &&
                                 hasPermission(
@@ -835,7 +944,7 @@ export default function FundDetailModal({
                         : []),
                       {
                         key: 'order',
-                        label: f('orderNumber'),
+                        label: t('finance.orderNumber', '关联订单号'),
                         value: sourceQuery.data.orderId ? (
                           canOrder ? (
                             <Link
@@ -856,22 +965,22 @@ export default function FundDetailModal({
                       },
                       {
                         key: 'customer',
-                        label: f('customerName'),
+                        label: t('finance.customerName', '客户名称'),
                         value: sourceQuery.data.customerName ?? '—',
                       },
                       {
                         key: 'orderStatus',
-                        label: f('orderStatus'),
+                        label: t('finance.orderStatus', '订单状态'),
                         value: sourceQuery.data.orderStatus ?? '—',
                       },
                       {
                         key: 'orderCurrency',
-                        label: f('orderCurrency'),
+                        label: t('finance.orderCurrency', '订单币种'),
                         value: sourceQuery.data.orderCurrency ?? '—',
                       },
                       {
                         key: 'counterparty',
-                        label: f('counterparty'),
+                        label: t('finance.counterparty', '往来对象'),
                         value: sourceQuery.data.counterparty ?? '—',
                       },
                     ].map((item) => (
@@ -895,26 +1004,37 @@ export default function FundDetailModal({
             className="flex flex-wrap items-start gap-2 rounded-lg border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-4 py-3 text-[13px]"
           >
             {isReadOnly ? (
-              <span>{f('ledgerReadonlyHint')}</span>
+              <span>
+                {t(
+                  'finance.ledgerReadonlyHint',
+                  '当前为只读查询权限，仅可查看资金流水、退款进度与来源凭证，不可执行记账更正或退款登记。',
+                )}
+              </span>
             ) : canCorrect && correctionBlockReason ? (
               <>
                 <strong className="text-[var(--ant-color-warning)]">
-                  {f('correctionBlocked')}
+                  {t('finance.correctionBlocked', '当前流水不可记账更正')}
                 </strong>
                 <span>{correctionBlockReason}</span>
               </>
             ) : canRefund && refundBlockReason ? (
               <>
                 <strong className="text-[var(--ant-color-warning)]">
-                  {f('refundBlocked')}
+                  {t('finance.refundBlocked', '当前流水不可办理真实退款')}
                 </strong>
                 <span>{refundBlockReason}</span>
               </>
             ) : (
               <span>
                 {isCorrectionRecord
-                  ? f('correctionNoBankFlowHint')
-                  : f('correctionNoRefundHint')}
+                  ? t(
+                      'finance.correctionNoBankFlowHint',
+                      '记账更正不代表新增银行收付，原流水及其更正链会完整保留。',
+                    )
+                  : t(
+                      'finance.correctionNoRefundHint',
+                      '当前有效收付尚无真实退款／退回记录；记账账户更正不计入真实退回。',
+                    )}
               </span>
             )}
           </div>
@@ -959,47 +1079,79 @@ export default function FundDetailModal({
 function correctionReason(
   record: Finance.FundTransaction,
   state: Finance.FundTransactionRefundState,
-  f: ReturnType<typeof useFinanceText>,
+  t: TranslateFn,
 ) {
   if (
     record.transactionType === 'REFUND' ||
     record.transactionType === 'REVERSAL' ||
     record.transactionType === 'OPENING_ADJUSTMENT'
   )
-    return f('correctionBlockType');
-  if (!record.amount) return f('correctionBlockZero');
-  if (state.effectiveTransactionId == null) return f('correctionBlockReversed');
+    return t(
+      'finance.correctionBlockType',
+      '退款、冲正、重记及期初调整流水不支持再次记账更正。',
+    );
+  if (!record.amount)
+    return t('finance.correctionBlockZero', '零金额流水不支持记账更正。');
+  if (state.effectiveTransactionId == null)
+    return t(
+      'finance.correctionBlockReversed',
+      '该流水已被冲正且没有重记记录。',
+    );
   if (String(state.effectiveTransactionId) !== String(record.id))
-    return f('correctionBlockSuperseded');
-  if ((state.refunds?.length ?? 0) > 0) return f('correctionBlockRefunded');
-  if (!state.refundable) return f('correctionBlockNotEligible');
+    return t(
+      'finance.correctionBlockSuperseded',
+      '该流水已被重记覆盖，请针对当前有效记录操作。',
+    );
+  if ((state.refunds?.length ?? 0) > 0)
+    return t(
+      'finance.correctionBlockRefunded',
+      '该流水已有真实退款，请先核对退款链，不能直接更正记账账户。',
+    );
+  if (!state.refundable)
+    return t(
+      'finance.correctionBlockNotEligible',
+      '该流水不符合记账更正条件。',
+    );
   return undefined;
 }
 
 function refundReason(
   record: Finance.FundTransaction,
   state: Finance.FundTransactionRefundState,
-  f: ReturnType<typeof useFinanceText>,
+  t: TranslateFn,
 ) {
   if (record.transactionType === 'REFUND') {
-    return f('refundBlockRefundRecord');
+    return t(
+      'finance.refundBlockRefundRecord',
+      '此记录本身为真实退款流水，不能再次作为原收付款办理退款。',
+    );
   }
   if (record.transactionType === 'REVERSAL') {
-    return f('refundBlockReversal');
+    return t(
+      'finance.refundBlockReversal',
+      '记账冲正记录无新增银行收付，不能作为退款来源。',
+    );
   }
   if (record.transactionType === 'OPENING_ADJUSTMENT') {
-    return f('refundBlockOpening');
+    return t(
+      'finance.refundBlockOpening',
+      '期初调整不属于真实收付款，不能作为退款来源。',
+    );
   }
   if (!record.amount) {
-    return f('refundBlockNotEligible');
+    return t('finance.refundBlockNotEligible', '该流水不支持真实退款。');
   }
   if (
     state.effectiveTransactionId == null ||
     String(state.effectiveTransactionId) !== String(record.id)
   )
-    return f('refundBlockSuperseded');
+    return t(
+      'finance.refundBlockSuperseded',
+      '该流水已更正，请针对当前有效记录办理退款。',
+    );
   if (!state.remainingAmount || state.remainingAmount <= 0)
-    return f('refundBlockExhausted');
-  if (!state.refundable) return f('refundBlockNotEligible');
+    return t('finance.refundBlockExhausted', '该流水已无可退金额。');
+  if (!state.refundable)
+    return t('finance.refundBlockNotEligible', '该流水不支持真实退款。');
   return undefined;
 }

@@ -32,6 +32,7 @@ import {
 } from 'antd';
 import type { RcFile, UploadFile, UploadProps } from 'antd/es/upload/interface';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import { getSystemLocales } from '@/services/system/locale';
 import {
   addProductI18n,
@@ -48,16 +49,6 @@ import {
   beforeProductImageUpload,
   uploadProductImage,
 } from './productImageUpload';
-
-const useText = () => {
-  const intl = useIntl();
-  return (
-    key: string,
-    defaultMessage: string,
-    values?: Record<string, string | number>,
-  ) =>
-    intl.formatMessage({ id: `productManager.${key}`, defaultMessage }, values);
-};
 
 type FieldName = string | (string | number)[];
 
@@ -115,7 +106,7 @@ function ProductImageUpload({
   showError: (content: string) => void;
   onUploadingChange: (uploading: boolean) => void;
 }) {
-  const t = useText();
+  const t = useI18n();
   const { styles } = useStyles();
   const [fileList, setFileList] = useState<UploadFile[]>(() =>
     value !== undefined && initialUrl
@@ -189,7 +180,7 @@ function ProductImageUpload({
             className={styles.uploadButton}
             disabled={disabled}
             aria-label={t(
-              'uploadImageLabel',
+              'productManager.uploadImageLabel',
               label.startsWith('上传') ? label : `上传${label}`,
             )}
           >
@@ -198,7 +189,7 @@ function ProductImageUpload({
             ) : (
               <PictureOutlined />
             )}
-            <span>{t('uploadImage', '点击上传')}</span>
+            <span>{t('productManager.uploadImage', '点击上传')}</span>
           </button>
         )}
       </Upload>
@@ -259,7 +250,7 @@ const ProductForm = ({
   onSuccess: (locale: string, languageName: string) => void;
 }) => {
   const intl = useIntl();
-  const t = useText();
+  const t = useI18n();
   const { styles } = useStyles();
   const [form] = Form.useForm<ProductFormValues>();
   const selectedLocale = Form.useWatch('locale', form);
@@ -295,33 +286,33 @@ const ProductForm = ({
   };
   const featureSection = {
     key: 'features',
-    title: t('features', '特点与优势'),
+    title: t('productManager.features', '特点与优势'),
   } as const;
   const panels = [
     {
       key: 'base',
-      title: t('base', '基础设置'),
+      title: t('productManager.base', '基础设置'),
       icon: <SettingOutlined />,
       description: t(
-        'baseDescription',
+        'productManager.baseDescription',
         '设置商品的基础信息，用于页面标题和分类管理。',
       ),
     },
     {
       key: 'card',
-      title: t('card', '商品卡片与营销'),
+      title: t('productManager.card', '商品卡片与营销'),
       icon: <ShoppingOutlined />,
       description: t(
-        'cardDescription',
+        'productManager.cardDescription',
         '设置产品在列表和详情页内的基础营销信息。',
       ),
     },
     {
       key: 'specifications',
-      title: t('specifications', '技术参数'),
+      title: t('productManager.specifications', '技术参数'),
       icon: <ProfileOutlined />,
       description: t(
-        'specificationsDescription',
+        'productManager.specificationsDescription',
         '展示产品的技术规格与详细参数。',
       ),
       intro: 'specificationIntroduction',
@@ -329,17 +320,23 @@ const ProductForm = ({
     },
     {
       key: 'applications',
-      title: t('applications', '应用场景'),
+      title: t('productManager.applications', '应用场景'),
       icon: <AppstoreOutlined />,
-      description: t('applicationsDescription', '展示产品的典型应用场景。'),
+      description: t(
+        'productManager.applicationsDescription',
+        '展示产品的典型应用场景。',
+      ),
       intro: 'applicationIntroduction',
       media: true,
     },
     {
       key: 'cases',
-      title: t('cases', '案例展示'),
+      title: t('productManager.cases', '案例展示'),
       icon: <FileTextOutlined />,
-      description: t('casesDescription', '展示真实的客户案例与项目成果。'),
+      description: t(
+        'productManager.casesDescription',
+        '展示真实的客户案例与项目成果。',
+      ),
       intro: 'caseIntroduction',
       media: true,
     },
@@ -382,13 +379,13 @@ const ProductForm = ({
     if (pending.current || uploadingImages > 0) return;
     if (!form.isFieldsTouched()) return onClose();
     modal.confirm({
-      title: t('discardTitle', '放弃尚未保存的内容？'),
+      title: t('productManager.discardTitle', '放弃尚未保存的内容？'),
       content: t(
-        'discardDescription',
+        'productManager.discardDescription',
         '返回列表后，本次填写的内容将不会保存。',
       ),
-      okText: t('discard', '放弃并返回'),
-      cancelText: t('continue', '继续填写'),
+      okText: t('productManager.discard', '放弃并返回'),
+      cancelText: t('productManager.continue', '继续填写'),
       onOk: onClose,
     });
   };
@@ -482,7 +479,9 @@ const ProductForm = ({
     {
       validator: async (_: unknown, items: unknown[]) => {
         if (!items || items.length < 4)
-          throw new Error(t('minimumItems', '至少填写 4 条内容'));
+          throw new Error(
+            t('productManager.minimumItems', '至少填写 4 条内容'),
+          );
       },
     },
   ];
@@ -498,16 +497,16 @@ const ProductForm = ({
       <Button
         size="small"
         icon={<ArrowUpOutlined />}
-        aria-label={t('moveUp', '上移')}
-        title={t('moveUp', '上移')}
+        aria-label={t('productManager.moveUp', '上移')}
+        title={t('productManager.moveUp', '上移')}
         disabled={busy || index === 0}
         onClick={() => move(index, index - 1)}
       />
       <Button
         size="small"
         icon={<ArrowDownOutlined />}
-        aria-label={t('moveDown', '下移')}
-        title={t('moveDown', '下移')}
+        aria-label={t('productManager.moveDown', '下移')}
+        title={t('productManager.moveDown', '下移')}
         disabled={busy || index === length - 1}
         onClick={() => move(index, index + 1)}
       />
@@ -515,8 +514,8 @@ const ProductForm = ({
         size="small"
         danger
         icon={<DeleteOutlined />}
-        aria-label={t('remove', '删除')}
-        title={t('remove', '删除')}
+        aria-label={t('productManager.remove', '删除')}
+        title={t('productManager.remove', '删除')}
         disabled={busy || length <= minimumItems}
         onClick={() => remove(index)}
       />
@@ -552,13 +551,19 @@ const ProductForm = ({
                 name={[field.name, 'title']}
                 label={
                   section.key === 'specifications'
-                    ? t('parameterName', '参数名称')
-                    : t('itemTitle', '标题')
+                    ? t('productManager.parameterName', '参数名称')
+                    : t('productManager.itemTitle', '标题')
                 }
                 placeholder={
                   section.key === 'specifications'
-                    ? t('parameterNamePlaceholder', '例如：产品尺寸')
-                    : t('featureTitlePlaceholder', '请输入优势标题')
+                    ? t(
+                        'productManager.parameterNamePlaceholder',
+                        '例如：产品尺寸',
+                      )
+                    : t(
+                        'productManager.featureTitlePlaceholder',
+                        '请输入优势标题',
+                      )
                 }
                 required
                 maxLength={256}
@@ -567,13 +572,19 @@ const ProductForm = ({
                 name={[field.name, 'content']}
                 label={
                   section.key === 'specifications'
-                    ? t('parameterValue', '参数值')
-                    : t('featureContent', '特点说明')
+                    ? t('productManager.parameterValue', '参数值')
+                    : t('productManager.featureContent', '特点说明')
                 }
                 placeholder={
                   section.key === 'specifications'
-                    ? t('parameterValuePlaceholder', '例如：1200 × 800 mm')
-                    : t('featureContentPlaceholder', '请输入详细说明')
+                    ? t(
+                        'productManager.parameterValuePlaceholder',
+                        '例如：1200 × 800 mm',
+                      )
+                    : t(
+                        'productManager.featureContentPlaceholder',
+                        '请输入详细说明',
+                      )
                 }
                 required
                 multiline={section.key !== 'specifications'}
@@ -587,7 +598,7 @@ const ProductForm = ({
             icon={<PlusOutlined />}
             onClick={() => add({})}
           >
-            {t('addItem', '添加条目')}
+            {t('productManager.addItem', '添加条目')}
           </Button>
           <Form.ErrorList errors={errors} />
         </div>
@@ -619,7 +630,7 @@ const ProductForm = ({
               <div className={styles.mediaLayout}>
                 <ImageField
                   name={[field.name, 'imageAttachmentId']}
-                  label={t('itemImage', '上传图片')}
+                  label={t('productManager.itemImage', '上传图片')}
                   initialUrl={editProduct?.[section.key]?.[index]?.imageUrl}
                   required
                   disabled={busy}
@@ -629,15 +640,21 @@ const ProductForm = ({
                 <div>
                   <TextField
                     name={[field.name, 'title']}
-                    label={t('itemTitle', '标题')}
-                    placeholder={t('itemTitlePlaceholder', '请输入标题')}
+                    label={t('productManager.itemTitle', '标题')}
+                    placeholder={t(
+                      'productManager.itemTitlePlaceholder',
+                      '请输入标题',
+                    )}
                     required
                     maxLength={256}
                   />
                   <TextField
                     name={[field.name, 'description']}
-                    label={t('description', '描述')}
-                    placeholder={t('descriptionPlaceholder', '请输入简短描述')}
+                    label={t('productManager.description', '描述')}
+                    placeholder={t(
+                      'productManager.descriptionPlaceholder',
+                      '请输入简短描述',
+                    )}
                     multiline
                   />
                 </div>
@@ -651,7 +668,7 @@ const ProductForm = ({
             icon={<PlusOutlined />}
             onClick={() => add({})}
           >
-            {t('addItem', '添加条目')}
+            {t('productManager.addItem', '添加条目')}
           </Button>
           <Form.ErrorList errors={errors} />
         </div>
@@ -668,20 +685,20 @@ const ProductForm = ({
             name="locale"
             label={
               isEditing
-                ? t('language', '内容语言')
+                ? t('productManager.language', '内容语言')
                 : isAddingLanguage
-                  ? t('targetLanguage', '目标语言')
-                  : t('initialLanguage', '首种语言')
+                  ? t('productManager.targetLanguage', '目标语言')
+                  : t('productManager.initialLanguage', '首种语言')
             }
             extra={
               !loadingLanguages && languageUnavailable
                 ? t(
-                    'languageUnavailable',
+                    'productManager.languageUnavailable',
                     '系统语言不可用或未配置默认语言，请检查配置后重新打开表单。',
                   )
                 : isCreating
                   ? t(
-                      'defaultLanguageHint',
+                      'productManager.defaultLanguageHint',
                       '新增商品固定使用系统默认语言，创建后可添加其他语言。',
                     )
                   : undefined
@@ -694,7 +711,7 @@ const ProductForm = ({
                 isCreating || isEditing || loadingLanguages || submitting
               }
               loading={loadingLanguages}
-              placeholder={t('selectLanguage', '请选择内容语言')}
+              placeholder={t('productManager.selectLanguage', '请选择内容语言')}
               options={languages
                 .filter((language) => !isCreating || language.defaultLocal)
                 .map((language) => ({
@@ -707,19 +724,23 @@ const ProductForm = ({
           </Form.Item>
           {isAddingLanguage ? (
             <p>
-              {t('sharedProduct', '当前商品：{name} · {slug} · ID {id}', {
-                name: currentProduct?.name ?? '',
-                slug: currentProduct?.slug ?? '',
-                id: currentProduct?.id ?? '',
-              })}
+              {t(
+                'productManager.sharedProduct',
+                '当前商品：{name} · {slug} · ID {id}',
+                {
+                  name: currentProduct?.name ?? '',
+                  slug: currentProduct?.slug ?? '',
+                  id: currentProduct?.id ?? '',
+                },
+              )}
             </p>
           ) : (
             <div className="grid gap-x-5 md:grid-cols-2">
               <Form.Item
                 name="slug"
-                label={t('slug', '商品标识')}
+                label={t('productManager.slug', '商品标识')}
                 extra={t(
-                  isEditing ? 'editSlugHint' : 'slugHint',
+                  `productManager.${isEditing ? 'editSlugHint' : 'slugHint'}`,
                   isEditing
                     ? '用于官网详情页地址；修改后原地址将失效。'
                     : '用于官网详情页地址，例如 /products/wpc。',
@@ -729,7 +750,7 @@ const ProductForm = ({
                   {
                     pattern: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
                     message: t(
-                      'slugInvalid',
+                      'productManager.slugInvalid',
                       '仅支持小写字母、数字和中划线，不能以中划线开头或结尾',
                     ),
                   },
@@ -739,13 +760,13 @@ const ProductForm = ({
               </Form.Item>
               <ProFormSelect
                 name="categoryId"
-                label={t('category', '所属分类')}
+                label={t('productManager.category', '所属分类')}
                 rules={[{ required: true }]}
                 params={{ locale: intl.locale }}
                 showSearch
                 fieldProps={{ optionFilterProp: 'label' }}
                 extra={t(
-                  'categoryHint',
+                  'productManager.categoryHint',
                   '按当前界面语言加载分类；没有所需分类时，请先在分类管理中添加。',
                 )}
                 request={async () => {
@@ -762,18 +783,22 @@ const ProductForm = ({
                     pageNum += 1;
                   }
                   return categories.map((category) => ({
-                    label: t('categoryOption', '{name} ({code})', {
-                      name: category.name,
-                      code: category.code,
-                    }),
+                    label: t(
+                      'productManager.categoryOption',
+                      '{name} ({code})',
+                      {
+                        name: category.name,
+                        code: category.code,
+                      },
+                    ),
                     value: category.id,
                   }));
                 }}
               />
               <Form.Item
                 name="sortOrder"
-                label={t('sortOrder', '展示排序')}
-                extra={t('sortHint', '数值越小越靠前。')}
+                label={t('productManager.sortOrder', '展示排序')}
+                extra={t('productManager.sortHint', '数值越小越靠前。')}
               >
                 <InputNumber
                   className="w-full"
@@ -784,18 +809,24 @@ const ProductForm = ({
               </Form.Item>
               <Form.Item
                 name="isRecommended"
-                label={t('recommended', '全局推荐')}
+                label={t('productManager.recommended', '全局推荐')}
                 valuePropName="checked"
-                extra={t('recommendedHint', '是否用于官网全局推荐展示位。')}
+                extra={t(
+                  'productManager.recommendedHint',
+                  '是否用于官网全局推荐展示位。',
+                )}
               >
                 <Switch />
               </Form.Item>
               {isEditing && (
                 <Form.Item
                   name="isShow"
-                  label={t('status', '官网状态')}
+                  label={t('productManager.status', '官网状态')}
                   valuePropName="checked"
-                  extra={t('statusHint', '是否在官网公开展示此商品。')}
+                  extra={t(
+                    'productManager.statusHint',
+                    '是否在官网公开展示此商品。',
+                  )}
                 >
                   <Switch />
                 </Form.Item>
@@ -810,37 +841,46 @@ const ProductForm = ({
           <div className={styles.coverSection}>
             <ImageField
               name="coverImageAttachmentId"
-              label={t('coverImageUrl', '商品卡片封面')}
+              label={t('productManager.coverImageUrl', '商品卡片封面')}
               initialUrl={editProduct?.coverImageUrl}
               disabled={busy}
               showError={(content) => messageApi.error(content)}
               onUploadingChange={handleUploadingChange}
             />
             <p className={styles.uploadHint}>
-              {t('coverUploadHint', '支持 JPG、PNG 格式，大小不超过 5 MB。')}
+              {t(
+                'productManager.coverUploadHint',
+                '支持 JPG、PNG 格式，大小不超过 5 MB。',
+              )}
             </p>
           </div>
           <div>
             <div className="grid gap-x-5 md:grid-cols-2">
               <TextField
                 name="name"
-                label={t('name', '商品名称')}
-                placeholder={t('namePlaceholder', '请输入商品名称')}
+                label={t('productManager.name', '商品名称')}
+                placeholder={t(
+                  'productManager.namePlaceholder',
+                  '请输入商品名称',
+                )}
                 required
                 maxLength={128}
               />
               <TextField
                 name="subtitle"
-                label={t('subtitle', '副标题')}
-                placeholder={t('subtitlePlaceholder', '例如英文名称或营销短语')}
+                label={t('productManager.subtitle', '副标题')}
+                placeholder={t(
+                  'productManager.subtitlePlaceholder',
+                  '例如英文名称或营销短语',
+                )}
                 maxLength={128}
               />
             </div>
             <TextField
               name="summary"
-              label={t('summary', '卡片摘要')}
+              label={t('productManager.summary', '卡片摘要')}
               placeholder={t(
-                'summaryPlaceholder',
+                'productManager.summaryPlaceholder',
                 '用于商品列表及关联商品卡片的简短介绍',
               )}
               multiline
@@ -848,8 +888,11 @@ const ProductForm = ({
             />
             <TextField
               name="tagline"
-              label={t('tagline', '详情页首屏文案')}
-              placeholder={t('taglinePlaceholder', '展示在详情页商品名称下方')}
+              label={t('productManager.tagline', '详情页首屏文案')}
+              placeholder={t(
+                'productManager.taglinePlaceholder',
+                '展示在详情页商品名称下方',
+              )}
               multiline
               maxLength={500}
             />
@@ -874,9 +917,9 @@ const ProductForm = ({
               >
                 <TextField
                   name="featureIntroduction"
-                  label={t('sectionIntroduction', '板块介绍')}
+                  label={t('productManager.sectionIntroduction', '板块介绍')}
                   placeholder={t(
-                    'sectionIntroductionPlaceholder',
+                    'productManager.sectionIntroductionPlaceholder',
                     '请输入该模块的简要介绍',
                   )}
                   multiline
@@ -884,7 +927,7 @@ const ProductForm = ({
                 />
                 <p className={styles.sectionHint}>
                   {t(
-                    'itemsHint',
+                    'productManager.itemsHint',
                     '至少填写 4 条，可继续添加，并通过上移、下移调整官网展示顺序。',
                   )}
                 </p>
@@ -905,9 +948,9 @@ const ProductForm = ({
         <>
           <TextField
             name={panel.intro}
-            label={t('sectionIntroduction', '板块介绍')}
+            label={t('productManager.sectionIntroduction', '板块介绍')}
             placeholder={t(
-              'sectionIntroductionPlaceholder',
+              'productManager.sectionIntroductionPlaceholder',
               '请输入该模块的简要介绍',
             )}
             multiline
@@ -915,7 +958,7 @@ const ProductForm = ({
           />
           <p className={styles.sectionHint}>
             {t(
-              'itemsHint',
+              'productManager.itemsHint',
               '至少填写 4 条，可继续添加，并通过上移、下移调整官网展示顺序。',
             )}
           </p>
@@ -999,16 +1042,16 @@ const ProductForm = ({
       className={styles.editorPage}
       title={
         isEditing
-          ? t('edit', '修改商品')
+          ? t('productManager.edit', '修改商品')
           : isAddingLanguage
-            ? t('addLanguage', '添加商品语言')
-            : t('create', '新增商品')
+            ? t('productManager.addLanguage', '添加商品语言')
+            : t('productManager.create', '新增商品')
       }
       onBack={close}
       footerToolBarProps={{ className: styles.editorFooter }}
       footer={[
         <Button key="cancel" size="large" disabled={busy} onClick={close}>
-          {t('cancel', '取消')}
+          {t('productManager.cancel', '取消')}
         </Button>,
         <Button
           key="submit"
@@ -1021,16 +1064,19 @@ const ProductForm = ({
           onClick={() => form.submit()}
         >
           {isEditing
-            ? t('updateSubmit', '保存修改')
+            ? t('productManager.updateSubmit', '保存修改')
             : isAddingLanguage
-              ? t('addLanguage', '添加商品语言')
-              : t('createSubmit', '创建商品')}
+              ? t('productManager.addLanguage', '添加商品语言')
+              : t('productManager.createSubmit', '创建商品')}
         </Button>,
       ]}
       subTitle={
         currentProduct
           ? `${currentProduct.name} · ${currentProduct.slug}`
-          : t('editorSubtitle', '按照官网展示顺序，组织商品的完整内容')
+          : t(
+              'productManager.editorSubtitle',
+              '按照官网展示顺序，组织商品的完整内容',
+            )
       }
     >
       {modalContext}
@@ -1044,8 +1090,8 @@ const ProductForm = ({
         disabled={busy}
         scrollToFirstError={{ block: 'center', focus: true }}
         validateMessages={{
-          required: t('required', '此项为必填项'),
-          whitespace: t('whitespace', '不能只填写空格'),
+          required: t('productManager.required', '此项为必填项'),
+          whitespace: t('productManager.whitespace', '不能只填写空格'),
         }}
         initialValues={initialValues}
       >
@@ -1065,24 +1111,27 @@ const ProductForm = ({
           <div className={styles.noticeContent}>
             <h2 id="editor-notice-title" className={styles.noticeTitle}>
               {isEditing
-                ? t('editHint', '修改当前语言的商品内容')
+                ? t('productManager.editHint', '修改当前语言的商品内容')
                 : isAddingLanguage
-                  ? t('translationHint', '为此商品添加一种新的语言内容')
-                  : t('createHint', '创建商品及首种语言内容')}
+                  ? t(
+                      'productManager.translationHint',
+                      '为此商品添加一种新的语言内容',
+                    )
+                  : t('productManager.createHint', '创建商品及首种语言内容')}
             </h2>
             <p className={styles.noticeDescription}>
               {isEditing
                 ? t(
-                    'editDescription',
+                    'productManager.editDescription',
                     '可修改商品设置及当前语言内容；内容语言不可更换。',
                   )
                 : isAddingLanguage
                   ? t(
-                      'translationDescription',
+                      'productManager.translationDescription',
                       '分类、商品标识和展示设置由所有语言共用。每种语言只能添加一次，已有语言不会被覆盖。',
                     )
                   : t(
-                      'createDescription',
+                      'productManager.createDescription',
                       '请完整填写各模块内容；新商品默认隐藏，可在内容确认后再安排官网展示。',
                     )}
             </p>
@@ -1091,13 +1140,13 @@ const ProductForm = ({
             <GlobalOutlined />
             {selectedLanguage?.nativeName ||
               selectedLanguage?.name ||
-              t('language', '内容语言')}
+              t('productManager.language', '内容语言')}
           </span>
         </section>
         <div className={styles.editorLayout}>
           <nav
             className={styles.sectionNavigation}
-            aria-label={t('sectionNavigation', '商品内容导航')}
+            aria-label={t('productManager.sectionNavigation', '商品内容导航')}
           >
             {panels.map(({ key, title }, index) => (
               <button

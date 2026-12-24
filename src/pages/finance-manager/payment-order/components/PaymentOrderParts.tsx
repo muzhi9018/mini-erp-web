@@ -1,11 +1,9 @@
 import { history } from '@umijs/max';
 import { Button, Select, Tooltip } from 'antd';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
 import { toCents } from '@/pages/finance-manager/shared';
-import {
-  paymentDetailPath,
-  usePurchaseText,
-} from '@/pages/purchase-manager/shared/ui';
+import { paymentDetailPath } from '@/pages/purchase-manager/shared/ui';
 
 export function PaymentStatusSelect({
   value,
@@ -14,21 +12,39 @@ export function PaymentStatusSelect({
   value?: Finance.PaymentExecutionStatus;
   onChange: (value?: Finance.PaymentExecutionStatus) => void;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   return (
     <Select
       className="w-[150px]"
       allowClear
-      aria-label={p('payFilterStatus')}
-      placeholder={p('payFilterStatus')}
+      aria-label={t('purchase.payFilterStatus', '付款状态')}
+      placeholder={t('purchase.payFilterStatus', '付款状态')}
       value={value}
       options={[
-        { value: 'PENDING', label: p('payPending') },
-        { value: 'PARTIAL', label: p('payPartial') },
-        { value: 'PAID', label: p('payPaid') },
-        { value: 'UNKNOWN', label: p('payUnknown') },
-        { value: 'PAUSED', label: p('payPaused') },
-        { value: 'VOIDED', label: p('payVoided') },
+        {
+          value: 'PENDING',
+          label: t('purchase.payPending', '待执行'),
+        },
+        {
+          value: 'PARTIAL',
+          label: t('purchase.payPartial', '部分已支付'),
+        },
+        {
+          value: 'PAID',
+          label: t('purchase.payPaid', '已支付'),
+        },
+        {
+          value: 'UNKNOWN',
+          label: t('purchase.payUnknown', '结果待核对'),
+        },
+        {
+          value: 'PAUSED',
+          label: t('purchase.payPaused', '采购变更暂停'),
+        },
+        {
+          value: 'VOIDED',
+          label: t('purchase.payVoided', '已作废'),
+        },
       ]}
       onChange={onChange}
     />
@@ -42,13 +58,13 @@ export function PaymentFilterButtons({
   onQuery: () => void;
   onReset: () => void;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   return (
     <>
       <Button type="primary" onClick={onQuery}>
-        {p('query')}
+        {t('purchase.query', '查询')}
       </Button>
-      <Button onClick={onReset}>{p('reset')}</Button>
+      <Button onClick={onReset}>{t('purchase.reset', '重置筛选')}</Button>
     </>
   );
 }
@@ -72,7 +88,7 @@ export function PaymentOrderActions({
   onExecute: (id: Finance.Id) => void;
   onResolve: (id: Finance.Id) => void;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const showPay =
     canExecutePay &&
@@ -89,7 +105,7 @@ export function PaymentOrderActions({
           history.push(`${paymentDetailPath(row.id)}?from=${fromTab}`)
         }
       >
-        {p('detail')}
+        {t('purchase.detail', '详情')}
       </Button>
       {canExecutePay && row.hasUnknownTransaction && (
         <Button
@@ -98,7 +114,7 @@ export function PaymentOrderActions({
           danger={resolveDanger}
           onClick={() => onResolve(row.id)}
         >
-          {p('reimbActionResolveUnknown')}
+          {t('purchase.reimbActionResolveUnknown', '核对原结果')}
         </Button>
       )}
       {showPay && (
@@ -114,7 +130,7 @@ export function PaymentOrderActions({
               disabled={!row.executable}
               onClick={() => onExecute(row.id)}
             >
-              {p('reimbActionPay')}
+              {t('purchase.reimbActionPay', '执行支付')}
             </Button>
           </span>
         </Tooltip>

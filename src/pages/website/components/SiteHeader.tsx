@@ -2,6 +2,7 @@ import { PhoneOutlined } from '@ant-design/icons';
 import { history, Link, useIntl, useLocation } from '@umijs/max';
 import React, { useEffect, useState } from 'react';
 import { LangDropdown } from '@/components';
+import { useI18n } from '@/hooks/useI18n';
 import BrandMark from './BrandMark';
 
 const getNavigation = (
@@ -44,6 +45,7 @@ const homeSectionIds = ['about', 'products', 'cases', 'advantages', 'contact'];
 const SiteHeader: React.FC = () => {
   const { hash, pathname } = useLocation();
   const intl = useIntl();
+  const t = useI18n();
   const [activeHomeSection, setActiveHomeSection] = useState('home');
   const [isOpen, setIsOpen] = useState(false);
   const navigation = getNavigation(intl.formatMessage);
@@ -134,7 +136,7 @@ const SiteHeader: React.FC = () => {
         />
         <nav
           className={`site-header__nav ${isOpen ? 'is-open' : ''}`}
-          aria-label={intl.formatMessage({ id: 'website.navigation.label' })}
+          aria-label={t('website.navigation.label')}
         >
           {navigation.map((item) => (
             <Link
@@ -159,7 +161,7 @@ const SiteHeader: React.FC = () => {
             href="/#contact"
             onClick={(event) => handleNavigation(event, '/#contact')}
           >
-            {intl.formatMessage({ id: 'website.navigation.consultation' })}
+            {t('website.navigation.consultation')}
           </a>
         </nav>
         <div className="site-header__actions">
@@ -169,7 +171,7 @@ const SiteHeader: React.FC = () => {
             onClick={(event) => handleNavigation(event, '/#contact')}
           >
             <PhoneOutlined aria-hidden="true" />
-            {intl.formatMessage({ id: 'website.navigation.consultation' })}
+            {t('website.navigation.consultation')}
           </a>
           <div className="site-header__language">
             <LangDropdown />
@@ -177,11 +179,11 @@ const SiteHeader: React.FC = () => {
         </div>
         <button
           aria-expanded={isOpen}
-          aria-label={intl.formatMessage({
-            id: isOpen
+          aria-label={t(
+            isOpen
               ? 'website.navigation.closeMenu'
               : 'website.navigation.openMenu',
-          })}
+          )}
           className="site-header__menu-button"
           onClick={() => setIsOpen((open) => !open)}
           type="button"

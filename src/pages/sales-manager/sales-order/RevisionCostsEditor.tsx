@@ -1,9 +1,9 @@
 import { Alert, Button, DatePicker, Input, Select } from 'antd';
 import type { Dayjs } from 'dayjs';
 import { Field } from '@/components/Field';
+import { useI18n } from '@/hooks/useI18n';
 import { errorMessage } from '@/utils/error';
 import { CompletionCostsTable } from './completionShared';
-import { useOrderText } from './shared';
 
 export type RevisionCostRow = {
   key: string;
@@ -42,11 +42,20 @@ export function RevisionCostsEditor({
   onRemoveCost: (key: string) => void;
   onAddCost: () => void;
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   return (
     <section className="grid gap-3">
-      <h3 className="font-semibold">{t('revisionCostsTitle')}</h3>
-      <Alert showIcon type="info" title={t('revisionPurchaseCost')} />
+      <h3 className="font-semibold">
+        {t('order.revisionCostsTitle', '人工成本调整')}
+      </h3>
+      <Alert
+        showIcon
+        type="info"
+        title={t(
+          'order.revisionPurchaseCost',
+          '采购成本（只读，回采购来源处理）',
+        )}
+      />
       {costs.filter((cost) => cost.source === 'PURCHASE').length > 0 && (
         <CompletionCostsTable
           costs={costs.filter((cost) => cost.source === 'PURCHASE')}
@@ -57,7 +66,10 @@ export function RevisionCostsEditor({
           <Alert
             showIcon
             type="warning"
-            title={t('revisionNoManualCostsPermission')}
+            title={t(
+              'order.revisionNoManualCostsPermission',
+              '当前账号无成本项查询/维护权限，仅可修订结算与账户资料，人工成本保持不变。',
+            )}
           />
           {costs.filter((cost) => cost.source === 'MANUAL').length > 0 && (
             <CompletionCostsTable
@@ -68,16 +80,26 @@ export function RevisionCostsEditor({
       ) : (
         <div className="grid gap-3">
           {costItemOptions.length === 0 && !costItemsPending && (
-            <Alert showIcon type="warning" title={t('noCostItems')} />
+            <Alert
+              showIcon
+              type="warning"
+              title={t(
+                'order.noCostItems',
+                '暂无启用人工成本项，请由财务在「成本项配置」中维护。',
+              )}
+            />
           )}
           {costItemsError && (
             <Alert
               showIcon
               type="error"
-              title={errorMessage(costItemsError, t('actionFailed'))}
+              title={errorMessage(
+                costItemsError,
+                t('order.actionFailed', '操作失败，请重试。'),
+              )}
               action={
                 <Button size="small" onClick={onRetryCostItems}>
-                  {t('reloadLatest')}
+                  {t('order.reloadLatest', '读取最新资料')}
                 </Button>
               }
             />
@@ -87,13 +109,16 @@ export function RevisionCostsEditor({
               key={row.key}
               className="grid gap-3 rounded-lg border border-solid border-current/10 p-3 sm:grid-cols-2"
             >
-              <Field label={`${index + 1}. ${t('costItem')}`} required>
+              <Field
+                label={`${index + 1}. ${t('order.costItem', '成本项')}`}
+                required
+              >
                 {(id) => (
                   <Select
                     id={id}
                     value={row.costItemId}
                     disabled={disabled}
-                    placeholder={t('selectCostItem')}
+                    placeholder={t('order.selectCostItem', '请选择成本项')}
                     options={costItemOptions}
                     onChange={(value) =>
                       onUpdateCost(row.key, { costItemId: value })
@@ -101,7 +126,7 @@ export function RevisionCostsEditor({
                   />
                 )}
               </Field>
-              <Field label={t('costAmountCny')} required>
+              <Field label={t('order.costAmountCny', '金额 · CNY')} required>
                 {(id) => (
                   <Input
                     id={id}
@@ -115,7 +140,7 @@ export function RevisionCostsEditor({
                   />
                 )}
               </Field>
-              <Field label={t('occurredAt')}>
+              <Field label={t('order.occurredAt', '发生时间')}>
                 {(id) => (
                   <DatePicker
                     id={id}
@@ -129,7 +154,7 @@ export function RevisionCostsEditor({
                   />
                 )}
               </Field>
-              <Field label={t('costRemark')}>
+              <Field label={t('order.costRemark', '成本备注')}>
                 {(id) => (
                   <div className="flex gap-2">
                     <Input
@@ -147,7 +172,7 @@ export function RevisionCostsEditor({
                       disabled={disabled}
                       onClick={() => onRemoveCost(row.key)}
                     >
-                      {t('revisionRemoveCost')}
+                      {t('order.revisionRemoveCost', '移除成本')}
                     </Button>
                   </div>
                 )}
@@ -156,7 +181,7 @@ export function RevisionCostsEditor({
           ))}
           <div>
             <Button disabled={disabled} onClick={onAddCost}>
-              {t('revisionAddCost')}
+              {t('order.revisionAddCost', '添加人工成本')}
             </Button>
           </div>
         </div>

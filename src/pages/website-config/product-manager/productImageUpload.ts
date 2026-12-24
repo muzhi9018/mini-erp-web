@@ -1,27 +1,24 @@
 import { Upload } from 'antd';
 import type { RcFile, UploadProps } from 'antd/es/upload/interface';
+import type { TranslateFn } from '@/hooks/useI18n';
 import {
   uploadAttachment,
   WEBSITE_PRODUCT_ATTACHMENT_MODEL,
 } from '@/services/system/attachment';
 
-type ProductText = (
-  key: string,
-  defaultMessage: string,
-  values?: Record<string, string | number>,
-) => string;
-
 export function beforeProductImageUpload(
   file: RcFile,
-  t: ProductText,
+  t: TranslateFn,
   showError: (content: string) => void,
 ) {
   if (!['image/jpeg', 'image/png'].includes(file.type)) {
-    showError(t('uploadTypeError', '仅支持 JPG、PNG 格式的图片'));
+    showError(
+      t('productManager.uploadTypeError', '仅支持 JPG、PNG 格式的图片'),
+    );
     return Upload.LIST_IGNORE;
   }
   if (file.size > 5 * 1024 * 1024) {
-    showError(t('uploadSizeError', '图片大小不能超过 5 MB'));
+    showError(t('productManager.uploadSizeError', '图片大小不能超过 5 MB'));
     return Upload.LIST_IGNORE;
   }
   return true;
@@ -29,7 +26,7 @@ export function beforeProductImageUpload(
 
 export async function uploadProductImage(
   file: File,
-  t: ProductText,
+  t: TranslateFn,
   showError: (content: string) => void,
 ) {
   try {
@@ -38,11 +35,13 @@ export async function uploadProductImage(
       WEBSITE_PRODUCT_ATTACHMENT_MODEL,
     );
     if (attachment.id === undefined || attachment.id === null) {
-      throw new Error(t('uploadResponseError', '上传接口未返回附件 ID'));
+      throw new Error(
+        t('productManager.uploadResponseError', '上传接口未返回附件 ID'),
+      );
     }
     return attachment;
   } catch (error) {
-    showError(t('uploadError', '图片上传失败，请重试'));
+    showError(t('productManager.uploadError', '图片上传失败，请重试'));
     throw error instanceof Error ? error : new Error(String(error));
   }
 }
@@ -54,7 +53,7 @@ export function createProductImageUploadRequest({
   onUploadingChange,
   onUploaded,
 }: {
-  t: ProductText;
+  t: TranslateFn;
   showError: (content: string) => void;
   setUploading: (uploading: boolean) => void;
   onUploadingChange: (uploading: boolean) => void;

@@ -18,6 +18,7 @@ import { Field } from '@/components/Field';
 import { GridTable } from '@/components/GridTable';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { useUserScopeKey } from '@/hooks/useUserScopeKey';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
@@ -45,7 +46,7 @@ import {
 } from '@/services/sales/salesOrderProblem';
 import { FUND_TRANSACTION_VOUCHER_MODEL } from '@/services/system/attachment';
 import { errorMessage } from '@/utils/error';
-import { isReloadableProblemError, useProblemText } from '../shared';
+import { isReloadableProblemError } from '../shared';
 
 export function ArrangeCompensationModal({
   problem,
@@ -58,7 +59,7 @@ export function ArrangeCompensationModal({
   onSaved: () => void;
   onExecutePayment: (paymentId: Finance.Id) => void;
 }) {
-  const t = useProblemText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const { message } = App.useApp();
@@ -159,7 +160,12 @@ export function ArrangeCompensationModal({
         : arrangeProblemPayment(payload),
     onSuccess: (created) => {
       message.success(
-        t(mode === 'OFFLINE' ? 'offlineSuccess' : 'arrangeSuccess'),
+        mode === 'OFFLINE'
+          ? t(
+              'problem.offlineSuccess',
+              '已补记线下实付并同步更新账户余额与问题单进度',
+            )
+          : t('problem.arrangeSuccess', '已生成待执行赔付付款单'),
       );
       allowNavigation();
       refreshFinance(['account', 'ledger', 'purchase', 'problem']);
@@ -173,8 +179,14 @@ export function ArrangeCompensationModal({
       setReloadableError(isReloadableProblemError(cause));
       setError(
         isVersionConflict(cause)
-          ? t('valVersionConflict')
-          : errorMessage(cause, t('actionFailed')),
+          ? t(
+              'problem.valVersionConflict',
+              '数据已被其他操作更新，请先重新加载最新数据核对后再提交（已保留当前输入）。',
+            )
+          : errorMessage(
+              cause,
+              t('problem.actionFailed', '操作失败，请稍后重试'),
+            ),
       );
     },
   });
@@ -188,48 +200,59 @@ export function ArrangeCompensationModal({
   const handleSubmit = () => {
     setError(undefined);
     if (!payeeName.trim()) {
-      setError(t('valPayeeNameRequired'));
+      setError(t('problem.valPayeeNameRequired', '请输入收款对象名称'));
       return;
     }
     if (!accountName.trim()) {
-      setError(t('valAccountNameRequired'));
+      setError(t('problem.valAccountNameRequired', '请输入收款户名'));
       return;
     }
     if (!bankName.trim()) {
-      setError(t('valBankNameRequired'));
+      setError(t('problem.valBankNameRequired', '请输入开户银行'));
       return;
     }
     if (!accountNo.trim()) {
-      setError(t('valAccountNoRequired'));
+      setError(t('problem.valAccountNoRequired', '请输入收款账号'));
       return;
     }
     if (parsedAmount.value == null || inputCents == null || inputCents <= 0n) {
-      setError(t('valPayAmountInvalid'));
+      setError(
+        t('problem.valPayAmountInvalid', '本次赔付金额须大于 0，最多两位小数'),
+      );
       return;
     }
     if (inputCents > schedulableCents) {
       setError(
-        t('valPayAmountExceedsSchedulable', {
-          max: cny(centsText(schedulableCents)),
-        }),
+        t(
+          'problem.valPayAmountExceedsSchedulable',
+          '本次金额超过当前尚可安排额度（{max}）',
+          {
+            max: cny(centsText(schedulableCents)),
+          },
+        ),
       );
       return;
     }
     if (mode === 'OFFLINE') {
       if (!accountId) {
-        setError(t('valAccountRequired'));
+        setError(t('problem.valAccountRequired', '请选择公司人民币付款账户'));
         return;
       }
       if (balanceInsufficient) {
-        setError(t('valBalanceInsufficient'));
+        setError(t('problem.valBalanceInsufficient', '所选公司账户余额不足'));
         return;
       }
       if (!occurredAt?.isValid() || occurredAt.isAfter(dayjs())) {
-        setError(t('valOccurredAtInvalid'));
+        setError(
+          t(
+            'problem.valOccurredAtInvalid',
+            '请选择有效的实际付款时间（不可晚于当前时间）',
+          ),
+        );
         return;
       }
       if (!uploadsReady(files)) {
-        setError(t('valVoucherRequired'));
+        setError(t('problem.valVoucherRequired', '请上传银行成功回单凭证'));
         return;
       }
     }
@@ -260,7 +283,12 @@ export function ArrangeCompensationModal({
       ...corePayload,
     });
     if (!sub) {
-      setError(t('valRandomUnavailable'));
+      setError(
+        t(
+          'problem.valRandomUnavailable',
+          '当前浏览器不支持安全随机生成，无法创建幂等请求键',
+        ),
+      );
       return;
     }
     submissionRef.current = sub;
@@ -273,20 +301,20 @@ export function ArrangeCompensationModal({
       destroyOnHidden
       width={920}
       className={styles.problemModal}
-      title={t('arrangeModalTitle')}
+      title={t('problem.arrangeModalTitle', '安排 / 补记订单赔付')}
       onCancel={close}
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             {reloadableError && (
               <Button size="small" onClick={() => void paymentsQuery.refetch()}>
-                {t('reloadLatest')}
+                {t('problem.reloadLatest', '重新加载最新数据')}
               </Button>
             )}
           </div>
           <div className="flex gap-2">
             <Button onClick={close} disabled={mutation.isPending}>
-              {t('cancel')}
+              {t('problem.cancel', '取消')}
             </Button>
             <Button
               type="primary"
@@ -299,7 +327,9 @@ export function ArrangeCompensationModal({
               loading={mutation.isPending}
               onClick={handleSubmit}
             >
-              {t(mode === 'OFFLINE' ? 'offlineSubmitBtn' : 'arrangeSubmitBtn')}
+              {mode === 'OFFLINE'
+                ? t('problem.offlineSubmitBtn', '确认补记线下实付')
+                : t('problem.arrangeSubmitBtn', '生成待执行付款单')}
             </Button>
           </div>
         </div>
@@ -326,14 +356,16 @@ export function ArrangeCompensationModal({
             </div>
             <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
               <div>
-                <div className={styles.muted}>{t('statConfirmedLoss')}</div>
+                <div className={styles.muted}>
+                  {t('problem.statConfirmedLoss', '人民币确认损失')}
+                </div>
                 <div className="font-semibold tabular-nums">
                   {cny(problem.confirmedLossAmount)}
                 </div>
               </div>
               <div>
                 <div className={styles.muted}>
-                  {t('detailCompSixConfirmed')}
+                  {t('problem.detailCompSixConfirmed', '确认赔付总额')}
                 </div>
                 <div className="font-semibold tabular-nums">
                   {cny(
@@ -344,7 +376,7 @@ export function ArrangeCompensationModal({
               </div>
               <div>
                 <div className={styles.muted}>
-                  {t('detailCompSixUnexecuted')}
+                  {t('problem.detailCompSixUnexecuted', '已安排未执行占用')}
                 </div>
                 <div className="font-semibold tabular-nums">
                   {cny(
@@ -354,7 +386,9 @@ export function ArrangeCompensationModal({
                 </div>
               </div>
               <div>
-                <div className={styles.muted}>{t('detailCompSixPaid')}</div>
+                <div className={styles.muted}>
+                  {t('problem.detailCompSixPaid', '有效已付净额')}
+                </div>
                 <div className="font-semibold tabular-nums text-[var(--ant-color-success)]">
                   {cny(
                     summary?.paidCompensationAmount ??
@@ -364,7 +398,7 @@ export function ArrangeCompensationModal({
               </div>
               <div>
                 <div className={styles.muted}>
-                  {t('detailCompSixRemaining')}
+                  {t('problem.detailCompSixRemaining', '剩余待付金额')}
                 </div>
                 <div className="font-semibold tabular-nums">
                   {cny(
@@ -375,7 +409,7 @@ export function ArrangeCompensationModal({
               </div>
               <div>
                 <div className={styles.muted}>
-                  {t('detailCompSixSchedulable')}
+                  {t('problem.detailCompSixSchedulable', '尚可新安排额度')}
                 </div>
                 <div className="font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
                   {cny(schedulableAmount)}
@@ -392,18 +426,22 @@ export function ArrangeCompensationModal({
             <Alert
               showIcon
               type="info"
-              title={t('arrangeExistingNotice', {
-                numbers: executablePayments
-                  .map((item) => item.paymentNumber)
-                  .join('、'),
-              })}
+              title={t(
+                'problem.arrangeExistingNotice',
+                '当前已存在可执行赔付付款单（{numbers}），如需对已有付款单付款，请直接点击「执行支付」避免重复建单。',
+                {
+                  numbers: executablePayments
+                    .map((item) => item.paymentNumber)
+                    .join('、'),
+                },
+              )}
               action={
                 <Button
                   size="small"
                   type="primary"
                   onClick={() => onExecutePayment(executablePayments[0].id)}
                 >
-                  {t('arrangeDirectExecute')}
+                  {t('problem.arrangeDirectExecute', '去执行已有付款单')}
                 </Button>
               }
             />
@@ -415,11 +453,11 @@ export function ArrangeCompensationModal({
                 minimum={560}
                 alignRight={[2, 3]}
                 headers={[
-                  t('detailPayColDoc'),
-                  t('detailPayColPayee'),
-                  t('detailPayColLocked'),
-                  t('detailPayColRemaining'),
-                  t('detailPayColStatus'),
+                  t('problem.detailPayColDoc', '付款单号'),
+                  t('problem.detailPayColPayee', '收款资料快照（保留前导零）'),
+                  t('problem.detailPayColLocked', '锁定金额'),
+                  t('problem.detailPayColRemaining', '剩余可付'),
+                  t('problem.detailPayColStatus', '状态'),
                 ]}
               >
                 {existingPayments.map((pay) => (
@@ -447,7 +485,7 @@ export function ArrangeCompensationModal({
           )}
 
           {/* 登记方式 */}
-          <Field label={t('arrangeModeLabel')}>
+          <Field label={t('problem.arrangeModeLabel', '赔付登记方式')}>
             {() => (
               <Radio.Group
                 value={mode}
@@ -458,20 +496,36 @@ export function ArrangeCompensationModal({
                 }}
                 className="grid gap-2"
               >
-                <Radio value="ARRANGE">{t('arrangeModeArrange')}</Radio>
-                <Radio value="OFFLINE">{t('arrangeModeOffline')}</Radio>
+                <Radio value="ARRANGE">
+                  {t(
+                    'problem.arrangeModeArrange',
+                    '安排待执行赔付付款单（进入统一付款管理，不扣减账户余额）',
+                  )}
+                </Radio>
+                <Radio value="OFFLINE">
+                  {t(
+                    'problem.arrangeModeOffline',
+                    '补记线下已赔付（一步登记真实实付流水并扣减余额，不生成重复待付单）',
+                  )}
+                </Radio>
               </Radio.Group>
             )}
           </Field>
 
           {/* 手填收款资料 */}
           <div className="grid gap-3 rounded-lg border border-[var(--ant-color-border-secondary)] p-3 sm:grid-cols-2">
-            <Field label={t('arrangePayeeName')} required>
+            <Field
+              label={t('problem.arrangePayeeName', '收款对象名称')}
+              required
+            >
               {(id) => (
                 <Input
                   id={id}
                   maxLength={128}
-                  placeholder={t('arrangePayeeNamePlaceholder')}
+                  placeholder={t(
+                    'problem.arrangePayeeNamePlaceholder',
+                    '如：客户名称或赔付收款方',
+                  )}
                   value={payeeName}
                   onChange={(e) => {
                     setPayeeName(e.target.value);
@@ -480,12 +534,15 @@ export function ArrangeCompensationModal({
                 />
               )}
             </Field>
-            <Field label={t('arrangeAccountName')} required>
+            <Field label={t('problem.arrangeAccountName', '收款户名')} required>
               {(id) => (
                 <Input
                   id={id}
                   maxLength={128}
-                  placeholder={t('arrangeAccountNamePlaceholder')}
+                  placeholder={t(
+                    'problem.arrangeAccountNamePlaceholder',
+                    '银行开户户名',
+                  )}
                   value={accountName}
                   onChange={(e) => {
                     setAccountName(e.target.value);
@@ -494,12 +551,15 @@ export function ArrangeCompensationModal({
                 />
               )}
             </Field>
-            <Field label={t('arrangeBankName')} required>
+            <Field label={t('problem.arrangeBankName', '开户银行')} required>
               {(id) => (
                 <Input
                   id={id}
                   maxLength={128}
-                  placeholder={t('arrangeBankNamePlaceholder')}
+                  placeholder={t(
+                    'problem.arrangeBankNamePlaceholder',
+                    '如：招商银行、中国银行',
+                  )}
                   value={bankName}
                   onChange={(e) => {
                     setBankName(e.target.value);
@@ -508,13 +568,22 @@ export function ArrangeCompensationModal({
                 />
               )}
             </Field>
-            <Field label={t('arrangeAccountNo')} required>
+            <Field
+              label={t(
+                'problem.arrangeAccountNo',
+                '收款账号（原样保留前导零）',
+              )}
+              required
+            >
               {(id) => (
                 <Input
                   id={id}
                   className="font-mono"
                   maxLength={64}
-                  placeholder={t('arrangeAccountNoPlaceholder')}
+                  placeholder={t(
+                    'problem.arrangeAccountNoPlaceholder',
+                    '请输入银行账号，系统将按纯文本保存并保留前导零',
+                  )}
                   value={accountNo}
                   onChange={(e) => {
                     setAccountNo(e.target.value);
@@ -524,9 +593,14 @@ export function ArrangeCompensationModal({
               )}
             </Field>
             <Field
-              label={t(
-                mode === 'OFFLINE' ? 'arrangeOfflineAmount' : 'arrangeAmount',
-              )}
+              label={
+                mode === 'OFFLINE'
+                  ? t(
+                      'problem.arrangeOfflineAmount',
+                      '本次线下实付人民币金额（CNY）',
+                    )
+                  : t('problem.arrangeAmount', '本次安排人民币金额（CNY）')
+              }
               required
             >
               {(id) => (
@@ -546,7 +620,10 @@ export function ArrangeCompensationModal({
                           setDirty(true);
                         }}
                       >
-                        {t('arrangeFillSchedulable')}
+                        {t(
+                          'problem.arrangeFillSchedulable',
+                          '填入全部可安排额度',
+                        )}
                       </Button>
                     ) : undefined
                   }
@@ -557,7 +634,7 @@ export function ArrangeCompensationModal({
                 />
               )}
             </Field>
-            <Field label={t('arrangeRemark')}>
+            <Field label={t('problem.arrangeRemark', '赔付备注')}>
               {(id) => (
                 <Input
                   id={id}
@@ -571,7 +648,10 @@ export function ArrangeCompensationModal({
               )}
             </Field>
             <div className="text-xs text-[var(--ant-color-text-secondary)] sm:col-span-2">
-              {t('arrangeAccountNoHint')}
+              {t(
+                'problem.arrangeAccountNoHint',
+                '按本次手填资料生成收款快照，不要求预先建立客户、供应商或员工银行档案，也不会改写历史快照。',
+              )}
             </div>
           </div>
 
@@ -580,14 +660,20 @@ export function ArrangeCompensationModal({
               checked={continueExecute}
               onChange={(e) => setContinueExecute(e.target.checked)}
             >
-              {t('arrangeContinueExecute')}
+              {t(
+                'problem.arrangeContinueExecute',
+                '安排成功后立即打开执行支付弹窗（两步分别留痕）',
+              )}
             </Checkbox>
           )}
 
           {mode === 'OFFLINE' && (
             <div className="grid gap-3 rounded-lg border border-[var(--ant-color-border-secondary)] p-3">
               <div className="grid gap-3 sm:grid-cols-2">
-                <Field label={t('detailTxnColAccount')} required>
+                <Field
+                  label={t('problem.detailTxnColAccount', '公司账户')}
+                  required
+                >
                   {(id) => (
                     <div>
                       <Select
@@ -613,14 +699,17 @@ export function ArrangeCompensationModal({
                             {cny(centsText(balanceCents))} →{' '}
                             {cny(centsText(projectedBalanceCents))}
                             {balanceInsufficient
-                              ? ` · ${t('valBalanceInsufficient')}`
+                              ? ` · ${t('problem.valBalanceInsufficient', '所选公司账户余额不足')}`
                               : ''}
                           </div>
                         )}
                     </div>
                   )}
                 </Field>
-                <Field label={t('detailTxnColTime')} required>
+                <Field
+                  label={t('problem.detailTxnColTime', '实际发生 / 入账时间')}
+                  required
+                >
                   {(id) => (
                     <DatePicker
                       id={id}
@@ -638,7 +727,10 @@ export function ArrangeCompensationModal({
                   )}
                 </Field>
               </div>
-              <Field label={t('detailTxnColVoucher')} required>
+              <Field
+                label={t('problem.detailTxnColVoucher', '回单 / 备注')}
+                required
+              >
                 {() => (
                   <VoucherUpload
                     model={FUND_TRANSACTION_VOUCHER_MODEL}

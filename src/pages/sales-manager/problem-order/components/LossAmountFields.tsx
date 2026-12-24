@@ -1,6 +1,6 @@
 import { Input } from 'antd';
 import { Field } from '@/components/Field';
-import { useProblemText } from '../shared';
+import { useI18n } from '@/hooks/useI18n';
 
 function isZeroLossAmountInput(value: string) {
   const trimmed = value.trim();
@@ -22,16 +22,22 @@ export function LossAmountFields({
   onZeroLoss: () => void;
   required?: boolean;
 }) {
-  const t = useProblemText();
+  const t = useI18n();
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <Field label={t('fieldLossAmount')} required={required}>
+      <Field
+        label={t('problem.fieldLossAmount', '人民币确认损失（CNY）')}
+        required={required}
+      >
         {(id) => (
           <Input
             id={id}
             prefix="¥"
             inputMode="decimal"
-            placeholder={t('fieldLossAmountPlaceholder')}
+            placeholder={t(
+              'problem.fieldLossAmountPlaceholder',
+              '允许显式填 0；财务确认时必填',
+            )}
             value={lossAmountRaw}
             onChange={(event) => {
               const value = event.target.value;
@@ -41,12 +47,15 @@ export function LossAmountFields({
           />
         )}
       </Field>
-      <Field label={t('fieldLossRemark')}>
+      <Field label={t('problem.fieldLossRemark', '损失组成及核对说明')}>
         {(id) => (
           <Input
             id={id}
             maxLength={1024}
-            placeholder={t('fieldLossRemarkPlaceholder')}
+            placeholder={t(
+              'problem.fieldLossRemarkPlaceholder',
+              '说明各项损失的核对口径与构成',
+            )}
             value={lossRemark}
             onChange={(event) => onLossRemarkChange(event.target.value)}
           />

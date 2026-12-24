@@ -3,16 +3,13 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useRef, useState } from 'react';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
+import financeZh from '@/locales/zh-CN/finance';
 import { getCompanyAccountDetail } from '@/services/finance/companyAccount';
 import { confirmCompanyAccountOpening } from '@/services/finance/companyAccountOpening';
 import { errorMessage } from '@/utils/error';
-import {
-  amountErrorKey,
-  isUncertainError,
-  parseAmountResult,
-  useFinanceText,
-} from '../shared';
+import { amountErrorKey, isUncertainError, parseAmountResult } from '../shared';
 import { OpeningFormItems } from './OpeningFields';
 
 const purposeKeys = {
@@ -30,7 +27,7 @@ export function ConfirmOpeningModal({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const [form] = Form.useForm<{
@@ -65,7 +62,14 @@ export function ConfirmOpeningModal({
       allowZero: true,
     });
     if (parsedOpening.value === undefined) {
-      setError(f(amountErrorKey(parsedOpening.reason, 'amountNonNegative')));
+      setError(
+        t(
+          `finance.${amountErrorKey(parsedOpening.reason, 'amountNonNegative')}`,
+          (financeZh as Record<string, string>)[
+            amountErrorKey(parsedOpening.reason, 'amountNonNegative')
+          ],
+        ),
+      );
       return;
     }
     inFlight.current = true;
@@ -78,12 +82,14 @@ export function ConfirmOpeningModal({
         openingBalance: parsedOpening.value,
         remark: values.remark?.trim() || null,
       });
-      message.success(f('accountOpened'));
+      message.success(t('finance.accountOpened', '公司账户已启账。'));
       allowNavigation();
       onSaved();
       onClose();
     } catch (cause) {
-      setError(errorMessage(cause, f('actionFailed')));
+      setError(
+        errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。')),
+      );
       if (isUncertainError(cause)) setUncertain(true);
     } finally {
       inFlight.current = false;
@@ -94,28 +100,35 @@ export function ConfirmOpeningModal({
     try {
       const latest = await getCompanyAccountDetail(account.id);
       if (latest.opened) {
-        message.success(f('accountOpened'));
+        message.success(t('finance.accountOpened', '公司账户已启账。'));
         setUncertain(false);
         allowNavigation();
         onSaved();
         onClose();
       } else {
         setUncertain(false);
-        message.info(f('openingNotApplied'));
+        message.info(
+          t(
+            'finance.openingNotApplied',
+            '账户仍未启账，可核对后重新确认期初。',
+          ),
+        );
       }
     } catch (cause) {
-      setError(errorMessage(cause, f('actionFailed')));
+      setError(
+        errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。')),
+      );
     }
   };
   return (
     <Modal
       open
       width={560}
-      title={f('confirmOpeningForAccount')}
+      title={t('finance.confirmOpeningForAccount', '确认账户期初')}
       onCancel={close}
       onOk={() => void submit()}
-      okText={f('confirmOpening')}
-      cancelText={f('cancel')}
+      okText={t('finance.confirmOpening', '确认期初')}
+      cancelText={t('finance.cancel', '取消')}
       confirmLoading={submitting}
       okButtonProps={{ disabled: uncertain }}
       cancelButtonProps={{ disabled: submitting }}
@@ -125,7 +138,10 @@ export function ConfirmOpeningModal({
     >
       <div className={styles.stack}>
         <div className={`${styles.groupHint} !mb-0`} role="note">
-          {f('confirmOpeningReviewHint')}
+          {t(
+            'finance.confirmOpeningReviewHint',
+            '请核对账户资料、期初余额与启账截止时点；确认后只能通过期初调整留痕更正。',
+          )}
         </div>
         <Descriptions
           bordered
@@ -134,61 +150,73 @@ export function ConfirmOpeningModal({
           items={[
             {
               key: 'title',
-              label: f('companyAccountName'),
+              label: t('finance.companyAccountName', '账户名称'),
               children: account.title,
             },
             {
               key: 'accountNo',
-              label: f('accountNo'),
+              label: t('finance.accountNo', '账号'),
               children: <span className="font-mono">{account.accountNo}</span>,
             },
             {
               key: 'accountName',
-              label: f('accountName'),
+              label: t('finance.accountName', '户名'),
               children: account.accountName,
             },
             {
               key: 'bank',
-              label: f('bankName'),
+              label: t('finance.bankName', '银行'),
               children: `${account.bankName}${
                 account.branchName ? ` · ${account.branchName}` : ''
               }`,
             },
             {
               key: 'purpose',
-              label: f('purpose'),
-              children: f(purposeKeys[account.purpose] ?? 'purposeBoth'),
-            },
-            {
-              key: 'status',
-              label: f('status'),
-              children: f(
-                account.status === 'ENABLED' ? 'enabled' : 'disabled',
+              label: t('finance.purpose', '用途'),
+              children: t(
+                `finance.${purposeKeys[account.purpose] ?? 'purposeBoth'}`,
+                (financeZh as Record<string, string>)[
+                  purposeKeys[account.purpose] ?? 'purposeBoth'
+                ],
               ),
             },
             {
+              key: 'status',
+              label: t('finance.status', '状态'),
+              children:
+                account.status === 'ENABLED'
+                  ? t('finance.enabled', '启用')
+                  : t('finance.disabled', '停用'),
+            },
+            {
               key: 'currency',
-              label: f('currency'),
+              label: t('finance.currency', '币种'),
               children: 'CNY',
             },
             {
               key: 'opened',
-              label: f('opened'),
-              children: f('notOpened'),
+              label: t('finance.opened', '已启账'),
+              children: t('finance.notOpened', '尚未启账'),
             },
           ]}
         />
         <div className={`${styles.groupHint} !mb-0`} role="note">
-          {f('openingZeroHint')}
+          {t(
+            'finance.openingZeroHint',
+            '未启账与已启账期初余额为零不同；未启账账户不能参与收付。',
+          )}
         </div>
         {uncertain && (
           <Alert
             showIcon
             type="warning"
-            title={f('confirmOpeningUncertain')}
+            title={t(
+              'finance.confirmOpeningUncertain',
+              '确认结果不确定，请重新读取账户核对是否已启账；不会自动重复确认。',
+            )}
             action={
               <Button onClick={() => void verifyOpening()}>
-                {f('verifyOriginalResult')}
+                {t('finance.verifyOriginalResult', '核对原结果')}
               </Button>
             }
           />

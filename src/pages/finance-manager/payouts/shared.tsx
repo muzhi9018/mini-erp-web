@@ -14,17 +14,15 @@ import type { ReactNode } from 'react';
 import { GridTable } from '@/components/GridTable';
 import { Paginator } from '@/components/Paginator';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { type TranslateFn, useI18n } from '@/hooks/useI18n';
+import financeZh from '@/locales/zh-CN/finance';
 import {
   absAmount,
   cny,
   type FinanceTextKey,
   monthToDayjs,
-  useFinanceText,
 } from '@/pages/finance-manager/shared';
-import {
-  usePurchaseText,
-  VoucherPreviewTrigger,
-} from '@/pages/purchase-manager/shared/ui';
+import { VoucherPreviewTrigger } from '@/pages/purchase-manager/shared/ui';
 import { dateText } from '@/utils/date';
 import { errorMessage } from '@/utils/error';
 import type { PayoutListFilter } from './listState';
@@ -43,7 +41,7 @@ export function PayoutFilters({
   onApply: () => void;
   onReset: () => void;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   return (
     <form
@@ -54,11 +52,11 @@ export function PayoutFilters({
       }}
     >
       <div className="erp-query-field">
-        <span>{f('payoutFilterNumber')}</span>
+        <span>{t('finance.payoutFilterNumber', '发放单号')}</span>
         <Input
           allowClear
-          aria-label={f('payoutFilterNumber')}
-          placeholder={f('payoutSearchNumberPlaceholder')}
+          aria-label={t('finance.payoutFilterNumber', '发放单号')}
+          placeholder={t('finance.payoutSearchNumberPlaceholder', '发放单号')}
           maxLength={64}
           value={draft.number ?? ''}
           onChange={(event) =>
@@ -68,11 +66,11 @@ export function PayoutFilters({
       </div>
       {canFilterPerson && (
         <div className="erp-query-field">
-          <span>{f('payoutFilterParty')}</span>
+          <span>{t('finance.payoutFilterParty', '往来对象 / 人员')}</span>
           <Input
             allowClear
-            aria-label={f('payoutFilterPerson')}
-            placeholder={f('payoutSearchPersonPlaceholder')}
+            aria-label={t('finance.payoutFilterPerson', '人员')}
+            placeholder={t('finance.payoutSearchPersonPlaceholder', '人员姓名')}
             maxLength={128}
             value={draft.personName ?? ''}
             onChange={(event) =>
@@ -82,12 +80,12 @@ export function PayoutFilters({
         </div>
       )}
       <div className="erp-query-field">
-        <span>{f('payoutFilterMonth')}</span>
+        <span>{t('finance.payoutFilterMonth', '发放月份')}</span>
         <DatePicker
           picker="month"
           format="YYYY-MM"
-          aria-label={f('payoutFilterMonth')}
-          placeholder={f('payoutFilterMonth')}
+          aria-label={t('finance.payoutFilterMonth', '发放月份')}
+          placeholder={t('finance.payoutFilterMonth', '发放月份')}
           value={monthToDayjs(draft.payoutMonth)}
           onChange={(value) =>
             onChange({
@@ -98,27 +96,39 @@ export function PayoutFilters({
         />
       </div>
       <div className="erp-query-field">
-        <span>{f('payoutFilterStatusLabel')}</span>
+        <span>{t('finance.payoutFilterStatusLabel', '单据状态')}</span>
         <Select
           allowClear
-          aria-label={f('payoutFilterStatus')}
-          placeholder={f('payoutStatusAll')}
+          aria-label={t('finance.payoutFilterStatus', '复核状态')}
+          placeholder={t('finance.payoutStatusAll', '全部')}
           value={draft.status}
           options={[
-            { value: 'DRAFT', label: f('payoutStatusDraft') },
-            { value: 'PENDING', label: f('payoutStatusPending') },
-            { value: 'REJECTED', label: f('payoutStatusRejected') },
-            { value: 'APPROVED', label: f('payoutStatusApproved') },
+            {
+              value: 'DRAFT',
+              label: t('finance.payoutStatusDraft', '待核对'),
+            },
+            {
+              value: 'PENDING',
+              label: t('finance.payoutStatusPending', '待复核'),
+            },
+            {
+              value: 'REJECTED',
+              label: t('finance.payoutStatusRejected', '已退回'),
+            },
+            {
+              value: 'APPROVED',
+              label: t('finance.payoutStatusApproved', '已通过'),
+            },
           ]}
           onChange={(value) => onChange({ ...draft, status: value })}
         />
       </div>
       <div className="erp-query-actions">
         <Button type="primary" htmlType="submit">
-          {f('payoutQuery')}
+          {t('finance.payoutQuery', '查询')}
         </Button>
         <Button htmlType="button" onClick={onReset}>
-          {f('payoutReset')}
+          {t('finance.payoutReset', '重置')}
         </Button>
       </div>
     </form>
@@ -132,7 +142,7 @@ export function PayoutCombinedStateTag({
   status?: Finance.PersonnelPayoutStatus | null;
   paymentState?: Finance.PersonnelPaymentState | null;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const payment =
     paymentState === 'NO_PAYMENT' ||
     paymentState === 'PAID' ||
@@ -156,35 +166,37 @@ export function PayoutCombinedStateTag({
         : 'default';
   return (
     <Tag color={color}>
-      {f(payment ? paymentStateKey(payment) : payoutStatusKey(status))}
+      {t(
+        `finance.${payment ? paymentStateKey(payment) : payoutStatusKey(status)}`,
+        (financeZh as Record<string, string>)[
+          payment ? paymentStateKey(payment) : payoutStatusKey(status)
+        ],
+      )}
     </Tag>
   );
 }
 
-export function payoutListHeaders(
-  f: ReturnType<typeof useFinanceText>,
-  kind: PayoutKind,
-) {
+export function payoutListHeaders(t: TranslateFn, kind: PayoutKind) {
   return kind === 'PAYROLL'
     ? [
-        f('payoutColDocPayroll'),
-        f('payoutColSalesperson'),
-        f('payoutColBelongMonth'),
-        f('payoutColPlanDate'),
-        f('payoutSalaryColumn'),
-        f('payoutColOrderCommission'),
-        f('payoutColTotal'),
-        f('payoutColState'),
-        f('payoutColActions'),
+        t('finance.payoutColDocPayroll', '工资单'),
+        t('finance.payoutColSalesperson', '销售员'),
+        t('finance.payoutColBelongMonth', '归属月份'),
+        t('finance.payoutColPlanDate', '计划发放日期'),
+        t('finance.payoutSalaryColumn', '基本工资'),
+        t('finance.payoutColOrderCommission', '订单销售提成'),
+        t('finance.payoutColTotal', '整单应发'),
+        t('finance.payoutColState', '状态'),
+        t('finance.payoutColActions', '操作'),
       ]
     : [
-        f('payoutColDocAgent'),
-        f('payoutColAgentName'),
-        f('payoutColBelongMonth'),
-        f('payoutColPlanDate'),
-        f('payoutColTotal'),
-        f('payoutColState'),
-        f('payoutColActions'),
+        t('finance.payoutColDocAgent', '佣金结算单'),
+        t('finance.payoutColAgentName', '代理'),
+        t('finance.payoutColBelongMonth', '归属月份'),
+        t('finance.payoutColPlanDate', '计划发放日期'),
+        t('finance.payoutColTotal', '整单应发'),
+        t('finance.payoutColState', '状态'),
+        t('finance.payoutColActions', '操作'),
       ];
 }
 
@@ -197,11 +209,13 @@ export function PayoutListFooter({
   total: number;
   onChange: (page: number) => void;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   return (
     <footer className={styles.listPager}>
-      <span className={styles.muted}>{f('recordCount', { count: total })}</span>
+      <span className={styles.muted}>
+        {t('finance.recordCount', '共 {count} 条', { count: total })}
+      </span>
       <Paginator page={page} total={total} onChange={onChange} />
     </footer>
   );
@@ -216,23 +230,32 @@ export function PayoutPendingPostingAlert({
   message?: string | null;
   canOpenOrder: boolean;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   if (!pending) return null;
   return (
     <Alert
       showIcon
       type="warning"
-      title={f('payoutPendingPostingTitle')}
+      title={t('finance.payoutPendingPostingTitle', '上月入账尚未完成')}
       description={
         <div className="grid gap-2">
-          <div>{message || f('payoutPendingPostingBlocked')}</div>
+          <div>
+            {message ||
+              t(
+                'finance.payoutPendingPostingBlocked',
+                '归属完结月仍有待入账或入账失败记录，已阻断生成；完成入账后可重新读取。',
+              )}
+          </div>
           {canOpenOrder && (
             <div>
               <Button
                 size="small"
                 onClick={() => history.push('/sales-manager/sales-order')}
               >
-                {f('payoutPendingPostingLink')}
+                {t(
+                  'finance.payoutPendingPostingLink',
+                  '前往订单列表核对待入账来源',
+                )}
               </Button>
             </div>
           )}
@@ -257,7 +280,7 @@ export function PayoutListFeedback({
   emptyAction?: ReactNode;
   children: ReactNode;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   if (pending) {
     return (
       <div className="flex justify-center py-8">
@@ -271,10 +294,13 @@ export function PayoutListFeedback({
         <Alert
           showIcon
           type="error"
-          title={errorMessage(error, f('payoutActionFailed'))}
+          title={errorMessage(
+            error,
+            t('finance.payoutActionFailed', '操作失败，请重试'),
+          )}
           action={
             <Button size="small" onClick={retry}>
-              {f('payoutQuery')}
+              {t('finance.payoutQuery', '查询')}
             </Button>
           }
         />
@@ -302,7 +328,7 @@ export function PayoutFailureList({
   failures: Finance.PersonnelPayoutChange[];
   payeeNames?: Map<string, string>;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   if (!failures.length) return null;
   return (
     <div className="min-w-0">
@@ -319,7 +345,7 @@ export function PayoutFailureList({
                 : '—'}
             </span>
             {' · '}
-            {row.failureReason || f('payoutFailureReason')}
+            {row.failureReason || t('finance.payoutFailureReason', '失败原因')}
             {row.operatorName ? ` · ${row.operatorName}` : ''}
             {row.gmtCreate ? ` · ${dateText(row.gmtCreate)}` : ''}
           </div>
@@ -346,21 +372,27 @@ export function PayoutRowActions({
   canGoPay: boolean;
   paymentLink: string;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   return (
     <div className={styles.rowActions}>
-      <Link to={payoutDetailPath(kind, id)}>{f('payoutDetail')}</Link>
+      <Link to={payoutDetailPath(kind, id)}>
+        {t('finance.payoutDetail', '查看明细')}
+      </Link>
       {canViewPayment && paymentOrderId != null && (
         <Link
           to={`/finance-manager/payment-order/${encodeURIComponent(String(paymentOrderId))}?from=${kind}`}
         >
-          {f('payoutViewPayment')}
+          {t('finance.payoutViewPayment', '查看付款单')}
         </Link>
       )}
-      {canResolve && <Link to={paymentLink}>{f('payoutResolveUnknown')}</Link>}
+      {canResolve && (
+        <Link to={paymentLink}>
+          {t('finance.payoutResolveUnknown', '核对原结果')}
+        </Link>
+      )}
       {!canResolve && canGoPay && (
-        <Link to={paymentLink}>{f('payoutPayNow')}</Link>
+        <Link to={paymentLink}>{t('finance.payoutPayNow', '前往付款')}</Link>
       )}
     </div>
   );
@@ -478,13 +510,12 @@ const ROLE_KEY: Record<string, FinanceTextKey> = {
   SYSTEM: 'payoutRoleSystem',
 };
 
-export function payoutRoleLabel(
-  f: ReturnType<typeof useFinanceText>,
-  code?: string | null,
-): string {
+export function payoutRoleLabel(t: TranslateFn, code?: string | null): string {
   if (!code) return '—';
   const key = ROLE_KEY[code.toUpperCase()];
-  return key ? f(key) : code;
+  return key
+    ? t(`finance.${key}`, (financeZh as Record<string, string>)[key])
+    : code;
 }
 
 const TXN_STATUS_KEY: Record<string, FinanceTextKey> = {
@@ -496,12 +527,14 @@ const TXN_STATUS_KEY: Record<string, FinanceTextKey> = {
 };
 
 export function payoutTxnStatusLabel(
-  f: ReturnType<typeof useFinanceText>,
+  t: TranslateFn,
   status?: string | null,
 ): string {
   if (!status) return '';
   const key = TXN_STATUS_KEY[status.toUpperCase()];
-  return key ? f(key) : status;
+  return key
+    ? t(`finance.${key}`, (financeZh as Record<string, string>)[key])
+    : status;
 }
 
 export function PayoutReviewStatusTag({
@@ -509,7 +542,7 @@ export function PayoutReviewStatusTag({
 }: {
   status?: Finance.PersonnelPayoutStatus | null;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const color =
     status === 'APPROVED'
       ? 'green'
@@ -518,7 +551,14 @@ export function PayoutReviewStatusTag({
         : status === 'REJECTED'
           ? 'red'
           : 'default';
-  return <Tag color={color}>{f(payoutStatusKey(status))}</Tag>;
+  return (
+    <Tag color={color}>
+      {t(
+        `finance.${payoutStatusKey(status)}`,
+        (financeZh as Record<string, string>)[payoutStatusKey(status)],
+      )}
+    </Tag>
+  );
 }
 
 export function PayoutPaymentStateTag({
@@ -526,7 +566,7 @@ export function PayoutPaymentStateTag({
 }: {
   state?: Finance.PersonnelPaymentState | null;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const color =
     state === 'PAID'
       ? 'green'
@@ -535,7 +575,14 @@ export function PayoutPaymentStateTag({
         : state === 'NO_PAYMENT'
           ? 'default'
           : 'blue';
-  return <Tag color={color}>{f(paymentStateKey(state))}</Tag>;
+  return (
+    <Tag color={color}>
+      {t(
+        `finance.${paymentStateKey(state)}`,
+        (financeZh as Record<string, string>)[paymentStateKey(state)],
+      )}
+    </Tag>
+  );
 }
 
 export function PayoutChangeTimeline({
@@ -543,12 +590,12 @@ export function PayoutChangeTimeline({
 }: {
   changes?: Finance.PersonnelPayoutChange[] | null;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   if (!changes?.length) {
     return (
       <Empty
         image={Empty.PRESENTED_IMAGE_SIMPLE}
-        description={f('payoutNoChanges')}
+        description={t('finance.payoutNoChanges', '暂无操作历史')}
       />
     );
   }
@@ -568,18 +615,25 @@ export function PayoutChangeTimeline({
           content: (
             <div className="grid gap-0.5 text-[13px]">
               <div className="flex flex-wrap items-center gap-2">
-                <strong>{f(changeActionKey(entry.action))}</strong>
+                <strong>
+                  {t(
+                    `finance.${changeActionKey(entry.action)}`,
+                    (financeZh as Record<string, string>)[
+                      changeActionKey(entry.action)
+                    ],
+                  )}
+                </strong>
                 {entry.operatorName && (
                   <span className="text-xs text-[var(--ant-color-text-tertiary)]">
                     {entry.operatorName === 'SYSTEM'
-                      ? payoutRoleLabel(f, 'SYSTEM')
+                      ? payoutRoleLabel(t, 'SYSTEM')
                       : entry.operatorName}
                     {entry.operatorRoleCode &&
                     !(
                       entry.operatorName === 'SYSTEM' &&
                       entry.operatorRoleCode === 'SYSTEM'
                     )
-                      ? ` · ${payoutRoleLabel(f, entry.operatorRoleCode)}`
+                      ? ` · ${payoutRoleLabel(t, entry.operatorRoleCode)}`
                       : ''}
                   </span>
                 )}
@@ -596,10 +650,15 @@ export function PayoutChangeTimeline({
                 )}
               {after?.paymentState && (
                 <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {f(
-                    paymentStateKey(
+                  {t(
+                    `finance.${paymentStateKey(
                       after.paymentState as Finance.PersonnelPaymentState,
-                    ),
+                    )}`,
+                    (financeZh as Record<string, string>)[
+                      paymentStateKey(
+                        after.paymentState as Finance.PersonnelPaymentState,
+                      )
+                    ],
                   )}
                 </div>
               )}
@@ -621,13 +680,12 @@ export function EmployeePayoutTable({
 }: {
   transactions?: Finance.FundTransaction[] | null;
 }) {
-  const f = useFinanceText();
-  const p = usePurchaseText();
+  const t = useI18n();
   if (!transactions?.length) {
     return (
       <Empty
         image={Empty.PRESENTED_IMAGE_SIMPLE}
-        description={f('payoutNoTransactions')}
+        description={t('finance.payoutNoTransactions', '暂无付款记录')}
       />
     );
   }
@@ -636,9 +694,9 @@ export function EmployeePayoutTable({
       minimum={460}
       alignRight={[1]}
       headers={[
-        p('colEmployeePayoutTime'),
-        p('colEmployeePayoutAmount'),
-        p('colEmployeePayoutReceipt'),
+        t('purchase.colEmployeePayoutTime', '付款时间'),
+        t('purchase.colEmployeePayoutAmount', '实付金额'),
+        t('purchase.colEmployeePayoutReceipt', '凭证回单'),
       ]}
     >
       {transactions.map((txn) => {
@@ -682,14 +740,13 @@ export function PayoutTransactionsTable({
   showPostedAt?: boolean;
   showReason?: boolean;
 }) {
-  const f = useFinanceText();
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   if (!transactions?.length) {
     return (
       <Empty
         image={Empty.PRESENTED_IMAGE_SIMPLE}
-        description={f('payoutNoTransactions')}
+        description={t('finance.payoutNoTransactions', '暂无付款记录')}
       />
     );
   }
@@ -698,12 +755,12 @@ export function PayoutTransactionsTable({
       minimum={minimum}
       alignRight={canBalance ? [2, 3] : [2]}
       headers={[
-        p('colTxnNumber'),
-        p('colAccount'),
-        p('colTxnAmount'),
-        ...(canBalance ? [p('colBalanceAfter')] : []),
-        p('colOccurredAt'),
-        p('colVoucherRemark'),
+        t('purchase.colTxnNumber', '资金流水号'),
+        t('purchase.colAccount', '公司付款账户'),
+        t('purchase.colTxnAmount', '实付 / 退回金额'),
+        ...(canBalance ? [t('purchase.colBalanceAfter', '入账后余额')] : []),
+        t('purchase.colOccurredAt', '实际发生 / 入账时间'),
+        t('purchase.colVoucherRemark', '回单 / 备注'),
       ]}
     >
       {transactions.map((txn) => (
@@ -712,7 +769,7 @@ export function PayoutTransactionsTable({
             {txn.ledgerNumber || txn.id}
             {showStatus && txn.status && (
               <div className={styles.muted}>
-                {payoutTxnStatusLabel(f, txn.status)}
+                {payoutTxnStatusLabel(t, txn.status)}
               </div>
             )}
           </td>

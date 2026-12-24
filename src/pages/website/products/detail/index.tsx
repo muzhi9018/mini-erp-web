@@ -1,6 +1,7 @@
 import { Link, useIntl, useParams } from '@umijs/max';
 import { Carousel } from 'antd';
 import React, { useEffect, useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import {
   getWebsiteProductDetail,
   listWebsiteProducts,
@@ -32,6 +33,7 @@ const DetailSectionHeader: React.FC<DetailSectionHeaderProps> = ({
 const ProductDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const intl = useIntl();
+  const t = useI18n();
   const [product, setProduct] = useState<Website.PublicProduct>();
   const [relatedProducts, setRelatedProducts] = useState<
     Website.PublicProduct[]
@@ -86,7 +88,7 @@ const ProductDetailPage: React.FC = () => {
       <main className="zhulv-site product-not-found">
         <SiteHeader />
         <section>
-          <p>{intl.formatMessage({ id: 'website.productDetail.loading' })}</p>
+          <p>{t('website.productDetail.loading')}</p>
         </section>
       </main>
     );
@@ -98,16 +100,10 @@ const ProductDetailPage: React.FC = () => {
         <SiteHeader />
         <section>
           <span>404</span>
-          <h1>
-            {intl.formatMessage({ id: 'website.productDetail.notFound.title' })}
-          </h1>
-          <p>
-            {intl.formatMessage({
-              id: 'website.productDetail.notFound.description',
-            })}
-          </p>
+          <h1>{t('website.productDetail.notFound.title')}</h1>
+          <p>{t('website.productDetail.notFound.description')}</p>
           <Link className="site-button" to="/products">
-            {intl.formatMessage({ id: 'website.productDetail.notFound.back' })}
+            {t('website.productDetail.notFound.back')}
           </Link>
         </section>
       </main>
@@ -132,16 +128,10 @@ const ProductDetailPage: React.FC = () => {
       <section className="product-detail-page__hero">
         <div className="product-detail-page__hero-content">
           <div className="product-detail-page__crumbs">
-            <Link to="/">
-              {intl.formatMessage({
-                id: 'website.productDetail.breadcrumb.home',
-              })}
-            </Link>
+            <Link to="/">{t('website.productDetail.breadcrumb.home')}</Link>
             <span>/</span>
             <Link to="/products">
-              {intl.formatMessage({
-                id: 'website.productDetail.breadcrumb.products',
-              })}
+              {t('website.productDetail.breadcrumb.products')}
             </Link>
             <span>/</span>
             <span>{product.name}</span>
@@ -157,9 +147,7 @@ const ProductDetailPage: React.FC = () => {
         <DetailSectionHeader
           description={product.featureIntroduction ?? product.summary ?? ''}
           eyebrow="PRODUCT FEATURES"
-          title={intl.formatMessage({
-            id: 'website.productDetail.feature.title',
-          })}
+          title={t('website.productDetail.feature.title')}
         />
         <div className="product-detail-page__feature-layout">
           <div className="product-detail-page__feature-carousel">
@@ -177,8 +165,9 @@ const ProductDetailPage: React.FC = () => {
                     key={image.imageAttachmentId}
                   >
                     <img
-                      alt={intl.formatMessage(
-                        { id: 'website.productDetail.feature.imageAlt' },
+                      alt={t(
+                        'website.productDetail.feature.imageAlt',
+                        undefined,
                         { productName: product.name },
                       )}
                       height={1200}
@@ -209,14 +198,10 @@ const ProductDetailPage: React.FC = () => {
           <DetailSectionHeader
             description={
               product.specificationIntroduction ??
-              intl.formatMessage({
-                id: 'website.productDetail.specifications.description',
-              })
+              t('website.productDetail.specifications.description')
             }
             eyebrow="TECHNICAL SPECIFICATIONS"
-            title={intl.formatMessage({
-              id: 'website.productDetail.specifications.title',
-            })}
+            title={t('website.productDetail.specifications.title')}
           />
           <div className="product-detail-page__specification-table-wrap">
             <table>
@@ -237,17 +222,15 @@ const ProductDetailPage: React.FC = () => {
         <section className="product-detail-page__details detail-section">
           <DetailSectionHeader
             eyebrow="PRODUCT DETAILS"
-            title={intl.formatMessage({
-              id: 'website.productDetail.details.title',
-            })}
+            title={t('website.productDetail.details.title')}
           />
           <div className="product-detail-page__detail-images">
             {detailImages.map((image, index) => (
               <img
-                alt={intl.formatMessage(
-                  { id: 'website.productDetail.details.imageAlt' },
-                  { productName: product.name, index: index + 1 },
-                )}
+                alt={t('website.productDetail.details.imageAlt', undefined, {
+                  productName: product.name,
+                  index: index + 1,
+                })}
                 key={image.imageAttachmentId}
                 src={image.imageUrl}
                 width={1200}
@@ -262,14 +245,10 @@ const ProductDetailPage: React.FC = () => {
           <DetailSectionHeader
             description={
               product.applicationIntroduction ??
-              intl.formatMessage({
-                id: 'website.productDetail.applications.description',
-              })
+              t('website.productDetail.applications.description')
             }
             eyebrow="APPLICATION SCENARIOS"
-            title={intl.formatMessage({
-              id: 'website.productDetail.applications.title',
-            })}
+            title={t('website.productDetail.applications.title')}
           />
           <div className="product-detail-page__application-grid">
             {applications.map((application, index) => (
@@ -298,14 +277,10 @@ const ProductDetailPage: React.FC = () => {
           <DetailSectionHeader
             description={
               product.caseIntroduction ??
-              intl.formatMessage({
-                id: 'website.productDetail.gallery.description',
-              })
+              t('website.productDetail.gallery.description')
             }
             eyebrow="PROJECT GALLERY"
-            title={intl.formatMessage({
-              id: 'website.productDetail.gallery.title',
-            })}
+            title={t('website.productDetail.gallery.title')}
           />
           <div className="product-detail-page__gallery-grid">
             {cases.map((caseItem) => (
@@ -327,13 +302,9 @@ const ProductDetailPage: React.FC = () => {
       {relatedProducts.length > 0 && (
         <section className="product-detail-page__related detail-section">
           <DetailSectionHeader
-            description={intl.formatMessage({
-              id: 'website.productDetail.related.description',
-            })}
+            description={t('website.productDetail.related.description')}
             eyebrow="RELATED PRODUCTS"
-            title={intl.formatMessage({
-              id: 'website.productDetail.related.title',
-            })}
+            title={t('website.productDetail.related.title')}
           />
           <div className="product-detail-page__related-grid">
             {relatedProducts.map((relatedProduct) => (

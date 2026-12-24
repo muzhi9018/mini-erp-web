@@ -12,24 +12,24 @@ import {
 import type { KeyboardEvent } from 'react';
 import { pageSize } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import {
   useDefaultOrderSelection,
   useSalesOrderPicker,
 } from '@/hooks/useSalesOrderPicker';
 import { useUserScopeKey } from '@/hooks/useUserScopeKey';
+import orderZh from '@/locales/zh-CN/order';
 import { cny } from '@/pages/finance-manager/shared';
 import {
   OrderStatusTag,
   statusKey,
-  useOrderText,
 } from '@/pages/sales-manager/sales-order/shared';
 import { useStyles } from '@/pages/sales-manager/shared/style';
 import { listProblemOrderOptions } from '@/services/sales/salesOrderProblem';
 import { listSalespeople } from '@/services/team/salesperson';
 import { dateText } from '@/utils/date';
 import { money } from '@/utils/money';
-import { useProblemText } from './shared';
 
 const ALL_ORDER_STATUSES: Sales.OrderStatus[] = [
   'RECEIVING',
@@ -47,8 +47,7 @@ export default function ProblemOrderPickerModal({
   onCancel: () => void;
   onSelect: (order: Sales.ProblemOrderOption) => void;
 }) {
-  const t = useProblemText();
-  const o = useOrderText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const scopeKey = useUserScopeKey();
@@ -98,7 +97,7 @@ export default function ProblemOrderPickerModal({
 
   const columns: TableColumnsType<Sales.ProblemOrderOption> = [
     {
-      title: t('pickerColOrder'),
+      title: t('problem.pickerColOrder', '订单编号 / 下单时间'),
       key: 'order',
       render: (_, item) => (
         <>
@@ -106,7 +105,9 @@ export default function ProblemOrderPickerModal({
             <strong className="font-mono">{item.orderNumber}</strong>
             {currentOrderId != null &&
               String(currentOrderId) === String(item.id) && (
-                <Tag color="blue">{t('pickerCurrentTag')}</Tag>
+                <Tag color="blue">
+                  {t('problem.pickerCurrentTag', '当前关联')}
+                </Tag>
               )}
           </div>
           <div className={styles.muted}>
@@ -116,7 +117,7 @@ export default function ProblemOrderPickerModal({
       ),
     },
     {
-      title: t('pickerColCustomer'),
+      title: t('problem.pickerColCustomer', '客户 / 联系人'),
       key: 'customer',
       render: (_, item) => (
         <>
@@ -126,7 +127,7 @@ export default function ProblemOrderPickerModal({
       ),
     },
     {
-      title: t('pickerColOwner'),
+      title: t('problem.pickerColOwner', '销售员 / 代理'),
       key: 'owner',
       render: (_, item) => (
         <>
@@ -138,21 +139,23 @@ export default function ProblemOrderPickerModal({
       ),
     },
     {
-      title: t('pickerColStatus'),
+      title: t('problem.pickerColStatus', '状态 / 已关联问题单'),
       key: 'status',
       render: (_, item) => (
         <>
           <OrderStatusTag status={item.status} />
           <div className={styles.muted}>
             {item.problemCount > 0
-              ? t('pickerLinkedProblems', { count: item.problemCount })
-              : t('pickerNoProblems')}
+              ? t('problem.pickerLinkedProblems', '已关联 {count} 张问题单', {
+                  count: item.problemCount,
+                })
+              : t('problem.pickerNoProblems', '暂无问题单')}
           </div>
         </>
       ),
     },
     {
-      title: t('pickerColAmount'),
+      title: t('problem.pickerColAmount', '订单总售价 / 应收'),
       key: 'amount',
       align: 'right',
       render: (_, item) => (
@@ -162,8 +165,8 @@ export default function ProblemOrderPickerModal({
           </strong>
           <div className={styles.muted}>
             {item.postingStatus === 'POSTED' && item.finalProfitAmount != null
-              ? `${t('fieldOrderOriginalProfit')} ${cny(item.finalProfitAmount)}`
-              : t('pendingPostingCalc')}
+              ? `${t('problem.fieldOrderOriginalProfit', '原订单公司最终利润')} ${cny(item.finalProfitAmount)}`
+              : t('problem.pendingPostingCalc', '待入账后计算')}
           </div>
         </>
       ),
@@ -176,31 +179,35 @@ export default function ProblemOrderPickerModal({
       destroyOnHidden
       width={1040}
       className={styles.problemModal}
-      title={t('pickerTitle')}
+      title={t('problem.pickerTitle', '选择关联原销售订单')}
       onCancel={onCancel}
       footer={
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="text-left text-xs text-[var(--ant-color-text-secondary)]">
             {picker.selected
-              ? t('pickerSelectedSummary', {
-                  orderNumber: picker.selected.orderNumber,
-                  customer: picker.selected.customerName || '—',
-                  total: money(
-                    picker.selected.receivableAmount ??
-                      picker.selected.totalAmount,
-                    picker.selected.currency,
-                  ),
-                })
-              : t('pickerNoneSelected')}
+              ? t(
+                  'problem.pickerSelectedSummary',
+                  '已选择 {orderNumber} · {customer} · {total}',
+                  {
+                    orderNumber: picker.selected.orderNumber,
+                    customer: picker.selected.customerName || '—',
+                    total: money(
+                      picker.selected.receivableAmount ??
+                        picker.selected.totalAmount,
+                      picker.selected.currency,
+                    ),
+                  },
+                )
+              : t('problem.pickerNoneSelected', '请选择一张原销售订单')}
           </div>
           <div className="flex gap-2">
-            <Button onClick={onCancel}>{t('cancel')}</Button>
+            <Button onClick={onCancel}>{t('problem.cancel', '取消')}</Button>
             <Button
               type="primary"
               disabled={!picker.selected}
               onClick={() => confirmOrder()}
             >
-              {t('pickerConfirm')}
+              {t('problem.pickerConfirm', '确认选择')}
             </Button>
           </div>
         </div>
@@ -208,13 +215,19 @@ export default function ProblemOrderPickerModal({
     >
       <div className={styles.stack}>
         <div className="text-xs text-[var(--ant-color-text-secondary)]">
-          {t('pickerHint')}
+          {t(
+            'problem.pickerHint',
+            '支持选择本人权限范围内的全部状态订单（收款中、待完结、已完结、已取消）；首次财务确认后将锁定原订单，且不会修改原订单内容。',
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Input
             className="w-[260px] max-w-full"
             allowClear
-            placeholder={t('pickerKeyword')}
+            placeholder={t(
+              'problem.pickerKeyword',
+              '订单号 / 客户 / 联系人 / 商品',
+            )}
             value={picker.filters.keyword}
             onChange={(e) => picker.updateFilters({ keyword: e.target.value })}
           />
@@ -223,7 +236,7 @@ export default function ProblemOrderPickerModal({
               className="w-[150px]"
               allowClear
               showSearch={{ optionFilterProp: 'label' }}
-              placeholder={t('pickerSalesperson')}
+              placeholder={t('problem.pickerSalesperson', '归属销售员')}
               value={picker.filters.salespersonId}
               options={(salesQuery.data?.records ?? []).map((s) => ({
                 value: String(s.id),
@@ -237,18 +250,21 @@ export default function ProblemOrderPickerModal({
           <Select
             className="w-[160px]"
             allowClear
-            placeholder={t('pickerStatus')}
+            placeholder={t('problem.pickerStatus', '订单状态（全部）')}
             value={picker.filters.status}
             options={ALL_ORDER_STATUSES.map((s) => ({
               value: s,
-              label: o(statusKey(s)),
+              label: t(
+                `order.${statusKey(s)}`,
+                (orderZh as Record<string, string>)[statusKey(s)],
+              ),
             }))}
             onChange={(status) => picker.updateFilters({ status })}
           />
           <Select
             className="w-[110px]"
             allowClear
-            placeholder={t('pickerCurrency')}
+            placeholder={t('problem.pickerCurrency', '币种')}
             value={picker.filters.currency}
             options={[
               { value: 'CNY', label: 'CNY' },
@@ -256,10 +272,14 @@ export default function ProblemOrderPickerModal({
             ]}
             onChange={(currency) => picker.updateFilters({ currency })}
           />
-          <Button onClick={() => picker.updateFilters()}>{t('reset')}</Button>
+          <Button onClick={() => picker.updateFilters()}>
+            {t('problem.reset', '重置')}
+          </Button>
           {ordersQuery.data && (
             <span className="ml-auto text-xs text-[var(--ant-color-text-tertiary)]">
-              {t('pickerCount', { count: ordersQuery.data.total })}
+              {t('problem.pickerCount', '共 {count} 张订单', {
+                count: ordersQuery.data.total,
+              })}
             </span>
           )}
         </div>
@@ -308,7 +328,9 @@ export default function ProblemOrderPickerModal({
             scroll={{ x: 860 }}
           />
         ) : ordersQuery.data ? (
-          <p className={`${styles.muted} py-8 text-center`}>{t('empty')}</p>
+          <p className={`${styles.muted} py-8 text-center`}>
+            {t('problem.empty', '暂无问题订单')}
+          </p>
         ) : (
           <QueryStatus
             pending={ordersQuery.isPending}

@@ -1,11 +1,12 @@
-import { history, Link, useIntl, useLocation } from '@umijs/max';
+import { history, Link, useLocation } from '@umijs/max';
 import React from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import { products } from '../data';
 import BrandMark from './BrandMark';
 
 const SiteFooter: React.FC = () => {
   const { pathname } = useLocation();
-  const intl = useIntl();
+  const t = useI18n();
 
   const handleHomeSectionNavigation = (
     event: React.MouseEvent<HTMLAnchorElement>,
@@ -27,10 +28,10 @@ const SiteFooter: React.FC = () => {
       <div className="site-footer__main">
         <section className="site-footer__intro">
           <BrandMark imageSrc={'/images/logo.png'} />
-          <p>{intl.formatMessage({ id: 'website.footer.introduction' })}</p>
+          <p>{t('website.footer.introduction')}</p>
         </section>
         <section>
-          <h2>{intl.formatMessage({ id: 'website.footer.productSeries' })}</h2>
+          <h2>{t('website.footer.productSeries')}</h2>
           <ul>
             {products.slice(0, 5).map((product) => (
               <li key={product.slug}>
@@ -40,9 +41,7 @@ const SiteFooter: React.FC = () => {
           </ul>
         </section>
         <section>
-          <h2>
-            {intl.formatMessage({ id: 'website.footer.quickNavigation' })}
-          </h2>
+          <h2>{t('website.footer.quickNavigation')}</h2>
           <ul>
             <li>
               <Link
@@ -51,13 +50,11 @@ const SiteFooter: React.FC = () => {
                 }
                 to="/#about"
               >
-                {intl.formatMessage({ id: 'website.navigation.about' })}
+                {t('website.navigation.about')}
               </Link>
             </li>
             <li>
-              <Link to="/products">
-                {intl.formatMessage({ id: 'website.navigation.products' })}
-              </Link>
+              <Link to="/products">{t('website.navigation.products')}</Link>
             </li>
             <li>
               <Link
@@ -66,7 +63,7 @@ const SiteFooter: React.FC = () => {
                 }
                 to="/#cases"
               >
-                {intl.formatMessage({ id: 'website.navigation.cases' })}
+                {t('website.navigation.cases')}
               </Link>
             </li>
             <li>
@@ -76,7 +73,7 @@ const SiteFooter: React.FC = () => {
                 }
                 to="/#advantages"
               >
-                {intl.formatMessage({ id: 'website.navigation.advantages' })}
+                {t('website.navigation.advantages')}
               </Link>
             </li>
             <li>
@@ -86,20 +83,18 @@ const SiteFooter: React.FC = () => {
                 }
                 to="/#contact"
               >
-                {intl.formatMessage({ id: 'website.navigation.contact' })}
+                {t('website.navigation.contact')}
               </Link>
             </li>
           </ul>
         </section>
         <section className="site-footer__contact">
-          <h2>
-            {intl.formatMessage({ id: 'website.footer.contactInformation' })}
-          </h2>
+          <h2>{t('website.footer.contactInformation')}</h2>
           <ul>
-            <li>{intl.formatMessage({ id: 'website.footer.phone' })}</li>
-            <li>{intl.formatMessage({ id: 'website.footer.email' })}</li>
-            <li>{intl.formatMessage({ id: 'website.footer.address' })}</li>
-            <li>{intl.formatMessage({ id: 'website.footer.hours' })}</li>
+            <li>{t('website.footer.phone')}</li>
+            <li>{t('website.footer.email')}</li>
+            <li>{t('website.footer.address')}</li>
+            <li>{t('website.footer.hours')}</li>
           </ul>
         </section>
       </div>
@@ -111,7 +106,7 @@ const SiteFooter: React.FC = () => {
               e.preventDefault();
             }}
           >
-            {intl.formatMessage({ id: 'website.footer.copyright' })}
+            {t('website.footer.copyright')}
           </a>
           {/*｜*/}
           {/*<a*/}

@@ -5,11 +5,12 @@ import { GridTable } from '@/components/GridTable';
 import { Paginator } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
+import purchaseZh from '@/locales/zh-CN/purchase';
 import { cny } from '@/pages/finance-manager/shared';
 import {
   PaymentExecutionStatusTag,
   paymentDetailPath,
-  usePurchaseText,
 } from '@/pages/purchase-manager/shared/ui';
 import {
   problemDetailPath,
@@ -53,7 +54,7 @@ export function CompensationTab({
   onExecute: (id: Finance.Id) => void;
   onResolve: (id: Finance.Id) => void;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const rows = uniquePaymentOrders(query.data?.records ?? []);
   const hasFilter = Boolean(
@@ -72,13 +73,19 @@ export function CompensationTab({
       <div className="flex flex-wrap items-center gap-2">
         <div className="grid gap-1.5">
           <span className="text-xs text-[var(--ant-color-text-secondary)]">
-            {p('compFilterPlaceholder')}
+            {t('purchase.compFilterPlaceholder', '付款单 / 问题单 / 原订单')}
           </span>
           <Input
             style={{ width: 220, maxWidth: '100%' }}
             allowClear
-            aria-label={p('compFilterPlaceholder')}
-            placeholder={p('compFilterPlaceholder')}
+            aria-label={t(
+              'purchase.compFilterPlaceholder',
+              '付款单 / 问题单 / 原订单',
+            )}
+            placeholder={t(
+              'purchase.compFilterPlaceholder',
+              '付款单 / 问题单 / 原订单',
+            )}
             value={draft.keyword}
             onChange={(e) =>
               onDraftChange({ ...draft, keyword: e.target.value })
@@ -88,13 +95,13 @@ export function CompensationTab({
         </div>
         <div className="grid gap-1.5">
           <span className="text-xs text-[var(--ant-color-text-secondary)]">
-            {p('payFilterPayee')}
+            {t('purchase.payFilterPayee', '收款对象')}
           </span>
           <Input
             style={{ width: 170, maxWidth: '100%' }}
             allowClear
-            aria-label={p('payFilterPayee')}
-            placeholder={p('payFilterPayee')}
+            aria-label={t('purchase.payFilterPayee', '收款对象')}
+            placeholder={t('purchase.payFilterPayee', '收款对象')}
             value={draft.payeeName}
             onChange={(e) =>
               onDraftChange({ ...draft, payeeName: e.target.value })
@@ -104,7 +111,7 @@ export function CompensationTab({
         </div>
         <div className="grid gap-1.5">
           <span className="text-xs text-[var(--ant-color-text-secondary)]">
-            {p('payFilterStatus')}
+            {t('purchase.payFilterStatus', '付款状态')}
           </span>
           <PaymentStatusSelect
             value={draft.executionStatus}
@@ -120,7 +127,14 @@ export function CompensationTab({
       </div>
 
       {!canCompensationPayment ? (
-        <Alert showIcon type="warning" title={p('payPayoutNoPermission')} />
+        <Alert
+          showIcon
+          type="warning"
+          title={t(
+            'purchase.payPayoutNoPermission',
+            '缺少付款查询或来源查询权限',
+          )}
+        />
       ) : query.isPending || query.isError ? (
         <QueryStatus
           pending={query.isPending}
@@ -131,13 +145,20 @@ export function CompensationTab({
         <div className="p-8">
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
-            description={p(hasFilter ? 'empty' : 'compTabEmpty')}
+            description={
+              hasFilter
+                ? t('purchase.empty', '暂无数据')
+                : t(
+                    'purchase.compTabEmpty',
+                    '暂无订单赔付付款单。请先在「问题订单」完成财务确认并安排赔付后，再在此执行实际支付。',
+                  )
+            }
           >
             {hasFilter ? (
-              <Button onClick={reset}>{p('reset')}</Button>
+              <Button onClick={reset}>{t('purchase.reset', '重置筛选')}</Button>
             ) : canProblemQuery ? (
               <Button type="primary" onClick={() => history.push(problemPath)}>
-                {p('compGoProblemList')}
+                {t('purchase.compGoProblemList', '前往问题订单')}
               </Button>
             ) : null}
           </Empty>
@@ -149,15 +170,15 @@ export function CompensationTab({
             widths={[180, 139, 134, 218, 115, 97, 115, 84, 122]}
             alignRight={[4, 5, 6]}
             headers={[
-              p('payColDocNo'),
-              p('compColProblem'),
-              p('compColOrder'),
-              p('payColPayeeAccount'),
-              p('payColLocked'),
-              p('payColPaidShort'),
-              p('payColRemainingShort'),
-              p('payFilterStatus'),
-              p('actions'),
+              t('purchase.payColDocNo', '付款单号'),
+              t('purchase.compColProblem', '来源问题单'),
+              t('purchase.compColOrder', '关联原订单'),
+              t('purchase.payColPayeeAccount', '收款对象 / 账号快照'),
+              t('purchase.payColLocked', '锁定金额'),
+              t('purchase.payColPaidShort', '已付'),
+              t('purchase.payColRemainingShort', '未付'),
+              t('purchase.payFilterStatus', '付款状态'),
+              t('purchase.actions', '操作'),
             ]}
           >
             {rows.map((row) => (
@@ -171,7 +192,12 @@ export function CompensationTab({
                   </Link>
                   <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
                     <span className="inline-block h-2 w-2 rounded-full bg-amber-500" />
-                    {p(paymentBusinessTypeKey(row.sourceType))}
+                    {t(
+                      `purchase.${paymentBusinessTypeKey(row.sourceType)}`,
+                      (purchaseZh as Record<string, string>)[
+                        paymentBusinessTypeKey(row.sourceType)
+                      ],
+                    )}
                   </span>
                 </td>
                 <td className="whitespace-nowrap font-mono text-xs">
@@ -222,7 +248,10 @@ export function CompensationTab({
                     canExecutePay={canExecutePay}
                     requirePositiveRemaining
                     resolveDanger
-                    blockedFallback={p('compPausedHint')}
+                    blockedFallback={t(
+                      'purchase.compPausedHint',
+                      '源问题单存在待确认财务变更，当前暂停支付执行，重新确认后恢复',
+                    )}
                     onExecute={onExecute}
                     onResolve={onResolve}
                   />
@@ -232,7 +261,7 @@ export function CompensationTab({
           </GridTable>
           <footer className={styles.listPager}>
             <span className={styles.muted}>
-              {p('recordCount', {
+              {t('purchase.recordCount', '共 {count} 条', {
                 count: query.data?.total ?? rows.length,
               })}
             </span>

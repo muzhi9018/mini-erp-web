@@ -2,11 +2,11 @@ import { Button, Tag } from 'antd';
 import { GridTable } from '@/components/GridTable';
 import { Panel } from '@/components/Panel';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
 import { cny } from '@/pages/finance-manager/shared';
 import {
   InvoiceStatusTag,
   ReceiptStatusTag,
-  usePurchaseText,
   VoucherPreviewTrigger,
 } from '../../shared/ui';
 
@@ -31,16 +31,18 @@ export function PurchaseFulfillmentPanels({
   onOpenInvoice: () => void;
   onOpenInvoiceCheck: () => void;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   return (
     <div className={styles.dualAt1100}>
       <Panel
-        title={p('receiptCardTitle')}
+        title={t('purchase.receiptCardTitle', '收货验收')}
         action={
           canOperateFulfillment && canReceipt ? (
             <Button size="small" type="primary" onClick={onOpenReceipt}>
-              {order.receipt ? p('updateReceipt') : p('recordReceipt')}
+              {order.receipt
+                ? t('purchase.updateReceipt', '更新收货验收')
+                : t('purchase.recordReceipt', '登记收货验收')}
             </Button>
           ) : undefined
         }
@@ -51,7 +53,7 @@ export function PurchaseFulfillmentPanels({
               <dl className="grid gap-2 sm:grid-cols-2">
                 <div>
                   <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('progressReceipt')}
+                    {t('purchase.progressReceipt', '收货验收')}
                   </dt>
                   <dd className="m-0">
                     <ReceiptStatusTag status={order.receipt.status} />
@@ -59,7 +61,7 @@ export function PurchaseFulfillmentPanels({
                 </div>
                 <div>
                   <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('receivedDate')}
+                    {t('purchase.receivedDate', '实际收货日期')}
                   </dt>
                   <dd className="m-0">
                     {order.receipt.receivedDate
@@ -69,7 +71,7 @@ export function PurchaseFulfillmentPanels({
                 </div>
                 <div>
                   <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('receiptVoucher')}
+                    {t('purchase.receiptVoucher', '验收凭证')}
                   </dt>
                   <dd className="m-0">
                     <VoucherPreviewTrigger
@@ -80,7 +82,7 @@ export function PurchaseFulfillmentPanels({
                 {order.receipt.remark && (
                   <div className="sm:col-span-2">
                     <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                      {p('receiptRemark')}
+                      {t('purchase.receiptRemark', '异常 / 处理说明')}
                     </dt>
                     <dd className="m-0 whitespace-pre-wrap">
                       {order.receipt.remark}
@@ -91,10 +93,10 @@ export function PurchaseFulfillmentPanels({
               <GridTable
                 minimum={420}
                 headers={[
-                  p('itemName'),
-                  p('orderedQty'),
-                  p('receivedQty'),
-                  p('receiptLineStatus'),
+                  t('purchase.itemName', '采购项名称'),
+                  t('purchase.orderedQty', '采购数量'),
+                  t('purchase.receivedQty', '实收 / 完成数量'),
+                  t('purchase.receiptLineStatus', '验收情况'),
                 ]}
               >
                 {order.receipt.items.map((line) => {
@@ -113,7 +115,9 @@ export function PurchaseFulfillmentPanels({
                       </td>
                       <td>
                         <Tag color={matched ? 'green' : 'red'}>
-                          {p(matched ? 'receiptLineMatch' : 'receiptLineDiff')}
+                          {matched
+                            ? t('purchase.receiptLineMatch', '一致')
+                            : t('purchase.receiptLineDiff', '存在差异')}
                         </Tag>
                       </td>
                     </tr>
@@ -122,18 +126,25 @@ export function PurchaseFulfillmentPanels({
               </GridTable>
             </>
           ) : (
-            <p className={styles.muted}>{p('receiptNotRecorded')}</p>
+            <p className={styles.muted}>
+              {t(
+                'purchase.receiptNotRecorded',
+                '尚未登记收货验收；审批通过且无待审变更即可登记，无需等待付款或发票。',
+              )}
+            </p>
           )}
         </div>
       </Panel>
 
       <Panel
-        title={p('invoiceCardTitle')}
+        title={t('purchase.invoiceCardTitle', '发票核对')}
         action={
           <div className="flex flex-wrap gap-1.5">
             {canOperateFulfillment && canInvoice && (
               <Button size="small" type="primary" onClick={onOpenInvoice}>
-                {order.invoice ? p('updateInvoice') : p('registerInvoice')}
+                {order.invoice
+                  ? t('purchase.updateInvoice', '补正发票')
+                  : t('purchase.registerInvoice', '登记发票')}
               </Button>
             )}
             {canOperateFulfillment &&
@@ -141,7 +152,7 @@ export function PurchaseFulfillmentPanels({
               order.invoice &&
               order.invoice.status !== 'MATCHED' && (
                 <Button size="small" onClick={onOpenInvoiceCheck}>
-                  {p('checkInvoice')}
+                  {t('purchase.checkInvoice', '财务核票')}
                 </Button>
               )}
           </div>
@@ -152,7 +163,7 @@ export function PurchaseFulfillmentPanels({
             <dl className="grid gap-2 sm:grid-cols-2">
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('progressInvoice')}
+                  {t('purchase.progressInvoice', '发票核对')}
                 </dt>
                 <dd className="m-0">
                   <InvoiceStatusTag status={order.invoice.status} />
@@ -160,19 +171,19 @@ export function PurchaseFulfillmentPanels({
               </div>
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('invoiceNumber')}
+                  {t('purchase.invoiceNumber', '发票编号')}
                 </dt>
                 <dd className="m-0 font-mono">{order.invoice.invoiceNumber}</dd>
               </div>
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('invoiceCompanyName')}
+                  {t('purchase.invoiceCompanyName', '发票公司抬头')}
                 </dt>
                 <dd className="m-0">{order.invoice.companyName}</dd>
               </div>
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('invoiceTotalAmount')}
+                  {t('purchase.invoiceTotalAmount', '发票全额（CNY）')}
                 </dt>
                 <dd className="m-0 font-semibold">
                   {cny(order.invoice.totalAmount)}
@@ -180,7 +191,7 @@ export function PurchaseFulfillmentPanels({
               </div>
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {p('invoiceVoucher')}
+                  {t('purchase.invoiceVoucher', '发票凭证')}
                 </dt>
                 <dd className="m-0">
                   <VoucherPreviewTrigger
@@ -191,7 +202,7 @@ export function PurchaseFulfillmentPanels({
               {order.invoice.differenceReason && (
                 <div className="sm:col-span-2">
                   <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {p('invoiceDiffReason')}
+                    {t('purchase.invoiceDiffReason', '差异说明')}
                   </dt>
                   <dd className="m-0 text-[var(--ant-color-error)]">
                     {order.invoice.differenceReason}
@@ -200,12 +211,23 @@ export function PurchaseFulfillmentPanels({
               )}
             </dl>
           ) : (
-            <p className={styles.muted}>{p('invoiceNotRecorded')}</p>
+            <p className={styles.muted}>
+              {t(
+                'purchase.invoiceNotRecorded',
+                '尚未登记发票；审批通过后即可登记，后补或补正发票不重审已通过报销。',
+              )}
+            </p>
           )}
           <div className={`${styles.groupHint} !mb-0`} role="note">
             {invoiceRequired
-              ? p('invoiceRequiredYesHint')
-              : p('invoiceRequiredNoHint')}
+              ? t(
+                  'purchase.invoiceRequiredYesHint',
+                  '本采购已约定见票付款，订金以外的供应商付款须先完成发票核对。',
+                )
+              : t(
+                  'purchase.invoiceRequiredNoHint',
+                  '本采购未约定见票付款，发票后补不阻断已满足条件的付款与报销。',
+                )}
           </div>
         </div>
       </Panel>

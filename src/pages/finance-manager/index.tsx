@@ -1,10 +1,10 @@
 import { Navigate, useAccess } from '@umijs/max';
 import { Alert } from 'antd';
 import WorkspacePage from '@/components/WorkspacePage';
-import { useFinanceText } from './shared';
+import { useI18n } from '@/hooks/useI18n';
 
 export default function FinanceManagement() {
-  const f = useFinanceText();
+  const t = useI18n();
   const { hasPermission } = useAccess();
   if (hasPermission('finance-manager:sales-order-payment:query'))
     return <Navigate replace to="/finance-manager/sales-order-payment" />;
@@ -32,8 +32,12 @@ export default function FinanceManagement() {
   if (hasPermission('finance-manager:agent-payout:query'))
     return <Navigate replace to="/finance-manager/agent-payout" />;
   return (
-    <WorkspacePage title={f('title')}>
-      <Alert showIcon type="warning" title={f('noAccess')} />
+    <WorkspacePage title={t('finance.title', '财务管理')}>
+      <Alert
+        showIcon
+        type="warning"
+        title={t('finance.noAccess', '当前账号没有财务管理页面的访问权限。')}
+      />
     </WorkspacePage>
   );
 }

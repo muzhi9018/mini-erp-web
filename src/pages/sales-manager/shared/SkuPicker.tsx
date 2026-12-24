@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
 import { useEffect, useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import { useProductCategories } from '@/pages/product-manager/useProductCategories';
 import { flattenCategoryOptions } from '@/pages/product-manager/utils';
 import { toggleSkuSelection } from '@/pages/sales-manager/shared/model';
 import { listQuotationSkus } from '@/services/sales/quotation';
 import ProductPicker from './ProductPicker';
-import { useText } from './ui';
 
 export default function SkuPicker({
   scope,
@@ -21,7 +21,7 @@ export default function SkuPicker({
   onCancel: () => void;
   onSelect: (products: Sales.SkuOption[]) => void;
 }) {
-  const t = useText();
+  const t = useI18n();
   const { hasPermission } = useAccess();
   const [page, setPage] = useState(1);
   const [category, setCategory] = useState<string>();
@@ -48,12 +48,23 @@ export default function SkuPicker({
   const categoryOptions = flattenCategoryOptions(categories.data ?? []);
   return (
     <ProductPicker
-      title={t(replace ? 'replaceSkuTitle' : 'pickerTitle')}
-      hint={`${t('pickerHint')}${replace ? t('replaceHint') : ''}`}
+      title={
+        replace
+          ? t('quotation.replaceSkuTitle', '替换商品 SKU')
+          : t('quotation.pickerTitle', '选取商品 SKU')
+      }
+      hint={`${t('quotation.pickerHint', '按分类查找，分别填写商品名称和 SKU。切换筛选条件或翻页会保留已选商品。')}${replace ? t('quotation.replaceHint', '选择一项替换当前商品。') : ''}`}
       currencyNote={
         currency
-          ? t('pickerQuoteCurrency', { currency })
-          : t('pickerFirstCurrency')
+          ? t(
+              'quotation.pickerQuoteCurrency',
+              '本单使用 {currency}，只显示同币种的可报价 SKU。',
+              { currency },
+            )
+          : t(
+              'quotation.pickerFirstCurrency',
+              '首个 SKU 确定本次选择币种，不同币种不能混选。',
+            )
       }
       replace={replace}
       lockCurrency
@@ -81,7 +92,11 @@ export default function SkuPicker({
       }
       onCancel={onCancel}
       onConfirm={() => onSelect(selected)}
-      confirmLabel={t(replace ? 'confirmReplace' : 'addSelected')}
+      confirmLabel={
+        replace
+          ? t('quotation.confirmReplace', '确认替换')
+          : t('quotation.addSelected', '添加所选')
+      }
       note={selectedCurrency || undefined}
     />
   );

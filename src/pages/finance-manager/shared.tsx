@@ -1,27 +1,19 @@
 import { ModalForm } from '@ant-design/pro-components';
-import { useIntl } from '@umijs/max';
 import { Select, type TablePaginationConfig } from 'antd';
 import dayjs from 'dayjs';
 import type { ReactNode } from 'react';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { type TranslateFn, useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
-import zh from '@/locales/zh-CN/finance';
+import type zh from '@/locales/zh-CN/finance';
+import financeZh from '@/locales/zh-CN/finance';
 import { createUuidV4, SecureRandomUnavailableError } from '@/utils/uuid';
 
 export { cleanInput } from '@/utils/string';
 
 export const financePath = '/finance-manager';
 export type FinanceTextKey = keyof typeof zh;
-
-export function useFinanceText() {
-  const intl = useIntl();
-  return (key: FinanceTextKey, values?: Record<string, string | number>) =>
-    intl.formatMessage(
-      { id: `finance.${key}`, defaultMessage: zh[key] },
-      values,
-    );
-}
 
 export function accountStatusKey(status: Finance.Status): FinanceTextKey {
   return status === 'ENABLED' ? 'enabled' : 'disabled';
@@ -34,18 +26,21 @@ export function FinanceStatusSelect({
   value?: Finance.Status;
   onChange: (value?: Finance.Status) => void;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   useRestoreFocus();
   return (
     <Select
-      aria-label={f('status')}
+      aria-label={t('finance.status', '状态')}
       className="w-[130px]"
       allowClear
-      placeholder={f('allStatuses')}
+      placeholder={t('finance.allStatuses', '全部状态')}
       value={value}
       options={(['ENABLED', 'DISABLED'] as const).map((item) => ({
         value: item,
-        label: f(accountStatusKey(item)),
+        label: t(
+          `finance.${accountStatusKey(item)}`,
+          (financeZh as Record<string, string>)[accountStatusKey(item)],
+        ),
       }))}
       onChange={onChange}
     />
@@ -53,11 +48,16 @@ export function FinanceStatusSelect({
 }
 
 export function FinanceStatusText({ status }: { status?: Finance.Status }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   return (
     <span className={status === 'ENABLED' ? 'text-green-600' : styles.muted}>
-      {f(accountStatusKey(status ?? 'DISABLED'))}
+      {t(
+        `finance.${accountStatusKey(status ?? 'DISABLED')}`,
+        (financeZh as Record<string, string>)[
+          accountStatusKey(status ?? 'DISABLED')
+        ],
+      )}
     </span>
   );
 }
@@ -87,7 +87,7 @@ export function createFinancePagination({
 }: {
   current: number;
   total: number;
-  t: ReturnType<typeof useFinanceText>;
+  t: TranslateFn;
   onChange: (page: number) => void;
 }): TablePaginationConfig {
   return {
@@ -95,7 +95,7 @@ export function createFinancePagination({
     pageSize: 15,
     total,
     showSizeChanger: false,
-    showTotal: (count) => t('recordCount', { count }),
+    showTotal: (count) => t('finance.recordCount', '共 {count} 条', { count }),
     onChange: (nextPage) => onChange(nextPage),
   };
 }
@@ -119,7 +119,7 @@ export function FinanceRecordModalForm<T extends Record<string, unknown>>({
   onSave: (values: T) => Promise<unknown>;
   children: ReactNode;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   useRestoreFocus();
   return (
     <ModalForm<T>
@@ -148,7 +148,10 @@ export function FinanceRecordModalForm<T extends Record<string, unknown>>({
         }
       }}
       submitter={{
-        searchConfig: { submitText: f('save'), resetText: f('cancel') },
+        searchConfig: {
+          submitText: t('finance.save', '保存'),
+          resetText: t('finance.cancel', '取消'),
+        },
         submitButtonProps: { disabled: saving },
         resetButtonProps: { disabled: saving },
       }}

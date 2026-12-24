@@ -3,6 +3,7 @@ import { Alert, App, Descriptions, Form, Modal, type UploadFile } from 'antd';
 import { useRef, useState } from 'react';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import {
   cny,
@@ -15,7 +16,6 @@ import VoucherUpload, {
   uploadedIds,
   uploadsReady,
 } from '@/pages/finance-manager/VoucherUpload';
-import { usePurchaseText } from '@/pages/purchase-manager/shared/ui';
 import { supplementReimbursement } from '@/services/finance/reimbursementOrder';
 import { PURCHASE_VOUCHER_MODEL } from '@/services/system/attachment';
 import { errorMessage } from '@/utils/error';
@@ -31,7 +31,7 @@ export default function ReimbursementOrderSupplementModal({
   onSaved: (updated: Finance.ReimbursementOrder) => void;
   restoreFocusTrigger?: HTMLElement | null;
 }) {
-  const p = usePurchaseText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   useRestoreFocus(
@@ -55,7 +55,12 @@ export default function ReimbursementOrderSupplementModal({
   const mutation = useMutation({
     mutationFn: () => {
       if (!uploadsReady(files)) {
-        throw new Error(p('validationAdvanceVoucherRequired'));
+        throw new Error(
+          t(
+            'purchase.validationAdvanceVoucherRequired',
+            '请上传员工垫付凭证并等待上传完成',
+          ),
+        );
       }
       const corePayload = {
         id: reimbursement.id,
@@ -66,7 +71,13 @@ export default function ReimbursementOrderSupplementModal({
         submissionRef.current,
         corePayload,
       );
-      if (!submission) throw new Error(p('randomUnavailable'));
+      if (!submission)
+        throw new Error(
+          t(
+            'purchase.randomUnavailable',
+            '当前浏览器环境不支持安全随机数，无法生成幂等请求标识',
+          ),
+        );
       submissionRef.current = submission;
       return supplementReimbursement({
         ...corePayload,
@@ -74,15 +85,26 @@ export default function ReimbursementOrderSupplementModal({
       });
     },
     onSuccess: (updated) => {
-      message.success(p('reimbSupplementSuccess'));
+      message.success(
+        t(
+          'purchase.reimbSupplementSuccess',
+          '垫付凭证已补正，已重新提交待报销核对',
+        ),
+      );
       allowNavigation();
       onSaved(updated);
     },
     onError: (cause) => {
       setError(
         isVersionConflict(cause)
-          ? p('versionConflict')
-          : errorMessage(cause, p('actionFailed')),
+          ? t(
+              'purchase.versionConflict',
+              '记录已被更新，已刷新最新数据，请确认后重试',
+            )
+          : errorMessage(
+              cause,
+              t('purchase.actionFailed', '操作失败，请稍后重试'),
+            ),
       );
     },
   });
@@ -97,20 +119,23 @@ export default function ReimbursementOrderSupplementModal({
       open
       destroyOnHidden
       width="min(880px, calc(100vw - 32px))"
-      title={p('reimbSupplementTitle')}
+      title={t('purchase.reimbSupplementTitle', '补正员工垫付凭证')}
       onCancel={close}
       onOk={() => {
         setError(undefined);
         mutation.mutate();
       }}
-      okText={p('reimbSaveSupplement')}
-      cancelText={p('cancel')}
+      okText={t('purchase.reimbSaveSupplement', '保存补正凭证')}
+      cancelText={t('purchase.cancel', '取消')}
       confirmLoading={mutation.isPending}
       cancelButtonProps={{ disabled: mutation.isPending }}
     >
       <div className={styles.stack} inert={mutation.isPending}>
         <div className={`${styles.groupHint} !mb-0`} role="note">
-          {p('reimbSupplementHint')}
+          {t(
+            'purchase.reimbSupplementHint',
+            '仅补充实际付款凭证，不修改已审批的金额、拆分或垫付员工；提交后报销单回到待报销核对，不重走采购审批。',
+          )}
         </div>
         <Descriptions
           bordered
@@ -119,7 +144,7 @@ export default function ReimbursementOrderSupplementModal({
           column={{ xs: 1, sm: 2 }}
           items={[
             {
-              label: p('reimbColDoc'),
+              label: t('purchase.reimbColDoc', '报销单 / 采购'),
               children: (
                 <span className="font-semibold">
                   {reimbursement.reimbursementNumber}
@@ -127,7 +152,7 @@ export default function ReimbursementOrderSupplementModal({
               ),
             },
             {
-              label: p('reimbColAmount'),
+              label: t('purchase.reimbColAmount', '报销金额'),
               children: (
                 <span className="font-semibold">
                   {cny(reimbursement.amount)}（{reimbursement.employeeName}）
@@ -137,7 +162,10 @@ export default function ReimbursementOrderSupplementModal({
           ]}
         />
         <Form component={false} layout="vertical">
-          <Form.Item label={p('advanceVoucher')} required>
+          <Form.Item
+            label={t('purchase.advanceVoucher', '员工垫付凭证')}
+            required
+          >
             <VoucherUpload
               model={PURCHASE_VOUCHER_MODEL}
               files={files}

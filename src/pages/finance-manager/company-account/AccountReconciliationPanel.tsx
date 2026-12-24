@@ -2,8 +2,9 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { Button, Table, type TableColumnsType } from 'antd';
 import { Panel } from '@/components/Panel';
 import { QueryStatus } from '@/components/QueryStatus';
+import { useI18n } from '@/hooks/useI18n';
 import { dateText } from '@/utils/date';
-import { cny, createFinancePagination, useFinanceText } from '../shared';
+import { cny, createFinancePagination } from '../shared';
 
 export function AccountReconciliationPanel({
   query,
@@ -20,43 +21,43 @@ export function AccountReconciliationPanel({
   onOpen: () => void;
   formatRole: (code?: string | null) => string;
 }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const columns: TableColumnsType<Finance.CompanyAccountReconciliation> = [
     {
-      title: f('checkedAt'),
+      title: t('finance.checkedAt', '核对时点'),
       dataIndex: 'checkedAt',
       key: 'checkedAt',
       render: (_, item) => dateText(item.checkedAt),
     },
     {
-      title: f('bankBalance'),
+      title: t('finance.bankBalance', '银行余额'),
       dataIndex: 'bankBalance',
       key: 'bankBalance',
       align: 'right',
       render: (_, item) => cny(item.bankBalance),
     },
     {
-      title: f('periodBookBalance'),
+      title: t('finance.periodBookBalance', '同期账面余额'),
       dataIndex: 'bookBalance',
       key: 'bookBalance',
       align: 'right',
       render: (_, item) => cny(item.bookBalance),
     },
     {
-      title: f('differenceAmount'),
+      title: t('finance.differenceAmount', '差额（银行 − 账面）'),
       dataIndex: 'differenceAmount',
       key: 'differenceAmount',
       align: 'right',
       render: (_, item) => cny(item.differenceAmount),
     },
     {
-      title: f('reconciliationRemark'),
+      title: t('finance.reconciliationRemark', '差异原因 / 处理说明'),
       dataIndex: 'remark',
       key: 'remark',
       render: (_, item) => item.remark ?? '—',
     },
     {
-      title: f('operatorRole'),
+      title: t('finance.operatorRole', '操作角色'),
       dataIndex: 'operatorRoleCode',
       key: 'operatorRoleCode',
       render: (_, item) => formatRole(item.operatorRoleCode),
@@ -64,11 +65,14 @@ export function AccountReconciliationPanel({
   ];
   return (
     <Panel
-      title={f('reconciliationRecordsTitle')}
-      hint={f('reconciliationRecordsHint')}
+      title={t('finance.reconciliationRecordsTitle', '余额核对记录')}
+      hint={t(
+        'finance.reconciliationRecordsHint',
+        '核对只追加记录，不修改账面余额。',
+      )}
       action={
         <Button onClick={onOpen} disabled={!canOpen}>
-          {f('reconciliationTitle')}
+          {t('finance.reconciliationTitle', '余额核对')}
         </Button>
       }
     >
@@ -80,7 +84,7 @@ export function AccountReconciliationPanel({
           pagination={createFinancePagination({
             current: page,
             total: query.data.total,
-            t: f,
+            t,
             onChange: onPageChange,
           })}
           scroll={{ x: 920 }}
@@ -90,7 +94,14 @@ export function AccountReconciliationPanel({
           pending={query.isPending}
           error={query.error}
           retry={() => query.refetch()}
-          empty={query.isSuccess ? f('reconciliationEmpty') : undefined}
+          empty={
+            query.isSuccess
+              ? t(
+                  'finance.reconciliationEmpty',
+                  '尚无核对记录，填写银行余额和差异说明，不直接覆盖账面余额。',
+                )
+              : undefined
+          }
         />
       )}
     </Panel>

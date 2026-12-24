@@ -1,7 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Form, Input, Modal } from 'antd';
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
+import teamZhBase from '@/locales/zh-CN/team';
+import teamAgentZh from '@/locales/zh-CN/teamAgent';
+import teamMineZh from '@/locales/zh-CN/teamMySalespeople';
+import teamSalesZh from '@/locales/zh-CN/teamSalesperson';
 import { updateCommission } from '@/services/team/salesperson';
 import { ProfileDiff } from './ChangeHistory';
 import { teamModalStyles, useStyles } from './index.style';
@@ -28,8 +33,14 @@ import {
   TeamPage,
   useTeamIdentity,
   useTeamPermissions,
-  useTeamText,
 } from './shared';
+
+const teamZh: Record<string, string> = {
+  ...teamZhBase,
+  ...teamAgentZh,
+  ...teamMineZh,
+  ...teamSalesZh,
+};
 
 export type Operation = 'profile' | 'commission' | 'binding';
 export default function ProfileEditor({
@@ -47,7 +58,7 @@ export default function ProfileEditor({
   onList?: () => void;
   onOpen: (id: string) => void;
 }) {
-  const t = useTeamText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { modal, message } = App.useApp();
   const permissions = useTeamPermissions(kind);
@@ -124,16 +135,19 @@ export default function ProfileEditor({
   const finish = async (id: string) => {
     if (!mounted.current) return;
     allowNavigation();
-    message.success(t('saved'));
+    message.success(t('team.saved', '资料与关系已一起保存。'));
     await refresh();
     if (mounted.current) onOpen(id);
   };
   const reload = (latest: Profile) =>
     modal.confirm({
-      title: t('leave'),
-      content: t('conflict'),
-      okText: t('reload'),
-      cancelText: t('cancel'),
+      title: t('team.leave', '放弃尚未保存的修改？'),
+      content: t(
+        'team.conflict',
+        '档案已被修改。请核对原值与当前值；重新读取会放弃当前草稿。',
+      ),
+      okText: t('team.reload', '重新读取'),
+      cancelText: t('team.cancel', '取消'),
       width: 520,
       className: styles.modal,
       onOk: () => {
@@ -161,7 +175,13 @@ export default function ProfileEditor({
           if (submitted && matchesInput(latest, submitted))
             await finish(latest.id);
           else setConflict(latest);
-        } else setFailure(t('resultUnconfirmed'));
+        } else
+          setFailure(
+            t(
+              'team.resultUnconfirmed',
+              '尚无法确认保存结果。请保留草稿，联系管理员核对后再操作。',
+            ),
+          );
       } else {
         const page = await profileApi[kind].list({
           pageNum: 1,
@@ -171,7 +191,10 @@ export default function ProfileEditor({
         if (mounted.current) setResults(page.records);
       }
     } catch (error) {
-      if (mounted.current) setFailure(errorMessage(error, t('loadFailed')));
+      if (mounted.current)
+        setFailure(
+          errorMessage(error, t('team.loadFailed', '查询失败，请重试。')),
+        );
     } finally {
       inFlight.current = false;
       if (mounted.current) setBusy(false);
@@ -231,7 +254,9 @@ export default function ProfileEditor({
       await finish(result.id);
     } catch (error) {
       if (!mounted.current) return;
-      setFailure(errorMessage(error, t('saveFailed')));
+      setFailure(
+        errorMessage(error, t('team.saveFailed', '保存失败，输入已保留。')),
+      );
       if (uncertainWrite(error)) setUnknown(true);
       else if (base) {
         try {
@@ -277,7 +302,7 @@ export default function ProfileEditor({
   ) => (
     <Form.Item
       name={name}
-      label={t(name)}
+      label={t(`team.${name}`, teamZh[`team.${name}`])}
       required={editable}
       extra={hint}
       rules={
@@ -285,7 +310,13 @@ export default function ProfileEditor({
           ? [
               {
                 validator: async (_, value) => {
-                  if (!validRate(value)) throw new Error(t('rateInvalid'));
+                  if (!validRate(value))
+                    throw new Error(
+                      t(
+                        'team.rateInvalid',
+                        '请填写 0～100 的百分数，最多两位小数，不可留空。',
+                      ),
+                    );
                 },
               },
             ]
@@ -307,7 +338,7 @@ export default function ProfileEditor({
       onList={() => leave(onList ?? onBack)}
       actions={
         <Button disabled={busy} onClick={() => leave()}>
-          {t('back')}
+          {t('team.back', '返回')}
         </Button>
       }
     >
@@ -320,7 +351,11 @@ export default function ProfileEditor({
         scrollToFirstError={{ focus: true }}
         onValuesChange={(_, values) => setDraft({ ...draft, ...values })}
         onFinish={save}
-        onFinishFailed={() => setFailure(t('validationFailed'))}
+        onFinishFailed={() =>
+          setFailure(
+            t('team.validationFailed', '请检查标记的字段，所有输入已保留。'),
+          )
+        }
       >
         <div className={styles.formPanels}>
           {failure && (
@@ -330,10 +365,13 @@ export default function ProfileEditor({
             <Alert
               role="alert"
               type="warning"
-              title={t('unknown')}
+              title={t(
+                'team.unknown',
+                '保存结果尚未确认，已暂停重复提交。请先查询核对结果。',
+              )}
               action={
                 <Button disabled={busy} onClick={() => void readResult()}>
-                  {t('checkResult')}
+                  {t('team.checkResult', '查询保存结果')}
                 </Button>
               }
               showIcon
@@ -343,7 +381,10 @@ export default function ProfileEditor({
             <Alert
               role="alert"
               type="warning"
-              title={t('conflict')}
+              title={t(
+                'team.conflict',
+                '档案已被修改。请核对原值与当前值；重新读取会放弃当前草稿。',
+              )}
               description={
                 <ProfileDiff
                   kind={kind}
@@ -353,17 +394,26 @@ export default function ProfileEditor({
               }
               action={
                 <Button disabled={busy} onClick={() => reload(conflict)}>
-                  {t('reload')}
+                  {t('team.reload', '重新读取')}
                 </Button>
               }
             />
           )}
-          <Panel title={t('basic')} hint={t('basicEditHint')}>
+          <Panel
+            title={t('team.basic', '基本资料')}
+            hint={t('team.basicEditHint', '档案状态由独立启停操作维护。')}
+          >
             <div className={`${styles.padded} ${styles.formGrid}`}>
               <Form.Item
                 name="name"
-                label={t(`${kind}.name`)}
-                extra={t('nameHint')}
+                label={t(
+                  `team.${`${kind}.name`}`,
+                  teamZh[`team.${`${kind}.name`}`],
+                )}
+                extra={t(
+                  'team.nameHint',
+                  '首尾空白自动移除，最多 128 个字符。',
+                )}
                 rules={
                   basicEdit
                     ? [
@@ -373,7 +423,12 @@ export default function ProfileEditor({
                               !value?.trim() ||
                               Array.from(value.trim()).length > 128
                             )
-                              throw new Error(t('nameInvalid'));
+                              throw new Error(
+                                t(
+                                  'team.nameInvalid',
+                                  '请填写 1～128 个字符的名称。',
+                                ),
+                              );
                           },
                         },
                       ]
@@ -391,13 +446,15 @@ export default function ProfileEditor({
               </Form.Item>
               <Form.Item
                 name="phone"
-                label={t('phone')}
-                extra={t('phoneHint')}
+                label={t('team.phone', '联系电话')}
+                extra={t('team.phoneHint', '选填，保留区号与分隔符。')}
                 rules={[
                   {
                     validator: async (_, value) => {
                       if (Array.from(value ?? '').length > 64)
-                        throw new Error(t('phoneInvalid'));
+                        throw new Error(
+                          t('team.phoneInvalid', '联系电话最多 64 个字符。'),
+                        );
                     },
                   },
                 ]}
@@ -406,14 +463,19 @@ export default function ProfileEditor({
               </Form.Item>
               <Form.Item
                 name="remark"
-                label={t('remark')}
-                extra={t('remarkHint')}
+                label={t('team.remark', '备注')}
+                extra={t(
+                  'team.remarkHint',
+                  '选填，最多 1000 个字符，按纯文本保存。',
+                )}
                 className="col-span-full"
                 rules={[
                   {
                     validator: async (_, value) => {
                       if (Array.from(value ?? '').length > 1000)
-                        throw new Error(t('remarkInvalid'));
+                        throw new Error(
+                          t('team.remarkInvalid', '备注最多 1000 个字符。'),
+                        );
                     },
                   },
                 ]}
@@ -432,25 +494,31 @@ export default function ProfileEditor({
           {kind === 'salesperson' && (
             <>
               <Panel
-                title={t('ownCommission')}
-                hint={t(
+                title={t('team.ownCommission', '销售员自身提成')}
+                hint={
                   showSalary
-                    ? 'commissionSalaryEditHint'
-                    : 'commissionEditHint',
-                )}
+                    ? t(
+                        'team.commissionSalaryEditHint',
+                        '与代理分配比例分别维护；同区维护固定人民币基本工资。',
+                      )
+                    : t('team.commissionEditHint', '与代理分配比例分别维护。')
+                }
               >
                 <div className={`${styles.padded} ${styles.formGrid}`}>
                   {showRates && (
                     <>
-                      <Form.Item label={t('basis')}>
+                      <Form.Item label={t('team.basis', '提成基数')}>
                         <div className={styles.staticField}>
-                          <span>{t('profit')}</span>
-                          <small>{t('fixed')}</small>
+                          <span>{t('team.profit', '利润')}</span>
+                          <small>{t('team.fixed', '固定')}</small>
                         </div>
                       </Form.Item>
                       {rateField(
                         'commissionRate',
-                        t('commissionFieldHint'),
+                        t(
+                          'team.commissionFieldHint',
+                          '0% 表示不计提销售员提成。',
+                        ),
                         configuration,
                       )}
                     </>
@@ -458,8 +526,11 @@ export default function ProfileEditor({
                   {showSalary && (
                     <Form.Item
                       name="baseSalary"
-                      label={t('baseSalary')}
-                      extra={t('salaryEmptyHint')}
+                      label={t('team.baseSalary', '基本工资（CNY）')}
+                      extra={t(
+                        'team.salaryEmptyHint',
+                        '留空表示未配置，0 表示明确配置为零。',
+                      )}
                       className={showRates ? 'col-span-full' : ''}
                       rules={
                         permissions.salaryWrite
@@ -471,7 +542,12 @@ export default function ProfileEditor({
                                     text !== '' &&
                                     !/^\d{1,14}(\.\d{1,2})?$/.test(text)
                                   )
-                                    throw new Error(t('salaryInvalid'));
+                                    throw new Error(
+                                      t(
+                                        'team.salaryInvalid',
+                                        '基本工资须为非负人民币金额，整数最多 14 位、小数最多 2 位；留空表示未配置。',
+                                      ),
+                                    );
                                 },
                               },
                             ]
@@ -483,24 +559,44 @@ export default function ProfileEditor({
                         prefix="CNY"
                         autoComplete="off"
                         readOnly={!permissions.salaryWrite}
-                        placeholder={t('salaryUnconfigured')}
+                        placeholder={t('team.salaryUnconfigured', '未配置')}
                       />
                     </Form.Item>
                   )}
                   {!showRates && !showSalary && (
                     <p className="col-span-full">
-                      {t(base ? 'noRates' : 'defaultRates')}
+                      {base
+                        ? t(
+                            'team.noRates',
+                            '当前权限不可查看提成比例，已有配置将保持不变。',
+                          )
+                        : t(
+                            'team.defaultRates',
+                            '新增销售员须有比例配置权限，并明确填写适用比例；0% 也须显式输入。',
+                          )}
                     </p>
                   )}
                 </div>
               </Panel>
               {operation !== 'commission' && (
-                <Panel title={t('allocation')} hint={t('allocationHint')}>
+                <Panel
+                  title={t('team.allocation', '所属代理与分配设置')}
+                  hint={t(
+                    'team.allocationHint',
+                    '一位销售员最多归属一位代理；两个比例的来源不同，不合并计算。',
+                  )}
+                >
                   <div className={`${styles.padded} grid gap-5`}>
-                    <Form.Item label={t('agent')} extra={t('agentHint')}>
+                    <Form.Item
+                      label={t('team.agent', '所属代理')}
+                      extra={t(
+                        'team.agentHint',
+                        '仅可新关联启用代理；已有停用代理可保留。',
+                      )}
+                    >
                       <fieldset
                         className={styles.selection}
-                        aria-label={t('agent')}
+                        aria-label={t('team.agent', '所属代理')}
                       >
                         <AgentLabel profile={selectedAgent} />
                         <div className="flex gap-2">
@@ -511,22 +607,22 @@ export default function ProfileEditor({
                               ref={agentTrigger}
                               onClick={() => setPicker('agent')}
                             >
-                              {t('chooseAgent')}
+                              {t('team.chooseAgent', '选择代理')}
                             </Button>
                           )}
                           {relationEdit && draft.agentId && (
                             <Button
                               type="link"
                               danger
-                              aria-label={t('unlinkAgent')}
+                              aria-label={t('team.unlinkAgent', '解除所属代理')}
                               onClick={() => setSelectedAgent()}
                             >
-                              {t('unlink')}
+                              {t('team.unlink', '解除')}
                             </Button>
                           )}
                           {!relationEdit && (
                             <span className={styles.muted}>
-                              {t('readOnly')}
+                              {t('team.readOnly', '只读')}
                             </span>
                           )}
                         </div>
@@ -535,20 +631,25 @@ export default function ProfileEditor({
                     {initial.agentId && initial.agentId !== draft.agentId && (
                       <div className={styles.changeNote} role="status">
                         <strong>
-                          {t(
-                            draft.agentId
-                              ? 'changeAgentTitle'
-                              : 'clearAgentTitle',
-                          )}
+                          {draft.agentId
+                            ? t(
+                                'team.changeAgentTitle',
+                                '更换代理 · 保存后生效',
+                              )
+                            : t(
+                                'team.clearAgentTitle',
+                                '解除代理 · 保存后生效',
+                              )}
                         </strong>
                         <p>
-                          {t('previousAgent')}：
+                          {t('team.previousAgent', '原代理')}
+                          ：
                           <AgentLabel profile={base ?? {}} />
                           {permissions.ratesRead && (
                             <>
-                              ；{t('share')}{' '}
+                              ；{t('team.share', '销售员提成分配')}{' '}
                               <Rate value={base?.agentCommissionShareRate} /> /{' '}
-                              {t('profitShare')}{' '}
+                              {t('team.profitShare', '公司利润分配')}{' '}
                               <Rate value={base?.agentProfitShareRate} />
                             </>
                           )}
@@ -556,11 +657,20 @@ export default function ProfileEditor({
                         <p>
                           {draft.agentId && (
                             <>
-                              {t('newAgent')}：
+                              {t('team.newAgent', '新代理')}
+                              ：
                               <AgentLabel profile={selectedAgent} />。{' '}
                             </>
                           )}
-                          {t(draft.agentId ? 'changedAgent' : 'clearedAgent')}
+                          {draft.agentId
+                            ? t(
+                                'team.changedAgent',
+                                '请为新代理重新填写以下两项比例。',
+                              )
+                            : t(
+                                'team.clearedAgent',
+                                '解除时同时清空两项代理分配比例。',
+                              )}
                         </p>
                       </div>
                     )}
@@ -572,12 +682,18 @@ export default function ProfileEditor({
                           <>
                             {rateField(
                               'agentCommissionShareRate',
-                              t('shareHint'),
+                              t(
+                                'team.shareHint',
+                                '代理从本销售员提成中取得的比例。',
+                              ),
                               relationEdit,
                             )}
                             {rateField(
                               'agentProfitShareRate',
-                              t('profitShareHint'),
+                              t(
+                                'team.profitShareHint',
+                                '代理从本销售员对应公司利润中取得的比例。',
+                              ),
                               relationEdit,
                             )}
                           </>
@@ -590,17 +706,31 @@ export default function ProfileEditor({
                           ).map((name) => (
                             <Form.Item
                               key={name}
-                              label={t(name)}
-                              extra={t('noAgentHint')}
+                              label={t(`team.${name}`, teamZh[`team.${name}`])}
+                              extra={t(
+                                'team.noAgentHint',
+                                '未关联代理，不适用。',
+                              )}
                             >
-                              <Input disabled placeholder={t('noAgent')} />
+                              <Input
+                                disabled
+                                placeholder={t('team.noAgent', '未关联代理')}
+                              />
                             </Form.Item>
                           ))
                         )}
                       </div>
                     ) : (
                       <p className={styles.muted}>
-                        {t(base ? 'noRates' : 'defaultRates')}
+                        {base
+                          ? t(
+                              'team.noRates',
+                              '当前权限不可查看提成比例，已有配置将保持不变。',
+                            )
+                          : t(
+                              'team.defaultRates',
+                              '新增销售员须有比例配置权限，并明确填写适用比例；0% 也须显式输入。',
+                            )}
                       </p>
                     )}
                   </div>
@@ -609,12 +739,24 @@ export default function ProfileEditor({
             </>
           )}
           {permissions.binding && operation !== 'commission' && (
-            <Panel title={t('accountSection')} hint={t('bindingEditHint')}>
+            <Panel
+              title={t('team.accountSection', '账号关联')}
+              hint={t(
+                'team.bindingEditHint',
+                '业务档案可以独立存在，不要求具有登录账号。',
+              )}
+            >
               <div className={`${styles.padded} grid gap-3`}>
-                <Form.Item label={t('account')} extra={t('accountHint')}>
+                <Form.Item
+                  label={t('team.account', '关联账号')}
+                  extra={t(
+                    'team.accountHint',
+                    '同一账号可各绑定一份销售员和代理档案；停用档案仍占用同类绑定。',
+                  )}
+                >
                   <fieldset
                     className={styles.selection}
-                    aria-label={t('account')}
+                    aria-label={t('team.account', '关联账号')}
                   >
                     <AccountLabel account={selectedAccount} />
                     <div className="flex gap-2">
@@ -625,20 +767,20 @@ export default function ProfileEditor({
                           ref={accountTrigger}
                           onClick={() => setPicker('account')}
                         >
-                          {t('chooseAccount')}
+                          {t('team.chooseAccount', '选择账号')}
                         </Button>
                       )}
                       {binding && draft.userId && (
                         <Button
                           type="link"
                           danger
-                          aria-label={t('unlinkAccount')}
+                          aria-label={t('team.unlinkAccount', '解除关联账号')}
                           onClick={() => {
                             updateDraft({ ...draft, userId: null });
                             setAccount(null);
                           }}
                         >
-                          {t('unlink')}
+                          {t('team.unlink', '解除')}
                         </Button>
                       )}
                     </div>
@@ -650,11 +792,15 @@ export default function ProfileEditor({
         </div>
         <footer className={styles.savebar}>
           <span role="status" className={styles.muted}>
-            {t(busy ? 'saving' : dirty ? 'dirty' : 'saveHint')}
+            {busy
+              ? t('team.saving', '保存中…')
+              : dirty
+                ? t('team.dirty', '有尚未保存的修改')
+                : t('team.saveHint', '资料与关系在保存后统一生效')}
           </span>
           <div className="flex gap-2">
             <Button disabled={busy} onClick={() => leave()}>
-              {t('cancel')}
+              {t('team.cancel', '取消')}
             </Button>
             <Button
               type="primary"
@@ -662,7 +808,7 @@ export default function ProfileEditor({
               loading={busy}
               disabled={unknown || Boolean(conflict)}
             >
-              {t(busy ? 'saving' : 'save')}
+              {busy ? t('team.saving', '保存中…') : t('team.save', '保存档案')}
             </Button>
           </div>
         </footer>
@@ -670,11 +816,13 @@ export default function ProfileEditor({
       <Modal
         open={Boolean(leaveTarget)}
         centered
-        title={t('leave')}
+        title={t('team.leave', '放弃尚未保存的修改？')}
         className={styles.modal}
         styles={teamModalStyles}
         width={520}
-        closable={{ 'aria-label': t('close') }}
+        closable={{
+          'aria-label': t('team.close', '关闭'),
+        }}
         mask={{ closable: false }}
         onCancel={() => setLeaveTarget(undefined)}
         afterOpenChange={(open) => {
@@ -683,7 +831,7 @@ export default function ProfileEditor({
         footer={
           <>
             <Button ref={leaveCancel} onClick={() => setLeaveTarget(undefined)}>
-              {t('cancel')}
+              {t('team.cancel', '取消')}
             </Button>
             <Button
               type="primary"
@@ -693,12 +841,17 @@ export default function ProfileEditor({
                 leaveTarget?.();
               }}
             >
-              {t('discard')}
+              {t('team.discard', '放弃修改')}
             </Button>
           </>
         }
       >
-        <p>{t('leaveHint')}</p>
+        <p>
+          {t(
+            'team.leaveHint',
+            '当前填写内容尚未保存。放弃后将保留最近一次保存的档案与关系。',
+          )}
+        </p>
       </Modal>
       {picker && (
         <ProfilePicker
@@ -717,15 +870,22 @@ export default function ProfileEditor({
         <Modal
           className={styles.modal}
           open
-          title={t('checkResult')}
+          title={t('team.checkResult', '查询保存结果')}
           onCancel={() => setResults(undefined)}
           footer={
-            <Button onClick={() => setResults(undefined)}>{t('close')}</Button>
+            <Button onClick={() => setResults(undefined)}>
+              {t('team.close', '关闭')}
+            </Button>
           }
           centered
           styles={teamModalStyles}
         >
-          <p>{t('checkCreated')}</p>
+          <p>
+            {t(
+              'team.checkCreated',
+              '请核对最近新增档案的 ID、资料与变化记录，确认是否已保存。',
+            )}
+          </p>
           <div className={styles.picker}>
             {results.map((item) => (
               <Button
@@ -739,7 +899,14 @@ export default function ProfileEditor({
               </Button>
             ))}
           </div>
-          {!results.length && <QueryFeedback empty={t('resultUnconfirmed')} />}
+          {!results.length && (
+            <QueryFeedback
+              empty={t(
+                'team.resultUnconfirmed',
+                '尚无法确认保存结果。请保留草稿，联系管理员核对后再操作。',
+              )}
+            />
+          )}
         </Modal>
       )}
     </TeamPage>

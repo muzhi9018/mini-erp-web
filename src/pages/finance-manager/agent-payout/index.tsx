@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { GridTable } from '@/components/GridTable';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import { useI18n } from '@/hooks/useI18n';
 import {
   useFinanceScopeKey,
   useFinanceWriter,
@@ -13,7 +14,6 @@ import {
   businessDateText,
   businessMonthText,
   cny,
-  useFinanceText,
 } from '@/pages/finance-manager/shared';
 import { listAgentPayouts } from '@/services/finance/payouts';
 import {
@@ -43,7 +43,7 @@ export default function AgentPayoutListPage() {
 }
 
 function AgentPayoutList({ scopeKey }: { scopeKey: string }) {
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const financeWriter = useFinanceWriter();
@@ -104,8 +104,15 @@ function AgentPayoutList({ scopeKey }: { scopeKey: string }) {
 
   if (!allowed) {
     return (
-      <WorkspacePage title={f('payoutAgentTitle')}>
-        <Alert showIcon type="warning" title={f('payoutNoAccess')} />
+      <WorkspacePage title={t('finance.payoutAgentTitle', '代理发放')}>
+        <Alert
+          showIcon
+          type="warning"
+          title={t(
+            'finance.payoutNoAccess',
+            '当前账号没有查看该发放单的权限。',
+          )}
+        />
       </WorkspacePage>
     );
   }
@@ -116,20 +123,23 @@ function AgentPayoutList({ scopeKey }: { scopeKey: string }) {
 
   return (
     <WorkspacePage
-      title={f('payoutAgentTitle')}
-      subtitle={f('payoutAgentSubtitle')}
+      title={t('finance.payoutAgentTitle', '代理发放')}
+      subtitle={t(
+        'finance.payoutAgentSubtitle',
+        '上月完结订单佣金按代理汇总、次月 15 日整单全额发放。',
+      )}
       actions={
         <>
           {canGeneratePermission && (
             <Button type="primary" onClick={() => setGenerateOpen(true)}>
-              {f('payoutAgentGenerateTitle')}
+              {t('finance.payoutAgentGenerateTitle', '生成月度佣金结算')}
             </Button>
           )}
           {canOpenCommission && (
             <Button
               onClick={() => history.push('/finance-manager/agent-commission')}
             >
-              {f('payoutViewAgentCommission')}
+              {t('finance.payoutViewAgentCommission', '查看代理佣金')}
             </Button>
           )}
         </>
@@ -137,7 +147,15 @@ function AgentPayoutList({ scopeKey }: { scopeKey: string }) {
     >
       <div className={styles.stack}>
         <div className={`${styles.groupHint} !mb-0`} role="note">
-          {financeWriter ? f('payoutRuleNotice') : f('payoutSelfScopeHint')}
+          {financeWriter
+            ? t(
+                'finance.payoutRuleNotice',
+                '归完结月份、次月 15 日整单全额发放：11 月完结订单归入 12 月 15 日发放，12 月完结订单归入次年 1 月 15 日发放。已生成单据继续原单核对及支付，不提供普通撤销、释放来源或重建。',
+              )
+            : t(
+                'finance.payoutSelfScopeHint',
+                '当前为本人只读范围：仅展示本人发放单、构成、来源、进度及回执。',
+              )}
         </div>
 
         <section
@@ -157,19 +175,23 @@ function AgentPayoutList({ scopeKey }: { scopeKey: string }) {
             retry={() => void listQuery.refetch()}
             empty={
               !listQuery.data?.records.length
-                ? f(
-                    Object.keys(clean).length
-                      ? 'payoutEmptyFiltered'
-                      : financeWriter
-                        ? 'payoutNoGeneratedAgent'
-                        : 'payoutNoGeneratedAgentSelf',
-                  )
+                ? Object.keys(clean).length
+                  ? t('finance.payoutEmptyFiltered', '暂无符合条件的发放单')
+                  : financeWriter
+                    ? t(
+                        'finance.payoutNoGeneratedAgent',
+                        '尚未生成任何代理佣金单',
+                      )
+                    : t(
+                        'finance.payoutNoGeneratedAgentSelf',
+                        '暂无本人佣金结算单',
+                      )
                 : undefined
             }
             emptyAction={
               !listQuery.data?.records.length && Object.keys(clean).length ? (
                 <Button onClick={resetFilters}>
-                  {f('payoutResetFilters')}
+                  {t('finance.payoutResetFilters', '重置筛选')}
                 </Button>
               ) : undefined
             }
@@ -179,7 +201,7 @@ function AgentPayoutList({ scopeKey }: { scopeKey: string }) {
                 <GridTable
                   minimum={960}
                   alignRight={[4]}
-                  headers={payoutListHeaders(f, 'COMMISSION')}
+                  headers={payoutListHeaders(t, 'COMMISSION')}
                 >
                   {listQuery.data.records.map((row) => {
                     const actions = payoutPaymentActions(canPaymentQuery, row);
@@ -195,12 +217,18 @@ function AgentPayoutList({ scopeKey }: { scopeKey: string }) {
                           </Link>
                           {row.originalPayoutId != null && (
                             <span className={styles.muted}>
-                              {f('payoutItemKindSupplement')}
+                              {t(
+                                'finance.payoutItemKindSupplement',
+                                '正向补发',
+                              )}
                             </span>
                           )}
                           {row.originalPayoutId == null && (
                             <span className={styles.muted}>
-                              {f('payoutKindMonthlyFull')}
+                              {t(
+                                'finance.payoutKindMonthlyFull',
+                                '月度全额发放',
+                              )}
                             </span>
                           )}
                         </td>
@@ -208,9 +236,13 @@ function AgentPayoutList({ scopeKey }: { scopeKey: string }) {
                         <td className="whitespace-nowrap">
                           <strong>{businessMonthText(row.payoutMonth)}</strong>
                           <div className={styles.muted}>
-                            {f('payoutCompletionShort', {
-                              month: businessMonthText(row.completionMonth),
-                            })}
+                            {t(
+                              'finance.payoutCompletionShort',
+                              '完结 {month}',
+                              {
+                                month: businessMonthText(row.completionMonth),
+                              },
+                            )}
                           </div>
                         </td>
                         <td className="whitespace-nowrap">

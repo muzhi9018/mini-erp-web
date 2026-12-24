@@ -1,12 +1,13 @@
 import { Alert, App, Button, Checkbox, Empty, Form, Modal } from 'antd';
 import { useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import {
   createSkus,
   getProduct,
   previewSkus,
 } from '@/services/product/product';
 import { useStyles } from '../index.style';
-import { useProductText, useRestoreFocus } from '../shared';
+import { useRestoreFocus } from '../shared';
 import { combinationKey, normalizeSku, sameId } from '../utils';
 import SkuDraftRows from './SkuDraftRows';
 export default function AddSkusModal({
@@ -21,7 +22,7 @@ export default function AddSkusModal({
   onSaved: () => Promise<void>;
 }) {
   useRestoreFocus();
-  const t = useProductText();
+  const t = useI18n();
   const { styles } = useStyles();
   const [previewed, setPreviewed] = useState(false);
   const { message } = App.useApp();
@@ -53,7 +54,12 @@ export default function AddSkusModal({
   const [version] = useState(product.version);
   const preview = async () => {
     if (dimensions.some((dimension) => !dimension.specValueIds.length)) {
-      message.error(t('valuesInvalid'));
+      message.error(
+        t(
+          'product.valuesInvalid',
+          '候选值不能为空或重复；文本最多 128 字，数值最多 14 位整数和 6 位小数。',
+        ),
+      );
       return;
     }
     if (
@@ -62,7 +68,12 @@ export default function AddSkusModal({
         1,
       ) > 1000
     ) {
-      message.error(t('combinationLimit'));
+      message.error(
+        t(
+          'product.combinationLimit',
+          '单次最多预览 1000 个组合，请减少候选值。',
+        ),
+      );
       return;
     }
     setBusy(true);
@@ -92,7 +103,7 @@ export default function AddSkusModal({
                 );
                 return `${spec?.name}: ${value?.textValue ?? value?.numberValue}${unit ? ` ${unit.name}` : ''}`;
               })
-              .join(' · ') || t('defaultSpec'),
+              .join(' · ') || t('product.defaultSpec', '默认规格'),
         }));
       const oldValues = form.getFieldValue('skus') ?? [];
       form.setFieldValue(
@@ -118,7 +129,13 @@ export default function AddSkusModal({
           ? [next[0].key]
           : selected.filter((key) => next.some((row) => row.key === key)),
       );
-      if (!next.length) message.info(t('noNewCombinations'));
+      if (!next.length)
+        message.info(
+          t(
+            'product.noNewCombinations',
+            '这些规格组合已存在，请新增候选值或调整选择。',
+          ),
+        );
     } catch {
       /* Global request handler reports failures. */
     } finally {
@@ -129,13 +146,17 @@ export default function AddSkusModal({
     <Modal
       open
       width={850}
-      title={t('newSku')}
+      title={t('product.newSku', '新增 SKU')}
       confirmLoading={busy}
       okButtonProps={{
         disabled: stale || uploading || (previewed && !selected.length),
       }}
-      okText={t(previewed ? 'saveSelected' : 'preview')}
-      cancelText={t('cancel')}
+      okText={
+        previewed
+          ? t('product.saveSelected', '保存所选 SKU')
+          : t('product.preview', '预览组合')
+      }
+      cancelText={t('product.cancel', '取消')}
       mask={{
         closable: false,
       }}
@@ -147,11 +168,25 @@ export default function AddSkusModal({
         else void preview();
       }}
     >
-      {stale && <Alert className="mb-4" type="warning" title={t('stale')} />}
+      {stale && (
+        <Alert
+          className="mb-4"
+          type="warning"
+          title={t(
+            'product.stale',
+            '资料已发生变化。当前输入已保留，请关闭编辑并刷新资料后重试。',
+          )}
+        />
+      )}
       {!previewed ? (
         <div>
           <p className={`mb-3 ${styles.muted}`}>
-            {t(product.specs.length ? 'batchHint' : 'singleHint')}
+            {product.specs.length
+              ? t(
+                  'product.batchHint',
+                  '选择候选值，预览尚未建档的组合。停用 SKU 仍占用原规格组合。',
+                )
+              : t('product.singleHint', '无规格商品只建立一条默认 SKU。')}
           </p>
           {product.specs.map((spec, index) => {
             const unit = units.find((item) => sameId(item.id, spec.unitId));
@@ -189,7 +224,10 @@ export default function AddSkusModal({
       ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className={styles.muted}>
-            {t('selectedOf', { count: selected.length, total: rows.length })}
+            {t('product.selectedOf', '已选择 {count} / {total} 条 SKU', {
+              count: selected.length,
+              total: rows.length,
+            })}
           </span>
           <Button
             type="link"
@@ -197,14 +235,17 @@ export default function AddSkusModal({
             disabled={busy || uploading}
             onClick={() => setPreviewed(false)}
           >
-            {t('backToValues')}
+            {t('product.backToValues', '返回选择候选值')}
           </Button>
         </div>
       )}
       {previewed && !rows.length && (
         <Empty
           image={Empty.PRESENTED_IMAGE_SIMPLE}
-          description={t('noNewCombinations')}
+          description={t(
+            'product.noNewCombinations',
+            '这些规格组合已存在，请新增候选值或调整选择。',
+          )}
         />
       )}
       <Form
@@ -228,7 +269,9 @@ export default function AddSkusModal({
             ),
           }));
           if (new Set(skus.map((sku) => sku.code)).size !== skus.length) {
-            message.error(t('duplicateCodes'));
+            message.error(
+              t('product.duplicateCodes', '本次提交的 SKU 货号不能重复。'),
+            );
             return;
           }
           setBusy(true);
@@ -238,7 +281,7 @@ export default function AddSkusModal({
               expectedVersion: version,
               skus,
             });
-            message.success(t('saved'));
+            message.success(t('product.saved', '保存成功'));
             await onSaved();
             onClose();
           } catch {

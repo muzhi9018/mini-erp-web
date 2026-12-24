@@ -1,6 +1,6 @@
 import { Alert, Input, Radio } from 'antd';
 import { Field } from '@/components/Field';
-import { useProblemText } from '../shared';
+import { useI18n } from '@/hooks/useI18n';
 
 export function CompensationFields({
   lossCents,
@@ -23,7 +23,7 @@ export function CompensationFields({
   compensationRemark: string;
   onCompensationRemarkChange: (value: string) => void;
 }) {
-  const t = useProblemText();
+  const t = useI18n();
   return (
     <>
       {lossCents != null &&
@@ -33,10 +33,13 @@ export function CompensationFields({
           <Alert
             showIcon
             type="warning"
-            title={t('compZeroCompensableNotice')}
+            title={t(
+              'problem.compZeroCompensableNotice',
+              '当前损失明细均为已赔付、已结算或不可重复赔付的同源费用，本次实际可赔付上限为 CNY 0.00，不能再次发起赔付。',
+            )}
           />
         )}
-      <Field label={t('fieldNeedCompensation')}>
+      <Field label={t('problem.fieldNeedCompensation', '是否需要人民币赔付')}>
         {() => (
           <Radio.Group
             value={needCompensation}
@@ -45,7 +48,9 @@ export function CompensationFields({
               onNeedCompensationChange(Boolean(event.target.value))
             }
           >
-            <Radio value={false}>{t('needCompensationNo')}</Radio>
+            <Radio value={false}>
+              {t('problem.needCompensationNo', '否（无需赔付）')}
+            </Radio>
             <Radio
               value={true}
               disabled={
@@ -56,14 +61,20 @@ export function CompensationFields({
                   effectiveMaxCompensableCents === 0n)
               }
             >
-              {t('needCompensationYes')}
+              {t('problem.needCompensationYes', '是（需要人民币赔付）')}
             </Radio>
           </Radio.Group>
         )}
       </Field>
       {needCompensation && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label={t('fieldCompensationAmount')} required>
+          <Field
+            label={t(
+              'problem.fieldCompensationAmount',
+              '确认人民币赔付总额（CNY）',
+            )}
+            required
+          >
             {(id) => (
               <Input
                 id={id}
@@ -76,12 +87,15 @@ export function CompensationFields({
               />
             )}
           </Field>
-          <Field label={t('fieldCompensationRemark')}>
+          <Field label={t('problem.fieldCompensationRemark', '赔付说明')}>
             {(id) => (
               <Input
                 id={id}
                 maxLength={1024}
-                placeholder={t('fieldCompensationRemarkPlaceholder')}
+                placeholder={t(
+                  'problem.fieldCompensationRemarkPlaceholder',
+                  '说明赔付对象、协商依据或分笔安排',
+                )}
                 value={compensationRemark}
                 onChange={(event) =>
                   onCompensationRemarkChange(event.target.value)

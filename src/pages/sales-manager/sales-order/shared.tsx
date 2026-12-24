@@ -1,7 +1,8 @@
-import { useIntl } from '@umijs/max';
 import { Tag } from 'antd';
 import { useState } from 'react';
-import zh from '@/locales/zh-CN/order';
+import { useI18n } from '@/hooks/useI18n';
+import type zh from '@/locales/zh-CN/order';
+import orderZh from '@/locales/zh-CN/order';
 
 export const orderPath = '/sales-manager/sales-order';
 export const orderDetailPath = (id: Sales.Id) =>
@@ -13,14 +14,8 @@ export const financePermission = (action: string) =>
 
 export type TextKey = keyof typeof zh;
 
-export function useOrderText() {
-  const intl = useIntl();
-  return (key: TextKey, values?: Record<string, string | number>) =>
-    intl.formatMessage({ id: `order.${key}`, defaultMessage: zh[key] }, values);
-}
-
 export function OrderStatusTag({ status }: { status: Sales.OrderStatus }) {
-  const t = useOrderText();
+  const t = useI18n();
   const color =
     status === 'CANCELLED'
       ? 'default'
@@ -29,7 +24,14 @@ export function OrderStatusTag({ status }: { status: Sales.OrderStatus }) {
         : status === 'PENDING_COMPLETION'
           ? 'gold'
           : 'blue';
-  return <Tag color={color}>{t(statusKey(status))}</Tag>;
+  return (
+    <Tag color={color}>
+      {t(
+        `order.${statusKey(status)}`,
+        (orderZh as Record<string, string>)[statusKey(status)],
+      )}
+    </Tag>
+  );
 }
 
 export function PaymentStatusTag({
@@ -37,7 +39,7 @@ export function PaymentStatusTag({
 }: {
   status: Finance.SalesOrderPaymentStatus;
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   const color =
     status === 'VOIDED'
       ? 'default'
@@ -48,15 +50,13 @@ export function PaymentStatusTag({
           : 'gold';
   return (
     <Tag color={color}>
-      {t(
-        status === 'VOIDED'
-          ? 'paymentVoided'
-          : status === 'EFFECTIVE'
-            ? 'paymentEffective'
-            : status === 'REJECTED'
-              ? 'paymentRejected'
-              : 'paymentPending',
-      )}
+      {status === 'VOIDED'
+        ? t('order.paymentVoided', '已作废（订单取消）')
+        : status === 'EFFECTIVE'
+          ? t('order.paymentEffective', '已生效')
+          : status === 'REJECTED'
+            ? t('order.paymentRejected', '已驳回')
+            : t('order.paymentPending', '待审核')}
     </Tag>
   );
 }
@@ -227,7 +227,7 @@ function ThumbnailImage({
   label: string;
   size: number;
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   const [index, setIndex] = useState(0);
   return (
     <div
@@ -243,7 +243,7 @@ function ThumbnailImage({
           onError={() => setIndex((current) => current + 1)}
         />
       ) : (
-        <span>{t('noImage')}</span>
+        <span>{t('order.noImage', '暂无图片')}</span>
       )}
     </div>
   );

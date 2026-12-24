@@ -4,13 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import {
-  Link,
-  useAccess,
-  useIntl,
-  useModel,
-  useSearchParams,
-} from '@umijs/max';
+import { Link, useAccess, useModel, useSearchParams } from '@umijs/max';
 import { Alert, App, Button, Input, Modal, Select, Tag } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { Field } from '@/components/Field';
@@ -20,13 +14,14 @@ import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
+import orderZh from '@/locales/zh-CN/order';
 import {
   isPaymentOverpayError,
   orderDetailPath,
   PaymentStatusTag,
   paymentCategoryKey,
-  useOrderText,
 } from '@/pages/sales-manager/sales-order/shared';
 import {
   approvePayment,
@@ -38,19 +33,12 @@ import { dateText } from '@/utils/date';
 import { errorMessage } from '@/utils/error';
 import { money } from '@/utils/money';
 import { payoutRoleLabel } from '../payouts/shared';
-import { toCents, useFinanceText } from '../shared';
+import { toCents } from '../shared';
 import ProviderRefundModal from './ProviderRefundModal';
 import Voucher from './Voucher';
 
 export default function PaymentReview() {
-  const t = useOrderText();
-  const f = useFinanceText();
-  const intl = useIntl();
-  const tl = (
-    id: string,
-    defaultMessage: string,
-    values?: Record<string, string | number>,
-  ) => intl.formatMessage({ id, defaultMessage }, values);
+  const t = useI18n();
   const { styles } = useStyles();
   const { hasPermission } = useAccess();
   const { initialState } = useModel('@@initialState');
@@ -128,31 +116,37 @@ export default function PaymentReview() {
     setPage(1);
   };
   return (
-    <WorkspacePage title={f('reviewTitle')} subtitle={f('reviewSubtitle')}>
+    <WorkspacePage
+      title={t('finance.reviewTitle', '收款审核')}
+      subtitle={t(
+        'finance.reviewSubtitle',
+        '核对销售提交的收款、账户与凭证，通过后计入订单生效收款。',
+      )}
+    >
       <div className={styles.stats}>
         {[
           {
             status: 'PENDING',
-            label: tl('list.review.pending', '待审核'),
-            hint: tl(
+            label: t('list.review.pending', '待审核'),
+            hint: t(
               'list.review.pendingHint',
               '未计入收款进度 · 审核须核对最新版本',
             ),
           },
           {
             status: 'EFFECTIVE',
-            label: tl('list.review.effective', '已通过'),
-            hint: tl('list.review.effectiveHint', '每笔只生效一次'),
+            label: t('list.review.effective', '已通过'),
+            hint: t('list.review.effectiveHint', '每笔只生效一次'),
           },
           {
             status: 'REJECTED',
-            label: tl('list.review.rejected', '已驳回'),
-            hint: tl('list.review.rejectedHint', '保留原因与补正轨迹'),
+            label: t('list.review.rejected', '已驳回'),
+            hint: t('list.review.rejectedHint', '保留原因与补正轨迹'),
           },
           {
             status: 'VOIDED',
-            label: tl('list.review.voided', '已作废（订单取消）'),
-            hint: tl('list.review.voidedHint', '已退出待审核待办，仅保留历史'),
+            label: t('list.review.voided', '已作废（订单取消）'),
+            hint: t('list.review.voidedHint', '已退出待审核待办，仅保留历史'),
           },
         ].map((item, index) => (
           <div key={item.status} className={styles.stat}>
@@ -173,60 +167,60 @@ export default function PaymentReview() {
           }}
         >
           <div className="erp-query-field">
-            <span>{tl('list.review.orderNumber', '订单号')}</span>
+            <span>{t('list.review.orderNumber', '订单号')}</span>
             <Input
-              aria-label={tl('list.review.orderNumber', '订单号')}
-              placeholder={f('findOrderNumber')}
+              aria-label={t('list.review.orderNumber', '订单号')}
+              placeholder={t('finance.findOrderNumber', '输入订单号')}
               allowClear
               value={orderNumber}
               onChange={(event) => setOrderNumber(event.target.value)}
             />
           </div>
           <div className="erp-query-field">
-            <span>{tl('list.review.customerName', '客户名称')}</span>
+            <span>{t('list.review.customerName', '客户名称')}</span>
             <Input
-              aria-label={tl('list.review.customerName', '客户名称')}
-              placeholder={f('findCustomer')}
+              aria-label={t('list.review.customerName', '客户名称')}
+              placeholder={t('finance.findCustomer', '输入客户名称')}
               allowClear
               value={customerName}
               onChange={(event) => setCustomerName(event.target.value)}
             />
           </div>
           <div className="erp-query-field">
-            <span>{tl('list.review.recorder', '录入人')}</span>
+            <span>{t('list.review.recorder', '录入人')}</span>
             <Input
-              aria-label={tl('list.review.recorder', '录入人')}
-              placeholder={f('findRecorder')}
+              aria-label={t('list.review.recorder', '录入人')}
+              placeholder={t('finance.findRecorder', '输入录入人')}
               allowClear
               value={recorderName}
               onChange={(event) => setRecorderName(event.target.value)}
             />
           </div>
           <div className="erp-query-field">
-            <span>{tl('list.review.status', '审核状态')}</span>
+            <span>{t('list.review.status', '审核状态')}</span>
             <Select
-              aria-label={tl('list.review.status', '审核状态')}
+              aria-label={t('list.review.status', '审核状态')}
               value={status ?? ''}
               options={[
                 {
                   value: '',
-                  label: tl('list.review.allStatuses', '全部状态'),
+                  label: t('list.review.allStatuses', '全部状态'),
                 },
                 {
                   value: 'PENDING',
-                  label: tl('list.review.pending', '待审核'),
+                  label: t('list.review.pending', '待审核'),
                 },
                 {
                   value: 'EFFECTIVE',
-                  label: tl('list.review.effective', '已通过'),
+                  label: t('list.review.effective', '已通过'),
                 },
                 {
                   value: 'REJECTED',
-                  label: tl('list.review.rejected', '已驳回'),
+                  label: t('list.review.rejected', '已驳回'),
                 },
                 {
                   value: 'VOIDED',
-                  label: tl('list.review.voided', '已作废（订单取消）'),
+                  label: t('list.review.voided', '已作废（订单取消）'),
                 },
               ]}
               onChange={(value) =>
@@ -240,10 +234,10 @@ export default function PaymentReview() {
           </div>
           <div className="erp-query-actions">
             <Button type="primary" htmlType="submit">
-              {f('query')}
+              {t('finance.query', '查询')}
             </Button>
             <Button htmlType="button" onClick={reset}>
-              {f('reset')}
+              {t('finance.reset', '重置')}
             </Button>
           </div>
         </form>
@@ -253,13 +247,13 @@ export default function PaymentReview() {
               minimum={960}
               alignRight={[2]}
               headers={[
-                f('orderCustomer'),
-                f('category'),
-                f('amount'),
-                f('account'),
-                f('recorder'),
-                f('status'),
-                f('actions'),
+                t('finance.orderCustomer', '订单 / 客户'),
+                t('finance.category', '收款分类'),
+                t('finance.amount', '金额'),
+                t('finance.account', '收款账户'),
+                t('finance.recorder', '录入人'),
+                t('finance.status', '状态'),
+                t('finance.actions', '操作'),
               ]}
             >
               {query.data.records.map((payment) => (
@@ -274,7 +268,14 @@ export default function PaymentReview() {
                     )}
                     <div className={styles.muted}>{payment.customerName}</div>
                   </td>
-                  <td>{t(paymentCategoryKey(payment.category))}</td>
+                  <td>
+                    {t(
+                      `order.${paymentCategoryKey(payment.category)}`,
+                      (orderZh as Record<string, string>)[
+                        paymentCategoryKey(payment.category)
+                      ],
+                    )}
+                  </td>
                   <td className="quote-right">
                     {money(payment.amount, payment.orderCurrency)}
                   </td>
@@ -287,18 +288,24 @@ export default function PaymentReview() {
                     <PaymentStatusTag status={payment.status} />
                     <div className={styles.muted}>
                       {payment.status === 'VOIDED'
-                        ? `${t('statusBeforeVoid', {
-                            status: t(
-                              payment.statusBeforeVoid === 'EFFECTIVE'
-                                ? 'paymentEffective'
-                                : payment.statusBeforeVoid === 'REJECTED'
-                                  ? 'paymentRejected'
-                                  : 'paymentPending',
-                            ),
-                          })} · ${t('orderStatusCancelled')}`
+                        ? `${t(
+                            'order.statusBeforeVoid',
+                            '作废前状态：{status}；保留原收款事实，不代表已退款。',
+                            {
+                              status:
+                                payment.statusBeforeVoid === 'EFFECTIVE'
+                                  ? t('order.paymentEffective', '已生效')
+                                  : payment.statusBeforeVoid === 'REJECTED'
+                                    ? t('order.paymentRejected', '已驳回')
+                                    : t('order.paymentPending', '待审核'),
+                            },
+                          )} · ${t('order.orderStatusCancelled', '订单已取消')}`
                         : payment.orderStatus === 'COMPLETED'
-                          ? t('orderCompletedReadonly')
-                          : tl('list.paymentVersionShort', 'V{version}', {
+                          ? t(
+                              'order.orderCompletedReadonly',
+                              '订单已完结 · 只读',
+                            )
+                          : t('list.paymentVersionShort', 'V{version}', {
                               version: payment.version,
                             })}
                     </div>
@@ -306,12 +313,16 @@ export default function PaymentReview() {
                       (toCents(payment.providerRefundedAmount ?? 0) ?? 0n) >
                         0n && (
                         <div className="mt-1 text-xs tabular-nums text-[var(--ant-color-warning-text-active)]">
-                          {f('providerRefundInlineTag', {
-                            amount: money(
-                              payment.providerRefundedAmount ?? 0,
-                              payment.orderCurrency,
-                            ),
-                          })}
+                          {t(
+                            'finance.providerRefundInlineTag',
+                            '服务商侧已退 {amount}',
+                            {
+                              amount: money(
+                                payment.providerRefundedAmount ?? 0,
+                                payment.orderCurrency,
+                              ),
+                            },
+                          )}
                         </div>
                       )}
                   </td>
@@ -326,8 +337,8 @@ export default function PaymentReview() {
                         payment.status === 'PENDING' &&
                         payment.orderStatus !== 'COMPLETED' &&
                         payment.orderStatus !== 'CANCELLED'
-                          ? f('reviewAction')
-                          : f('viewAction')}
+                          ? t('finance.reviewAction', '核对收款')
+                          : t('finance.viewAction', '查看记录')}
                       </Button>
                     </div>
                   </td>
@@ -336,7 +347,9 @@ export default function PaymentReview() {
             </GridTable>
             <footer className={styles.listPager}>
               <span className={styles.muted}>
-                {f('recordCount', { count: query.data.total })}
+                {t('finance.recordCount', '共 {count} 条', {
+                  count: query.data.total,
+                })}
               </span>
               <Paginator
                 page={page}
@@ -347,9 +360,11 @@ export default function PaymentReview() {
           </>
         ) : query.data ? (
           <div className="grid justify-items-center gap-3 px-4 py-10 text-center">
-            <p className={styles.muted}>{f('reviewEmpty')}</p>
+            <p className={styles.muted}>
+              {t('finance.reviewEmpty', '没有符合条件的收款。')}
+            </p>
             <p className={`${styles.muted} text-xs`}>
-              {tl(
+              {t(
                 'list.reviewEmptyHint',
                 '待审核款通过后可在已生效中查询；订单取消作废的收款已自动退出待审核待办。',
               )}
@@ -358,7 +373,9 @@ export default function PaymentReview() {
               applied.customerName ||
               applied.recorderName ||
               applied.status !== 'PENDING') && (
-              <Button onClick={reset}>{f('payoutResetFilters')}</Button>
+              <Button onClick={reset}>
+                {t('finance.payoutResetFilters', '重置筛选')}
+              </Button>
             )}
           </div>
         ) : (
@@ -391,8 +408,7 @@ export function ReviewModal({
   onClose: () => void;
   onSaved?: () => void;
 }) {
-  const t = useOrderText();
-  const f = useFinanceText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const client = useQueryClient();
@@ -442,8 +458,11 @@ export function ReviewModal({
   const reviewFailed = (cause: unknown) => {
     setError(
       isPaymentOverpayError(cause)
-        ? t('paymentAmountExceedsApprove')
-        : errorMessage(cause, f('actionFailed')),
+        ? t(
+            'order.paymentAmountExceedsApprove',
+            '本次收款金额已超过订单目前可收金额，不能审核通过；请驳回或待销售修改后重新审核。',
+          )
+        : errorMessage(cause, t('finance.actionFailed', '操作失败，请重试。')),
     );
     setNeedsReview(true);
     setReadyVouchers({});
@@ -452,12 +471,13 @@ export function ReviewModal({
   };
   const approve = useMutation({
     mutationFn: () => {
-      if (!payment) throw new Error(t('paymentFailed'));
+      if (!payment)
+        throw new Error(t('order.paymentFailed', '保存收款失败，请重试。'));
       return approvePayment({ id, version: payment.version });
     },
     onSuccess: () => {
       inFlight.current = false;
-      message.success(f('approveSuccess'));
+      message.success(t('finance.approveSuccess', '审核通过，收款已生效。'));
       finish();
     },
     onError: (cause) => {
@@ -467,12 +487,13 @@ export function ReviewModal({
   });
   const reject = useMutation({
     mutationFn: () => {
-      if (!payment) throw new Error(t('paymentFailed'));
+      if (!payment)
+        throw new Error(t('order.paymentFailed', '保存收款失败，请重试。'));
       return rejectPayment({ id, version: payment.version }, reason.trim());
     },
     onSuccess: () => {
       inFlight.current = false;
-      message.success(f('rejectSuccess'));
+      message.success(t('finance.rejectSuccess', '已驳回，原内容与原因保留。'));
       finish();
     },
     onError: (cause) => {
@@ -498,10 +519,13 @@ export function ReviewModal({
     submitting,
     onClose,
     {
-      discardTitle: t('discardDraft'),
-      discardDescription: t('discardDraftHint'),
-      confirm: t('confirm'),
-      cancel: t('cancel'),
+      discardTitle: t('order.discardDraft', '放弃未保存的修改？'),
+      discardDescription: t(
+        'order.discardDraftHint',
+        '关闭后将丢失当前输入，提交结果不明时请先核对结果。',
+      ),
+      confirm: t('order.confirm', '确认'),
+      cancel: t('order.cancel', '取消'),
     },
   );
   const actionable =
@@ -526,12 +550,16 @@ export function ReviewModal({
       <Modal
         open
         width={680}
-        title={actionable ? f('reviewTitle') : f('viewTitle')}
+        title={
+          actionable
+            ? t('finance.reviewTitle', '收款审核')
+            : t('finance.viewTitle', '收款记录')
+        }
         onCancel={close}
         footer={
           <div className="flex flex-wrap justify-end gap-2">
             <Button disabled={submitting} onClick={close}>
-              {f('close')}
+              {t('finance.close', '关闭')}
             </Button>
             {actionable && (
               <>
@@ -542,7 +570,7 @@ export function ReviewModal({
                   onClick={() => {
                     if (busy) return;
                     if (!reason.trim()) {
-                      setError(f('reasonRequired'));
+                      setError(t('finance.reasonRequired', '请填写驳回原因。'));
                       return;
                     }
                     if (inFlight.current) return;
@@ -550,7 +578,7 @@ export function ReviewModal({
                     reject.mutate();
                   }}
                 >
-                  {f('reject')}
+                  {t('finance.reject', '驳回')}
                 </Button>
                 <Button
                   type="primary"
@@ -562,7 +590,7 @@ export function ReviewModal({
                     approve.mutate();
                   }}
                 >
-                  {f('approve')}
+                  {t('finance.approve', '审核通过')}
                 </Button>
               </>
             )}
@@ -578,17 +606,27 @@ export function ReviewModal({
         ) : (
           <div className={styles.stack}>
             <div className={`${styles.groupHint} !mb-0`} role="note">
-              {t('paymentVersion', { version: payment.version })} ·{' '}
-              {f('reviewSummary', {
-                number: payment.orderNumber,
-                customer: payment.customerName ?? '—',
-              })}
+              {t('order.paymentVersion', '当前收款版本 V{version}', {
+                version: payment.version,
+              })}{' '}
+              ·{' '}
+              {t(
+                'finance.reviewSummary',
+                '订单 {number} · 客户 {customer}。核对原录入内容与凭证后处理。',
+                {
+                  number: payment.orderNumber,
+                  customer: payment.customerName ?? '—',
+                },
+              )}
             </div>
             {(needsReview || versionChanged) && (
               <Alert
                 showIcon
                 type="warning"
-                title={t('paymentVersionChanged')}
+                title={t(
+                  'order.paymentVersionChanged',
+                  '收款资料可能已更新，请重新核对最新金额、账户与凭证。原输入已保留。',
+                )}
                 action={
                   <Button
                     disabled={query.isFetching || query.isError}
@@ -598,7 +636,7 @@ export function ReviewModal({
                       setError(undefined);
                     }}
                   >
-                    {t('confirmLatestVersion')}
+                    {t('order.confirmLatestVersion', '已核对最新资料')}
                   </Button>
                 }
               />
@@ -607,16 +645,19 @@ export function ReviewModal({
               <Alert
                 showIcon
                 type="warning"
-                title={t('paymentVoided')}
-                description={t('statusBeforeVoid', {
-                  status: t(
-                    payment.statusBeforeVoid === 'EFFECTIVE'
-                      ? 'paymentEffective'
-                      : payment.statusBeforeVoid === 'REJECTED'
-                        ? 'paymentRejected'
-                        : 'paymentPending',
-                  ),
-                })}
+                title={t('order.paymentVoided', '已作废（订单取消）')}
+                description={t(
+                  'order.statusBeforeVoid',
+                  '作废前状态：{status}；保留原收款事实，不代表已退款。',
+                  {
+                    status:
+                      payment.statusBeforeVoid === 'EFFECTIVE'
+                        ? t('order.paymentEffective', '已生效')
+                        : payment.statusBeforeVoid === 'REJECTED'
+                          ? t('order.paymentRejected', '已驳回')
+                          : t('order.paymentPending', '待审核'),
+                  },
+                )}
               />
             )}
             {payment.orderStatus === 'CANCELLED' &&
@@ -624,20 +665,34 @@ export function ReviewModal({
                 <Alert
                   showIcon
                   type="warning"
-                  title={f('orderCancelledReadonly')}
+                  title={t(
+                    'finance.orderCancelledReadonly',
+                    '订单已取消，收款记录只读，不可再审核生效。',
+                  )}
                 />
               )}
             <dl className="grid gap-3 sm:grid-cols-2">
               <div>
-                <dt className={styles.muted}>{f('category')}</dt>
-                <dd>{t(paymentCategoryKey(payment.category))}</dd>
+                <dt className={styles.muted}>
+                  {t('finance.category', '收款分类')}
+                </dt>
+                <dd>
+                  {t(
+                    `order.${paymentCategoryKey(payment.category)}`,
+                    (orderZh as Record<string, string>)[
+                      paymentCategoryKey(payment.category)
+                    ],
+                  )}
+                </dd>
               </div>
               <div>
-                <dt className={styles.muted}>{f('amount')}</dt>
+                <dt className={styles.muted}>{t('finance.amount', '金额')}</dt>
                 <dd>{money(payment.amount, payment.orderCurrency)}</dd>
               </div>
               <div>
-                <dt className={styles.muted}>{f('account')}</dt>
+                <dt className={styles.muted}>
+                  {t('finance.account', '收款账户')}
+                </dt>
                 <dd>
                   {payment.accountTitle}
                   <div className={styles.muted}>
@@ -650,23 +705,27 @@ export function ReviewModal({
                   </div>
                   {payment.bankCode && (
                     <div className={`${styles.muted} font-mono`}>
-                      {f('bankCode')}: {payment.bankCode}
+                      {t('finance.bankCode', '银行代码')}: {payment.bankCode}
                     </div>
                   )}
                 </dd>
               </div>
               <div>
-                <dt className={styles.muted}>{f('recorder')}</dt>
+                <dt className={styles.muted}>
+                  {t('finance.recorder', '录入人')}
+                </dt>
                 <dd>
                   {payment.recorderName || '—'} · {dateText(payment.gmtCreate)}
                 </dd>
               </div>
               <div>
-                <dt className={styles.muted}>{f('paidAt')}</dt>
+                <dt className={styles.muted}>
+                  {t('finance.paidAt', '收款时间')}
+                </dt>
                 <dd>{dateText(payment.paidAt)}</dd>
               </div>
               <div>
-                <dt className={styles.muted}>{f('status')}</dt>
+                <dt className={styles.muted}>{t('finance.status', '状态')}</dt>
                 <dd>
                   <PaymentStatusTag status={payment.status} />
                 </dd>
@@ -677,7 +736,9 @@ export function ReviewModal({
               <Alert showIcon type="error" title={payment.rejectReason} />
             )}
             <div>
-              <h3 className="font-semibold">{f('vouchers')}</h3>
+              <h3 className="font-semibold">
+                {t('finance.vouchers', '凭证附件')}
+              </h3>
               {payment.attachments?.length ? (
                 <div className="mt-2 grid gap-2">
                   {payment.attachments.map((file) => {
@@ -703,7 +764,11 @@ export function ReviewModal({
                   })}
                 </div>
               ) : (
-                <Alert showIcon type="warning" title={f('noVoucher')} />
+                <Alert
+                  showIcon
+                  type="warning"
+                  title={t('finance.noVoucher', '缺少凭证，不能审核通过。')}
+                />
               )}
             </div>
             {payment.status === 'EFFECTIVE' && (
@@ -711,7 +776,10 @@ export function ReviewModal({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="m-0 text-sm font-semibold">
-                      {f('providerRefundSectionTitle')}
+                      {t(
+                        'finance.providerRefundSectionTitle',
+                        '服务商侧原币退款核对',
+                      )}
                     </h3>
                     <Tag
                       color={
@@ -722,13 +790,17 @@ export function ReviewModal({
                             : 'gold'
                       }
                     >
-                      {f(
-                        providerRefundedCents === 0n
-                          ? 'providerRefundStatusNone'
-                          : providerRemainingCents === 0n
-                            ? 'providerRefundStatusFull'
-                            : 'providerRefundStatusPartial',
-                      )}
+                      {providerRefundedCents === 0n
+                        ? t('finance.providerRefundStatusNone', '无服务商退款')
+                        : providerRemainingCents === 0n
+                          ? t(
+                              'finance.providerRefundStatusFull',
+                              '已全额原币退款',
+                            )
+                          : t(
+                              'finance.providerRefundStatusPartial',
+                              '部分原币退款',
+                            )}
                     </Tag>
                   </div>
                   {canRecordProviderRefund && (
@@ -737,19 +809,29 @@ export function ReviewModal({
                       type="primary"
                       onClick={() => setRecordingProviderRefund(true)}
                     >
-                      {f('providerRefundRecordBtn')}
+                      {t(
+                        'finance.providerRefundRecordBtn',
+                        '登记服务商侧原币退款',
+                      )}
                     </Button>
                   )}
                 </div>
                 <div className={`${styles.groupHint} !mb-0`} role="note">
-                  {f('providerRefundBoundaryNotice', {
-                    currency: payment.orderCurrency,
-                  })}
+                  {t(
+                    'finance.providerRefundBoundaryNotice',
+                    '本记录仅用于核对服务商侧原币（{currency}）客户退款，保留原已生效收款历史只读，不生成公司人民币资金流水、不增减公司余额、不按参考汇率自动折算；若公司实际退人民币，请在「资金流水」单独登记。',
+                    {
+                      currency: payment.orderCurrency,
+                    },
+                  )}
                 </div>
                 <dl className="grid gap-2 text-xs tabular-nums sm:grid-cols-3">
                   <div>
                     <dt className={styles.muted}>
-                      {f('providerRefundOriginalAmt')}
+                      {t(
+                        'finance.providerRefundOriginalAmt',
+                        '原已生效收款金额',
+                      )}
                     </dt>
                     <dd className="m-0 font-semibold">
                       {money(payment.amount, payment.orderCurrency)}
@@ -757,7 +839,10 @@ export function ReviewModal({
                   </div>
                   <div>
                     <dt className={styles.muted}>
-                      {f('providerRefundRecordedAmt')}
+                      {t(
+                        'finance.providerRefundRecordedAmt',
+                        '已核对服务商退款',
+                      )}
                     </dt>
                     <dd className="m-0 font-semibold text-[var(--ant-color-warning-text-active)]">
                       {money(
@@ -768,7 +853,10 @@ export function ReviewModal({
                   </div>
                   <div>
                     <dt className={styles.muted}>
-                      {f('providerRefundRemainingAmt')}
+                      {t(
+                        'finance.providerRefundRemainingAmt',
+                        '剩余可核对退款',
+                      )}
                     </dt>
                     <dd className="m-0 font-semibold text-[var(--ant-color-primary-text)]">
                       {money(
@@ -803,7 +891,7 @@ export function ReviewModal({
                           <span className={styles.muted}>
                             {ref.operatorName || '—'}
                             {ref.operatorRoleCode
-                              ? ` (${payoutRoleLabel(f, ref.operatorRoleCode)})`
+                              ? ` (${payoutRoleLabel(t, ref.operatorRoleCode)})`
                               : ''}
                             {ref.gmtCreate
                               ? ` · ${dateText(ref.gmtCreate)}`
@@ -812,7 +900,11 @@ export function ReviewModal({
                         </div>
                         <div>
                           <span className={styles.muted}>
-                            {f('providerRefundReasonLabel')}：
+                            {t(
+                              'finance.providerRefundReasonLabel',
+                              '退款原因及核对依据',
+                            )}
+                            ：
                           </span>
                           {ref.reason}
                           {ref.remark ? `（${ref.remark}）` : ''}
@@ -841,12 +933,19 @@ export function ReviewModal({
                     ))}
                   </div>
                 ) : (
-                  <div className={styles.muted}>{f('providerRefundEmpty')}</div>
+                  <div className={styles.muted}>
+                    {t(
+                      'finance.providerRefundEmpty',
+                      '当前收款暂无服务商侧原币退款核对记录',
+                    )}
+                  </div>
                 )}
               </section>
             )}
             {actionable && (
-              <Field label={f('rejectReason')}>
+              <Field
+                label={t('finance.rejectReason', '驳回原因（驳回时必填）')}
+              >
                 {(id) => (
                   <Input.TextArea
                     id={id}

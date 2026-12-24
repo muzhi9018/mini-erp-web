@@ -1,5 +1,7 @@
 import { Link } from '@umijs/max';
 import { Panel } from '@/components/Panel';
+import { useI18n } from '@/hooks/useI18n';
+import problemZh from '@/locales/zh-CN/problem';
 import { cny } from '@/pages/finance-manager/shared';
 import { VoucherPreviewTrigger } from '@/pages/purchase-manager/shared/ui';
 import {
@@ -7,7 +9,7 @@ import {
   orderDetailPath,
 } from '@/pages/sales-manager/sales-order/shared';
 import { useStyles } from '@/pages/sales-manager/shared/style';
-import { problemTypeKey, useProblemText } from '../shared';
+import { problemTypeKey } from '../shared';
 
 export function ProblemBasicInfoSection({
   problem,
@@ -16,14 +18,16 @@ export function ProblemBasicInfoSection({
   problem: Sales.Problem;
   canViewOrder: boolean;
 }) {
-  const t = useProblemText();
+  const t = useI18n();
   const { styles } = useStyles();
   return (
-    <Panel title={t('detailSectionInfo')}>
+    <Panel title={t('problem.detailSectionInfo', '问题说明与原订单溯源')}>
       <div className="mt-3 grid gap-4">
         <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <dt className={styles.muted}>{t('fieldOrder')}</dt>
+            <dt className={styles.muted}>
+              {t('problem.fieldOrder', '关联原订单')}
+            </dt>
             <dd className="m-0 flex flex-wrap items-center gap-1.5 font-mono font-semibold">
               {canViewOrder ? (
                 <Link to={orderDetailPath(problem.orderId)}>
@@ -38,74 +42,104 @@ export function ProblemBasicInfoSection({
             </dd>
           </div>
           <div>
-            <dt className={styles.muted}>{t('fieldCustomer')}</dt>
+            <dt className={styles.muted}>
+              {t('problem.fieldCustomer', '客户名称')}
+            </dt>
             <dd className="m-0 font-medium">{problem.customerName || '—'}</dd>
           </div>
           <div>
-            <dt className={styles.muted}>{t('fieldSalesperson')}</dt>
+            <dt className={styles.muted}>
+              {t('problem.fieldSalesperson', '归属销售员')}
+            </dt>
             <dd className="m-0">
               {problem.salespersonName || '—'}
               {problem.agentName ? ` · ${problem.agentName}` : ''}
             </dd>
           </div>
           <div>
-            <dt className={styles.muted}>{t('fieldDiscoveredDate')}</dt>
+            <dt className={styles.muted}>
+              {t('problem.fieldDiscoveredDate', '发现日期')}
+            </dt>
             <dd className="m-0 tabular-nums">{problem.discoveredDate}</dd>
           </div>
           <div>
-            <dt className={styles.muted}>{t('fieldProblemType')}</dt>
+            <dt className={styles.muted}>
+              {t('problem.fieldProblemType', '问题类型')}
+            </dt>
             <dd className="m-0">
               {problem.problemType
-                ? t(problemTypeKey(problem.problemType))
+                ? t(
+                    `problem.${problemTypeKey(problem.problemType)}`,
+                    (problemZh as Record<string, string>)[
+                      problemTypeKey(problem.problemType)
+                    ],
+                  )
                 : '—'}
             </dd>
           </div>
           <div>
-            <dt className={styles.muted}>{t('fieldOrderOriginalProfit')}</dt>
+            <dt className={styles.muted}>
+              {t('problem.fieldOrderOriginalProfit', '原订单公司最终利润')}
+            </dt>
             <dd className="m-0 font-semibold tabular-nums">
               {problem.orderPosted && problem.orderOriginalFinalProfit != null
                 ? cny(problem.orderOriginalFinalProfit)
-                : t('pendingPostingCalc')}
+                : t('problem.pendingPostingCalc', '待入账后计算')}
             </dd>
           </div>
           <div>
-            <dt className={styles.muted}>{t('fieldOrderCumulativeNewLoss')}</dt>
+            <dt className={styles.muted}>
+              {t(
+                'problem.fieldOrderCumulativeNewLoss',
+                '累计有效新增人民币损失',
+              )}
+            </dt>
             <dd className="m-0 tabular-nums">
               {cny(problem.orderTotalEffectiveNewLoss ?? 0)}
             </dd>
           </div>
           <div>
-            <dt className={styles.muted}>{t('fieldOrderAdjustedResult')}</dt>
+            <dt className={styles.muted}>
+              {t('problem.fieldOrderAdjustedResult', '问题处理后经营结果')}
+            </dt>
             <dd className="m-0 font-semibold tabular-nums">
               {problem.orderPosted &&
               problem.orderAdjustedOperatingResult != null
                 ? cny(problem.orderAdjustedOperatingResult)
-                : t('pendingPostingCalc')}
+                : t('problem.pendingPostingCalc', '待入账后计算')}
             </dd>
           </div>
         </dl>
 
         <div className="grid gap-3 border-t border-[var(--ant-color-border-secondary)] pt-3">
           <div>
-            <div className={styles.muted}>{t('fieldDescription')}</div>
+            <div className={styles.muted}>
+              {t('problem.fieldDescription', '具体情况')}
+            </div>
             <div className="mt-1 whitespace-pre-wrap text-sm">
               {problem.description}
             </div>
           </div>
           <div>
-            <div className={styles.muted}>{t('fieldCause')}</div>
+            <div className={styles.muted}>
+              {t('problem.fieldCause', '产生原因')}
+            </div>
             <div className="mt-1 whitespace-pre-wrap text-sm">
               {problem.cause}
             </div>
           </div>
           <div>
-            <div className={styles.muted}>{t('fieldResolution')}</div>
+            <div className={styles.muted}>
+              {t('problem.fieldResolution', '处理说明')}
+            </div>
             <div className="mt-1 whitespace-pre-wrap text-sm">
               {problem.resolution || '—'}
             </div>
           </div>
           <div>
-            <div className={styles.muted}>{t('fieldAttachments')}</div>
+            <div className={styles.muted}>
+              {t('problem.fieldAttachments', '问题证明附件')}
+            </div>
             <div className="mt-1">
               <VoucherPreviewTrigger attachments={problem.attachments} />
             </div>

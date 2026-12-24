@@ -10,10 +10,10 @@ import { Alert, App, Form } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useMemo, useState } from 'react';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
+import { useI18n } from '@/hooks/useI18n';
 import { createOrderCost } from '@/services/finance/salesOrderFinance';
 import { useStyles } from '../shared/style';
 import { errorMessage } from '../shared/ui';
-import { useOrderText } from './shared';
 
 type CostFormValues = {
   costItemId?: string;
@@ -33,7 +33,7 @@ export default function SalesOrderCostModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
-  const t = useOrderText();
+  const t = useI18n();
   const { styles } = useStyles();
   const { message } = App.useApp();
   const [form] = Form.useForm<CostFormValues>();
@@ -46,17 +46,23 @@ export default function SalesOrderCostModal({
     ) ?? false;
   const mutation = useMutation({
     mutationFn: createOrderCost,
-    onError: (cause) => setError(errorMessage(cause, t('costFailed'))),
+    onError: (cause) =>
+      setError(
+        errorMessage(cause, t('order.costFailed', '保存成本失败，请重试。')),
+      ),
   });
   const { allowNavigation, close } = useDirtyClose(
     dirty,
     mutation.isPending,
     onCancel,
     {
-      discardTitle: t('discardDraft'),
-      discardDescription: t('discardDraftHint'),
-      confirm: t('confirm'),
-      cancel: t('cancel'),
+      discardTitle: t('order.discardDraft', '放弃未保存的修改？'),
+      discardDescription: t(
+        'order.discardDraftHint',
+        '关闭后将丢失当前输入，提交结果不明时请先核对结果。',
+      ),
+      confirm: t('order.confirm', '确认'),
+      cancel: t('order.cancel', '取消'),
     },
   );
   const submit = async (values: CostFormValues) => {
@@ -69,7 +75,7 @@ export default function SalesOrderCostModal({
         occurredAt: values.occurredAt.toISOString(),
         remark: values.remark?.trim() || null,
       });
-      message.success(t('costSaved'));
+      message.success(t('order.costSaved', '成本已保存，未生成公司付款。'));
       allowNavigation();
       onSaved();
     } catch {
@@ -77,13 +83,16 @@ export default function SalesOrderCostModal({
     }
     return false;
   };
-  const amountInvalid = t('amountInvalid');
+  const amountInvalid = t(
+    'order.amountInvalid',
+    '金额须大于 0，最多两位小数。',
+  );
   return (
     <ModalForm<CostFormValues>
       form={form}
       open
       width={520}
-      title={t('addCost')}
+      title={t('order.addCost', '录入成本')}
       initialValues={initialValues}
       dateFormatter={false}
       disabled={mutation.isPending}
@@ -91,29 +100,51 @@ export default function SalesOrderCostModal({
       onFinish={submit}
       modalProps={{
         onCancel: close,
-        okText: t('saveCost'),
-        cancelText: t('cancel'),
+        okText: t('order.saveCost', '保存成本'),
+        cancelText: t('order.cancel', '取消'),
       }}
     >
       <div className={styles.stack} inert={mutation.isPending}>
-        <Alert showIcon type="info" title={t('costFormHint')} />
+        <Alert
+          showIcon
+          type="info"
+          title={t(
+            'order.costFormHint',
+            '金额固定 CNY；采购成本由采购来源归集，不可手工重复录入。',
+          )}
+        />
         {!items.length && (
-          <Alert showIcon type="warning" title={t('noCostItems')} />
+          <Alert
+            showIcon
+            type="warning"
+            title={t(
+              'order.noCostItems',
+              '暂无启用人工成本项，请由财务在「成本项配置」中维护。',
+            )}
+          />
         )}
         <div className={styles.fields}>
           <ProFormSelect
             name="costItemId"
-            label={t('costItem')}
-            placeholder={t('selectCostItem')}
+            label={t('order.costItem', '成本项')}
+            placeholder={t('order.selectCostItem', '请选择成本项')}
             options={items.map((item) => ({
               value: item.id,
               label: item.name,
             }))}
-            rules={[{ required: true, message: t('costItemRequired') }]}
+            rules={[
+              {
+                required: true,
+                message: t(
+                  'order.costItemRequired',
+                  '请选择启用的人工成本项。',
+                ),
+              },
+            ]}
           />
           <ProFormText
             name="amount"
-            label={t('costAmountCny')}
+            label={t('order.costAmountCny', '金额 · CNY')}
             fieldProps={{ inputMode: 'decimal', prefix: '¥' }}
             rules={[
               {
@@ -131,14 +162,19 @@ export default function SalesOrderCostModal({
           />
           <ProFormDateTimePicker
             name="occurredAt"
-            label={t('occurredAt')}
+            label={t('order.occurredAt', '发生时间')}
             fieldProps={{ allowClear: false, className: 'w-full' }}
-            rules={[{ required: true, message: t('occurredAt') }]}
+            rules={[
+              {
+                required: true,
+                message: t('order.occurredAt', '发生时间'),
+              },
+            ]}
           />
           <div className="col-span-2">
             <ProFormTextArea
               name="remark"
-              label={t('costRemark')}
+              label={t('order.costRemark', '成本备注')}
               fieldProps={{ rows: 2, maxLength: 1024 }}
             />
           </div>

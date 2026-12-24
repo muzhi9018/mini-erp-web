@@ -3,6 +3,8 @@ import { history, useAccess, useParams } from '@umijs/max';
 import { Alert, Button } from 'antd';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
+import quotationZh from '@/locales/zh-CN/quotation';
 import { useStyles } from '../../shared/style';
 import {
   customerFields,
@@ -18,13 +20,12 @@ import {
   quotePath,
   quotePermission,
   Totals,
-  useText,
 } from '../../shared/ui';
 import QuotationPaper from '../QuotationPaper';
 import { useQuotationActions, useQuotationDetail } from '../shared';
 
 export default function QuotationDetail() {
-  const t = useText();
+  const t = useI18n();
   const { id = '' } = useParams<{ id: string }>();
   const { hasPermission } = useAccess();
   const authorized = hasPermission(quotePermission('query'));
@@ -32,9 +33,11 @@ export default function QuotationDetail() {
   if (!authorized || !query.data)
     return (
       <WorkspacePage
-        title={t('quoteDetail')}
+        title={t('quotation.quoteDetail', '报价详情')}
         actions={
-          <Button onClick={() => history.push(quotePath)}>{t('back')}</Button>
+          <Button onClick={() => history.push(quotePath)}>
+            {t('quotation.back', '返回')}
+          </Button>
         }
       >
         {authorized ? (
@@ -44,7 +47,11 @@ export default function QuotationDetail() {
             retry={() => query.refetch()}
           />
         ) : (
-          <Alert type="warning" showIcon title={t('operationFailed')} />
+          <Alert
+            type="warning"
+            showIcon
+            title={t('quotation.operationFailed', '操作失败')}
+          />
         )}
       </WorkspacePage>
     );
@@ -52,7 +59,7 @@ export default function QuotationDetail() {
 }
 
 function QuotationDetails({ detail }: { detail: Sales.Detail }) {
-  const t = useText();
+  const t = useI18n();
   const { styles } = useStyles();
   const [paper, setPaper] = useState(false);
   const document = detail;
@@ -66,7 +73,9 @@ function QuotationDetails({ detail }: { detail: Sales.Detail }) {
         badge={<QuoteStatus generated={orderGenerated} />}
         actions={
           <>
-            <Button onClick={() => history.push(quotePath)}>{t('back')}</Button>
+            <Button onClick={() => history.push(quotePath)}>
+              {t('quotation.back', '返回')}
+            </Button>
             {actions({
               id: detail.id,
               version: detail.version,
@@ -79,15 +88,24 @@ function QuotationDetails({ detail }: { detail: Sales.Detail }) {
               icon={<EyeOutlined aria-hidden="true" />}
               onClick={() => setPaper(true)}
             >
-              {t('viewPaper')}
+              {t('quotation.viewPaper', '查看客户版')}
             </Button>
           </>
         }
       >
-        {orderGenerated && <Alert showIcon type="info" title={t('locked')} />}
+        {orderGenerated && (
+          <Alert
+            showIcon
+            type="info"
+            title={t(
+              'quotation.locked',
+              '此报价已生成订单，可查看客户版或生成新报价。',
+            )}
+          />
+        )}
         <div className={styles.quoteColumns}>
           <div className={styles.stack}>
-            <Panel title={t('customer')}>
+            <Panel title={t('quotation.customer', '客户资料')}>
               <dl
                 className={`${styles.fields} ${styles.customers} ${styles.detailFacts}`}
                 style={{ marginTop: 14 }}
@@ -95,7 +113,12 @@ function QuotationDetails({ detail }: { detail: Sales.Detail }) {
                 {(Object.keys(customerFields) as (keyof Sales.Customer)[]).map(
                   (field) => (
                     <div key={field}>
-                      <dt className={styles.muted}>{t(field)}</dt>
+                      <dt className={styles.muted}>
+                        {t(
+                          `quotation.${field}`,
+                          (quotationZh as Record<string, string>)[field],
+                        )}
+                      </dt>
                       <dd className={styles.prose}>{document[field] || '—'}</dd>
                     </div>
                   ),
@@ -105,10 +128,12 @@ function QuotationDetails({ detail }: { detail: Sales.Detail }) {
             <section className={styles.panel}>
               <div className={styles.section}>
                 <div className="flex items-center gap-3">
-                  <h2>{t('lines')}</h2>
+                  <h2>{t('quotation.lines', '商品明细')}</h2>
                   <span className={styles.muted}>
-                    {t('lineCount', { count: document.items.length })} ·{' '}
-                    {document.currency}
+                    {t('quotation.lineCount', '{count} 行', {
+                      count: document.items.length,
+                    })}{' '}
+                    · {document.currency}
                   </span>
                 </div>
               </div>
@@ -163,7 +188,7 @@ function QuotationDetails({ detail }: { detail: Sales.Detail }) {
               </QuotationLineTable>
             </section>
             {document.remark && (
-              <Panel title={t('quoteRemark')}>
+              <Panel title={t('quotation.quoteRemark', '报价备注')}>
                 <div className={`mt-[15px] ${styles.prose}`}>
                   {document.remark}
                 </div>
@@ -171,9 +196,11 @@ function QuotationDetails({ detail }: { detail: Sales.Detail }) {
             )}
           </div>
           <aside className={`${styles.detailSummary} ${styles.quoteSummary}`}>
-            <Panel title={t('summary')}>
+            <Panel title={t('quotation.summary', '报价汇总')}>
               <div className={styles.detailDiscount}>
-                <span className={styles.muted}>{t('orderDiscountMode')}</span>
+                <span className={styles.muted}>
+                  {t('quotation.orderDiscountMode', '整单优惠方式')}
+                </span>
                 <strong>
                   <DiscountText
                     discount={document}

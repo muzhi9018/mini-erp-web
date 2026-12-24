@@ -14,6 +14,7 @@ import { history, useAccess } from '@umijs/max';
 import { App, Button, Empty, Modal, Popconfirm, Spin, Tree } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
 import {
   createCategory,
   deleteCategory,
@@ -22,12 +23,7 @@ import {
 } from '@/services/product/category';
 import { listProducts } from '@/services/product/product';
 import { useStyles } from '../index.style';
-import {
-  LoadError,
-  ProductRecordModal,
-  useProductText,
-  useRestoreFocus,
-} from '../shared';
+import { LoadError, ProductRecordModal, useRestoreFocus } from '../shared';
 import { categoryOptions, flattenCategories, sameId } from '../utils';
 
 type CategoryFormValues = {
@@ -53,24 +49,34 @@ function BlockedDeleteModal({
   name: string;
   onClose: () => void;
 }) {
-  const t = useProductText();
+  const t = useI18n();
   const { styles } = useStyles();
   useRestoreFocus();
   return (
     <Modal
       open
       width={520}
-      title={t('category.inUse')}
+      title={t('product.category.inUse', '此分类仍在使用')}
       onCancel={onClose}
-      footer={<Button onClick={onClose}>{t('category.gotIt')}</Button>}
+      footer={
+        <Button onClick={onClose}>
+          {t('product.category.gotIt', '知道了')}
+        </Button>
+      }
     >
-      <div className={styles.warn}>{t('category.inUseDetail', { name })}</div>
+      <div className={styles.warn}>
+        {t(
+          'product.category.inUseDetail',
+          '“{name}”下仍有子分类或商品，请先处理关联记录。',
+          { name },
+        )}
+      </div>
     </Modal>
   );
 }
 
 export default function ProductCategories() {
-  const t = useProductText();
+  const t = useI18n();
   const { hasPermission } = useAccess();
   const { styles } = useStyles();
   const { message } = App.useApp();
@@ -180,7 +186,7 @@ export default function ProductCategories() {
     onSuccess: async (saved) => {
       const targetParentId = editor?.parent?.id;
       const isCreate = !editor?.category;
-      message.success(t('saved'));
+      message.success(t('product.saved', '保存成功'));
       setEditor(undefined);
       if (isCreate && targetParentId != null) {
         const parentKey = String(targetParentId);
@@ -211,8 +217,8 @@ export default function ProductCategories() {
           ? flat.find((item) =>
               sameId(item.category.id, editor.category?.parentId),
             )?.path
-          : undefined) ?? t('category.root'))
-    : t('category.root');
+          : undefined) ?? t('product.category.root', '顶级分类'))
+    : t('product.category.root', '顶级分类');
 
   const targetParentId = editor
     ? (editor.category?.parentId ?? editor.parent?.id ?? 0)
@@ -221,8 +227,8 @@ export default function ProductCategories() {
   return (
     <WorkspacePage
       className={styles.productWorkspace}
-      title={t('category.title')}
-      subtitle={t('category.subtitle')}
+      title={t('product.category.title', '商品分类')}
+      subtitle={t('product.category.subtitle', '按三级以内的分类树组织商品。')}
       actions={
         hasPermission('product-manager:product-category:create') && (
           <Button
@@ -230,7 +236,7 @@ export default function ProductCategories() {
             icon={<PlusOutlined />}
             onClick={() => openEditor()}
           >
-            {t('category.create')}
+            {t('product.category.create', '新增顶级分类')}
           </Button>
         )
       }
@@ -244,7 +250,7 @@ export default function ProductCategories() {
               <h2
                 className={`m-0 border-b px-[17px] py-[15px] text-[19px] font-semibold ${styles.divider}`}
               >
-                {t('category.tree')}
+                {t('product.category.tree', '分类树')}
               </h2>
               <div className="p-[9px]">
                 {flat.length ? (
@@ -286,7 +292,12 @@ export default function ProductCategories() {
                     }}
                   />
                 ) : (
-                  <Empty description={t('category.empty')} />
+                  <Empty
+                    description={t(
+                      'product.category.empty',
+                      '创建分类后即可组织商品档案。',
+                    )}
+                  />
                 )}
               </div>
             </section>
@@ -315,7 +326,7 @@ export default function ProductCategories() {
                         disabled={current.depth >= 3}
                         onClick={() => openEditor(undefined, current.category)}
                       >
-                        {t('category.addChild')}
+                        {t('product.category.addChild', '新增子分类')}
                       </Button>
                     )}
                     {hasPermission(
@@ -326,32 +337,44 @@ export default function ProductCategories() {
                         className={styles.recordAction}
                         onClick={() => openEditor(current.category)}
                       >
-                        {t('edit')}
+                        {t('product.edit', '编辑')}
                       </Button>
                     )}
                   </div>
                 </header>
                 <dl className={styles.categoryMeta}>
                   {[
-                    [t('category.code'), current.category.code],
                     [
-                      t('category.depth'),
-                      t('category.depthValue', { depth: current.depth }),
+                      t('product.category.code', '分类编码'),
+                      current.category.code,
                     ],
-                    [t('sortOrder'), current.category.sortOrder],
                     [
-                      t('category.children'),
-                      t('category.childrenValue', {
+                      t('product.category.depth', '层级'),
+                      t('product.category.depthValue', '{depth} 级', {
+                        depth: current.depth,
+                      }),
+                    ],
+                    [
+                      t('product.sortOrder', '排序'),
+                      current.category.sortOrder,
+                    ],
+                    [
+                      t('product.category.children', '下级分类'),
+                      t('product.category.childrenValue', '{count} 个', {
                         count: current.category.children?.length ?? 0,
                       }),
                     ],
                     ...(productCount?.data
                       ? [
                           [
-                            t('category.productCount'),
-                            t('category.productCountValue', {
-                              count: productCount.data.total,
-                            }),
+                            t('product.category.productCount', '关联商品'),
+                            t(
+                              'product.category.productCountValue',
+                              '{count} 款（含下级）',
+                              {
+                                count: productCount.data.total,
+                              },
+                            ),
                           ],
                         ]
                       : []),
@@ -365,16 +388,22 @@ export default function ProductCategories() {
                   ))}
                 </dl>
                 {current.depth === 3 && (
-                  <div className={styles.note}>{t('category.maxDepth')}</div>
+                  <div className={styles.note}>
+                    {t(
+                      'product.category.maxDepth',
+                      '已达到第三级，可将商品直接归入此分类。',
+                    )}
+                  </div>
                 )}
                 <div>
                   <h3 className="m-0 mb-1 text-[15px] font-semibold">
-                    {t('category.remark')}
+                    {t('product.category.remark', '备注')}
                   </h3>
                   <p
                     className={`m-0 whitespace-pre-wrap wrap-anywhere text-xs ${styles.muted}`}
                   >
-                    {current.category.remark || t('category.noRemark')}
+                    {current.category.remark ||
+                      t('product.category.noRemark', '暂无备注')}
                   </p>
                 </div>
                 <div
@@ -398,7 +427,7 @@ export default function ProductCategories() {
                         );
                       }}
                     >
-                      {t('category.viewProducts')}
+                      {t('product.category.viewProducts', '查看分类商品')}
                     </Button>
                   )}
                   {hasPermission('product-manager:product-category:delete') && (
@@ -407,10 +436,14 @@ export default function ProductCategories() {
                         current.category.children?.length ||
                           productCount?.data?.total,
                       )}
-                      title={t('delete')}
-                      description={t('category.deleteConfirm', {
-                        name: current.category.name,
-                      })}
+                      title={t('product.delete', '删除')}
+                      description={t(
+                        'product.category.deleteConfirm',
+                        '确认删除分类“{name}”？存在下级分类或商品时无法删除。',
+                        {
+                          name: current.category.name,
+                        },
+                      )}
                       onConfirm={async () => {
                         if (deletingRef.current) return;
                         deletingRef.current = true;
@@ -424,7 +457,7 @@ export default function ProductCategories() {
                           await reload();
                           setSelected(nextId);
                           syncSelectedUrl(nextId);
-                          message.success(t('deleted'));
+                          message.success(t('product.deleted', '删除成功'));
                         } catch {
                           /* Global request handler reports errors. */
                         } finally {
@@ -445,7 +478,7 @@ export default function ProductCategories() {
                           }
                         }}
                       >
-                        {t('category.delete')}
+                        {t('product.category.delete', '删除分类')}
                       </Button>
                     </Popconfirm>
                   )}
@@ -453,7 +486,12 @@ export default function ProductCategories() {
               </section>
             ) : (
               <div className={`${styles.panel} ${styles.content}`}>
-                <Empty description={t('category.empty')} />
+                <Empty
+                  description={t(
+                    'product.category.empty',
+                    '创建分类后即可组织商品档案。',
+                  )}
+                />
               </div>
             )}
           </div>
@@ -467,13 +505,13 @@ export default function ProductCategories() {
       )}
       {editor && (
         <ProductRecordModal<CategoryFormValues>
-          title={t(
+          title={
             editor.category
-              ? 'category.edit'
+              ? t('product.category.edit', '编辑分类')
               : editor.parent
-                ? 'category.addChild'
-                : 'category.create',
-          )}
+                ? t('product.category.addChild', '新增子分类')
+                : t('product.category.create', '新增顶级分类')
+          }
           saving={saveMutation.isPending}
           initialValues={{
             parent: parentLabelForEditor,
@@ -487,17 +525,27 @@ export default function ProductCategories() {
         >
           <ProFormText
             name="parent"
-            label={t('category.parent')}
+            label={t('product.category.parent', '上级分类')}
             fieldProps={{ disabled: true }}
             colProps={{ xs: 24, sm: 12 }}
           />
           <ProFormText
             name="code"
-            label={t('category.code')}
-            extra={editor.category ? t('category.codeFixed') : undefined}
+            label={t('product.category.code', '分类编码')}
+            extra={
+              editor.category
+                ? t('product.category.codeFixed', '创建后固定。')
+                : undefined
+            }
             rules={[
               { required: true, whitespace: true },
-              { max: 64, message: t('category.codeMaxLength') },
+              {
+                max: 64,
+                message: t(
+                  'product.category.codeMaxLength',
+                  '分类编码最多 64 个字符',
+                ),
+              },
             ]}
             fieldProps={{
               disabled: Boolean(editor.category) || saveMutation.isPending,
@@ -507,10 +555,16 @@ export default function ProductCategories() {
           />
           <ProFormText
             name="name"
-            label={t('category.name')}
+            label={t('product.category.name', '分类名称')}
             rules={[
               { required: true, whitespace: true },
-              { max: 128, message: t('category.nameMaxLength') },
+              {
+                max: 128,
+                message: t(
+                  'product.category.nameMaxLength',
+                  '分类名称最多 128 个字符',
+                ),
+              },
               {
                 validator: async (_: unknown, value: unknown) => {
                   const trimmed = String(value ?? '').trim();
@@ -522,7 +576,12 @@ export default function ProductCategories() {
                       !sameId(category.id, editor.category?.id),
                   );
                   if (duplicated) {
-                    throw new Error(t('category.duplicateName'));
+                    throw new Error(
+                      t(
+                        'product.category.duplicateName',
+                        '同级分类已使用此名称。',
+                      ),
+                    );
                   }
                 },
               },
@@ -532,7 +591,7 @@ export default function ProductCategories() {
           />
           <ProFormDigit
             name="sortOrder"
-            label={t('sortOrder')}
+            label={t('product.sortOrder', '排序')}
             rules={[
               {
                 validator: async (_: unknown, value: unknown) => {
@@ -542,7 +601,12 @@ export default function ProductCategories() {
                     !Number.isInteger(value) ||
                     value < 0
                   ) {
-                    throw new Error(t('category.sortOrderInvalid'));
+                    throw new Error(
+                      t(
+                        'product.category.sortOrderInvalid',
+                        '排序必须为非负整数',
+                      ),
+                    );
                   }
                 },
               },
@@ -556,8 +620,16 @@ export default function ProductCategories() {
           />
           <ProFormTextArea
             name="remark"
-            label={t('category.remark')}
-            rules={[{ max: 1000, message: t('category.remarkMaxLength') }]}
+            label={t('product.category.remark', '备注')}
+            rules={[
+              {
+                max: 1000,
+                message: t(
+                  'product.category.remarkMaxLength',
+                  '备注最多 1000 个字符',
+                ),
+              },
+            ]}
             fieldProps={{ rows: 3, maxLength: 1000, showCount: true }}
             colProps={{ span: 24 }}
           />

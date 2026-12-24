@@ -6,10 +6,11 @@ import {
   SwapOutlined,
 } from '@ant-design/icons';
 import { useIsMutating, useQueryClient } from '@tanstack/react-query';
-import { history, useIntl, useModel } from '@umijs/max';
+import { history, useModel } from '@umijs/max';
 import type { MenuProps } from 'antd';
 import { App, Spin } from 'antd';
 import React, { startTransition, useState } from 'react';
+import { useI18n } from '@/hooks/useI18n';
 import { logout } from '@/services/auth/auth';
 import { changeCurrentRole } from '@/services/user/user';
 import {
@@ -47,7 +48,7 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
   children,
 }) => {
   const { initialState, setInitialState } = useModel('@@initialState');
-  const intl = useIntl();
+  const t = useI18n();
   const { modal, message } = App.useApp();
   const client = useQueryClient();
   const mutations = useIsMutating();
@@ -72,10 +73,7 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
     {
       key: 'switchRole',
       icon: <SwapOutlined />,
-      label: intl.formatMessage({
-        id: 'component.globalHeader.switchRole',
-        defaultMessage: '切换角色',
-      }),
+      label: t('component.globalHeader.switchRole', '切换角色'),
       disabled: roles.length === 0,
       children: roles.map((role) => ({
         key: `role:${role.roleCode}`,
@@ -86,35 +84,23 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
     {
       key: 'settings',
       icon: <SettingOutlined />,
-      label: intl.formatMessage({
-        id: 'menu.account.settings',
-        defaultMessage: '个人设置',
-      }),
+      label: t('menu.account.settings', '个人设置'),
     },
     {
       key: 'changePassword',
       icon: <LockOutlined />,
-      label: intl.formatMessage({
-        id: 'component.globalHeader.changePassword',
-        defaultMessage: '修改密码',
-      }),
+      label: t('component.globalHeader.changePassword', '修改密码'),
     },
     {
       key: 'theme',
       icon: <SkinOutlined />,
-      label: intl.formatMessage({
-        id: 'component.globalHeader.themeSettings',
-        defaultMessage: '主题设置',
-      }),
+      label: t('component.globalHeader.themeSettings', '主题设置'),
     },
     { type: 'divider' },
     {
       key: 'logout',
       icon: <LogoutOutlined />,
-      label: intl.formatMessage({
-        id: 'menu.account.logout',
-        defaultMessage: '退出登录',
-      }),
+      label: t('menu.account.logout', '退出登录'),
     },
   ];
 
@@ -127,37 +113,25 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
       }
       if (switching.current || mutations || hasPendingDraft()) {
         message.warning(
-          intl.formatMessage({
-            id: 'component.globalHeader.switchRole.busy',
-            defaultMessage: '操作提交中，请等待结果后再切换角色。',
-          }),
+          t(
+            'component.globalHeader.switchRole.busy',
+            '操作提交中，请等待结果后再切换角色。',
+          ),
         );
         return;
       }
       const roleCode = role.roleCode;
       await modal.confirm({
-        title: intl.formatMessage({
-          id: 'component.globalHeader.switchRole',
-          defaultMessage: '切换角色',
-        }),
-        content: intl.formatMessage(
-          {
-            id: hasUnsavedDraft()
-              ? 'component.globalHeader.switchRole.draft'
-              : 'component.globalHeader.switchRole.confirm',
-            defaultMessage:
-              '切换为“{roleName}”将放弃未保存内容，并需要重新登录，是否确定？',
-          },
+        title: t('component.globalHeader.switchRole', '切换角色'),
+        content: t(
+          hasUnsavedDraft()
+            ? 'component.globalHeader.switchRole.draft'
+            : 'component.globalHeader.switchRole.confirm',
+          '切换为“{roleName}”将放弃未保存内容，并需要重新登录，是否确定？',
           { roleName: role.roleName || roleCode },
         ),
-        okText: intl.formatMessage({
-          id: 'component.globalHeader.switchRole.ok',
-          defaultMessage: '确定',
-        }),
-        cancelText: intl.formatMessage({
-          id: 'component.globalHeader.switchRole.cancel',
-          defaultMessage: '取消',
-        }),
+        okText: t('component.globalHeader.switchRole.ok', '确定'),
+        cancelText: t('component.globalHeader.switchRole.cancel', '取消'),
         onOk: async () => {
           if (switching.current) return;
           switching.current = true;
@@ -166,10 +140,10 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
           } catch (error) {
             switching.current = false;
             message.error(
-              intl.formatMessage({
-                id: 'component.globalHeader.switchRole.failed',
-                defaultMessage: '切换角色失败，请重试',
-              }),
+              t(
+                'component.globalHeader.switchRole.failed',
+                '切换角色失败，请重试',
+              ),
             );
             throw error;
           }
