@@ -8,10 +8,11 @@ import {
   ProFormText,
   ProTable,
 } from '@ant-design/pro-components';
-import { Button, Drawer, Popconfirm, Tag } from 'antd';
+import { Button, Drawer, Form, Input, Popconfirm, Select, Tag } from 'antd';
 import React, { useState } from 'react';
 import { Access, useAccess } from 'umi';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useStyles as useWorkspaceStyles } from '@/components/WorkspacePage/index.style';
 import { useI18n } from '@/hooks/useI18n';
 import {
   addRole,
@@ -24,7 +25,20 @@ import {
 
 const RoleManage: React.FC = () => {
   const t = useI18n();
+  const { styles: workspaceStyles } = useWorkspaceStyles();
   const { hasPermission } = useAccess();
+  const [filterForm] = Form.useForm<{
+    roleName?: string;
+    roleCode?: string;
+    status?: number;
+    remark?: string;
+  }>();
+  const [appliedFilters, setAppliedFilters] = useState<{
+    roleName?: string;
+    roleCode?: string;
+    status?: number;
+    remark?: string;
+  }>({});
   const [loading, setLoading] = useState<boolean>(false);
   const [formRole, setFormRole] = useState<Role.Role>({});
   const [openRoleForm, handleRoleForm] = useState<boolean>(false);
@@ -422,42 +436,105 @@ const RoleManage: React.FC = () => {
 
   return (
     <WorkspacePage title={t('menu.system-manage.role-manage', '角色管理')}>
-      <ProTable<Role.Role>
-        columns={roleColumns}
-        dataSource={list}
-        request={(params) => {
-          return loadListData(params);
-        }}
-        rowKey="id"
-        pagination={{
-          showQuickJumper: true,
-          defaultCurrent: queryCache.current,
-          defaultPageSize: queryCache.pageSize,
-          total: queryCache.total,
-        }}
-        search={{}}
-        loading={loading}
-        dateFormatter="string"
-        headerTitle="角色列表"
-        options={false}
-        toolBarRender={() => [
-          <Access
-            key="access-add"
-            accessible={hasPermission('system-manage:role-manage:add')}
-          >
+      <section className={workspaceStyles.panel}>
+        <Form
+          form={filterForm}
+          layout="vertical"
+          className={workspaceStyles.queryFilters}
+          onFinish={(values) => {
+            setAppliedFilters({
+              roleName: values.roleName?.trim() || undefined,
+              roleCode: values.roleCode?.trim() || undefined,
+              status: values.status,
+              remark: values.remark?.trim() || undefined,
+            });
+          }}
+        >
+          <Form.Item name="roleName" label={t('list.roleName', '角色名称')}>
+            <Input
+              allowClear
+              aria-label={t('list.roleName', '角色名称')}
+              placeholder={t('list.roleName', '角色名称')}
+            />
+          </Form.Item>
+          <Form.Item name="roleCode" label={t('list.roleCode', '角色编码')}>
+            <Input
+              allowClear
+              aria-label={t('list.roleCode', '角色编码')}
+              placeholder={t('list.roleCode', '角色编码')}
+            />
+          </Form.Item>
+          <Form.Item name="status" label={t('list.status', '状态')}>
+            <Select
+              allowClear
+              aria-label={t('list.status', '状态')}
+              placeholder={t('list.allStatuses', '全部状态')}
+              options={[
+                { value: 1, label: t('userManager.enabled', '正常') },
+                { value: 0, label: t('userManager.disabled', '禁用') },
+              ]}
+            />
+          </Form.Item>
+          <Form.Item name="remark" label={t('list.remark', '备注')}>
+            <Input
+              allowClear
+              aria-label={t('list.remark', '备注')}
+              placeholder={t('list.remark', '备注')}
+            />
+          </Form.Item>
+          <div className="erp-query-actions">
+            <Button type="primary" htmlType="submit">
+              {t('list.query', '查询')}
+            </Button>
             <Button
-              type="primary"
-              key="primary"
+              htmlType="button"
               onClick={() => {
-                setFormRole({});
-                handleRoleForm(true);
+                filterForm.resetFields();
+                setAppliedFilters({});
               }}
             >
-              新增角色
+              {t('list.reset', '重置')}
             </Button>
-          </Access>,
-        ]}
-      ></ProTable>
+          </div>
+        </Form>
+        <ProTable<Role.Role>
+          columns={roleColumns}
+          dataSource={list}
+          params={appliedFilters}
+          request={(params) => {
+            return loadListData(params);
+          }}
+          rowKey="id"
+          pagination={{
+            showQuickJumper: true,
+            defaultCurrent: queryCache.current,
+            defaultPageSize: queryCache.pageSize,
+            total: queryCache.total,
+          }}
+          search={false}
+          loading={loading}
+          dateFormatter="string"
+          headerTitle="角色列表"
+          options={false}
+          toolBarRender={() => [
+            <Access
+              key="access-add"
+              accessible={hasPermission('system-manage:role-manage:add')}
+            >
+              <Button
+                type="primary"
+                key="primary"
+                onClick={() => {
+                  setFormRole({});
+                  handleRoleForm(true);
+                }}
+              >
+                新增角色
+              </Button>
+            </Access>,
+          ]}
+        ></ProTable>
+      </section>
       {/* 新增角色 */}
       <ModalForm<Role.Role>
         loading={loading}

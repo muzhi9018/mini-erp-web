@@ -68,15 +68,20 @@ export function CompensationTab({
 
   return (
     <div
-      className={`${styles.listRows} ${styles.protoTableRows} ${styles.paymentRows} grid gap-3 p-4`}
+      className={`${styles.listRows} ${styles.protoTableRows} ${styles.paymentRows}`}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="grid gap-1.5">
-          <span className="text-xs text-[var(--ant-color-text-secondary)]">
+      <form
+        className={styles.queryFilters}
+        onSubmit={(event) => {
+          event.preventDefault();
+          onAppliedChange({ ...draft, page: 1 });
+        }}
+      >
+        <div className="erp-query-field">
+          <span>
             {t('purchase.compFilterPlaceholder', '付款单 / 问题单 / 原订单')}
           </span>
           <Input
-            style={{ width: 220, maxWidth: '100%' }}
             allowClear
             aria-label={t(
               'purchase.compFilterPlaceholder',
@@ -90,15 +95,11 @@ export function CompensationTab({
             onChange={(e) =>
               onDraftChange({ ...draft, keyword: e.target.value })
             }
-            onPressEnter={() => onAppliedChange({ ...draft, page: 1 })}
           />
         </div>
-        <div className="grid gap-1.5">
-          <span className="text-xs text-[var(--ant-color-text-secondary)]">
-            {t('purchase.payFilterPayee', '收款对象')}
-          </span>
+        <div className="erp-query-field">
+          <span>{t('purchase.payFilterPayee', '收款对象')}</span>
           <Input
-            style={{ width: 170, maxWidth: '100%' }}
             allowClear
             aria-label={t('purchase.payFilterPayee', '收款对象')}
             placeholder={t('purchase.payFilterPayee', '收款对象')}
@@ -106,13 +107,10 @@ export function CompensationTab({
             onChange={(e) =>
               onDraftChange({ ...draft, payeeName: e.target.value })
             }
-            onPressEnter={() => onAppliedChange({ ...draft, page: 1 })}
           />
         </div>
-        <div className="grid gap-1.5">
-          <span className="text-xs text-[var(--ant-color-text-secondary)]">
-            {t('purchase.payFilterStatus', '付款状态')}
-          </span>
+        <div className="erp-query-field">
+          <span>{t('purchase.payFilterStatus', '付款状态')}</span>
           <PaymentStatusSelect
             value={draft.executionStatus}
             onChange={(val) =>
@@ -120,11 +118,8 @@ export function CompensationTab({
             }
           />
         </div>
-        <PaymentFilterButtons
-          onQuery={() => onAppliedChange({ ...draft, page: 1 })}
-          onReset={reset}
-        />
-      </div>
+        <PaymentFilterButtons onReset={reset} />
+      </form>
 
       {!canCompensationPayment ? (
         <Alert

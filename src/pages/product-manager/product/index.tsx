@@ -8,8 +8,9 @@ import { history, useAccess, useLocation } from '@umijs/max';
 import { Button, Empty, Image, Input, Select, Table, TreeSelect } from 'antd';
 import dayjs from 'dayjs';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { type Key, useEffect, useRef, useState } from 'react';
+import { type Key, useRef, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useStyles as useWorkspaceStyles } from '@/components/WorkspacePage/index.style';
 import WorkspaceTabs from '@/components/WorkspaceTabs';
 import { useI18n } from '@/hooks/useI18n';
 import { listProducts } from '@/services/product/product';
@@ -26,6 +27,7 @@ type CatalogViewSnapshot = {
   search: string;
   status?: Product.Status;
   categoryId?: string;
+  appliedCategoryId?: string;
   page: { pageNum: number; pageSize: number };
   expandedRows: readonly Key[];
 };
@@ -35,6 +37,7 @@ let savedCatalogView: CatalogViewSnapshot | undefined;
 export default function ProductCatalog() {
   const t = useI18n();
   const { styles } = useStyles();
+  const { styles: workspaceStyles } = useWorkspaceStyles();
   const location = useLocation();
   const { hasPermission } = useAccess();
   const canQuery = hasPermission('product-manager:product:query');
@@ -54,6 +57,9 @@ export default function ProductCatalog() {
   const [categoryId, setCategoryId] = useState<string | undefined>(
     urlCategoryId ?? restored?.categoryId,
   );
+  const [appliedCategoryId, setAppliedCategoryId] = useState<
+    string | undefined
+  >(urlCategoryId ?? restored?.appliedCategoryId ?? restored?.categoryId);
   const [page, setPage] = useState(
     restored?.page ?? {
       pageNum: 1,
@@ -63,18 +69,6 @@ export default function ProductCatalog() {
   const [expandedRows, setExpandedRows] = useState<readonly Key[]>(
     restored?.expandedRows ?? [],
   );
-  const searchRef = useRef(restored?.search ?? '');
-  const commitSearch = (value: string) => {
-    const nextSearch = value.trim();
-    if (nextSearch === searchRef.current) return;
-    searchRef.current = nextSearch;
-    setSearch(nextSearch);
-    setPage((previous) => ({ ...previous, pageNum: 1 }));
-  };
-  useEffect(() => {
-    const timeout = window.setTimeout(() => commitSearch(keyword), 300);
-    return () => window.clearTimeout(timeout);
-  }, [keyword]);
   const counts = useQueries({
     queries: statuses.map((status) => {
       const params = { pageNum: 1, pageSize: 1, status };
@@ -86,18 +80,23 @@ export default function ProductCatalog() {
       };
     }),
   });
+  const applyFilters = () => {
+    setSearch(keyword.trim());
+    setAppliedCategoryId(categoryId);
+    setPage((previous) => ({ ...previous, pageNum: 1 }));
+  };
   const reset = () => {
-    searchRef.current = '';
     setKeyword('');
     setSearch('');
     setCategoryId(undefined);
+    setAppliedCategoryId(undefined);
     setStatus(undefined);
     setPage((previous) => ({ ...previous, pageNum: 1 }));
   };
   const params: Product.Query = {
     ...page,
     keyword: search || undefined,
-    categoryId,
+    categoryId: appliedCategoryId,
     status,
   };
   const query = useQuery({
@@ -116,6 +115,7 @@ export default function ProductCatalog() {
       search,
       status,
       categoryId,
+      appliedCategoryId,
       page,
       expandedRows,
     };
@@ -158,10 +158,16 @@ export default function ProductCatalog() {
             setPage((previous) => ({ ...previous, pageNum: 1 }));
           }}
         />
-        <div className={styles.filters}>
-          <div className="flex flex-wrap items-center gap-2.5">
+        <form
+          className={workspaceStyles.queryFilters}
+          onSubmit={(event) => {
+            event.preventDefault();
+            applyFilters();
+          }}
+        >
+          <div className="erp-query-field">
+            <span>{t('list.keyword', '关键词')}</span>
             <Input
-              className={`w-full ${styles.searchBox}`}
               prefix={<SearchOutlined />}
               value={keyword}
               placeholder={t(
@@ -173,11 +179,12 @@ export default function ProductCatalog() {
               onChange={(event) => {
                 setKeyword(event.target.value);
               }}
-              onPressEnter={() => commitSearch(keyword)}
             />
-            {hasPermission('product-manager:product-category:query') && (
+          </div>
+          {hasPermission('product-manager:product-category:query') && (
+            <div className="erp-query-field">
+              <span>{t('product.category', '商品分类')}</span>
               <TreeSelect
-                className="min-w-[160px] flex-1 sm:flex-none sm:w-[235px]"
                 placeholder={t('product.allCategories', '全部分类')}
                 aria-label={t('product.category', '商品分类')}
                 allowClear
@@ -189,18 +196,19 @@ export default function ProductCatalog() {
                 value={categoryId}
                 onChange={(value) => {
                   setCategoryId(value);
-                  setPage({
-                    ...page,
-                    pageNum: 1,
-                  });
                 }}
               />
-            )}
-            <Button type="link" className={styles.recordAction} onClick={reset}>
-              {t('product.reset', '清除筛选')}
+            </div>
+          )}
+          <div className="erp-query-actions">
+            <Button type="primary" htmlType="submit">
+              {t('list.query', '查询')}
+            </Button>
+            <Button htmlType="button" onClick={reset}>
+              {t('list.reset', '重置')}
             </Button>
           </div>
-        </div>
+        </form>
         {query.isError && !query.data ? (
           <LoadError retry={() => void query.refetch()} />
         ) : (

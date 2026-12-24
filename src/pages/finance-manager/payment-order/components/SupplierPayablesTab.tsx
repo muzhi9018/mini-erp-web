@@ -88,13 +88,16 @@ export function SupplierPayablesTab({
     <div
       className={`${styles.listRows} ${styles.protoTableRows} ${styles.paymentRows}`}
     >
-      <div className={styles.filters}>
-        <div className="grid gap-1.5">
-          <span className="text-xs text-[var(--ant-color-text-secondary)]">
-            {t('purchase.payableFilterKeyword', '应付 / 采购单号')}
-          </span>
+      <form
+        className={styles.queryFilters}
+        onSubmit={(event) => {
+          event.preventDefault();
+          onAppliedChange({ ...draft, page: 1 });
+        }}
+      >
+        <div className="erp-query-field">
+          <span>{t('purchase.payableFilterKeyword', '应付 / 采购单号')}</span>
           <Input
-            style={{ width: 210, maxWidth: '100%' }}
             allowClear
             aria-label={t('purchase.payableFilterKeyword', '应付 / 采购单号')}
             placeholder={t(
@@ -105,15 +108,11 @@ export function SupplierPayablesTab({
             onChange={(e) =>
               onDraftChange({ ...draft, keyword: e.target.value })
             }
-            onPressEnter={() => onAppliedChange({ ...draft, page: 1 })}
           />
         </div>
-        <div className="grid gap-1.5">
-          <span className="text-xs text-[var(--ant-color-text-secondary)]">
-            {t('purchase.payableFilterSupplier', '供应商')}
-          </span>
+        <div className="erp-query-field">
+          <span>{t('purchase.payableFilterSupplier', '供应商')}</span>
           <Input
-            style={{ width: 180, maxWidth: '100%' }}
             allowClear
             aria-label={t('purchase.payableFilterSupplier', '供应商')}
             placeholder={t(
@@ -124,15 +123,11 @@ export function SupplierPayablesTab({
             onChange={(e) =>
               onDraftChange({ ...draft, supplierName: e.target.value })
             }
-            onPressEnter={() => onAppliedChange({ ...draft, page: 1 })}
           />
         </div>
-        <div className="grid gap-1.5">
-          <span className="text-xs text-[var(--ant-color-text-secondary)]">
-            {t('purchase.payableFilterStatus', '核销状态')}
-          </span>
+        <div className="erp-query-field">
+          <span>{t('purchase.payableFilterStatus', '核销状态')}</span>
           <Select
-            style={{ width: 150 }}
             allowClear
             aria-label={t('purchase.payableFilterStatus', '核销状态')}
             placeholder={t('purchase.reimbFilterStatusAll', '全部状态')}
@@ -154,14 +149,15 @@ export function SupplierPayablesTab({
             onChange={(val) => onDraftChange({ ...draft, writeoffStatus: val })}
           />
         </div>
-        <Button
-          type="primary"
-          onClick={() => onAppliedChange({ ...draft, page: 1 })}
-        >
-          {t('purchase.query', '查询')}
-        </Button>
-        <Button onClick={reset}>{t('purchase.reset', '重置筛选')}</Button>
-      </div>
+        <div className="erp-query-actions">
+          <Button type="primary" htmlType="submit">
+            {t('purchase.query', '查询')}
+          </Button>
+          <Button htmlType="button" onClick={reset}>
+            {t('purchase.reset', '重置筛选')}
+          </Button>
+        </div>
+      </form>
 
       {!canPayableQuery ? (
         <div className="p-4">

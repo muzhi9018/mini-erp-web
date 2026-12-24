@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Button, Form, Input, Pagination, Select } from 'antd';
 import { useEffect, useState } from 'react';
 import { paginationItemRender } from '@/components/Paginator';
+import { useStyles as useWorkspaceStyles } from '@/components/WorkspacePage/index.style';
 import { useI18n } from '@/hooks/useI18n';
 import teamZhBase from '@/locales/zh-CN/team';
 import teamAgentZh from '@/locales/zh-CN/teamAgent';
@@ -146,6 +147,7 @@ export default function Filters({
 }) {
   const t = useI18n();
   const { styles } = useStyles();
+  const { styles: workspaceStyles } = useWorkspaceStyles();
   const permissions = useTeamPermissions('salesperson');
   const [form] = Form.useForm<
     Omit<Team.Query, 'status' | 'accountBound'> & {
@@ -173,7 +175,7 @@ export default function Filters({
         status: query.status ?? '',
         accountBound: query.accountBound ?? '',
       }}
-      className={`${styles.panel} ${styles.filters}`}
+      className={`${styles.panel} ${workspaceStyles.queryFilters}`}
       onFinish={(values) =>
         onQuery({
           ...values,
@@ -248,11 +250,12 @@ export default function Filters({
           />
         </Form.Item>
       )}
-      <div className="flex gap-2">
+      <div className="erp-query-actions">
         <Button htmlType="submit" type="primary">
           {t('team.query', '查询')}
         </Button>
         <Button
+          htmlType="button"
           onClick={() => {
             form.resetFields();
             form.setFieldsValue({

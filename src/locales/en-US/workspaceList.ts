@@ -57,4 +57,16 @@ export default {
   'list.paymentVersionShort': 'V{version}',
   'list.reviewEmptyHint':
     'Approved receipts can be found under effective. Receipts voided by order cancellation leave the pending queue automatically.',
+  'list.query': 'Search',
+  'list.reset': 'Reset',
+  'list.keyword': 'Keyword',
+  'list.unitKeyword': 'Unit name / code',
+  'list.templateKeyword': 'Template / title',
+  'list.roleName': 'Role name',
+  'list.roleCode': 'Role code',
+  'list.status': 'Status',
+  'list.remark': 'Remark',
+  'list.clientId': 'Client',
+  'list.menuName': 'Menu name',
+  'list.allStatuses': 'All statuses',
 };

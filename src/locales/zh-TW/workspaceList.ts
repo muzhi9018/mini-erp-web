@@ -54,4 +54,16 @@ export default {
   'list.paymentVersionShort': 'V{version}',
   'list.reviewEmptyHint':
     '待審核款通過後可在已生效中查詢；訂單取消作廢的收款已自動退出待審核待辦。',
+  'list.query': '查詢',
+  'list.reset': '重設',
+  'list.keyword': '關鍵詞',
+  'list.unitKeyword': '單位名稱 / 編碼',
+  'list.templateKeyword': '範本名稱 / 報價標題',
+  'list.roleName': '角色名稱',
+  'list.roleCode': '角色編碼',
+  'list.status': '狀態',
+  'list.remark': '備註',
+  'list.clientId': '所屬客戶端',
+  'list.menuName': '選單名稱',
+  'list.allStatuses': '全部狀態',
 };

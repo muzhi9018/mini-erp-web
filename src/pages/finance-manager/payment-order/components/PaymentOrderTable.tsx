@@ -105,15 +105,20 @@ export function PaymentOrderTable({
     <div
       className={`${styles.listRows} ${styles.protoTableRows} ${styles.paymentRows}`}
     >
-      <div className={styles.filters}>
-        <div className="grid gap-1.5">
-          <span className="text-xs text-[var(--ant-color-text-secondary)]">
+      <form
+        className={styles.queryFilters}
+        onSubmit={(event) => {
+          event.preventDefault();
+          onAppliedChange({ ...draft, page: 1 });
+        }}
+      >
+        <div className="erp-query-field">
+          <span>
             {tabKey === 'EMPLOYEE'
               ? t('purchase.payEmpFilterKeyword', '付款单 / 报销 / 采购单号')
               : t('purchase.payFilterKeyword', '付款单 / 来源单号')}
           </span>
           <Input
-            style={{ width: 210, maxWidth: '100%' }}
             allowClear
             placeholder={
               tabKey === 'EMPLOYEE'
@@ -127,17 +132,15 @@ export function PaymentOrderTable({
             onChange={(e) =>
               onDraftChange({ ...draft, keyword: e.target.value })
             }
-            onPressEnter={() => onAppliedChange({ ...draft, page: 1 })}
           />
         </div>
-        <div className="grid gap-1.5">
-          <span className="text-xs text-[var(--ant-color-text-secondary)]">
+        <div className="erp-query-field">
+          <span>
             {tabKey === 'EMPLOYEE'
               ? t('purchase.payEmpFilterPayee', '收款员工')
               : t('purchase.payFilterPayee', '收款对象')}
           </span>
           <Input
-            style={{ width: 170, maxWidth: '100%' }}
             allowClear
             placeholder={
               tabKey === 'EMPLOYEE'
@@ -151,16 +154,12 @@ export function PaymentOrderTable({
             onChange={(e) =>
               onDraftChange({ ...draft, payeeName: e.target.value })
             }
-            onPressEnter={() => onAppliedChange({ ...draft, page: 1 })}
           />
         </div>
         {tabKey === 'ALL' && (
-          <div className="grid gap-1.5">
-            <span className="text-xs text-[var(--ant-color-text-secondary)]">
-              {t('purchase.payFilterType', '付款类型')}
-            </span>
+          <div className="erp-query-field">
+            <span>{t('purchase.payFilterType', '付款类型')}</span>
             <Select
-              style={{ width: 160 }}
               allowClear
               aria-label={t('purchase.payFilterType', '付款类型')}
               placeholder={t('purchase.payFilterType', '付款类型')}
@@ -170,10 +169,8 @@ export function PaymentOrderTable({
             />
           </div>
         )}
-        <div className="grid gap-1.5">
-          <span className="text-xs text-[var(--ant-color-text-secondary)]">
-            {t('purchase.payFilterStatus', '付款状态')}
-          </span>
+        <div className="erp-query-field">
+          <span>{t('purchase.payFilterStatus', '付款状态')}</span>
           <PaymentStatusSelect
             value={draft.executionStatus}
             onChange={(val) =>
@@ -182,14 +179,13 @@ export function PaymentOrderTable({
           />
         </div>
         <PaymentFilterButtons
-          onQuery={() => onAppliedChange({ ...draft, page: 1 })}
           onReset={() => {
             const clean = emptyPaymentFilter();
             onDraftChange(clean);
             onAppliedChange(clean);
           }}
         />
-      </div>
+      </form>
 
       {!(tabKey === 'EMPLOYEE' ? canPaymentList : canPaymentQuery) ? (
         <div className="p-4">

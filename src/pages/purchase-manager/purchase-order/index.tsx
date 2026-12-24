@@ -305,7 +305,7 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
   const renderOrderSubtext = (row: Purchase.PurchaseOrder) => {
     if (row.orderId && row.orderNumber) {
       return (
-        <div className="flex flex-wrap items-center gap-1 text-xs text-[var(--ant-color-text-secondary)]">
+        <div className="mt-[2px] flex items-center gap-1.5 whitespace-nowrap text-xs leading-[18px] text-[var(--ant-color-text-secondary)]">
           {canOrderQuery ? (
             <Link
               to={`${orderDetailPath(row.orderId)}?tab=purchases`}
@@ -326,7 +326,7 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
       );
     }
     return (
-      <div className={styles.muted}>
+      <div className={`${styles.muted} mt-[2px] whitespace-nowrap`}>
         {t('purchase.independentPurchase', '无关联订单 · 公司内部支出')}
       </div>
     );
@@ -542,7 +542,7 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
           <Form<PurchaseFilterForm>
             form={filterForm}
             layout="vertical"
-            className={`${styles.queryFilters} [&_.ant-form-item]:!min-w-[160px] [&_.ant-form-item]:!max-w-[240px] [&_.ant-form-item]:!flex-1`}
+            className={styles.queryFilters}
             onFinish={handleSearch}
             onReset={handleReset}
           >

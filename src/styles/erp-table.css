@@ -1,0 +1,519 @@
+/* 统一业务数据表格与列表行高规范（对齐设计中心 DESIGN.md 3.5）
+ * 默认对主工作区及弹窗/抽屉内全部 Ant Design Table / ProTable 与 GridTable 自动生效；
+ * 排除官网前台（.zhulv-site）及显式标记例外类名的表格（.erp-table-custom / .erp-table-sku）。
+ */
+
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer)
+  .ant-table-wrapper:where(
+    :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+      .erp-table-sku *
+    )
+  ) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer)
+  .ant-table-wrapper:where(
+    :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+      .erp-table-sku *
+    )
+  )
+  .ant-table {
+  font-size: 13px;
+  line-height: 20px;
+  border-radius: 0;
+}
+
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer)
+  .ant-table-wrapper:where(
+    :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+      .erp-table-sku *
+    )
+  )
+  .ant-table-container {
+  border-radius: 0;
+}
+
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer)
+  .ant-table-wrapper:where(
+    :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+      .erp-table-sku *
+    )
+  )
+  .ant-table-content {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+/* 表头：高度 40px（含上下边框约 41–42px），首尾列外侧 22px 与筛选栏/面板头部对齐 */
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer)
+  :is(.ant-table-wrapper .ant-table, .erp-data-table):where(
+    :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+      .erp-table-sku *
+    )
+  )
+  :is(.ant-table-thead, thead)
+  > tr
+  > th {
+  height: 40px;
+  padding: 11px 16px;
+  border-top: 1px solid var(--erp-border, var(--ant-color-border-secondary));
+  border-bottom: 1px solid var(--erp-border, var(--ant-color-border-secondary));
+  border-radius: 0;
+  background: var(--erp-surface-muted, var(--ant-color-fill-alter));
+  color: var(--erp-text-secondary, var(--ant-color-text-secondary));
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: 0.01em;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer)
+  .ant-table-wrapper:where(
+    :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+      .erp-table-sku *
+    )
+  )
+  .ant-table
+  .ant-table-thead
+  > tr
+  > th::before {
+  display: none;
+}
+
+/* 数据行：统一 13px 16px 内边距，纯单行 47px、含描边按钮 55px、双行 67px、带图约 69px */
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer)
+  :is(.ant-table-wrapper .ant-table, .erp-data-table):where(
+    :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+      .erp-table-sku *
+    )
+  )
+  :is(.ant-table-tbody, tbody)
+  > tr:where(
+    :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+      .ant-table-expanded-row
+    )
+  )
+  > td {
+  padding: 13px 16px;
+  border-bottom: 1px solid
+    color-mix(
+      in srgb,
+      var(--erp-border, var(--ant-color-border-secondary)) 78%,
+      transparent
+    );
+  color: var(--erp-text, var(--ant-color-text));
+  font-size: 13px;
+  line-height: 20px;
+  vertical-align: middle;
+  transition: background-color 120ms ease-out;
+}
+
+/* 首尾列外侧 22px 对齐 */
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer)
+  :is(.ant-table-wrapper .ant-table, .erp-data-table):where(
+    :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+      .erp-table-sku *
+    )
+  )
+  :is(
+    .ant-table-thead > tr > th,
+    thead > tr > th,
+    .ant-table-tbody
+      > tr:where(
+        :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+          .ant-table-expanded-row
+        )
+      )
+      > td,
+    tbody
+      > tr:where(
+        :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+          .ant-table-expanded-row
+        )
+      )
+      > td
+  ):first-child {
+  padding-inline-start: 22px;
+}
+
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer)
+  :is(.ant-table-wrapper .ant-table, .erp-data-table):where(
+    :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+      .erp-table-sku *
+    )
+  )
+  :is(
+    .ant-table-thead > tr > th,
+    thead > tr > th,
+    .ant-table-tbody
+      > tr:where(
+        :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+          .ant-table-expanded-row
+        )
+      )
+      > td,
+    tbody
+      > tr:where(
+        :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+          .ant-table-expanded-row
+        )
+      )
+      > td
+  ):last-child {
+  padding-inline-end: 22px;
+}
+
+/* 末行透明底边，避免末行少 1px 高度 */
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer)
+  :is(.ant-table-wrapper .ant-table, .erp-data-table):where(
+    :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+      .erp-table-sku *
+    )
+  )
+  :is(.ant-table-tbody, tbody)
+  > tr:where(
+    :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+      .ant-table-expanded-row
+    )
+  ):last-child
+  > td {
+  border-bottom-color: transparent;
+}
+
+/* 悬停柔和过渡，兼容深浅主题 */
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer)
+  :is(.ant-table-wrapper .ant-table, .erp-data-table):where(
+    :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+      .erp-table-sku *
+    )
+  )
+  :is(.ant-table-tbody, tbody)
+  > tr:where(
+    :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+      .ant-table-expanded-row
+    )
+  ):hover
+  > td {
+  background: color-mix(
+    in srgb,
+    var(--erp-text, var(--ant-color-text)) 3.2%,
+    var(--erp-surface, var(--ant-color-bg-container))
+  );
+}
+
+/* 单元格副行紧耦合 */
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer)
+  :is(.ant-table-wrapper .ant-table, .erp-data-table):where(
+    :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+      .erp-table-sku *
+    )
+  )
+  :is(.ant-table-tbody, tbody)
+  > tr:where(
+    :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+      .ant-table-expanded-row
+    )
+  )
+  > td
+  small {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--erp-text-secondary, var(--ant-color-text-secondary));
+}
+
+/* 表内文字链接按钮收敛为 20px 行高，去除透明上下边框避免撑出 22px */
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer)
+  :is(.ant-table-wrapper .ant-table, .erp-data-table):where(
+    :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+      .erp-table-sku *
+    )
+  )
+  :is(.ant-table-tbody, tbody)
+  > tr:where(
+    :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+      .ant-table-expanded-row
+    )
+  )
+  > td
+  :is(.ant-btn-link, .ant-btn-text) {
+  height: auto;
+  min-height: 0;
+  padding-block: 0;
+  border-block-width: 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* 表内行内描边/实体按钮收紧为 28px 高（单行自然 55px） */
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer)
+  :is(.ant-table-wrapper .ant-table, .erp-data-table):where(
+    :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+      .erp-table-sku *
+    )
+  )
+  :is(.ant-table-tbody, tbody)
+  > tr:where(
+    :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+      .ant-table-expanded-row
+    )
+  )
+  > td
+  .ant-btn:not(.ant-btn-link):not(.ant-btn-text):not(.ant-btn-icon-only) {
+  height: 28px;
+  min-height: 28px;
+  padding: 3px 10px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* 操作列内控件垂直居中对齐 */
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer)
+  :is(.ant-table-wrapper .ant-table, .erp-data-table):where(
+    :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+      .erp-table-sku *
+    )
+  )
+  :is(.ant-table-tbody, tbody)
+  > tr:where(
+    :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+      .ant-table-expanded-row
+    )
+  )
+  > td
+  .ant-space {
+  align-items: center;
+}
+
+/* 表内状态胶囊统一整数 20px 高，避免 inline-flex 基线对齐或小数行高撑出小数像素 */
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer)
+  :is(.ant-table-wrapper .ant-table, .erp-data-table):where(
+    :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+      .erp-table-sku *
+    )
+  )
+  :is(.ant-table-tbody, tbody)
+  > tr:where(
+    :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+      .ant-table-expanded-row
+    )
+  )
+  > td
+  .ant-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 2px 8px;
+  font-size: 12px;
+  line-height: 16px;
+  vertical-align: top;
+}
+
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer)
+  :is(.ant-table-wrapper .ant-table, .erp-data-table):where(
+    :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+      .erp-table-sku *
+    )
+  )
+  :is(.ant-table-tbody, tbody)
+  > tr:where(
+    :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+      .ant-table-expanded-row
+    )
+  )
+  > td
+  .ant-badge {
+  line-height: 20px;
+  vertical-align: top;
+}
+
+/* 弹窗/抽屉内子表自动应用紧凑档 */
+:is(.ant-modal, .ant-drawer)
+  :is(.ant-table-wrapper .ant-table, .erp-data-table):where(
+    :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+      .erp-table-sku *
+    )
+  )
+  :is(.ant-table-thead, thead)
+  > tr
+  > th {
+  height: 36px;
+  padding: 9px 12px;
+}
+
+:is(.ant-modal, .ant-drawer)
+  :is(.ant-table-wrapper .ant-table, .erp-data-table):where(
+    :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+      .erp-table-sku *
+    )
+  )
+  :is(.ant-table-tbody, tbody)
+  > tr:where(
+    :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+      .ant-table-expanded-row
+    )
+  )
+  > td {
+  padding: 9px 12px;
+}
+
+:is(.ant-modal, .ant-drawer)
+  :is(.ant-table-wrapper .ant-table, .erp-data-table):where(
+    :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+      .erp-table-sku *
+    )
+  )
+  :is(
+    .ant-table-thead > tr > th,
+    thead > tr > th,
+    .ant-table-tbody
+      > tr:where(
+        :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+          .ant-table-expanded-row
+        )
+      )
+      > td,
+    tbody
+      > tr:where(
+        :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+          .ant-table-expanded-row
+        )
+      )
+      > td
+  ):first-child {
+  padding-inline-start: 16px;
+}
+
+:is(.ant-modal, .ant-drawer)
+  :is(.ant-table-wrapper .ant-table, .erp-data-table):where(
+    :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+      .erp-table-sku *
+    )
+  )
+  :is(
+    .ant-table-thead > tr > th,
+    thead > tr > th,
+    .ant-table-tbody
+      > tr:where(
+        :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+          .ant-table-expanded-row
+        )
+      )
+      > td,
+    tbody
+      > tr:where(
+        :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+          .ant-table-expanded-row
+        )
+      )
+      > td
+  ):last-child {
+  padding-inline-end: 16px;
+}
+
+/* 窄屏（<=800px）收敛水平内边距，宽表仅在自身容器内横向滚动 */
+@media (max-width: 800px) {
+  .erp-workspace-layout
+    :is(.ant-table-wrapper .ant-table, .erp-data-table):where(
+      :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+        .erp-table-sku *
+      )
+    )
+    :is(.ant-table-thead, thead)
+    > tr
+    > th {
+    padding: 10px 12px;
+  }
+
+  .erp-workspace-layout
+    :is(.ant-table-wrapper .ant-table, .erp-data-table):where(
+      :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+        .erp-table-sku *
+      )
+    )
+    :is(.ant-table-tbody, tbody)
+    > tr:where(
+      :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+        .ant-table-expanded-row
+      )
+    )
+    > td {
+    padding: 11px 12px;
+  }
+
+  .erp-workspace-layout
+    :is(.ant-table-wrapper .ant-table, .erp-data-table):where(
+      :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+        .erp-table-sku *
+      )
+    )
+    :is(
+      .ant-table-thead > tr > th,
+      thead > tr > th,
+      .ant-table-tbody
+        > tr:where(
+          :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+            .ant-table-expanded-row
+          )
+        )
+        > td,
+      tbody
+        > tr:where(
+          :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+            .ant-table-expanded-row
+          )
+        )
+        > td
+    ):first-child {
+    padding-inline-start: 16px;
+  }
+
+  .erp-workspace-layout
+    :is(.ant-table-wrapper .ant-table, .erp-data-table):where(
+      :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+        .erp-table-sku *
+      )
+    )
+    :is(
+      .ant-table-thead > tr > th,
+      thead > tr > th,
+      .ant-table-tbody
+        > tr:where(
+          :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+            .ant-table-expanded-row
+          )
+        )
+        > td,
+      tbody
+        > tr:where(
+          :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+            .ant-table-expanded-row
+          )
+        )
+        > td
+    ):last-child {
+    padding-inline-end: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :is(.erp-workspace-layout, .ant-modal, .ant-drawer)
+    :is(.ant-table-wrapper .ant-table, .erp-data-table):where(
+      :not(.erp-table-custom):not(.erp-table-sku):not(.erp-table-custom *):not(
+        .erp-table-sku *
+      )
+    )
+    :is(.ant-table-tbody, tbody)
+    > tr:where(
+      :not(.ant-table-measure-row):not(.ant-table-placeholder):not(
+        .ant-table-expanded-row
+      )
+    )
+    > td {
+    transition: none;
+  }
+}

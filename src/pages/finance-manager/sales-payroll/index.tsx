@@ -337,7 +337,7 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
                       <tr key={String(row.id)}>
                         <td className={styles.listTitle}>
                           <Link
-                            className="min-h-9 leading-9 whitespace-nowrap"
+                            className="whitespace-nowrap"
                             to={payoutDetailPath('PAYROLL', row.id)}
                           >
                             {row.payrollNumber}

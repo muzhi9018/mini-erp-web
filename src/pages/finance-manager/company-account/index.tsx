@@ -529,34 +529,15 @@ function CompanyAccounts() {
                 }
               />
             </div>
-            <div className="erp-query-actions">
-              <Button type="primary" htmlType="submit">
-                {t('finance.query', '查询')}
-              </Button>
-              <Button htmlType="button" onClick={reset}>
-                {t('finance.reset', '重置')}
-              </Button>
-              <Button
-                type="link"
-                htmlType="button"
-                aria-expanded={moreOpen}
-                onClick={() => setMoreOpen((open) => !open)}
-              >
-                {moreOpen
-                  ? t('finance.collapseMoreFilters', '收起精确条件')
-                  : t('finance.moreFiltersLabel', '更多精确条件')}
-              </Button>
-            </div>
             {moreOpen && (
-              <div className="flex basis-full flex-wrap items-end gap-4 border-t border-[var(--ant-color-border-secondary)] pt-3">
-                <div className="erp-query-field !max-w-none">
+              <>
+                <div className="erp-query-field">
                   <span>{t('finance.bankName', '银行')}</span>
                   <Input
                     aria-label={t('finance.bankName', '银行')}
                     placeholder={t('finance.bankName', '银行')}
                     maxLength={128}
                     allowClear
-                    style={{ width: 170 }}
                     value={draft.bankName}
                     onChange={(event) =>
                       setDraft((current) => ({
@@ -566,11 +547,10 @@ function CompanyAccounts() {
                     }
                   />
                 </div>
-                <div className="erp-query-field !max-w-none">
+                <div className="erp-query-field">
                   <span>{t('finance.purpose', '用途')}</span>
                   <Select
                     aria-label={t('finance.purpose', '用途')}
-                    style={{ width: 130 }}
                     allowClear
                     placeholder={t('finance.allPurposes', '全部用途')}
                     value={draft.purpose}
@@ -592,11 +572,10 @@ function CompanyAccounts() {
                     }
                   />
                 </div>
-                <div className="erp-query-field !max-w-none">
+                <div className="erp-query-field">
                   <span>{t('finance.status', '状态')}</span>
                   <Select
                     aria-label={t('finance.status', '状态')}
-                    style={{ width: 120 }}
                     allowClear
                     placeholder={t('finance.allStatuses', '全部状态')}
                     value={draft.status}
@@ -616,11 +595,10 @@ function CompanyAccounts() {
                     }
                   />
                 </div>
-                <div className="erp-query-field !max-w-none">
+                <div className="erp-query-field">
                   <span>{t('finance.opened', '已启账')}</span>
                   <Select
                     aria-label={t('finance.opened', '已启账')}
-                    style={{ width: 140 }}
                     allowClear
                     placeholder={t('finance.allOpeningStates', '全部启账状态')}
                     value={draft.opened}
@@ -639,8 +617,26 @@ function CompanyAccounts() {
                     }
                   />
                 </div>
-              </div>
+              </>
             )}
+            <div className="erp-query-actions">
+              <Button type="primary" htmlType="submit">
+                {t('finance.query', '查询')}
+              </Button>
+              <Button htmlType="button" onClick={reset}>
+                {t('finance.reset', '重置')}
+              </Button>
+              <Button
+                type="link"
+                htmlType="button"
+                aria-expanded={moreOpen}
+                onClick={() => setMoreOpen((open) => !open)}
+              >
+                {moreOpen
+                  ? t('finance.collapseMoreFilters', '收起精确条件')
+                  : t('finance.moreFiltersLabel', '更多精确条件')}
+              </Button>
+            </div>
           </form>
           {canRead && query.data?.records.length ? (
             <>

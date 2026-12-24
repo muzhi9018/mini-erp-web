@@ -15,7 +15,6 @@ export function PaymentStatusSelect({
   const t = useI18n();
   return (
     <Select
-      className="w-[150px]"
       allowClear
       aria-label={t('purchase.payFilterStatus', '付款状态')}
       placeholder={t('purchase.payFilterStatus', '付款状态')}
@@ -55,17 +54,19 @@ export function PaymentFilterButtons({
   onQuery,
   onReset,
 }: {
-  onQuery: () => void;
+  onQuery?: () => void;
   onReset: () => void;
 }) {
   const t = useI18n();
   return (
-    <>
-      <Button type="primary" onClick={onQuery}>
+    <div className="erp-query-actions">
+      <Button type="primary" htmlType="submit" onClick={onQuery}>
         {t('purchase.query', '查询')}
       </Button>
-      <Button onClick={onReset}>{t('purchase.reset', '重置筛选')}</Button>
-    </>
+      <Button htmlType="button" onClick={onReset}>
+        {t('purchase.reset', '重置筛选')}
+      </Button>
+    </div>
   );
 }
 

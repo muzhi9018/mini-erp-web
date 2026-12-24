@@ -54,4 +54,16 @@ export default {
   'list.paymentVersionShort': 'V{version}',
   'list.reviewEmptyHint':
     '待审核款通过后可在已生效中查询；订单取消作废的收款已自动退出待审核待办。',
+  'list.query': '查询',
+  'list.reset': '重置',
+  'list.keyword': '关键词',
+  'list.unitKeyword': '单位名称 / 编码',
+  'list.templateKeyword': '模板名称 / 报价标题',
+  'list.roleName': '角色名称',
+  'list.roleCode': '角色编码',
+  'list.status': '状态',
+  'list.remark': '备注',
+  'list.clientId': '所属客户端',
+  'list.menuName': '菜单名称',
+  'list.allStatuses': '全部状态',
 };

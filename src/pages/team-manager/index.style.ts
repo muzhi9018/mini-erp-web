@@ -74,18 +74,12 @@ export const useStyles = createStyles(({ token, css }) => ({
     }
   `,
   table: css`
-    &&& .ant-table, &&& .ant-table-container, &&& .ant-table-content, &&& table { border-radius: 0; }
     && .ant-table td [data-team-rate], && .ant-table td [data-team-salary] { font-size: 15px; font-weight: 550; }
-    && .ant-table { font-size: 13px; line-height: 1.55; }
-    && .ant-table-thead > tr > th { padding: 12px 16px; font-size: 12px; font-weight: 500; color: ${token.colorTextSecondary}; background: ${token.colorFillAlter}; border-block: 1px solid ${token.colorBorderSecondary}; white-space: nowrap; }
-    && .ant-table-thead > tr > th::before { display: none; }
-    &&& .ant-table-thead > tr:first-child > th { border-radius: 0; }
-    && .ant-table-tbody > tr > td { padding: 17px 16px; white-space: nowrap; }
-    && .ant-table-tbody > tr:last-child > td { border-bottom: 0; }
-    .ant-btn-link { padding: 0; height: 30px; min-height: 30px; font-size: 13px; font-weight: 400; }
+    && .ant-table-tbody > tr > td { white-space: nowrap; }
+    .ant-btn-link { padding: 0; height: auto; min-height: 0; font-size: 13px; font-weight: 400; line-height: 20px; }
     .ant-btn-link:hover { text-decoration: underline; }
   `,
-  muted: css`color: ${token.colorTextSecondary}; font-size: 12px;`,
+  muted: css`color: ${token.colorTextSecondary}; font-size: 12px; line-height: 18px;`,
   block: css`display: block;`,
   footnote: css`margin: 0 0 16px; padding-left: 2px; color: ${token.colorTextSecondary}; font-size: 12px; line-height: 1.55;`,
   warning: css`color: ${token.colorWarningText};`,
@@ -94,7 +88,7 @@ export const useStyles = createStyles(({ token, css }) => ({
   avatar: css`display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px; background: ${token.colorPrimaryBg}; color: ${token.colorPrimaryText}; font-size: 12px; font-weight: 600;`,
   inlineIdentity: css`display: inline-flex; align-items: baseline; flex-wrap: wrap; gap: 4px; small { font-size: 12px; color: ${token.colorTextSecondary}; font-weight: 400; }`,
   status: css`
-    display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 5px; font-size: 12px; line-height: 20px; font-weight: 500; white-space: nowrap; vertical-align: middle;
+    display: inline-flex; align-items: center; height: 20px; padding: 2px 8px; border-radius: 5px; font-size: 12px; line-height: 16px; font-weight: 500; white-space: nowrap; vertical-align: top;
     color: ${token.colorTextSecondary}; background: ${token.colorFillAlter};
     &[data-enabled='true'] { color: ${token.colorSuccessText}; background: color-mix(in srgb, ${token.colorSuccessText} 9%, ${token.colorBgContainer}); }
   `,

@@ -6,6 +6,7 @@ import { App, Button, Empty, Input, type InputRef, Modal, Table } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useRef, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useStyles as useWorkspaceStyles } from '@/components/WorkspacePage/index.style';
 import { useI18n } from '@/hooks/useI18n';
 import {
   createUnit,
@@ -130,6 +131,7 @@ export default function ProductUnits() {
   const t = useI18n();
   const { hasPermission } = useAccess();
   const { styles } = useStyles();
+  const { styles: workspaceStyles } = useWorkspaceStyles();
   const { message } = App.useApp();
   const client = useQueryClient();
   const canQuery = hasPermission('product-manager:product-unit:query');
@@ -146,6 +148,7 @@ export default function ProductUnits() {
   const searchRef = useRef<InputRef>(null);
   const deletingRef = useRef(false);
   const [keyword, setKeyword] = useState('');
+  const [appliedKeyword, setAppliedKeyword] = useState('');
   const [editor, setEditor] = useState<{
     unit?: Product.Unit;
   }>();
@@ -224,7 +227,7 @@ export default function ProductUnits() {
   const allUnits = [...(query.data ?? [])].sort(
     (a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0),
   );
-  const normalizedKeyword = keyword.trim().toLowerCase();
+  const normalizedKeyword = appliedKeyword.trim().toLowerCase();
   const matches = allUnits.filter((unit) => {
     if (!normalizedKeyword) return true;
     return (
@@ -352,18 +355,40 @@ export default function ProductUnits() {
         <LoadError retry={() => void query.refetch()} />
       ) : (
         <div className={styles.panel}>
-          <div className={styles.unitFilters}>
-            <Input
-              ref={searchRef}
-              prefix={<SearchOutlined />}
-              className={styles.searchBox}
-              value={keyword}
-              allowClear
-              placeholder={t('product.unit.search', '搜索单位名称或编码')}
-              aria-label={t('product.unit.search', '搜索单位名称或编码')}
-              onChange={(event) => setKeyword(event.target.value)}
-            />
-          </div>
+          <form
+            className={workspaceStyles.queryFilters}
+            onSubmit={(event) => {
+              event.preventDefault();
+              setAppliedKeyword(keyword);
+            }}
+          >
+            <div className="erp-query-field">
+              <span>{t('list.unitKeyword', '单位名称 / 编码')}</span>
+              <Input
+                ref={searchRef}
+                prefix={<SearchOutlined />}
+                value={keyword}
+                allowClear
+                placeholder={t('product.unit.search', '搜索单位名称或编码')}
+                aria-label={t('product.unit.search', '搜索单位名称或编码')}
+                onChange={(event) => setKeyword(event.target.value)}
+              />
+            </div>
+            <div className="erp-query-actions">
+              <Button type="primary" htmlType="submit">
+                {t('list.query', '查询')}
+              </Button>
+              <Button
+                htmlType="button"
+                onClick={() => {
+                  setKeyword('');
+                  setAppliedKeyword('');
+                }}
+              >
+                {t('list.reset', '重置')}
+              </Button>
+            </div>
+          </form>
           {showEmptyPanel ? (
             <div className={styles.unitEmpty}>
               <Empty

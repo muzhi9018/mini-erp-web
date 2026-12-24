@@ -37,6 +37,7 @@ export function buildErpTheme(
       ? '#285CC9'
       : colorPrimary;
   const tokens = isDark ? erpTheme.darkTokens : erpTheme.lightTokens;
+  const palette = isDark ? erpSurface.dark : erpSurface.light;
   return {
     ...(isDark ? { algorithm: theme.darkAlgorithm } : {}),
     token: {
@@ -56,6 +57,24 @@ export function buildErpTheme(
     },
     components: {
       ...erpTheme.components,
+      Table: {
+        ...erpTheme.components.Table,
+        headerBg: palette.surfaceMuted,
+        headerColor: palette.textSecondary,
+        headerSplitColor: 'transparent',
+        headerBorderRadius: 0,
+        borderColor: palette.border,
+        rowHoverBg: isDark ? '#1E2839' : '#F7F8F9',
+        cellFontSize: 13,
+        cellFontSizeMD: 13,
+        cellFontSizeSM: 13,
+        cellPaddingBlock: 13,
+        cellPaddingInline: 16,
+        cellPaddingBlockMD: 13,
+        cellPaddingInlineMD: 16,
+        cellPaddingBlockSM: 9,
+        cellPaddingInlineSM: 12,
+      },
       ...(isPrototypeBlue
         ? {
             Menu: {

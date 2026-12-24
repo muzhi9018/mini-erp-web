@@ -146,60 +146,34 @@ export const useStyles = createStyles(({ token, css }) => ({
     }
     > a:hover { color: ${token.colorPrimary}; text-decoration: underline; }
     > a:focus-visible { outline: 2px solid ${token.colorPrimary}; outline-offset: 2px; }
-    > span { display: block; margin-top: 3px; letter-spacing: .012em; }
+    > span { display: block; margin-top: 2px; font-size: 12px; line-height: 18px; letter-spacing: .012em; }
   `,
-  listRows: css`
-    tbody td { vertical-align: middle; }
-    tbody tr:last-child td { border-bottom: 0; }
-  `,
+  listRows: css``,
   payoutRows: css`
-    table th { padding: 12px 16px; height: auto; }
-    table td { padding: 17px 16px; }
-    table tbody td { height: 92px; }
     table td:first-child > a {
-      min-height: 36px; line-height: 36px; white-space: nowrap;
+      white-space: nowrap;
       color: ${token.colorLink}; font-weight: 500;
     }
   `,
-  protoTableRows: css`
-    table th { padding: 12px 16px; height: auto; font-weight: 500; }
-    table td { padding: 17px 16px; }
-  `,
+  protoTableRows: css``,
   paymentRows: css`
-    table td:first-child > a { min-height: 36px; line-height: 36px; }
     table td:last-child .ant-btn-link {
-      padding-inline: 0; font-size: 12px; min-height: 28px;
+      padding-inline: 0;
     }
     table td:last-child > div { gap: 6px; }
   `,
   reimbRows: css`
-    table th { padding: 12px 16px; height: auto; font-weight: 500; }
-    table td { padding: 17px 16px; }
     table td:first-child > a {
-      min-height: 36px; line-height: 36px; font-weight: 400;
+      font-weight: 400;
       color: ${token.colorPrimary};
     }
     table td:first-child > a:hover { color: ${token.colorPrimary}; text-decoration: underline; }
-    table td:first-child > span { margin-top: 4px; }
+    table td:first-child > span { margin-top: 2px; }
     table td:first-child > span > a { color: ${token.colorTextSecondary}; font-weight: 400; }
     table td:last-child .ant-btn-link { padding-inline: 3px; }
   `,
-  protoProTable: css`
-    &&& .ant-table-thead > tr > th {
-      padding: 12px 16px; font-size: 12px; font-weight: 500; line-height: 18.6px;
-    }
-    &&& .ant-table-tbody > tr > td { padding: 17px 16px; }
-  `,
-  quoteProTable: css`
-    &&& .ant-table-thead > tr > th {
-      padding: 10px 12px; font-size: 12px; font-weight: 600; line-height: 18px; white-space: nowrap;
-    }
-    &&& .ant-table-thead > tr > th:first-child { padding-left: 16px; }
-    &&& .ant-table-thead > tr > th:last-child { padding-right: 16px; }
-    &&& .ant-table-tbody > tr > td { padding: 10px 12px; }
-    &&& .ant-table-tbody > tr > td:first-child { padding-left: 16px; }
-    &&& .ant-table-tbody > tr > td:last-child { padding-right: 16px; }
-  `,
+  protoProTable: css``,
+  quoteProTable: css``,
   stats: css`
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -244,87 +218,118 @@ export const useStyles = createStyles(({ token, css }) => ({
     }
   `,
   queryFilters: css`
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 16px;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: end;
+    gap: 14px 16px;
     padding: 20px 22px;
     min-width: 0;
-    .ant-form-item {
-      flex: 1;
-      min-width: 125px;
-      max-width: 200px;
+    .ant-form-item,
+    .erp-query-field {
+      min-width: 0;
+      max-width: none;
+      width: 100%;
       margin: 0;
-    }
-    .ant-form-item:first-child {
-      flex: 1.6;
-      min-width: 220px;
-      max-width: 320px;
     }
     .ant-form-item-label {
       padding: 0 0 5px;
       font-size: 12px;
-      line-height: 18.6px;
+      line-height: 18px;
     }
     .ant-form-item-label > label {
       height: auto;
       color: ${token.colorTextSecondary};
       font-size: 12px;
-      font-weight: 400;
-      line-height: 18.6px;
+      font-weight: 500;
+      line-height: 18px;
     }
     .ant-form-item-label > label::after { display: none; }
     .ant-form-item-control-input { min-height: 36px; }
     .erp-query-field {
       display: grid;
-      flex: 1;
       align-content: start;
       gap: 5px;
-      min-width: 125px;
-      max-width: 200px;
       color: ${token.colorTextSecondary};
       font-size: 12px;
-      line-height: 18.6px;
+      font-weight: 500;
+      line-height: 18px;
     }
-    .erp-query-field:first-child {
-      flex: 1.6;
-      min-width: 220px;
-      max-width: 320px;
+    .erp-query-field > span {
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 18px;
+      color: ${token.colorTextSecondary};
     }
-    .erp-query-field > :not(span) { width: 100%; min-width: 0; }
+    .erp-query-field > :not(span),
+    .ant-form-item-control-input-content > * {
+      width: 100%;
+      min-width: 0;
+      max-width: none;
+    }
+    .ant-input-affix-wrapper,
+    .ant-input:not(.ant-input-affix-wrapper .ant-input),
+    .ant-picker,
+    .ant-select {
+      width: 100%;
+      min-width: 0;
+      max-width: none;
+      height: 36px;
+      min-height: 36px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .ant-input-affix-wrapper .ant-input {
+      height: auto;
+      min-height: 0;
+      border-radius: 0;
+      font-size: 13px;
+    }
+    .ant-select .ant-select-selector {
+      height: 36px;
+      min-height: 36px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    .ant-picker-input > input {
+      font-size: 13px;
+    }
     .erp-query-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
-      flex: none;
+      justify-content: flex-start;
+      gap: 10px;
       flex-wrap: wrap;
+      min-width: 0;
+    }
+    .erp-query-actions .ant-btn {
+      height: 36px;
+      min-height: 36px;
+      border-radius: 8px;
+      font-size: 13px;
+      white-space: nowrap;
+    }
+    .erp-query-actions .ant-btn-link {
+      padding-inline: 4px;
+    }
+    @media (max-width: 1560px) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    @media (max-width: 1240px) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
     @media (max-width: 800px) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 12px;
       padding: 16px;
-      .ant-form-item,
-      .erp-query-field { flex: 1 1 calc(50% - 8px); min-width: 0; max-width: none; }
-      .ant-form-item:first-child,
-      .erp-query-field:first-child { flex-basis: 100%; min-width: 0; max-width: none; }
-      .erp-query-actions { width: 100%; }
-    }
-  `,
-  evenFirst: css`
-    .ant-form-item:first-child,
-    .erp-query-field:first-child {
-      flex: 1;
-      min-width: 150px;
-      max-width: 200px;
-    }
-    @media (max-width: 800px) {
-      .ant-form-item:first-child,
-      .erp-query-field:first-child {
-        flex: 1 1 100%;
-        min-width: 0;
-        max-width: none;
+      .erp-query-range,
+      .ant-form-item:has(.ant-picker-range),
+      .erp-query-field:has(.ant-picker-range),
+      .erp-query-actions {
+        grid-column: 1 / -1;
       }
     }
   `,
+  evenFirst: css``,
   listPager: css`
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
     gap: 10px; padding: 10px 16px; border-top: 1px solid ${token.colorBorderSecondary};
@@ -336,13 +341,13 @@ export const useStyles = createStyles(({ token, css }) => ({
     }
   `,
   rowActions: css`
-    display: flex; justify-content: flex-end; align-items: flex-start;
-    gap: 3px; white-space: nowrap;
-    && .ant-btn-link { min-height: 33px; padding: 2px 5px; font-size: 13px; font-weight: 400; }
+    display: flex; justify-content: flex-end; align-items: center;
+    gap: 6px; white-space: nowrap;
+    && .ant-btn-link { height: auto; min-height: 0; padding: 0 3px; font-size: 13px; font-weight: 400; line-height: 20px; }
     && .ant-btn-link:hover:not(:disabled) { text-decoration: underline; }
   `,
-  muted: css`color: ${token.colorTextSecondary}; font-size: 12px;`,
-  amountCaption: css`margin-top: 3px; color: ${token.colorTextSecondary}; font-size: 12px;`,
+  muted: css`color: ${token.colorTextSecondary}; font-size: 12px; line-height: 18px;`,
+  amountCaption: css`margin-top: 2px; color: ${token.colorTextSecondary}; font-size: 12px; line-height: 18px;`,
   money: css`font-variant-numeric: tabular-nums; overflow-wrap: anywhere;`,
   prose: css`white-space: pre-wrap; overflow-wrap: anywhere;`,
 }));

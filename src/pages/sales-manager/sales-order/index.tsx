@@ -448,6 +448,7 @@ export default function OrderList() {
           <ProFormDateRangePicker
             name="createdRange"
             label={t('order.list.createdAt', '创建时间')}
+            formItemProps={{ className: 'erp-query-range' }}
             fieldProps={{
               'aria-label': t('order.created', '创建时间'),
               format: 'YYYY-MM-DD',

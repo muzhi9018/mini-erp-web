@@ -1,8 +1,8 @@
-import { PlusOutlined } from '@ant-design/icons';
+import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { history, Link, Navigate, useAccess, useParams } from '@umijs/max';
-import { Alert, Button } from 'antd';
+import { Alert, Button, Input } from 'antd';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import WorkspaceTabs from '@/components/WorkspaceTabs';
@@ -18,13 +18,11 @@ import {
   dateText,
   QueryStatus,
   quotePermission,
-  Search,
   scopes,
   TemplateEmpty,
   TemplateStatus,
   templateDetailPath,
   templatePermission,
-  useSearch,
 } from '../shared/ui';
 import {
   applyPath,
@@ -81,16 +79,13 @@ function TemplateList({
   const canUpdate = hasPermission(templatePermission(scope, 'update'));
   const canApply = hasPermission(quotePermission('create'));
   const initialSnapshot = useRef(getTemplateListSnapshot(scope)).current;
-  const search = useSearch(
-    initialSnapshot
-      ? {
-          value: initialSnapshot.value,
-          keyword: initialSnapshot.keyword,
-          page: initialSnapshot.page,
-        }
-      : undefined,
+  const [keywordInput, setKeywordInput] = useState(
+    () => initialSnapshot?.value ?? '',
   );
-  const { page, setPage } = search;
+  const [appliedKeyword, setAppliedKeyword] = useState(
+    () => initialSnapshot?.keyword ?? '',
+  );
+  const [page, setPage] = useState(() => initialSnapshot?.page ?? 1);
   const [pageSize, setPageSize] = useState(
     () => initialSnapshot?.pageSize ?? 10,
   );
@@ -100,7 +95,7 @@ function TemplateList({
   const params = {
     pageNum: page,
     pageSize,
-    keyword: search.keyword || undefined,
+    keyword: appliedKeyword || undefined,
   };
   const query = useQuery({
     queryKey: ['quotation-templates', scope, params],
@@ -114,8 +109,8 @@ function TemplateList({
   const lineCounts = useTemplateLineCounts(scope, records);
   const rememberListState = () => {
     saveTemplateListSnapshot(scope, {
-      value: search.value,
-      keyword: search.keyword,
+      value: keywordInput,
+      keyword: appliedKeyword,
       page,
       pageSize,
       scrollY: typeof window !== 'undefined' ? window.scrollY : 0,
@@ -127,7 +122,7 @@ function TemplateList({
       return;
     }
     rememberListState();
-  }, [search.value, search.keyword, page, pageSize]);
+  }, [keywordInput, appliedKeyword, page, pageSize]);
   useEffect(() => {
     if (!query.data || restoredScroll.current) return;
     restoredScroll.current = true;
@@ -327,16 +322,51 @@ function TemplateList({
                 value === scope &&
                 (canQuery ? (
                   <>
-                    <div className={styles.filters}>
-                      <Search
-                        label={t(
-                          'quotation.findTemplate',
-                          '搜索模板名称或报价标题',
-                        )}
-                        value={search.value}
-                        onChange={search.setValue}
-                      />
-                    </div>
+                    <form
+                      className={styles.queryFilters}
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        setAppliedKeyword(keywordInput.trim());
+                        setPage(1);
+                      }}
+                    >
+                      <div className="erp-query-field">
+                        <span>
+                          {t('list.templateKeyword', '模板名称 / 报价标题')}
+                        </span>
+                        <Input
+                          prefix={<SearchOutlined aria-hidden="true" />}
+                          aria-label={t(
+                            'quotation.findTemplate',
+                            '搜索模板名称或报价标题',
+                          )}
+                          placeholder={t(
+                            'quotation.findTemplate',
+                            '搜索模板名称或报价标题',
+                          )}
+                          allowClear
+                          value={keywordInput}
+                          onChange={(event) =>
+                            setKeywordInput(event.target.value)
+                          }
+                        />
+                      </div>
+                      <div className="erp-query-actions">
+                        <Button type="primary" htmlType="submit">
+                          {t('list.query', '查询')}
+                        </Button>
+                        <Button
+                          htmlType="button"
+                          onClick={() => {
+                            setKeywordInput('');
+                            setAppliedKeyword('');
+                            setPage(1);
+                          }}
+                        >
+                          {t('quotation.reset', '重置')}
+                        </Button>
+                      </div>
+                    </form>
                     <ProTable<Sales.TemplateSummary>
                       className={`${styles.quoteTable} ${styles.quoteProTable}`}
                       rowKey={(row) => String(row.id)}

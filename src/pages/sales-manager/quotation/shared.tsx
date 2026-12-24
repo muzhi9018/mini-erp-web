@@ -11,7 +11,9 @@ import { useStyles } from '../shared/style';
 import { quoteDetailPath, quotePath, quotePermission } from '../shared/ui';
 
 export type QuotationListSnapshot = {
-  search: string;
+  quoteNumber: string;
+  title: string;
+  customerName: string;
   state?: 'open' | 'generated';
   from?: string;
   to?: string;

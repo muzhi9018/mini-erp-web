@@ -210,7 +210,7 @@ function AgentPayoutList({ scopeKey }: { scopeKey: string }) {
                       <tr key={String(row.id)}>
                         <td className={styles.listTitle}>
                           <Link
-                            className="min-h-9 leading-9"
+                            className="whitespace-nowrap"
                             to={payoutDetailPath('COMMISSION', row.id)}
                           >
                             {row.payoutNumber}

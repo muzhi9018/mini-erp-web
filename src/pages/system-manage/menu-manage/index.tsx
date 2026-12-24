@@ -6,10 +6,11 @@ import {
   ProFormText,
   ProTable,
 } from '@ant-design/pro-components';
-import { Button, message, Popconfirm, Tag } from 'antd';
+import { Button, Form, Input, message, Popconfirm, Tag } from 'antd';
 import React, { useState } from 'react';
 import { Access, useAccess } from 'umi';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useStyles as useWorkspaceStyles } from '@/components/WorkspacePage/index.style';
 import { useI18n } from '@/hooks/useI18n';
 import {
   addMenu,
@@ -21,7 +22,16 @@ import {
 
 const MenuManage: React.FC = () => {
   const t = useI18n();
+  const { styles: workspaceStyles } = useWorkspaceStyles();
   const { hasPermission } = useAccess();
+  const [filterForm] = Form.useForm<{
+    clientId?: string;
+    name?: string;
+  }>();
+  const [appliedFilters, setAppliedFilters] = useState<{
+    clientId?: string;
+    name?: string;
+  }>({});
   const [createModalOpen, handleModalOpen] = useState<boolean>(false);
   const [addTopLevelMenu, handleTopLevelMenu] = useState<boolean>(true);
   const [menuFormData, setMenuFormData] = useState<System.Menu>({});
@@ -376,57 +386,100 @@ const MenuManage: React.FC = () => {
 
   return (
     <WorkspacePage title={t('menu.system-manage.menu-manage', '菜单管理')}>
-      <ProTable<System.MenuVO>
-        editable={{
-          type: 'single',
-          onSave: (_key, record, origin) => editHandler(record, origin),
-          onCancel: async () => setEditableKeys([]),
-          editableKeys,
-          actionRender: (_row, _config, defaultDom) => [
-            defaultDom.save,
-            defaultDom.cancel,
-          ],
-        }}
-        rowKey="id"
-        columns={columns}
-        dataSource={list}
-        loading={loading}
-        request={(params) => {
-          return topLevelMenuList(params);
-        }}
-        pagination={{
-          showQuickJumper: true,
-          defaultCurrent: page.current,
-          defaultPageSize: page.pageSize,
-          current: page.current,
-          total: page.total,
-          pageSizeOptions: [10, 20, 30, 40],
-          // onChange: (current, pageSize) => setPage({ ...page, current, pageSize }),
-        }}
-        expandable={{
-          defaultExpandAllRows: false,
-          onExpand: handleExpand,
-          expandedRowKeys,
-        }}
-        search={{}}
-        dateFormatter="string"
-        headerTitle="系统菜单"
-        options={false}
-        toolBarRender={() => [
-          <Access
-            key="access-add-menu"
-            accessible={hasPermission('system-manage:menu-manage:add')}
-          >
-            <Button
-              key="add-menu"
-              type="primary"
-              onClick={() => openTopLevelMenu()}
-            >
-              新建菜单
+      <section className={workspaceStyles.panel}>
+        <Form
+          form={filterForm}
+          layout="vertical"
+          className={workspaceStyles.queryFilters}
+          onFinish={(values) => {
+            setAppliedFilters({
+              clientId: values.clientId?.trim() || undefined,
+              name: values.name?.trim() || undefined,
+            });
+          }}
+        >
+          <Form.Item name="clientId" label={t('list.clientId', '所属客户端')}>
+            <Input
+              allowClear
+              aria-label={t('list.clientId', '所属客户端')}
+              placeholder={t('list.clientId', '所属客户端')}
+            />
+          </Form.Item>
+          <Form.Item name="name" label={t('list.menuName', '菜单名称')}>
+            <Input
+              allowClear
+              aria-label={t('list.menuName', '菜单名称')}
+              placeholder={t('list.menuName', '菜单名称')}
+            />
+          </Form.Item>
+          <div className="erp-query-actions">
+            <Button type="primary" htmlType="submit">
+              {t('list.query', '查询')}
             </Button>
-          </Access>,
-        ]}
-      ></ProTable>
+            <Button
+              htmlType="button"
+              onClick={() => {
+                filterForm.resetFields();
+                setAppliedFilters({});
+              }}
+            >
+              {t('list.reset', '重置')}
+            </Button>
+          </div>
+        </Form>
+        <ProTable<System.MenuVO>
+          editable={{
+            type: 'single',
+            onSave: (_key, record, origin) => editHandler(record, origin),
+            onCancel: async () => setEditableKeys([]),
+            editableKeys,
+            actionRender: (_row, _config, defaultDom) => [
+              defaultDom.save,
+              defaultDom.cancel,
+            ],
+          }}
+          rowKey="id"
+          columns={columns}
+          dataSource={list}
+          loading={loading}
+          params={appliedFilters}
+          request={(params) => {
+            return topLevelMenuList(params);
+          }}
+          pagination={{
+            showQuickJumper: true,
+            defaultCurrent: page.current,
+            defaultPageSize: page.pageSize,
+            current: page.current,
+            total: page.total,
+            pageSizeOptions: [10, 20, 30, 40],
+            // onChange: (current, pageSize) => setPage({ ...page, current, pageSize }),
+          }}
+          expandable={{
+            defaultExpandAllRows: false,
+            onExpand: handleExpand,
+            expandedRowKeys,
+          }}
+          search={false}
+          dateFormatter="string"
+          headerTitle="系统菜单"
+          options={false}
+          toolBarRender={() => [
+            <Access
+              key="access-add-menu"
+              accessible={hasPermission('system-manage:menu-manage:add')}
+            >
+              <Button
+                key="add-menu"
+                type="primary"
+                onClick={() => openTopLevelMenu()}
+              >
+                新建菜单
+              </Button>
+            </Access>,
+          ]}
+        ></ProTable>
+      </section>
       {/* 新增菜单 */}
       <ModalForm<System.Menu>
         loading={loading}

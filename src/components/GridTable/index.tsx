@@ -20,7 +20,7 @@ export function GridTable({
   return (
     <div className={styles.tableScroll}>
       <table
-        className={`${styles.table} ${edit ? styles.editTable : ''}`}
+        className={`${styles.table} ${edit ? `${styles.editTable} erp-table-custom` : 'erp-data-table'}`}
         style={{ minWidth: minimum, tableLayout: widths ? 'fixed' : undefined }}
       >
         {widths && (

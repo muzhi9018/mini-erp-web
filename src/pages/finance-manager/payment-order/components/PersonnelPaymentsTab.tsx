@@ -123,9 +123,15 @@ export function PersonnelPaymentsTab({
     <div
       className={`${styles.listRows} ${styles.protoTableRows} ${styles.paymentRows}`}
     >
-      <div className={styles.filters}>
-        <div className="grid gap-1.5">
-          <span className="text-xs text-[var(--ant-color-text-secondary)]">
+      <form
+        className={styles.queryFilters}
+        onSubmit={(event) => {
+          event.preventDefault();
+          onAppliedChange({ ...draft, page: 1 });
+        }}
+      >
+        <div className="erp-query-field">
+          <span>
             {isPayroll
               ? t('purchase.payPayrollFilterQuery', '工资单号 / 来源单号')
               : t(
@@ -134,7 +140,6 @@ export function PersonnelPaymentsTab({
                 )}
           </span>
           <Input
-            style={{ width: 230, maxWidth: '100%' }}
             allowClear
             aria-label={
               isPayroll
@@ -159,17 +164,15 @@ export function PersonnelPaymentsTab({
             onChange={(event) =>
               onDraftChange({ ...draft, keyword: event.target.value })
             }
-            onPressEnter={() => onAppliedChange({ ...draft, page: 1 })}
           />
         </div>
-        <div className="grid gap-1.5">
-          <span className="text-xs text-[var(--ant-color-text-secondary)]">
+        <div className="erp-query-field">
+          <span>
             {isPayroll
               ? t('purchase.payPayrollFilterParty', '销售员')
               : t('purchase.payCommissionFilterParty', '代理')}
           </span>
           <Input
-            style={{ width: 190, maxWidth: '100%' }}
             allowClear
             aria-label={
               isPayroll
@@ -191,15 +194,11 @@ export function PersonnelPaymentsTab({
             onChange={(event) =>
               onDraftChange({ ...draft, payeeName: event.target.value })
             }
-            onPressEnter={() => onAppliedChange({ ...draft, page: 1 })}
           />
         </div>
-        <div className="grid gap-1.5">
-          <span className="text-xs text-[var(--ant-color-text-secondary)]">
-            {t('purchase.payPayrollStatusLabel', '发放状态')}
-          </span>
+        <div className="erp-query-field">
+          <span>{t('purchase.payPayrollStatusLabel', '发放状态')}</span>
           <Select
-            style={{ width: 170 }}
             allowClear
             aria-label={t('purchase.payPayrollStatusLabel', '发放状态')}
             placeholder={t('purchase.reimbFilterStatusAll', '全部状态')}
@@ -222,11 +221,8 @@ export function PersonnelPaymentsTab({
             }
           />
         </div>
-        <PaymentFilterButtons
-          onQuery={() => onAppliedChange({ ...draft, page: 1 })}
-          onReset={reset}
-        />
-      </div>
+        <PaymentFilterButtons onReset={reset} />
+      </form>
 
       {!canPersonnelPayment ? (
         <div className="p-4">

@@ -159,20 +159,6 @@ export const useStyles = createStyles(({ token, css }) => ({
     @container workspace (max-width: 650px) {
       .unit-usage-col { display: none; }
     }
-    @container workspace (max-width: 490px) {
-      &&&& .ant-table-thead > tr > th,
-      &&&& .ant-table-tbody > .ant-table-row > td {
-        padding-inline: 7px;
-      }
-      &&&& .ant-table-thead > tr > th:first-child,
-      &&&& .ant-table-tbody > .ant-table-row > td:first-child {
-        padding-inline-start: 9px;
-      }
-      &&&& .ant-table-thead > tr > th:last-child,
-      &&&& .ant-table-tbody > .ant-table-row > td:last-child {
-        padding-inline-end: 9px;
-      }
-    }
   `,
   unitEmpty: css`
     padding: 40px 13px;
@@ -258,33 +244,13 @@ export const useStyles = createStyles(({ token, css }) => ({
     && .ant-table-thead > tr > th.ant-table-row-expand-icon-cell:first-child { padding-inline: 7px 3px; }
     &&&& .ant-table-thead > tr > th:nth-child(2),
     &&&& .ant-table-tbody > .ant-table-row > td:nth-child(2) { padding-inline-start: 12px; }
-    .ant-table-thead > tr > th:last-child,
-    .ant-table-tbody > .ant-table-row > td:last-child { padding-inline-end: 16px; }
     .ant-table-row-expand-icon-cell,
     .ant-table-row-expand-icon-cell + td { white-space: normal; }
-    @media (max-width: 860px) {
-      &&&& .ant-table-thead > tr > th,
-      &&&& .ant-table-tbody > .ant-table-row > td {
-        padding-inline: 8px;
-      }
-      &&&& .ant-table-thead > tr > th:last-child,
-      &&&& .ant-table-tbody > .ant-table-row > td:last-child {
-        padding-inline-end: 12px;
-      }
-    }
     @media (max-width: 490px) {
       && .ant-table-tbody > .ant-table-row > td.ant-table-row-expand-icon-cell:first-child,
       && .ant-table-thead > tr > th.ant-table-row-expand-icon-cell:first-child {
         width: 36px;
         padding-inline: 2px;
-      }
-      &&&& .ant-table-thead > tr > th,
-      &&&& .ant-table-tbody > .ant-table-row > td {
-        padding-inline: 7px;
-      }
-      &&&& .ant-table-thead > tr > th:last-child,
-      &&&& .ant-table-tbody > .ant-table-row > td:last-child {
-        padding-inline-end: 9px;
       }
     }
   `,
@@ -359,15 +325,16 @@ export const useStyles = createStyles(({ token, css }) => ({
   `,
   recordAction: css`
     &&&.ant-btn {
-      min-height: 33px;
+      min-height: 0;
       height: auto;
-      padding: 2px 5px;
+      padding: 0 5px;
       border: 0;
       border-radius: 0;
       background: transparent;
       box-shadow: none;
       font-size: 13px;
       font-weight: 400;
+      line-height: 20px;
       white-space: nowrap;
     }
     &&&.ant-btn:not(:disabled) { color: ${token.colorLink}; }
@@ -605,22 +572,7 @@ export const useStyles = createStyles(({ token, css }) => ({
       color: ${token.colorSuccessText};
     }
   `,
-  table: css`
-    &&& .ant-table-thead > tr > th { padding: 10px 12px; }
-    &&& .ant-table-tbody > .ant-table-row > td { font-size: 13px; padding: 10px 12px; }
-    && .ant-table-thead > tr > th:first-child,
-    && .ant-table-tbody > .ant-table-row > td:first-child { padding-inline-start: 16px; }
-    && .ant-table-thead > tr > th:last-child,
-    && .ant-table-tbody > .ant-table-row > td:last-child { padding-inline-end: 16px; }
-    .ant-table-tbody > .ant-table-row > td { vertical-align: middle; }
-    .ant-table { font-size: 13px; }
-    .ant-table-thead > tr > th {
-      font-size: 12px;
-      color: ${token.colorTextSecondary};
-      white-space: nowrap;
-    }
-    .ant-table-thead > tr > th::before { display: none; }
-  `,
+  table: css``,
   draftGrid: css`
     && .ant-table-container { border-radius: 0; }
     && .ant-table-content { overflow-x: auto; }

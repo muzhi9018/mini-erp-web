@@ -708,7 +708,7 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
                 }
               />
             </div>
-            <div className="erp-query-field">
+            <div className="erp-query-field erp-query-range">
               <span>{t('problem.filterDiscoveredDate', '发现日期')}</span>
               <DatePicker.RangePicker
                 format="YYYY-MM-DD"

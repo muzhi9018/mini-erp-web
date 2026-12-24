@@ -2,7 +2,6 @@ import { ReloadOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@umijs/max';
 import { Alert, Button, DatePicker, Input, Select } from 'antd';
-import { createStyles } from 'antd-style';
 import type { Dayjs } from 'dayjs';
 import { useEffect, useState } from 'react';
 import { Paginator } from '@/components/Paginator';
@@ -24,23 +23,6 @@ import { useAccountFilterOptions } from './useAccountFilterOptions';
 const { RangePicker } = DatePicker;
 const pageSize = 15;
 
-const useLedgerStyles = createStyles(({ css }) => ({
-  form: css`
-    @media (min-width: 801px) {
-      .erp-query-field.ledger-date-field {
-        flex: 1 1 270px;
-        max-width: 270px;
-      }
-    }
-    @media (max-width: 640px) {
-      .erp-query-field.ledger-mobile-full {
-        flex: 1 1 100%;
-        max-width: none;
-      }
-    }
-  `,
-}));
-
 type Range = [Dayjs | null, Dayjs | null] | null;
 type LedgerApplied = Finance.FundTransactionFilter;
 
@@ -55,7 +37,6 @@ export default function FundLedgerList({
 }) {
   const t = useI18n();
   const { styles } = useStyles();
-  const { styles: ledgerStyles } = useLedgerStyles();
   const scopeKey = useFinanceScopeKey();
   const initialParams =
     typeof window !== 'undefined'
@@ -201,7 +182,7 @@ export default function FundLedgerList({
         className={`${styles.panel} ${styles.listRows} ${styles.protoTableRows}`}
       >
         <form
-          className={`${styles.queryFilters} ${ledgerStyles.form}`}
+          className={styles.queryFilters}
           onSubmit={(event) => {
             event.preventDefault();
             submitQuery();
@@ -249,7 +230,7 @@ export default function FundLedgerList({
               onChange={setAccountId}
             />
           </div>
-          <div className="erp-query-field ledger-mobile-full">
+          <div className="erp-query-field">
             <span>{t('finance.transactionType', '流水类型')}</span>
             <Select
               aria-label={t('finance.transactionType', '流水类型')}
@@ -268,7 +249,7 @@ export default function FundLedgerList({
               onChange={setTransactionType}
             />
           </div>
-          <div className="erp-query-field ledger-date-field ledger-mobile-full">
+          <div className="erp-query-field erp-query-range">
             <span>{t('finance.occurredDateRange', '实际发生日期')}</span>
             <RangePicker
               value={occurredRange}
@@ -285,7 +266,7 @@ export default function FundLedgerList({
               }
             />
           </div>
-          <div className="erp-query-field ledger-date-field ledger-mobile-full">
+          <div className="erp-query-field erp-query-range">
             <span>{t('finance.postedDateRange', '系统入账日期')}</span>
             <RangePicker
               value={postedRange}
@@ -302,6 +283,43 @@ export default function FundLedgerList({
               }
             />
           </div>
+          {moreOpen && (
+            <>
+              <div className="erp-query-field">
+                <span>{t('finance.ledgerNumber', '流水编号')}</span>
+                <Input
+                  aria-label={t('finance.ledgerNumber', '流水编号')}
+                  placeholder={t('finance.ledgerNumber', '流水编号')}
+                  maxLength={64}
+                  allowClear
+                  value={ledgerNumber}
+                  onChange={(event) => setLedgerNumber(event.target.value)}
+                />
+              </div>
+              <div className="erp-query-field">
+                <span>{t('finance.sourceNumber', '来源业务单号')}</span>
+                <Input
+                  aria-label={t('finance.sourceNumber', '来源业务单号')}
+                  placeholder={t('finance.sourceNumber', '来源业务单号')}
+                  maxLength={64}
+                  allowClear
+                  value={sourceNumber}
+                  onChange={(event) => setSourceNumber(event.target.value)}
+                />
+              </div>
+              <div className="erp-query-field">
+                <span>{t('finance.orderNumber', '关联订单号')}</span>
+                <Input
+                  aria-label={t('finance.orderNumber', '关联订单号')}
+                  placeholder={t('finance.orderNumber', '关联订单号')}
+                  maxLength={64}
+                  allowClear
+                  value={orderNumber}
+                  onChange={(event) => setOrderNumber(event.target.value)}
+                />
+              </div>
+            </>
+          )}
           <div className="erp-query-actions">
             <Button type="primary" htmlType="submit">
               {t('finance.query', '查询')}
@@ -330,43 +348,6 @@ export default function FundLedgerList({
                 : t('finance.moreFiltersLabel', '更多精确条件')}
             </Button>
           </div>
-          {moreOpen && (
-            <div className="flex basis-full flex-wrap items-end gap-4 border-t border-[var(--ant-color-border-secondary)] pt-3">
-              <div className="erp-query-field !max-w-none">
-                <span>{t('finance.ledgerNumber', '流水编号')}</span>
-                <Input
-                  aria-label={t('finance.ledgerNumber', '流水编号')}
-                  placeholder={t('finance.ledgerNumber', '流水编号')}
-                  maxLength={64}
-                  allowClear
-                  value={ledgerNumber}
-                  onChange={(event) => setLedgerNumber(event.target.value)}
-                />
-              </div>
-              <div className="erp-query-field !max-w-none">
-                <span>{t('finance.sourceNumber', '来源业务单号')}</span>
-                <Input
-                  aria-label={t('finance.sourceNumber', '来源业务单号')}
-                  placeholder={t('finance.sourceNumber', '来源业务单号')}
-                  maxLength={64}
-                  allowClear
-                  value={sourceNumber}
-                  onChange={(event) => setSourceNumber(event.target.value)}
-                />
-              </div>
-              <div className="erp-query-field !max-w-none">
-                <span>{t('finance.orderNumber', '关联订单号')}</span>
-                <Input
-                  aria-label={t('finance.orderNumber', '关联订单号')}
-                  placeholder={t('finance.orderNumber', '关联订单号')}
-                  maxLength={64}
-                  allowClear
-                  value={orderNumber}
-                  onChange={(event) => setOrderNumber(event.target.value)}
-                />
-              </div>
-            </div>
-          )}
         </form>
         {records.length ? (
           <>

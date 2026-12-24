@@ -9,10 +9,21 @@ import {
   ProTable,
 } from '@ant-design/pro-components';
 import { useModel } from '@umijs/max';
-import { Button, Modal, message, Popconfirm, Switch, Typography } from 'antd';
+import {
+  Button,
+  Form,
+  Input,
+  Modal,
+  message,
+  Popconfirm,
+  Select,
+  Switch,
+  Typography,
+} from 'antd';
 import { useRef, useState } from 'react';
 import { Access, useAccess } from 'umi';
 import WorkspacePage from '@/components/WorkspacePage';
+import { useStyles as useWorkspaceStyles } from '@/components/WorkspacePage/index.style';
 import { useI18n } from '@/hooks/useI18n';
 import { listAllRoles } from '@/services/user/role';
 import {
@@ -30,8 +41,21 @@ const UserManage = () => {
   const t = useI18n();
   const { initialState } = useModel('@@initialState');
   const { styles } = useStyles();
+  const { styles: workspaceStyles } = useWorkspaceStyles();
   const { hasPermission } = useAccess();
   const actionRef = useRef<ActionType>(undefined);
+  const [filterForm] = Form.useForm<{
+    username?: string;
+    realName?: string;
+    mobile?: string;
+    status?: number;
+  }>();
+  const [appliedFilters, setAppliedFilters] = useState<{
+    username?: string;
+    realName?: string;
+    mobile?: string;
+    status?: number;
+  }>({});
   const [users, setUsers] = useState<User.SysUser[]>([]);
   const [changingStatusFor, setChangingStatusFor] = useState<string>();
   const [userFormOpen, setUserFormOpen] = useState(false);
@@ -262,51 +286,118 @@ const UserManage = () => {
   return (
     <WorkspacePage title={t('userManager.title', '用户管理')}>
       {contextHolder}
-      <ProTable<User.SysUser>
-        actionRef={actionRef}
-        dataSource={users}
-        onDataSourceChange={setUsers}
-        rowKey="id"
-        columns={columns}
-        headerTitle={t('userManager.list', '用户列表')}
-        toolBarRender={() => [
-          <Access
-            key="add-access"
-            accessible={hasPermission('system-manage:user-manage:add')}
+      <section className={workspaceStyles.panel}>
+        <Form
+          form={filterForm}
+          layout="vertical"
+          className={workspaceStyles.queryFilters}
+          onFinish={(values) => {
+            setAppliedFilters({
+              username: values.username?.trim() || undefined,
+              realName: values.realName?.trim() || undefined,
+              mobile: values.mobile?.trim() || undefined,
+              status: values.status,
+            });
+          }}
+        >
+          <Form.Item
+            name="username"
+            label={t('userManager.username', '用户名')}
           >
+            <Input
+              allowClear
+              aria-label={t('userManager.username', '用户名')}
+              placeholder={t('userManager.username', '用户名')}
+            />
+          </Form.Item>
+          <Form.Item name="realName" label={t('userManager.realName', '昵称')}>
+            <Input
+              allowClear
+              aria-label={t('userManager.realName', '昵称')}
+              placeholder={t('userManager.realName', '昵称')}
+            />
+          </Form.Item>
+          <Form.Item name="mobile" label={t('userManager.mobile', '手机号')}>
+            <Input
+              allowClear
+              aria-label={t('userManager.mobile', '手机号')}
+              placeholder={t('userManager.mobile', '手机号')}
+            />
+          </Form.Item>
+          <Form.Item name="status" label={t('userManager.status', '状态')}>
+            <Select
+              allowClear
+              aria-label={t('userManager.status', '状态')}
+              placeholder={t('list.allStatuses', '全部状态')}
+              options={[
+                { value: 1, label: t('userManager.enabled', '正常') },
+                { value: 0, label: t('userManager.disabled', '禁用') },
+              ]}
+            />
+          </Form.Item>
+          <div className="erp-query-actions">
+            <Button type="primary" htmlType="submit">
+              {t('list.query', '查询')}
+            </Button>
             <Button
-              key="create"
-              type="primary"
+              htmlType="button"
               onClick={() => {
-                setEditingUser(undefined);
-                setUserFormOpen(true);
+                filterForm.resetFields();
+                setAppliedFilters({});
               }}
             >
-              {t('userManager.create', '新增用户')}
+              {t('list.reset', '重置')}
             </Button>
-          </Access>,
-        ]}
-        request={async ({
-          current = 1,
-          pageSize = 15,
-          username,
-          realName,
-          mobile,
-          status,
-        }) => {
-          const page = await findUsersByPage({
-            pageNum: current,
-            pageSize,
+          </div>
+        </Form>
+        <ProTable<User.SysUser>
+          actionRef={actionRef}
+          dataSource={users}
+          onDataSourceChange={setUsers}
+          rowKey="id"
+          columns={columns}
+          search={false}
+          params={appliedFilters}
+          headerTitle={t('userManager.list', '用户列表')}
+          toolBarRender={() => [
+            <Access
+              key="add-access"
+              accessible={hasPermission('system-manage:user-manage:add')}
+            >
+              <Button
+                key="create"
+                type="primary"
+                onClick={() => {
+                  setEditingUser(undefined);
+                  setUserFormOpen(true);
+                }}
+              >
+                {t('userManager.create', '新增用户')}
+              </Button>
+            </Access>,
+          ]}
+          request={async ({
+            current = 1,
+            pageSize = 15,
             username,
             realName,
             mobile,
-            status: status == null ? undefined : Number(status),
-          });
-          return { data: page.records, total: page.total, success: true };
-        }}
-        pagination={{ defaultPageSize: 15, showQuickJumper: true }}
-        options={false}
-      />
+            status,
+          }) => {
+            const page = await findUsersByPage({
+              pageNum: current,
+              pageSize,
+              username,
+              realName,
+              mobile,
+              status: status == null ? undefined : Number(status),
+            });
+            return { data: page.records, total: page.total, success: true };
+          }}
+          pagination={{ defaultPageSize: 15, showQuickJumper: true }}
+          options={false}
+        />
+      </section>
       <ModalForm<User.CreateSysUser>
         key={editingUser?.id ?? 'create'}
         title={userFormTitle}

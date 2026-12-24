@@ -261,7 +261,7 @@ export default function ProductPicker({
         {products.length ? (
           <>
             <div className={styles.pickerTableWrap}>
-              <table className={styles.pickerTable}>
+              <table className={`${styles.pickerTable} erp-table-sku`}>
                 <thead>
                   <tr>
                     <th scope="col">{t('quotation.selection', '选择')}</th>

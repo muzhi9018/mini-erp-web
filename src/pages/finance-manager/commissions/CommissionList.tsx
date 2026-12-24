@@ -364,12 +364,11 @@ function CommissionContent({
             <form
               noValidate
               onSubmit={applyFilters}
-              className="flex flex-wrap items-end gap-x-3 gap-y-3 border-b border-solid border-[var(--ant-color-border-secondary)] px-[22px] py-5 leading-[18.6px] max-[801px]:px-4 max-[801px]:py-4"
+              className={styles.queryFilters}
             >
-              <div className="grid min-w-[200px] max-w-[320px] flex-[2] gap-[5px] text-xs leading-[18.6px] text-[var(--ant-color-text-secondary)] max-[801px]:min-w-0 max-[801px]:max-w-none max-[801px]:flex-[1_1_100%]">
+              <div className="erp-query-field">
                 <span>{t('finance.commissionKeyword', '业务单号 / 名称')}</span>
                 <Input
-                  className="!h-9 w-full"
                   disabled
                   aria-label={t('finance.commissionKeyword', '业务单号 / 名称')}
                   placeholder={t(
@@ -382,10 +381,9 @@ function CommissionContent({
                   )}
                 />
               </div>
-              <div className="grid min-w-[125px] max-w-[200px] flex-1 gap-[5px] text-xs leading-[18.6px] text-[var(--ant-color-text-secondary)] max-[801px]:min-w-0 max-[801px]:max-w-none max-[801px]:flex-[1_1_calc(50%-12px)]">
+              <div className="erp-query-field">
                 <span>{t('finance.commissionParty', '往来对象 / 人员')}</span>
                 <Input
-                  className="!h-9 w-full"
                   allowClear
                   aria-label={t('finance.commissionParty', '往来对象 / 人员')}
                   maxLength={128}
@@ -406,12 +404,11 @@ function CommissionContent({
                   }
                 />
               </div>
-              <div className="grid min-w-[125px] max-w-[200px] flex-1 gap-[5px] text-xs leading-[18.6px] text-[var(--ant-color-text-secondary)] max-[801px]:min-w-0 max-[801px]:max-w-none max-[801px]:flex-[1_1_calc(50%-12px)]">
+              <div className="erp-query-field">
                 <span>
                   {t('finance.commissionCompletionMonth', '订单完结月份')}
                 </span>
                 <DatePicker
-                  className="!h-9 w-full"
                   picker="month"
                   format="YYYY-MM"
                   aria-label={t(
@@ -429,12 +426,11 @@ function CommissionContent({
                   }
                 />
               </div>
-              <div className="grid min-w-[125px] max-w-[200px] flex-1 gap-[5px] text-xs leading-[18.6px] text-[var(--ant-color-text-secondary)] max-[801px]:min-w-0 max-[801px]:max-w-none max-[801px]:flex-[1_1_calc(50%-12px)]">
+              <div className="erp-query-field">
                 <span>
                   {t('finance.commissionPayoutMonth', '计划发放月份')}
                 </span>
                 <DatePicker
-                  className="!h-9 w-full"
                   picker="month"
                   format="YYYY-MM"
                   aria-label={t(
@@ -451,7 +447,7 @@ function CommissionContent({
                 />
               </div>
               <div
-                className="grid min-w-[125px] max-w-[200px] flex-1 gap-[5px] text-xs leading-[18.6px] text-[var(--ant-color-text-secondary)] max-[801px]:min-w-0 max-[801px]:max-w-none max-[801px]:flex-[1_1_calc(50%-12px)]"
+                className="erp-query-field"
                 title={t(
                   'finance.commissionPayoutStatusGap',
                   '按发放状态筛选暂不可用，可在关联工资单中核对实际发放。',
@@ -459,7 +455,6 @@ function CommissionContent({
               >
                 <span>{t('finance.commissionPayoutStatus', '发放状态')}</span>
                 <Select
-                  className="!h-9 w-full"
                   disabled
                   aria-label={t('finance.commissionPayoutStatus', '发放状态')}
                   placeholder={t(
@@ -468,65 +463,81 @@ function CommissionContent({
                   )}
                 />
               </div>
-              <Button className="!h-9" type="primary" htmlType="submit">
-                {t('finance.commissionSearch', '查询')}
-              </Button>
-              <Button className="!h-9" onClick={resetFilters}>
-                {t('finance.commissionReset', '重置')}
-              </Button>
-              <Button
-                type="link"
-                className="!h-9 !px-0"
-                aria-expanded={moreOpen}
-                onClick={() => setMoreOpen((open) => !open)}
-              >
-                {t('finance.commissionPreciseFilters', '更多精确条件')}
-              </Button>
               {moreOpen && (
-                <div className="flex w-full flex-wrap items-end gap-3 pt-1">
-                  <Input
-                    className="w-[170px]"
-                    allowClear
-                    aria-label={t('finance.commissionOrderNumber', '订单号')}
-                    placeholder={t('finance.commissionOrderNumber', '订单号')}
-                    maxLength={64}
-                    value={draft.orderNumber ?? ''}
-                    onChange={(event) =>
-                      setDraft({ ...draft, orderNumber: event.target.value })
-                    }
-                  />
-                  <Input
-                    className="w-[170px]"
-                    allowClear
-                    aria-label={t('finance.commissionCustomerName', '客户名称')}
-                    placeholder={t(
-                      'finance.commissionCustomerName',
-                      '客户名称',
-                    )}
-                    maxLength={256}
-                    value={draft.customerName ?? ''}
-                    onChange={(event) =>
-                      setDraft({ ...draft, customerName: event.target.value })
-                    }
-                  />
-                  <Select
-                    className="w-[150px]"
-                    allowClear
-                    aria-label={t('finance.commissionStatus', '业务状态')}
-                    placeholder={t('finance.commissionAllStatuses', '全部状态')}
-                    value={draft.commissionStatus}
-                    options={[
-                      {
-                        value: 'CONFIRMED',
-                        label: t('finance.commissionConfirmed', '已计提'),
-                      },
-                    ]}
-                    onChange={(value) =>
-                      setDraft({ ...draft, commissionStatus: value })
-                    }
-                  />
-                </div>
+                <>
+                  <div className="erp-query-field">
+                    <span>{t('finance.commissionOrderNumber', '订单号')}</span>
+                    <Input
+                      allowClear
+                      aria-label={t('finance.commissionOrderNumber', '订单号')}
+                      placeholder={t('finance.commissionOrderNumber', '订单号')}
+                      maxLength={64}
+                      value={draft.orderNumber ?? ''}
+                      onChange={(event) =>
+                        setDraft({ ...draft, orderNumber: event.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="erp-query-field">
+                    <span>
+                      {t('finance.commissionCustomerName', '客户名称')}
+                    </span>
+                    <Input
+                      allowClear
+                      aria-label={t(
+                        'finance.commissionCustomerName',
+                        '客户名称',
+                      )}
+                      placeholder={t(
+                        'finance.commissionCustomerName',
+                        '客户名称',
+                      )}
+                      maxLength={256}
+                      value={draft.customerName ?? ''}
+                      onChange={(event) =>
+                        setDraft({ ...draft, customerName: event.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="erp-query-field">
+                    <span>{t('finance.commissionStatus', '业务状态')}</span>
+                    <Select
+                      allowClear
+                      aria-label={t('finance.commissionStatus', '业务状态')}
+                      placeholder={t(
+                        'finance.commissionAllStatuses',
+                        '全部状态',
+                      )}
+                      value={draft.commissionStatus}
+                      options={[
+                        {
+                          value: 'CONFIRMED',
+                          label: t('finance.commissionConfirmed', '已计提'),
+                        },
+                      ]}
+                      onChange={(value) =>
+                        setDraft({ ...draft, commissionStatus: value })
+                      }
+                    />
+                  </div>
+                </>
               )}
+              <div className="erp-query-actions">
+                <Button type="primary" htmlType="submit">
+                  {t('finance.commissionSearch', '查询')}
+                </Button>
+                <Button htmlType="button" onClick={resetFilters}>
+                  {t('finance.commissionReset', '重置')}
+                </Button>
+                <Button
+                  type="link"
+                  htmlType="button"
+                  aria-expanded={moreOpen}
+                  onClick={() => setMoreOpen((open) => !open)}
+                >
+                  {t('finance.commissionPreciseFilters', '更多精确条件')}
+                </Button>
+              </div>
             </form>
             {listQuery.isPending ? (
               <div className="flex justify-center p-10">
@@ -667,18 +678,11 @@ function createCommissionColumns<T extends CommissionRow>({
     render: (_, row) => (
       <div className={styles.listTitle}>
         {canOpenOrder ? (
-          <Link
-            className="!inline-flex !min-h-9 !items-center !py-1"
-            to={orderDetailPath(row.orderId)}
-          >
-            {row.orderNumber}
-          </Link>
+          <Link to={orderDetailPath(row.orderId)}>{row.orderNumber}</Link>
         ) : (
-          <strong className="inline-flex min-h-9 items-center">
-            {row.orderNumber}
-          </strong>
+          <strong>{row.orderNumber}</strong>
         )}
-        <span className={`${styles.muted} !mt-1`}>
+        <span className={styles.muted}>
           {(kind === 'sales' ? row.customerName : row.salespersonName) || '—'}
           {row.postedAt
             ? ` · ${dateText(row.postedAt).slice(0, 10)} ${sourceText(row.postingSource)}`

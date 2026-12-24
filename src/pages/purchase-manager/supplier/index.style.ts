@@ -47,7 +47,7 @@ export const useSupplierStyles = createStyles(({ token, css }) => ({
     margin-top: 2px;
     color: ${token.colorTextSecondary};
     font-size: 12px;
-    line-height: 1.5;
+    line-height: 18px;
     overflow-wrap: anywhere;
   `,
   monoAccount: css`
@@ -62,10 +62,12 @@ export const useSupplierStyles = createStyles(({ token, css }) => ({
     gap: 6px;
     white-space: nowrap;
     && .ant-btn-link {
-      min-height: 32px;
-      padding: 2px 4px;
+      height: auto;
+      min-height: 0;
+      padding: 0 4px;
       font-size: 13px;
       font-weight: 400;
+      line-height: 20px;
     }
     && .ant-btn-link:hover:not(:disabled) {
       text-decoration: underline;

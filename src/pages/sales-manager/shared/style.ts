@@ -2,21 +2,10 @@ import { createStyles } from 'antd-style';
 import { useStyles as useWorkspaceStyles } from '@/components/WorkspacePage/index.style';
 
 const useSalesStyles = createStyles(({ css, token }) => ({
-  templateList: css`
-    tbody td { vertical-align: middle; }
-    tbody tr:last-child td { border-bottom: 0; }
-  `,
+  templateList: css``,
   templateChooserTable: css`
-    && .ant-table { font-size: 13px; }
-    && .ant-table-thead > tr > th {
-      padding: 10px 12px; font-size: 12px; font-weight: 600;
-      background: ${token.colorFillAlter};
-      color: ${token.colorTextSecondary};
-      border-bottom: 1px solid ${token.colorBorderSecondary};
-    }
     && .ant-table-tbody > tr > td {
-      padding: 12px; white-space: normal; overflow-wrap: anywhere;
-      border-bottom: 1px solid ${token.colorBorderSecondary};
+      white-space: normal; overflow-wrap: anywhere;
     }
     && .ant-table-tbody > tr > td:nth-child(2),
     && .ant-table-tbody > tr > td:last-child,
@@ -24,8 +13,7 @@ const useSalesStyles = createStyles(({ css, token }) => ({
     && .ant-table-tbody > tr > td:nth-child(2) { width: 108px; }
     && .ant-table-tbody > tr > td:last-child { width: 76px; }
     @media (max-width: 520px) {
-      && .ant-table-thead > tr > th { padding: 8px 6px; white-space: normal; }
-      && .ant-table-tbody > tr > td { padding: 10px 6px; }
+      && .ant-table-thead > tr > th { white-space: normal; }
       && .ant-table-tbody > tr > td:nth-child(2) { width: 88px; }
       && .ant-table-tbody > tr > td:last-child { width: 58px; }
     }
@@ -33,8 +21,9 @@ const useSalesStyles = createStyles(({ css, token }) => ({
   templateStatus: css`
     && {
       display: inline-flex; align-items: center; gap: 6px;
-      margin-inline-end: 0; border: 0; border-radius: 5px;
-      padding: 3px 8px; font-size: 12px; line-height: 1.3; white-space: nowrap;
+      height: 20px; margin-inline-end: 0; border: 0; border-radius: 5px;
+      padding: 2px 8px; font-size: 12px; line-height: 16px; white-space: nowrap;
+      vertical-align: top;
     }
     &::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
   `,
@@ -350,16 +339,15 @@ const useSalesStyles = createStyles(({ css, token }) => ({
     }
   `,
   quoteFilters: css`
-    display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
     padding: 14px 17px; border-bottom: 1px solid ${token.colorBorderSecondary};
   `,
+  quoteFilterInput: css`
+    &&.ant-input-affix-wrapper { width: 176px; max-width: 100%; padding-inline-start: 10px; gap: 7px; }
+    .ant-input-prefix { margin: 0; }
+    .ant-input-prefix svg { width: 16px; height: 16px; }
+  `,
   quoteTable: css`
-    && .ant-table-thead > tr > th {
-      padding: 10px 12px !important; font-size: 12px; line-height: 18px;
-    }
-    && .ant-table-tbody > tr:not(.ant-table-measure-row) > td {
-      padding: 10px 12px !important; font-size: 13px; line-height: 20px;
-    }
     && .ant-table-pagination.ant-pagination {
       margin: 0; padding: 12px 16px; align-items: center;
       border-top: 1px solid ${token.colorBorderSecondary};
@@ -403,7 +391,7 @@ const useSalesStyles = createStyles(({ css, token }) => ({
   `,
   longTotal: css`&& { font-size: 18px; }`,
   progress: css`
-    display: block; width: 150px; max-width: 100%; height: 4px; margin-top: 8px;
+    display: block; width: 150px; max-width: 100%; height: 4px; margin-top: 4px;
     border-radius: 4px; background: ${token.colorBorderSecondary}; overflow: hidden;
     > i { display: block; height: 100%; background: ${token.colorPrimary}; }
   `,
