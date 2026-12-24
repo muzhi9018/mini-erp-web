@@ -2,9 +2,10 @@ import { PlusOutlined } from '@ant-design/icons';
 import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { history, Link, Navigate, useAccess, useParams } from '@umijs/max';
-import { Alert, Button, Tabs } from 'antd';
+import { Alert, Button } from 'antd';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
+import WorkspaceTabs from '@/components/WorkspaceTabs';
 import { useI18n } from '@/hooks/useI18n';
 import quotationZh from '@/locales/zh-CN/quotation';
 import { listTemplates } from '@/services/sales/quotationTemplate';
@@ -313,8 +314,8 @@ function TemplateList({
     >
       <section className={`${styles.panel} ${styles.templateList}`}>
         <div ref={tabHostRef} onKeyDownCapture={handleTabKeyDown}>
-          <Tabs
-            className={styles.tabs}
+          <WorkspaceTabs
+            inset
             activeKey={scope}
             items={available.map((value) => ({
               key: value,

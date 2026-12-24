@@ -3,6 +3,7 @@ import { history, useAccess, useIntl, useParams } from '@umijs/max';
 import { Alert, Button, Descriptions, Tag } from 'antd';
 import { useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
+import WorkspaceTabs from '@/components/WorkspaceTabs';
 import { useI18n } from '@/hooks/useI18n';
 import orderZh from '@/locales/zh-CN/order';
 import { ReviewModal } from '@/pages/finance-manager/sales-order-payment';
@@ -362,37 +363,26 @@ export default function OrderDetail() {
           ))}
         </section>
         <SalesOrderBasicInfo order={order} />
-        <nav
-          className={styles.orderTabs}
+        <WorkspaceTabs
+          activeKey={tab}
           aria-label={t('order.sections', '订单详情分区')}
-        >
-          {[
-            ['goods', t('order.goodsDetail', '商品与客户')],
+          items={[
+            { key: 'goods', label: t('order.goodsDetail', '商品与客户') },
             ...(permissions.receipt
               ? [
-                  [
-                    'payments',
-                    payments.data
-                      ? `${t('order.paymentRecords', '收款记录')} (${payments.data.total})`
-                      : t('order.paymentRecords', '收款记录'),
-                  ],
+                  {
+                    key: 'payments',
+                    label: t('order.paymentRecords', '收款记录'),
+                    count: payments.data?.total,
+                  },
                 ]
               : []),
-            ['costs', t('order.costRecords', '订单成本')],
-            ['purchases', t('order.purchaseTab', '关联采购')],
-            ['closing', t('order.closingTab', '完结与入账')],
-          ].map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              role="tab"
-              aria-selected={tab === value}
-              onClick={() => setTab(value)}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
+            { key: 'costs', label: t('order.costRecords', '订单成本') },
+            { key: 'purchases', label: t('order.purchaseTab', '关联采购') },
+            { key: 'closing', label: t('order.closingTab', '完结与入账') },
+          ]}
+          onChange={setTab}
+        />
         {tab === 'goods' && (
           <>
             <Panel title={t('order.goodsDetail', '商品与客户')}>

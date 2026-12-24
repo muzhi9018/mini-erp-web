@@ -1,9 +1,9 @@
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { history, useAccess } from '@umijs/max';
-import { Tabs } from 'antd';
 import { type ReactNode, useEffect, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
+import WorkspaceTabs from '@/components/WorkspaceTabs';
 import { useI18n } from '@/hooks/useI18n';
 import purchaseZh from '@/locales/zh-CN/purchase';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
@@ -419,22 +419,15 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
     />
   );
 
-  const tabLabel = (text: string, count?: number) => (
-    <span className="inline-flex items-center gap-1.5">
-      <span>{text}</span>
-      {count != null && count > 0 && (
-        <span
-          data-pay-badge
-          role="status"
-          aria-label={t('purchase.payTabBadgeAria', '待处理 {count} 笔', {
+  const pendingTabBadge = (count?: number) =>
+    count != null && count > 0
+      ? {
+          count,
+          countAriaLabel: t('purchase.payTabBadgeAria', '待处理 {count} 笔', {
             count,
-          })}
-        >
-          {count}
-        </span>
-      )}
-    </span>
-  );
+          }),
+        }
+      : {};
 
   const withGroupHint = (hintKey: PurchaseTextKey, node: ReactNode) => (
     <>
@@ -476,17 +469,14 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
         />
 
         {/* 固定 6 个同级独立页签（顺序严格固定，无数据仍保留显示） */}
-        <Tabs
-          className={styles.paymentTabs}
+        <WorkspaceTabs
           activeKey={activeTab}
           onChange={(key) => setActiveTab(key as TabKey)}
           items={[
             {
               key: 'ALL',
-              label: tabLabel(
-                t('purchase.payTabAll', '付款汇总'),
-                allStat?.executableCount,
-              ),
+              label: t('purchase.payTabAll', '付款汇总'),
+              ...pendingTabBadge(allStat?.executableCount),
               children: withGroupHint(
                 'payGroupHintAll',
                 renderPaymentTable(
@@ -501,8 +491,8 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
             },
             {
               key: 'EMPLOYEE',
-              label: tabLabel(
-                t('purchase.payTabEmployee', '员工报销'),
+              label: t('purchase.payTabEmployee', '员工报销'),
+              ...pendingTabBadge(
                 empStat?.employeeExecutableCount ?? empStat?.executableCount,
               ),
               children: withGroupHint(
@@ -519,10 +509,8 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
             },
             {
               key: 'SUPPLIER',
-              label: tabLabel(
-                t('purchase.payTabSupplier', '采购货款'),
-                payableStat?.openCount,
-              ),
+              label: t('purchase.payTabSupplier', '采购货款'),
+              ...pendingTabBadge(payableStat?.openCount),
               children: withGroupHint(
                 'payGroupHintSupplier',
                 <SupplierPayablesTab
@@ -542,10 +530,8 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
             },
             {
               key: 'COMPENSATION',
-              label: tabLabel(
-                t('purchase.payTabCompensation', '订单赔付'),
-                compStat?.compensationExecutableCount,
-              ),
+              label: t('purchase.payTabCompensation', '订单赔付'),
+              ...pendingTabBadge(compStat?.compensationExecutableCount),
               children: withGroupHint(
                 'payGroupHintCompensation',
                 <CompensationTab
@@ -565,8 +551,8 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
             },
             {
               key: 'PAYROLL',
-              label: tabLabel(
-                t('purchase.payTabPayroll', '员工薪资'),
+              label: t('purchase.payTabPayroll', '员工薪资'),
+              ...pendingTabBadge(
                 payrollStat?.payrollExecutableCount ??
                   payrollStat?.executableCount,
               ),
@@ -589,8 +575,8 @@ function PaymentsContent({ scopeKey }: { scopeKey: string }) {
             },
             {
               key: 'COMMISSION',
-              label: tabLabel(
-                t('purchase.payTabCommission', '代理佣金'),
+              label: t('purchase.payTabCommission', '代理佣金'),
+              ...pendingTabBadge(
                 commissionStat?.commissionExecutableCount ??
                   commissionStat?.executableCount,
               ),

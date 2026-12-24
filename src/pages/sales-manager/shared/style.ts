@@ -3,46 +3,8 @@ import { useStyles as useWorkspaceStyles } from '@/components/WorkspacePage/inde
 
 const useSalesStyles = createStyles(({ css, token }) => ({
   templateList: css`
-    && .ant-tabs-nav {
-      margin: 0; padding: 12px 16px 0;
-    }
-    && .ant-tabs-nav::before { border-bottom: 0; }
-    && .ant-tabs-tab {
-      min-height: 34px; margin: 0; padding: 5px 10px;
-      border: 1px solid transparent; border-radius: 7px;
-      background: transparent;
-    }
-    && .ant-tabs-tab + .ant-tabs-tab { margin-left: 4px; }
-    && .ant-tabs-tab.ant-tabs-tab-active { background: ${token.colorPrimaryBg}; }
-    && .ant-tabs-ink-bar { display: none; }
-    .ant-tabs-tab:not(.ant-tabs-tab-active) .ant-tabs-tab-btn {
-      color: ${token.colorTextSecondary};
-    }
-    && .ant-tabs-tab:hover .ant-tabs-tab-btn { color: ${token.colorPrimaryText}; }
-    && .ant-tabs-tab-active .ant-tabs-tab-btn {
-      color: ${token.colorPrimaryText}; font-weight: 600;
-    }
     tbody td { vertical-align: middle; }
     tbody tr:last-child td { border-bottom: 0; }
-  `,
-  templateChooserTabs: css`
-    && .ant-tabs-nav { margin: 0 0 16px; padding: 0; }
-    && .ant-tabs-nav::before { border-bottom: 0; }
-    && .ant-tabs-nav .ant-tabs-nav-list { gap: 9px; }
-    && .ant-tabs-tab {
-      min-height: 36px; margin: 0; padding: 5px 11px;
-      border: 1px solid ${token.colorBorderSecondary}; border-radius: 8px;
-      background: ${token.colorBgContainer};
-    }
-    && .ant-tabs-tab + .ant-tabs-tab { margin-left: 0; }
-    && .ant-tabs-tab:hover { background: ${token.colorPrimaryBg}; }
-    && .ant-tabs-tab-active { background: ${token.colorPrimary}; border-color: ${token.colorPrimary}; }
-    && .ant-tabs-tab-active:hover { background: ${token.colorPrimary}; }
-    .ant-tabs-tab:not(.ant-tabs-tab-active) .ant-tabs-tab-btn {
-      color: ${token.colorText};
-    }
-    && .ant-tabs-tab-active .ant-tabs-tab-btn { color: #fff; font-weight: 500; }
-    && .ant-tabs-ink-bar { display: none; }
   `,
   templateChooserTable: css`
     && .ant-table { font-size: 13px; }
@@ -440,22 +402,6 @@ const useSalesStyles = createStyles(({ css, token }) => ({
     small { font-size: .85em; letter-spacing: 0; }
   `,
   longTotal: css`&& { font-size: 18px; }`,
-  orderTabs: css`
-    display: flex; gap: 24px; margin-bottom: 20px; overflow-x: auto;
-    border-bottom: 1px solid ${token.colorBorderSecondary};
-    overscroll-behavior-x: contain;
-    > button {
-      flex-shrink: 0; padding: 12px 0; border: 0; border-bottom: 2px solid transparent;
-      background: none; color: ${token.colorTextSecondary}; font-size: 13px; line-height: 20px;
-      cursor: pointer; white-space: nowrap;
-    }
-    > button:hover { color: ${token.colorPrimary}; }
-    > button:focus-visible { outline: 2px solid ${token.colorPrimary}; outline-offset: 2px; }
-    > button[aria-selected='true'] {
-      border-bottom-color: ${token.colorPrimary}; color: ${token.colorPrimary}; font-weight: 600;
-    }
-    @media (max-width: 800px) { gap: 20px; }
-  `,
   progress: css`
     display: block; width: 150px; max-width: 100%; height: 4px; margin-top: 8px;
     border-radius: 4px; background: ${token.colorBorderSecondary}; overflow: hidden;

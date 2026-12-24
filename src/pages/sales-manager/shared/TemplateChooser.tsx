@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
-import { Alert, Button, Modal, Table, type TableColumnsType, Tabs } from 'antd';
+import { Alert, Button, Modal, Table, type TableColumnsType } from 'antd';
 import { useState } from 'react';
+import WorkspaceTabs from '@/components/WorkspaceTabs';
 import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import quotationZh from '@/locales/zh-CN/quotation';
@@ -100,9 +101,8 @@ export default function TemplateChooser({
       }
       onCancel={busy ? undefined : onCancel}
     >
-      <Tabs
+      <WorkspaceTabs
         activeKey={scope}
-        className={styles.templateChooserTabs}
         items={available.map((key) => ({
           key,
           label: t(

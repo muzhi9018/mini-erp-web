@@ -581,39 +581,6 @@ export const useStyles = createStyles(({ token, css }) => ({
     .ant-image { width: 100%; }
     img { display: block; aspect-ratio: 1; object-fit: cover; }
   `,
-  statusBar: css`
-    &&& {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 4px;
-      min-width: 0;
-      margin: 0;
-      padding: 12px 16px 0;
-      border: 0;
-    }
-  `,
-  statusFilter: css`
-    &&&.ant-btn {
-      min-height: 34px;
-      height: 34px;
-      gap: 7px;
-      padding: 5px 10px;
-      border: 1px solid transparent;
-      border-radius: 7px;
-      background: transparent;
-      color: ${token.colorTextSecondary};
-      font-size: 14px;
-      font-weight: 400;
-    }
-    &&&.ant-btn[aria-pressed='true'] {
-      color: ${token.colorPrimaryText};
-      background: ${token.colorPrimaryBg};
-      font-weight: 600;
-    }
-    &&&.ant-btn:hover { color: ${token.colorTextSecondary}; background: transparent; }
-    &&&.ant-btn[aria-pressed='true']:hover { color: ${token.colorPrimaryText}; background: ${token.colorPrimaryBg}; }
-  `,
   badge: css`
     display: inline-flex;
     align-items: center;

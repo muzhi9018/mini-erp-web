@@ -101,43 +101,6 @@ export const useStyles = createStyles(({ token, css }) => ({
     color: ${token.colorPrimary};
     background: color-mix(in srgb, ${token.colorPrimary} 8%, ${token.colorBgContainer});
   `,
-  paymentTabs: css`
-    min-width: 0;
-    > .ant-tabs-nav { margin: 0; }
-    > .ant-tabs-nav::before { border-bottom: 1px solid ${token.colorBorderSecondary}; }
-    > .ant-tabs-nav .ant-tabs-nav-wrap { overflow: visible; white-space: normal; }
-    > .ant-tabs-nav .ant-tabs-nav-list {
-      flex-wrap: wrap; transform: none !important; gap: 24px;
-    }
-    > .ant-tabs-nav .ant-tabs-nav-operations { display: none; }
-    > .ant-tabs-nav .ant-tabs-tab {
-      margin: 0 !important; padding: 12px 0; min-height: 44px;
-      color: ${token.colorTextSecondary}; font-size: 13px;
-    }
-    > .ant-tabs-nav .ant-tabs-tab .ant-tabs-tab-btn {
-      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
-    }
-    > .ant-tabs-nav .ant-tabs-tab-active .ant-tabs-tab-btn {
-      color: ${token.colorPrimary}; font-weight: 600;
-    }
-    > .ant-tabs-nav .ant-tabs-ink-bar { height: 2px; background: ${token.colorPrimary}; }
-    > .ant-tabs-content-holder { min-width: 0; }
-    [data-pay-badge] {
-      display: inline-flex; align-items: center; justify-content: center;
-      min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px;
-      background: ${token.colorFillTertiary}; border: 1px solid ${token.colorBorderSecondary};
-      color: ${token.colorTextSecondary}; font-size: 11px; font-weight: 600;
-      line-height: 1; font-variant-numeric: tabular-nums;
-    }
-    .ant-tabs-tab-active [data-pay-badge] {
-      background: color-mix(in srgb, ${token.colorPrimary} 12%, ${token.colorBgContainer});
-      border-color: color-mix(in srgb, ${token.colorPrimary} 28%, ${token.colorBorderSecondary});
-      color: ${token.colorPrimary};
-    }
-    @media (max-width: 640px) {
-      > .ant-tabs-nav .ant-tabs-nav-list { gap: 16px; }
-    }
-  `,
   groupHint: css`
     padding: 12px 16px; margin-bottom: 16px;
     border: 1px solid ${token.colorBorderSecondary}; border-radius: 8px;
@@ -382,29 +345,4 @@ export const useStyles = createStyles(({ token, css }) => ({
   amountCaption: css`margin-top: 3px; color: ${token.colorTextSecondary}; font-size: 12px;`,
   money: css`font-variant-numeric: tabular-nums; overflow-wrap: anywhere;`,
   prose: css`white-space: pre-wrap; overflow-wrap: anywhere;`,
-  tabs: css`
-    > .ant-tabs-nav { padding-inline: 16px; margin-bottom: 0; }
-    > .ant-tabs-nav .ant-tabs-tab { min-height: 44px; padding: 8px 14px; }
-    > .ant-tabs-nav .ant-tabs-tab + .ant-tabs-tab { margin-left: 12px; }
-    > .ant-tabs-nav .ant-tabs-ink-bar { height: 2px; }
-  `,
-  wrapTabs: css`
-    min-width: 0;
-    > .ant-tabs-nav { padding-inline: 16px; margin-bottom: 0; }
-    > .ant-tabs-nav .ant-tabs-nav-wrap { overflow: visible; white-space: normal; }
-    > .ant-tabs-nav .ant-tabs-nav-list {
-      flex-wrap: wrap; transform: none !important; row-gap: 4px;
-    }
-    > .ant-tabs-nav .ant-tabs-nav-operations { display: none; }
-    > .ant-tabs-nav .ant-tabs-tab { min-height: 44px; padding: 8px 14px; margin: 0; }
-    > .ant-tabs-nav .ant-tabs-tab + .ant-tabs-tab { margin-left: 12px; }
-    > .ant-tabs-nav .ant-tabs-ink-bar { height: 2px; }
-    > .ant-tabs-content-holder { min-width: 0; }
-    @media (max-width: 640px) {
-      > .ant-tabs-nav { padding-inline: 8px; }
-      > .ant-tabs-nav .ant-tabs-tab { padding: 8px 10px; }
-      > .ant-tabs-nav .ant-tabs-tab + .ant-tabs-tab { margin-left: 4px; }
-      > .ant-tabs-nav .ant-tabs-ink-bar { display: none; }
-    }
-  `,
 }));

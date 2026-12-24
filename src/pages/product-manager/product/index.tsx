@@ -10,6 +10,7 @@ import dayjs from 'dayjs';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type Key, useEffect, useRef, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
+import WorkspaceTabs from '@/components/WorkspaceTabs';
 import { useI18n } from '@/hooks/useI18n';
 import { listProducts } from '@/services/product/product';
 import { useStyles } from '../index.style';
@@ -138,34 +139,25 @@ export default function ProductCatalog() {
       }
     >
       <div className={styles.panel}>
-        <fieldset
-          className={styles.statusBar}
+        <WorkspaceTabs
+          inset
+          activeKey={status ?? 'ALL'}
           aria-label={t('product.status', '状态')}
-        >
-          {statuses.map((value, index) => (
-            <Button
-              className={styles.statusFilter}
-              key={value ?? 'all'}
-              type="text"
-              aria-pressed={value === status}
-              onClick={() => {
-                setStatus(value);
-                setPage((previous) => ({ ...previous, pageNum: 1 }));
-              }}
-            >
-              {value === 'ENABLED'
+          items={statuses.map((value, index) => ({
+            key: value ?? 'ALL',
+            label:
+              value === 'ENABLED'
                 ? t('product.enabledFilter', '已启用')
                 : value === 'DISABLED'
                   ? t('product.disabledFilter', '已停用')
-                  : t('product.all', '全部商品')}
-              {counts[index].data && (
-                <span className="text-[11px] tabular-nums">
-                  {counts[index].data.total}
-                </span>
-              )}
-            </Button>
-          ))}
-        </fieldset>
+                  : t('product.all', '全部商品'),
+            count: counts[index].data?.total,
+          }))}
+          onChange={(key) => {
+            setStatus(key === 'ALL' ? undefined : (key as Product.Status));
+            setPage((previous) => ({ ...previous, pageNum: 1 }));
+          }}
+        />
         <div className={styles.filters}>
           <div className="flex flex-wrap items-center gap-2.5">
             <Input
