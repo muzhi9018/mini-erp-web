@@ -13,7 +13,7 @@ import {
   SettingOutlined,
   ShoppingOutlined,
 } from '@ant-design/icons';
-import { PageContainer, ProFormSelect } from '@ant-design/pro-components';
+import { FooterToolbar, ProFormSelect } from '@ant-design/pro-components';
 import { useIntl } from '@umijs/max';
 import {
   Button,
@@ -32,6 +32,8 @@ import {
 } from 'antd';
 import type { RcFile, UploadFile, UploadProps } from 'antd/es/upload/interface';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import WorkspaceBreadcrumb from '@/components/WorkspaceBreadcrumb';
+import WorkspacePage from '@/components/WorkspacePage';
 import { useI18n } from '@/hooks/useI18n';
 import { getSystemLocales } from '@/services/system/locale';
 import {
@@ -1037,46 +1039,39 @@ const ProductForm = ({
         cases: Array.from({ length: 4 }, () => ({})),
       };
 
+  const pageTitle = isEditing
+    ? t('productManager.edit', '修改商品')
+    : isAddingLanguage
+      ? t('productManager.addLanguage', '添加商品语言')
+      : t('productManager.create', '新增商品');
+
   return (
-    <PageContainer
+    <WorkspacePage
       className={styles.editorPage}
-      title={
-        isEditing
-          ? t('productManager.edit', '修改商品')
-          : isAddingLanguage
-            ? t('productManager.addLanguage', '添加商品语言')
-            : t('productManager.create', '新增商品')
-      }
-      onBack={close}
-      footerToolBarProps={{ className: styles.editorFooter }}
-      footer={[
-        <Button key="cancel" size="large" disabled={busy} onClick={close}>
-          {t('productManager.cancel', '取消')}
-        </Button>,
-        <Button
-          key="submit"
-          type="primary"
-          size="large"
-          loading={submitting}
-          disabled={
-            loadingLanguages || languageUnavailable || uploadingImages > 0
-          }
-          onClick={() => form.submit()}
-        >
-          {isEditing
-            ? t('productManager.updateSubmit', '保存修改')
-            : isAddingLanguage
-              ? t('productManager.addLanguage', '添加商品语言')
-              : t('productManager.createSubmit', '创建商品')}
-        </Button>,
-      ]}
-      subTitle={
+      title={pageTitle}
+      subtitle={
         currentProduct
           ? `${currentProduct.name} · ${currentProduct.slug}`
           : t(
               'productManager.editorSubtitle',
               '按照官网展示顺序，组织商品的完整内容',
             )
+      }
+      breadcrumb={
+        <WorkspaceBreadcrumb
+          items={[
+            {
+              key: 'website-config',
+              label: t('menu.website-config', '官网配置'),
+            },
+            {
+              key: 'product-manager',
+              label: t('menu.website-config.product-manager', '商品管理'),
+              onClick: close,
+            },
+            { key: 'current', label: pageTitle, current: true },
+          ]}
+        />
       }
     >
       {modalContext}
@@ -1178,7 +1173,28 @@ const ProductForm = ({
           />
         </div>
       </Form>
-    </PageContainer>
+      <FooterToolbar className={styles.editorFooter}>
+        <Button key="cancel" size="large" disabled={busy} onClick={close}>
+          {t('productManager.cancel', '取消')}
+        </Button>
+        <Button
+          key="submit"
+          type="primary"
+          size="large"
+          loading={submitting}
+          disabled={
+            loadingLanguages || languageUnavailable || uploadingImages > 0
+          }
+          onClick={() => form.submit()}
+        >
+          {isEditing
+            ? t('productManager.updateSubmit', '保存修改')
+            : isAddingLanguage
+              ? t('productManager.addLanguage', '添加商品语言')
+              : t('productManager.createSubmit', '创建商品')}
+        </Button>
+      </FooterToolbar>
+    </WorkspacePage>
   );
 };
 

@@ -504,7 +504,7 @@ export default [
     // 官网配置
     path: '/website-config',
     name: 'website-config',
-    icon: 'HomeOutlined',
+    icon: 'GlobalOutlined',
     access: 'website-config',
     routes: [
       {

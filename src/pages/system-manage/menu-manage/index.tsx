@@ -1,6 +1,5 @@
 import {
   ModalForm,
-  PageContainer,
   type ProColumns,
   ProFormDigit,
   ProFormRadio,
@@ -10,6 +9,8 @@ import {
 import { Button, message, Popconfirm, Tag } from 'antd';
 import React, { useState } from 'react';
 import { Access, useAccess } from 'umi';
+import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
 import {
   addMenu,
   deleteMenu,
@@ -19,6 +20,7 @@ import {
 } from '@/services/system/system';
 
 const MenuManage: React.FC = () => {
+  const t = useI18n();
   const { hasPermission } = useAccess();
   const [createModalOpen, handleModalOpen] = useState<boolean>(false);
   const [addTopLevelMenu, handleTopLevelMenu] = useState<boolean>(true);
@@ -373,7 +375,7 @@ const MenuManage: React.FC = () => {
   ];
 
   return (
-    <PageContainer>
+    <WorkspacePage title={t('menu.system-manage.menu-manage', '菜单管理')}>
       <ProTable<System.MenuVO>
         editable={{
           type: 'single',
@@ -586,7 +588,7 @@ const MenuManage: React.FC = () => {
           ]}
         />
       </ModalForm>
-    </PageContainer>
+    </WorkspacePage>
   );
 };
 

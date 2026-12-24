@@ -141,7 +141,7 @@ export function getErpLayoutToken(isDark: boolean) {
       colorTextCollapsedButton: palette.textSecondary,
       colorTextCollapsedButtonHover: palette.action,
       paddingInlineLayoutMenu: 12,
-      paddingBlockLayoutMenu: 0,
+      paddingBlockLayoutMenu: 18,
     },
     pageContainer: {
       colorBgPageContainer: 'transparent',

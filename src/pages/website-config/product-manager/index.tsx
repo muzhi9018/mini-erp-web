@@ -1,7 +1,6 @@
 import { DeleteOutlined, EditOutlined, PlusOutlined } from '@ant-design/icons';
 import {
   type ActionType,
-  PageContainer,
   type ProColumns,
   ProTable,
 } from '@ant-design/pro-components';
@@ -9,6 +8,7 @@ import { useIntl } from '@umijs/max';
 import { Button, Modal, message, Popconfirm, Select } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { Access, useAccess } from 'umi';
+import WorkspacePage from '@/components/WorkspacePage';
 import { useI18n } from '@/hooks/useI18n';
 import { getSystemLocales } from '@/services/system/locale';
 import {
@@ -340,9 +340,9 @@ const ProductManager = () => {
           }}
         />
       ) : (
-        <PageContainer
+        <WorkspacePage
           title={t('productManager.title', '商品管理')}
-          subTitle={t(
+          subtitle={t(
             'productManager.subtitleList',
             '管理官网商品及各语言的展示内容',
           )}
@@ -387,7 +387,7 @@ const ProductManager = () => {
             }}
             scroll={{ x: 1200 }}
           />
-        </PageContainer>
+        </WorkspacePage>
       )}
     </>
   );

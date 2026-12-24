@@ -2,8 +2,8 @@ import { createStyles } from 'antd-style';
 
 export const useStyles = createStyles(({ css, token }) => ({
   editorPage: css`
-    .ant-pro-page-container-children-container {
-      padding-bottom: 40px;
+    > main {
+      padding-bottom: 84px;
     }
   `,
   editorFooter: css`

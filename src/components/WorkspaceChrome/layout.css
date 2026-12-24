@@ -88,6 +88,171 @@
   height: 100%;
 }
 
+/* 原生 ProLayout / antd Menu 样式对齐高保真原型 */
+.erp-workspace-layout .ant-pro-sider .ant-pro-sider-menu {
+  padding: 18px 12px;
+}
+
+.erp-workspace-layout .ant-pro-sider-collapsed .ant-pro-sider-menu {
+  padding-inline: 8px;
+}
+
+.erp-workspace-layout .ant-pro-sider .ant-menu {
+  padding: 0;
+  border-inline-end: 0;
+  background: transparent;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.erp-workspace-layout .ant-pro-sider .ant-menu-sub {
+  padding-top: 6px;
+  padding-inline-start: 0 !important;
+  background: transparent;
+}
+
+.erp-workspace-layout .ant-pro-sider .ant-menu-root > .ant-menu-submenu {
+  margin-top: 12px;
+}
+
+.erp-workspace-layout .ant-pro-sider .ant-menu-item,
+.erp-workspace-layout .ant-pro-sider .ant-menu-submenu-title {
+  width: 100%;
+  height: 44px;
+  line-height: 44px;
+  margin-inline: 0;
+  margin-block: 0;
+  border-radius: 8px;
+  color: var(--erp-text-secondary);
+  font-weight: 400;
+}
+
+.erp-workspace-layout .ant-pro-sider .ant-menu-root > .ant-menu-item,
+.erp-workspace-layout
+  .ant-pro-sider
+  .ant-menu-root
+  > .ant-menu-submenu
+  > .ant-menu-submenu-title {
+  padding-inline: 12px !important;
+}
+
+.erp-workspace-layout .ant-pro-sider .ant-menu-sub .ant-menu-item {
+  padding-inline: 42px 12px !important;
+  margin-bottom: 4px;
+}
+
+.erp-workspace-layout .ant-pro-sider .ant-menu-sub .ant-menu-item:last-child {
+  margin-bottom: 0;
+}
+
+.erp-workspace-layout .ant-pro-sider .ant-pro-base-menu-inline-item-title {
+  gap: 10px;
+}
+
+.erp-workspace-layout .ant-pro-sider .ant-pro-base-menu-inline-item-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  font-size: 17px;
+  flex: none;
+}
+
+.erp-workspace-layout .ant-pro-sider .ant-menu-submenu-arrow {
+  inset-inline-end: 14px;
+  color: currentColor;
+}
+
+.erp-workspace-layout .ant-pro-sider .ant-menu-item a {
+  color: inherit;
+}
+
+.erp-workspace-layout .ant-pro-sider .ant-menu-item:hover,
+.erp-workspace-layout .ant-pro-sider .ant-menu-submenu-title:hover {
+  background: var(--erp-surface-muted);
+  color: var(--erp-text);
+}
+
+.erp-workspace-layout .ant-pro-sider .ant-menu-item-selected,
+.erp-workspace-layout .ant-pro-sider .ant-menu-item-selected:hover {
+  background: var(--erp-selected);
+  color: var(--erp-action);
+  font-weight: 650;
+}
+
+.erp-workspace-layout
+  .ant-pro-sider
+  .ant-menu-submenu-selected
+  > .ant-menu-submenu-title {
+  color: var(--erp-action);
+  font-weight: 650;
+}
+
+.erp-workspace-layout .ant-pro-sider-collapsed .ant-menu-root > .ant-menu-item,
+.erp-workspace-layout
+  .ant-pro-sider-collapsed
+  .ant-menu-root
+  > .ant-menu-submenu
+  > .ant-menu-submenu-title {
+  padding-inline: 0 !important;
+  text-align: center;
+}
+
+.erp-workspace-layout
+  .ant-pro-sider-collapsed
+  .ant-pro-base-menu-inline-item-title {
+  justify-content: center;
+  gap: 0;
+}
+
+.erp-workspace-layout
+  .ant-pro-sider-collapsed
+  .ant-menu-submenu-selected
+  > .ant-menu-submenu-title {
+  background: var(--erp-selected);
+}
+
+.ant-menu-submenu-popup {
+  background: transparent !important;
+  backdrop-filter: none !important;
+}
+
+.ant-menu-submenu-popup.ant-menu-submenu .ant-menu {
+  min-width: 184px;
+  padding: 6px;
+  border: 1px solid var(--erp-border);
+  border-radius: 10px;
+  background: var(--erp-surface);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 15%);
+}
+
+.ant-menu-submenu-popup.ant-menu-submenu .ant-menu-item {
+  height: 40px;
+  line-height: 40px;
+  margin: 2px 0;
+  padding-inline: 12px;
+  border-radius: 6px;
+  color: var(--erp-text-secondary);
+  font-size: 14px;
+}
+
+.ant-menu-submenu-popup.ant-menu-submenu .ant-menu-item a {
+  color: inherit;
+}
+
+.ant-menu-submenu-popup.ant-menu-submenu .ant-menu-item:hover {
+  background: var(--erp-surface-muted);
+  color: var(--erp-text);
+}
+
+.ant-menu-submenu-popup.ant-menu-submenu .ant-menu-item-selected,
+.ant-menu-submenu-popup.ant-menu-submenu .ant-menu-item-selected:hover {
+  background: var(--erp-selected);
+  color: var(--erp-action);
+  font-weight: 650;
+}
+
 .erp-workspace-layout .ant-pro-sider-links,
 .erp-workspace-layout .ant-pro-sider-footer {
   display: none !important;

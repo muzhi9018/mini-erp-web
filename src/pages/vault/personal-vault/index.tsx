@@ -1,4 +1,3 @@
-import { PageContainer } from '@ant-design/pro-components';
 import { Alert, Button } from 'antd';
 import {
   ArrowUpRight,
@@ -10,6 +9,7 @@ import {
   UnlockKeyhole,
 } from 'lucide-react';
 import React from 'react';
+import WorkspacePage from '@/components/WorkspacePage';
 import { useI18n } from '@/hooks/useI18n';
 import { useStyles } from './index.style';
 
@@ -36,7 +36,7 @@ export default function PersonalVaultEntry() {
     /* An invalid deployment URL keeps the entry disabled. */
   }
   return (
-    <PageContainer title={title}>
+    <WorkspacePage title={title}>
       <div className={`${styles.page} mx-auto w-full`}>
         <section className={styles.panel} aria-labelledby="vault-entry-heading">
           <div
@@ -47,10 +47,10 @@ export default function PersonalVaultEntry() {
                 <ShieldCheck size={16} aria-hidden="true" />
                 {t('vaultEntry.eyebrow', '专属于你的私密空间')}
               </div>
-              <h1 id="vault-entry-heading" className={styles.heading}>
+              <h2 id="vault-entry-heading" className={styles.heading}>
                 {t('vaultEntry.headline', '重要的密码，')}
                 <span>{t('vaultEntry.headlineAccent', '值得妥善保管。')}</span>
-              </h1>
+              </h2>
               <p className={styles.description}>
                 {t(
                   'vaultEntry.description',
@@ -146,10 +146,10 @@ export default function PersonalVaultEntry() {
                   <step.icon size={21} strokeWidth={1.7} aria-hidden="true" />
                 </span>
                 <div className="min-w-0">
-                  <h2 className={styles.stepTitle}>
+                  <h3 className={styles.stepTitle}>
                     <span className={styles.stepNumber}>0{index + 1}</span>
                     {t(`vaultEntry.${step.key}.title`, step.title)}
-                  </h2>
+                  </h3>
                   <p className={styles.stepDescription}>
                     {t(`vaultEntry.${step.key}.description`, step.description)}
                   </p>
@@ -161,9 +161,9 @@ export default function PersonalVaultEntry() {
         <aside className={`${styles.notice} flex items-start gap-3`}>
           <KeyRound size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
           <div>
-            <h2 className={styles.noticeTitle}>
+            <h3 className={styles.noticeTitle}>
               {t('vaultEntry.reminder', '进入之前，请记得')}
-            </h2>
+            </h3>
             <p className={styles.noticeDescription}>
               {t(
                 'vaultEntry.independent',
@@ -183,6 +183,6 @@ export default function PersonalVaultEntry() {
           />
         )}
       </div>
-    </PageContainer>
+    </WorkspacePage>
   );
 }

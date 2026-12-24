@@ -1,25 +1,6 @@
-import {
-  getIntl,
-  Link,
-  useLocation,
-  useModel,
-  useSelectedRoutes,
-} from '@umijs/max';
+import { getIntl, Link, useLocation, useModel } from '@umijs/max';
 import { ConfigProvider } from 'antd';
-import {
-  ChevronDown,
-  ChevronLeft,
-  FileText,
-  Globe,
-  House,
-  Landmark,
-  LayoutGrid,
-  Menu as MenuIcon,
-  Settings,
-  Shield,
-  ShoppingCart,
-  Users,
-} from 'lucide-react';
+import { ChevronLeft, Menu as MenuIcon } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AvatarDropdown, LangDropdown } from '@/components';
@@ -37,24 +18,6 @@ import {
 import { erpTheme } from '../../../config/erpTheme';
 import styles from './index.module.css';
 import './layout.css';
-
-const businessPrefixes = [
-  '/welcome',
-  '/product-manager',
-  '/sales-manager',
-  '/purchase-manager',
-  '/finance-manager',
-  '/team-manager',
-];
-
-export function isBusinessWorkspacePath(pathname?: string) {
-  return Boolean(
-    pathname &&
-      businessPrefixes.some(
-        (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-      ),
-  );
-}
 
 function useMediaQuery(query: string) {
   const [matches, setMatches] = useState(() =>
@@ -107,28 +70,6 @@ function ThemeGlyph({ isDark }: { isDark: boolean }) {
       />
     </svg>
   );
-}
-
-function MenuIconView({ item }: { item: MenuDataItem }) {
-  const common = {
-    size: 20,
-    strokeWidth: 1.7,
-    'aria-hidden': true,
-  } as const;
-  const path = item.path ?? '';
-  let icon: ReactNode = null;
-  if (path === '/welcome') icon = <House {...common} />;
-  else if (path.startsWith('/product-manager'))
-    icon = <LayoutGrid {...common} />;
-  else if (path.startsWith('/sales-manager')) icon = <FileText {...common} />;
-  else if (path.startsWith('/purchase-manager'))
-    icon = <ShoppingCart {...common} />;
-  else if (path.startsWith('/finance-manager')) icon = <Landmark {...common} />;
-  else if (path.startsWith('/team-manager')) icon = <Users {...common} />;
-  else if (path.startsWith('/vault')) icon = <Shield {...common} />;
-  else if (path.startsWith('/website-config')) icon = <Globe {...common} />;
-  else if (path.startsWith('/system-manage')) icon = <Settings {...common} />;
-  return icon ?? item.icon ?? null;
 }
 
 function useSystemDark() {
@@ -235,8 +176,9 @@ export function WorkspaceHeader({ collapsed = false }: HeaderProps) {
       '.erp-workspace-layout .ant-pro-sider',
     );
     const activeLink =
-      sidebar?.querySelector<HTMLElement>('a[aria-current="page"]') ??
-      sidebar?.querySelector<HTMLElement>('a, button');
+      sidebar?.querySelector<HTMLElement>(
+        '.ant-menu-item-selected a, a[aria-current="page"]',
+      ) ?? sidebar?.querySelector<HTMLElement>('a, button, [role="menuitem"]');
     const timer = window.setTimeout(
       () => activeLink?.focus({ preventScroll: true }),
       0,
@@ -254,7 +196,9 @@ export function WorkspaceHeader({ collapsed = false }: HeaderProps) {
       if (event.key !== 'Tab' || !sidebar) return;
       const controls = [
         mobileToggleRef.current,
-        ...sidebar.querySelectorAll<HTMLElement>('button, a'),
+        ...sidebar.querySelectorAll<HTMLElement>(
+          'button, a, .ant-menu-submenu-title',
+        ),
       ].filter(
         (node): node is HTMLElement =>
           Boolean(node) &&
@@ -357,7 +301,6 @@ export function WorkspaceHeader({ collapsed = false }: HeaderProps) {
             mobileOpen ? '收起菜单' : '展开菜单',
           )}
           aria-expanded={isMobile && mobileOpen}
-          aria-controls="app-sidebar"
           onClick={() => {
             if (mobileOpen) closeMobile();
             else
@@ -481,7 +424,6 @@ export function WorkspaceSidebarToggle({ collapsed }: { collapsed: boolean }) {
       aria-label={label}
       title={label}
       aria-expanded={!collapsed}
-      aria-controls="app-sidebar"
       onClick={() =>
         setInitialState((state) => ({
           ...state,
@@ -491,271 +433,6 @@ export function WorkspaceSidebarToggle({ collapsed }: { collapsed: boolean }) {
     >
       <ChevronLeft strokeWidth={1.7} aria-hidden="true" />
     </button>
-  );
-}
-
-export type MenuDataItem = {
-  path?: string;
-  name?: ReactNode;
-  icon?: ReactNode;
-  children?: MenuDataItem[];
-  [key: string]: unknown;
-};
-
-type MenuRenderProps = {
-  menuData?: MenuDataItem[];
-  collapsed?: boolean;
-  location?: { pathname?: string };
-};
-
-function routeIsActive(
-  item: MenuDataItem,
-  pathname: string,
-  explicitKeys: Set<string>,
-) {
-  const path = item.path ?? '';
-  return (
-    explicitKeys.has(path) ||
-    pathname === path ||
-    pathname.startsWith(`${path}/`)
-  );
-}
-
-export function WorkspaceSiderMenu(props: MenuRenderProps) {
-  const t = useI18n();
-  const location = useLocation();
-  const selectedRoutes = useSelectedRoutes();
-  const menuData = props.menuData ?? [];
-  const isMobile = useMediaQuery('(max-width: 800px)');
-  const collapsed = !isMobile && Boolean(props.collapsed);
-  const pathname = location.pathname;
-  const explicitKeys = useMemo(() => {
-    const keys = new Set<string>();
-    for (const match of selectedRoutes) {
-      const route = match.route as unknown as Record<string, unknown>;
-      if (typeof route.path === 'string' && !route.path.includes(':'))
-        keys.add(route.path);
-      if (
-        typeof route.originPath === 'string' &&
-        !route.originPath.includes(':')
-      )
-        keys.add(route.originPath);
-      if (Array.isArray(route.parentKeys)) {
-        for (const key of route.parentKeys) {
-          if (typeof key === 'string') keys.add(key);
-        }
-      }
-    }
-    return keys;
-  }, [selectedRoutes]);
-  const activeGroupKey = useMemo(() => {
-    for (const item of menuData) {
-      if (
-        item.children?.some((child) =>
-          routeIsActive(child, pathname, explicitKeys),
-        )
-      )
-        return item.path;
-    }
-    return undefined;
-  }, [explicitKeys, menuData, pathname]);
-  // 与原型一致：五个业务分组默认展开，其余正式菜单保持收起。
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
-    const result: Record<string, boolean> = {};
-    const business = new Set([
-      '/product-manager',
-      '/sales-manager',
-      '/purchase-manager',
-      '/finance-manager',
-      '/team-manager',
-    ]);
-    for (const item of menuData) {
-      if (!item.children?.length) continue;
-      const key = item.path ?? '';
-      if (business.has(key) || key === activeGroupKey) result[key] = true;
-    }
-    return result;
-  });
-  const [popover, setPopover] = useState<{
-    item: MenuDataItem;
-    top: number;
-    trigger: HTMLButtonElement;
-  } | null>(null);
-  const popoverRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    if (activeGroupKey && !collapsed) {
-      setOpenGroups((current) =>
-        current[activeGroupKey] === true
-          ? current
-          : { ...current, [activeGroupKey]: true },
-      );
-    }
-  }, [activeGroupKey, collapsed]);
-
-  useEffect(() => {
-    setPopover(null);
-  }, [pathname]);
-
-  useEffect(() => {
-    if (!popover) return;
-    popoverRef.current?.querySelector<HTMLElement>('a')?.focus({
-      preventScroll: true,
-    });
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (
-        popoverRef.current?.contains(target) ||
-        popover.trigger.contains(target)
-      )
-        return;
-      setPopover(null);
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => document.removeEventListener('pointerdown', onPointerDown);
-  }, [popover]);
-
-  const closePopover = () => {
-    const trigger = popover?.trigger;
-    setPopover(null);
-    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
-  };
-
-  const toggleGroup = (item: MenuDataItem, trigger: HTMLButtonElement) => {
-    const key = item.path ?? '';
-    if (!collapsed) {
-      setOpenGroups((current) => ({ ...current, [key]: !current[key] }));
-      return;
-    }
-    if (popover?.item.path === key) {
-      setPopover(null);
-      return;
-    }
-    const rect = trigger.getBoundingClientRect();
-    const estimatedHeight = (item.children?.length ?? 0) * 40 + 12;
-    const top = Math.max(
-      16,
-      Math.min(rect.top, window.innerHeight - estimatedHeight - 16),
-    );
-    setPopover({ item, top, trigger });
-  };
-
-  const menuLabel = (item: MenuDataItem) =>
-    typeof item.name === 'string' ? item.name : String(item.path ?? '');
-  const renderMenuLink = (item: MenuDataItem, child = false) => {
-    const path = item.path ?? '';
-    const active = routeIsActive(item, pathname, explicitKeys);
-    return (
-      <Link
-        key={path}
-        to={path}
-        className={`${styles.menuLink} ${child ? '' : styles.menuItem} ${
-          !child && collapsed ? styles.collapsedMenuItem : ''
-        }`}
-        aria-current={active ? 'page' : undefined}
-        aria-label={!child && collapsed ? menuLabel(item) : undefined}
-        title={!child && collapsed ? menuLabel(item) : undefined}
-      >
-        {!child && (
-          <span className={styles.menuIcon}>
-            <MenuIconView item={item} />
-          </span>
-        )}
-        {(!collapsed || child || isMobile) && (
-          <span className={styles.menuLabel}>{menuLabel(item)}</span>
-        )}
-      </Link>
-    );
-  };
-
-  return (
-    <>
-      <nav
-        id="app-sidebar"
-        className={`${styles.menu} ${collapsed ? styles.menuCollapsed : ''} erp-sider-menu`}
-        aria-label={t('shell.moduleNav', '业务模块')}
-      >
-        {menuData.map((item) => {
-          const path = item.path ?? '';
-          if (item.children?.length) {
-            const selected = path === activeGroupKey;
-            const open = collapsed
-              ? popover?.item.path === path
-              : Boolean(openGroups[path]);
-            return (
-              <div key={path} className={styles.menuGroup}>
-                <button
-                  type="button"
-                  className={`${styles.groupButton} ${
-                    collapsed ? styles.collapsedGroupButton : ''
-                  }`}
-                  data-selected={selected ? 'true' : undefined}
-                  aria-label={collapsed ? menuLabel(item) : undefined}
-                  title={collapsed ? menuLabel(item) : undefined}
-                  aria-expanded={open}
-                  aria-haspopup={collapsed ? 'true' : undefined}
-                  aria-controls={collapsed ? 'app-menu-popover' : undefined}
-                  onClick={(event) => toggleGroup(item, event.currentTarget)}
-                >
-                  <span className={styles.menuIcon}>
-                    <MenuIconView item={item} />
-                  </span>
-                  {!collapsed && (
-                    <span className={styles.menuLabel}>{menuLabel(item)}</span>
-                  )}
-                  {!collapsed && (
-                    <ChevronDown
-                      className={styles.chevron}
-                      data-open={open ? 'true' : undefined}
-                      aria-hidden="true"
-                    />
-                  )}
-                </button>
-                {!collapsed && open && (
-                  <div className={styles.submenu}>
-                    {item.children.map((child) => renderMenuLink(child, true))}
-                  </div>
-                )}
-              </div>
-            );
-          }
-          return renderMenuLink(item);
-        })}
-      </nav>
-      {popover &&
-        typeof document !== 'undefined' &&
-        createPortal(
-          <nav
-            ref={popoverRef}
-            id="app-menu-popover"
-            className={`${styles.popover} app-menu-popover`}
-            aria-label={t('shell.moduleSubnav', '模块子菜单')}
-            style={{ left: 72, top: popover.top }}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                event.preventDefault();
-                event.stopPropagation();
-                closePopover();
-              }
-            }}
-          >
-            {popover.item.children?.map((child) => {
-              const active = routeIsActive(child, pathname, explicitKeys);
-              return (
-                <Link
-                  key={child.path}
-                  to={child.path ?? ''}
-                  aria-current={active ? 'page' : undefined}
-                  onClick={() => setPopover(null)}
-                >
-                  {menuLabel(child)}
-                </Link>
-              );
-            })}
-          </nav>,
-          document.body,
-        )}
-    </>
   );
 }
 

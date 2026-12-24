@@ -1,29 +1,24 @@
 import type { RequestOptions } from '@@/plugin-request/request';
-import { LinkOutlined } from '@ant-design/icons';
 import type {
   Settings as LayoutSettings,
   HeaderProps as ProLayoutHeaderProps,
 } from '@ant-design/pro-components';
 import type { RequestConfig, RunTimeLayoutConfig } from '@umijs/max';
-import { getIntl, getLocale, history, Link } from '@umijs/max';
-import { App, ConfigProvider, theme } from 'antd';
+import { getLocale, history, Link } from '@umijs/max';
+import { App, ConfigProvider } from 'antd';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import React from 'react';
 import {
   AvatarDropdown,
   ErrorBoundary,
-  Footer,
   LangDropdown,
   OfflineBanner,
-  ThemeSettingDrawer,
 } from '@/components';
 import {
   BusinessContent,
-  isBusinessWorkspacePath,
   WorkspaceHeader,
   WorkspaceSidebarToggle,
-  WorkspaceSiderMenu,
 } from '@/components/WorkspaceChrome';
 import { currentUser } from '@/services/auth/auth';
 import {
@@ -35,13 +30,12 @@ import {
   usesActionPrimary,
 } from '@/theme';
 import defaultSettings from '../config/defaultSettings';
-import { erpTheme, getLightLayoutToken } from '../config/erpTheme';
+import { erpTheme } from '../config/erpTheme';
 import { errorConfig } from './requestErrorConfig';
 
 // Initialize dayjs plugins globally
 dayjs.extend(relativeTime);
 
-const isDev = process.env.NODE_ENV === 'development';
 const loginPath = '/user/login';
 
 const isPublicWebsitePath = (pathname: string) =>
@@ -119,7 +113,6 @@ export const layout: RunTimeLayoutConfig = ({
   const settings = initialState?.settings;
   const colorPrimary = settings?.colorPrimary ?? erpTheme.prototypeBlue.color;
   const isDark = settings?.navTheme === 'realDark';
-  const isPrototypeBlue = colorPrimary === erpTheme.prototypeBlue.color;
   const actionPrimary = usesActionPrimary(history.location.pathname);
   const themeConfig = buildErpTheme(
     isDark,
@@ -127,7 +120,6 @@ export const layout: RunTimeLayoutConfig = ({
     systemFontFamily,
     actionPrimary,
   );
-  const businessRoute = isBusinessWorkspacePath(history.location.pathname);
 
   return {
     menuItemRender: (item, dom) => {
@@ -170,13 +162,7 @@ export const layout: RunTimeLayoutConfig = ({
     // waterMarkProps: {
     //   content: initialState?.currentUser?.name,
     // },
-    footerRender: businessRoute
-      ? false
-      : () => (
-          <ConfigProvider theme={themeConfig}>
-            <Footer />
-          </ConfigProvider>
-        ),
+    footerRender: false,
     onPageChange: () => {
       const { location } = history;
       // 如果没有登录，重定向到 login
@@ -190,47 +176,10 @@ export const layout: RunTimeLayoutConfig = ({
         );
       }
     },
-    bgLayoutImgList:
-      isDark && !businessRoute
-        ? [
-            {
-              src: 'https://mdn.alipayobjects.com/yuyan_qk0oxh/afts/img/D2LWSqNny4sAAAAAAAAAAAAAFl94AQBr',
-              left: 85,
-              bottom: 100,
-              height: '303px',
-            },
-            {
-              src: 'https://mdn.alipayobjects.com/yuyan_qk0oxh/afts/img/C2TWRpJpiC0AAAAAAAAAAAAAFl94AQBr',
-              bottom: -68,
-              right: -45,
-              height: '303px',
-            },
-            {
-              src: 'https://mdn.alipayobjects.com/yuyan_qk0oxh/afts/img/F6vSTbj8KpYAAAAAAAAAAAAAFl94AQBr',
-              bottom: 0,
-              left: 0,
-              width: '331px',
-            },
-          ]
-        : undefined,
-    links:
-      isDev && !businessRoute
-        ? [
-            <Link key="openapi" to="/umi/plugin/openapi" target="_blank">
-              <LinkOutlined />
-              <span>
-                {getIntl().formatMessage({
-                  id: 'component.globalHeader.openApiDocs',
-                  defaultMessage: 'OpenAPI 文档',
-                })}
-              </span>
-            </Link>,
-          ]
-        : [],
+    links: [],
     // Replace ProLayout's default ErrorBoundary with our offline-aware version,
     // so chunk load errors show friendly messages instead of "Something went wrong."
     ErrorBoundary,
-    menuHeaderRender: undefined,
     // 自定义 403 页面
     // unAccessible: <div>unAccessible</div>,
     // 增加一个 loading 的状态
@@ -263,89 +212,37 @@ export const layout: RunTimeLayoutConfig = ({
         }}
       >
         <App className="flex min-h-0 flex-1 flex-col">
-          {businessRoute ? (
-            <BusinessContent>{children}</BusinessContent>
-          ) : (
-            children
-          )}
-          {!businessRoute && (
-            <ThemeSettingDrawer
-              open={Boolean(initialState?.settingDrawerOpen)}
-              onOpenChange={(open) => {
-                setInitialState((s) => ({
-                  ...s,
-                  settingDrawerOpen: open,
-                }));
-              }}
-              disableUrlParams
-              enableDarkTheme
-              colorList={erpTheme.colorPresets.map((preset) => ({
-                ...preset,
-                title: getIntl().formatMessage({
-                  id: `app.setting.themecolor.${preset.key}`,
-                }),
-              }))}
-              settings={{ ...settings, colorPrimary }}
-              onSettingChange={(settings) => {
-                setInitialState((s) => ({
-                  ...s,
-                  settings,
-                  themePreference:
-                    settings.navTheme !== s?.settings?.navTheme
-                      ? settings.navTheme === 'realDark'
-                        ? 'dark'
-                        : 'light'
-                      : s?.themePreference,
-                }));
-              }}
-            />
-          )}
+          <BusinessContent>{children}</BusinessContent>
         </App>
       </ConfigProvider>
     ),
     ...settings,
-    ...(businessRoute
-      ? {
-          className: `erp-workspace-layout${
-            actionPrimary ? ' erp-action-primary' : ''
-          }`,
-          layout: 'mix' as const,
-          fixedHeader: true,
-          fixSiderbar: true,
-          siderWidth: 224,
-          breakpoint: false as const,
-          menu: { locale: true, collapsedWidth: 64 },
-          disableMobile: true,
-          collapsed: Boolean(initialState?.siderCollapsed),
-          onCollapse: (next: boolean) => {
-            setInitialState((state) => ({
-              ...state,
-              siderCollapsed: next,
-            }));
-          },
-          menuHeaderRender: false as const,
-          collapsedButtonRender: (collapsed?: boolean) => (
-            <WorkspaceSidebarToggle collapsed={Boolean(collapsed)} />
-          ),
-          headerRender: (props: ProLayoutHeaderProps) => (
-            <WorkspaceHeader {...props} />
-          ),
-          menuContentRender: (props: ProLayoutHeaderProps) => (
-            <WorkspaceSiderMenu {...props} />
-          ),
-          links: [],
-        }
-      : {}),
+    className: `erp-workspace-layout${
+      actionPrimary ? ' erp-action-primary' : ''
+    }`,
+    layout: 'mix' as const,
+    fixedHeader: true,
+    fixSiderbar: true,
+    siderWidth: 224,
+    breakpoint: false as const,
+    menu: { locale: true, collapsedWidth: 64 },
+    disableMobile: true,
+    collapsed: Boolean(initialState?.siderCollapsed),
+    onCollapse: (next: boolean) => {
+      setInitialState((state) => ({
+        ...state,
+        siderCollapsed: next,
+      }));
+    },
+    menuHeaderRender: false as const,
+    collapsedButtonRender: (collapsed?: boolean) => (
+      <WorkspaceSidebarToggle collapsed={Boolean(collapsed)} />
+    ),
+    headerRender: (props: ProLayoutHeaderProps) => (
+      <WorkspaceHeader {...props} />
+    ),
     colorPrimary,
-    token: businessRoute
-      ? getErpLayoutToken(isDark)
-      : isDark
-        ? undefined
-        : getLightLayoutToken(
-            isPrototypeBlue
-              ? erpTheme.prototypeTokens
-              : theme.getDesignToken({ token: { colorPrimary } }),
-          ),
+    token: getErpLayoutToken(isDark),
   };
 };
 

@@ -1,7 +1,6 @@
 import './index.less';
 import {
   ModalForm,
-  PageContainer,
   type ProColumns,
   ProForm,
   ProFormDigit,
@@ -12,6 +11,8 @@ import {
 import { Button, Drawer, Popconfirm, Tag } from 'antd';
 import React, { useState } from 'react';
 import { Access, useAccess } from 'umi';
+import WorkspacePage from '@/components/WorkspacePage';
+import { useI18n } from '@/hooks/useI18n';
 import {
   addRole,
   delRole,
@@ -22,6 +23,7 @@ import {
 } from '@/services/user/role';
 
 const RoleManage: React.FC = () => {
+  const t = useI18n();
   const { hasPermission } = useAccess();
   const [loading, setLoading] = useState<boolean>(false);
   const [formRole, setFormRole] = useState<Role.Role>({});
@@ -419,7 +421,7 @@ const RoleManage: React.FC = () => {
   ];
 
   return (
-    <PageContainer>
+    <WorkspacePage title={t('menu.system-manage.role-manage', '角色管理')}>
       <ProTable<Role.Role>
         columns={roleColumns}
         dataSource={list}
@@ -609,7 +611,7 @@ const RoleManage: React.FC = () => {
           options={false}
         ></ProTable>
       </Drawer>
-    </PageContainer>
+    </WorkspacePage>
   );
 };
 

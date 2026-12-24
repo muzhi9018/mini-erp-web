@@ -1,13 +1,13 @@
 import { PlusOutlined } from '@ant-design/icons';
 import {
   type ActionType,
-  PageContainer,
   type ProColumns,
   ProTable,
 } from '@ant-design/pro-components';
 import { useIntl } from '@umijs/max';
 import { Button, message } from 'antd';
 import { useEffect, useRef, useState } from 'react';
+import WorkspacePage from '@/components/WorkspacePage';
 import { useI18n } from '@/hooks/useI18n';
 import { getSystemLocales } from '@/services/system/locale';
 import { listCategories } from '@/services/website/productCategory';
@@ -81,7 +81,7 @@ const CategoryManager = () => {
   ];
 
   return (
-    <PageContainer title={t('categoryManager.title', '分类管理')}>
+    <WorkspacePage title={t('categoryManager.title', '分类管理')}>
       {contextHolder}
       <ProTable<Website.Category>
         actionRef={actionRef}
@@ -154,7 +154,7 @@ const CategoryManager = () => {
           }}
         />
       )}
-    </PageContainer>
+    </WorkspacePage>
   );
 };
 

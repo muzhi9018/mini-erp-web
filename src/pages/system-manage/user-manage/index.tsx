@@ -2,7 +2,6 @@ import { CheckCircleFilled, InfoCircleOutlined } from '@ant-design/icons';
 import {
   type ActionType,
   ModalForm,
-  PageContainer,
   type ProColumns,
   ProFormRadio,
   ProFormSelect,
@@ -13,6 +12,7 @@ import { useModel } from '@umijs/max';
 import { Button, Modal, message, Popconfirm, Switch, Typography } from 'antd';
 import { useRef, useState } from 'react';
 import { Access, useAccess } from 'umi';
+import WorkspacePage from '@/components/WorkspacePage';
 import { useI18n } from '@/hooks/useI18n';
 import { listAllRoles } from '@/services/user/role';
 import {
@@ -260,7 +260,7 @@ const UserManage = () => {
   ];
 
   return (
-    <PageContainer title={t('userManager.title', '用户管理')}>
+    <WorkspacePage title={t('userManager.title', '用户管理')}>
       {contextHolder}
       <ProTable<User.SysUser>
         actionRef={actionRef}
@@ -516,7 +516,7 @@ const UserManage = () => {
           </Button>
         </Modal>
       )}
-    </PageContainer>
+    </WorkspacePage>
   );
 };
 

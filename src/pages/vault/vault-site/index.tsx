@@ -2,7 +2,6 @@ import { PlusOutlined } from '@ant-design/icons';
 import {
   type ActionType,
   ModalForm,
-  PageContainer,
   type ProColumns,
   ProFormDigit,
   ProFormSelect,
@@ -12,6 +11,7 @@ import {
 import { Access, useAccess } from '@umijs/max';
 import { Button, message, Popconfirm } from 'antd';
 import { useRef, useState } from 'react';
+import WorkspacePage from '@/components/WorkspacePage';
 import { useI18n } from '@/hooks/useI18n';
 import {
   createSite,
@@ -163,7 +163,7 @@ const VaultSite = () => {
   ];
 
   return (
-    <PageContainer title={t('vaultSite.title', '密码库站点配置')}>
+    <WorkspacePage title={t('vaultSite.title', '密码库站点配置')}>
       {contextHolder}
       <ProTable<Vault.Site, Vault.SiteListParams>
         actionRef={actionRef}
@@ -287,7 +287,7 @@ const VaultSite = () => {
           />
         </ModalForm>
       )}
-    </PageContainer>
+    </WorkspacePage>
   );
 };
 
