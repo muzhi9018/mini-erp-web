@@ -3,6 +3,7 @@
 import { join } from 'node:path';
 import { defineConfig } from '@umijs/max';
 import defaultSettings from './defaultSettings';
+import { erpTheme } from './erpTheme';
 import proxy from './proxy';
 
 import routes from './routes';
@@ -163,7 +164,8 @@ const config: ReturnType<typeof defineConfig> = defineConfig({
       variant: 'filled',
       theme: {
         token: {
-          fontFamily: 'AlibabaSans, sans-serif',
+          fontFamily: erpTheme.fontFamily,
+          fontFamilyCode: erpTheme.fontFamilyCode,
         },
       },
     },

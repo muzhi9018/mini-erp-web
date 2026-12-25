@@ -1,17 +1,8 @@
 import { FilterOutlined, PictureOutlined } from '@ant-design/icons';
+import { ProTable, type ProTableProps } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
-import type { TableProps } from 'antd';
-import {
-  App,
-  Button,
-  Form,
-  Input,
-  Modal,
-  Popconfirm,
-  Select,
-  Table,
-} from 'antd';
+import { App, Button, Form, Input, Modal, Popconfirm, Select } from 'antd';
 import { type ReactNode, useState } from 'react';
 import { useI18n } from '@/hooks/useI18n';
 import {
@@ -301,7 +292,7 @@ function SkuRows({
   inline = false,
   ...table
 }: Pick<
-  TableProps<Product.Sku>,
+  ProTableProps<Product.Sku, Record<string, unknown>>,
   'dataSource' | 'loading' | 'pagination' | 'scroll'
 > & {
   product?: Product.Detail;
@@ -331,11 +322,16 @@ function SkuRows({
   };
   return (
     <>
-      <Table<Product.Sku>
+      <ProTable<Product.Sku>
         {...table}
         rowKey="id"
         size="small"
         tableLayout="auto"
+        search={false}
+        options={false}
+        dateFormatter="string"
+        toolBarRender={false}
+        cardProps={false}
         className={`${styles.table} ${styles.skuTable}`}
         columns={[
           {
@@ -462,7 +458,7 @@ function SkuRows({
             title: t('product.status', '状态'),
             dataIndex: 'status',
             className: 'sku-col-state',
-            render: (value) => <StatusTag status={value} />,
+            render: (_, sku) => <StatusTag status={sku.status} />,
             width: '8%',
           },
           {

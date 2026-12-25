@@ -1,8 +1,12 @@
-import { ModalForm, ProFormText } from '@ant-design/pro-components';
+import {
+  ModalForm,
+  type ProColumns,
+  ProFormText,
+  ProTable,
+} from '@ant-design/pro-components';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, App, Button, Form, Modal, Tooltip } from 'antd';
 import { useRef, useState } from 'react';
-import { GridTable } from '@/components/GridTable';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { useI18n } from '@/hooks/useI18n';
@@ -269,6 +273,75 @@ export default function SupplierFormModal({
     return false;
   };
 
+  const syncPaymentColumns: ProColumns<Purchase.PaymentSyncTarget>[] = [
+    {
+      title: t('purchase.supplierSyncColPaymentNo', '付款单号'),
+      key: 'paymentNumber',
+      search: false,
+      render: (_, item) => (
+        <>
+          <strong>{item.paymentNumber || item.paymentId}</strong>
+          {item.purchaseNumber && (
+            <div className={styles.muted}>{item.purchaseNumber}</div>
+          )}
+        </>
+      ),
+    },
+    {
+      title: t('purchase.supplierSyncColStage', '付款阶段'),
+      key: 'paymentStage',
+      search: false,
+      render: (_, item) =>
+        t(
+          `purchase.${stageLabelKey(item.paymentStage)}`,
+          (purchaseZh as Record<string, string>)[
+            stageLabelKey(item.paymentStage)
+          ],
+        ),
+    },
+    {
+      title: t('purchase.payColLocked', '锁定金额'),
+      key: 'amount',
+      align: 'right',
+      search: false,
+      render: (_, item) => cny(item.amount),
+    },
+    {
+      title: t('purchase.supplierSyncColStatus', '当前状态'),
+      key: 'status',
+      search: false,
+      render: (_, item) =>
+        item.status ? (
+          <PaymentExecutionStatusTag status={item.status} />
+        ) : (
+          <Tooltip
+            title={t(
+              'purchase.supplierSyncStatusUnavailable',
+              '未返回当前状态',
+            )}
+          >
+            <span className={styles.muted}>—</span>
+          </Tooltip>
+        ),
+    },
+    {
+      title: t('purchase.supplierSyncColBank', '当前收款资料'),
+      key: 'bank',
+      search: false,
+      render: (_, item) => (
+        <>
+          <div className={supStyles.cellPrimary}>{item.accountName || '—'}</div>
+          <div className={supStyles.cellSecondary}>
+            {item.bankName || '—'} ·{' '}
+            <span className={supStyles.monoAccount}>
+              {item.accountNo || '—'}
+            </span>
+          </div>
+        </>
+      ),
+    },
+  ];
+
   return (
     <>
       <ModalForm<SupplierFormValues>
@@ -480,62 +553,18 @@ export default function SupplierFormModal({
             )}
           </div>
 
-          <GridTable
-            minimum={680}
-            alignRight={[2]}
-            headers={[
-              t('purchase.supplierSyncColPaymentNo', '付款单号'),
-              t('purchase.supplierSyncColStage', '付款阶段'),
-              t('purchase.payColLocked', '锁定金额'),
-              t('purchase.supplierSyncColStatus', '当前状态'),
-              t('purchase.supplierSyncColBank', '当前收款资料'),
-            ]}
-          >
-            {syncPreview.preview.affectedPayments.map((item) => (
-              <tr key={String(item.paymentId)}>
-                <td>
-                  <strong>{item.paymentNumber || item.paymentId}</strong>
-                  {item.purchaseNumber && (
-                    <div className={styles.muted}>{item.purchaseNumber}</div>
-                  )}
-                </td>
-                <td>
-                  {t(
-                    `purchase.${stageLabelKey(item.paymentStage)}`,
-                    (purchaseZh as Record<string, string>)[
-                      stageLabelKey(item.paymentStage)
-                    ],
-                  )}
-                </td>
-                <td className="quote-right">{cny(item.amount)}</td>
-                <td>
-                  {item.status ? (
-                    <PaymentExecutionStatusTag status={item.status} />
-                  ) : (
-                    <Tooltip
-                      title={t(
-                        'purchase.supplierSyncStatusUnavailable',
-                        '未返回当前状态',
-                      )}
-                    >
-                      <span className={styles.muted}>—</span>
-                    </Tooltip>
-                  )}
-                </td>
-                <td>
-                  <div className={supStyles.cellPrimary}>
-                    {item.accountName || '—'}
-                  </div>
-                  <div className={supStyles.cellSecondary}>
-                    {item.bankName || '—'} ·{' '}
-                    <span className={supStyles.monoAccount}>
-                      {item.accountNo || '—'}
-                    </span>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </GridTable>
+          <ProTable<Purchase.PaymentSyncTarget>
+            rowKey={(item) => String(item.paymentId)}
+            columns={syncPaymentColumns}
+            dataSource={syncPreview.preview.affectedPayments}
+            search={false}
+            options={false}
+            dateFormatter="string"
+            pagination={false}
+            toolBarRender={false}
+            cardProps={false}
+            scroll={{ x: 680 }}
+          />
         </Modal>
       )}
     </>

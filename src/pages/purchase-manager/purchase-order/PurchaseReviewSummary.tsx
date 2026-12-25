@@ -1,9 +1,18 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { Alert } from 'antd';
-import { GridTable } from '@/components/GridTable';
+import type { ReactNode } from 'react';
 import { useI18n } from '@/hooks/useI18n';
 import purchaseZh from '@/locales/zh-CN/purchase';
 import { cny } from '@/pages/finance-manager/shared';
 import { termLabelKey, VoucherPreviewTrigger } from '../shared/ui';
+
+type DiffRow = {
+  key: string;
+  field: string;
+  before: ReactNode;
+  after: ReactNode;
+  changed?: boolean;
+};
 
 export function PurchaseReviewSummary({
   order,
@@ -36,6 +45,118 @@ export function PurchaseReviewSummary({
       ? t('purchase.invoiceRequiredSplitLabel', '尾款须票后付款（订金不等票）')
       : t('purchase.invoiceRequiredLabel', '须票后付款');
   };
+
+  const diffRows: DiffRow[] =
+    isChange && prevRev
+      ? [
+          {
+            key: 'supplier',
+            field: t('purchase.colSupplier', '供应商'),
+            before: prevRev.supplierName,
+            after: targetRev.supplierName,
+            changed: prevRev.supplierId !== targetRev.supplierId,
+          },
+          {
+            key: 'totalAmount',
+            field: t('purchase.colTotalAmount', '采购总额'),
+            before: cny(prevRev.totalAmount),
+            after: cny(targetRev.totalAmount),
+            changed: prevRev.totalAmount !== targetRev.totalAmount,
+          },
+          {
+            key: 'advance',
+            field: t('purchase.colEmployeeAdvance', '员工垫付'),
+            before: (
+              <>
+                {cny(prevRev.advanceAmount)}
+                {prevRev.employeeName ? ` · ${prevRev.employeeName}` : ''}
+                {prevRev.advanceAttachments?.length ? (
+                  <span className="ml-2">
+                    <VoucherPreviewTrigger
+                      attachments={prevRev.advanceAttachments}
+                    />
+                  </span>
+                ) : null}
+              </>
+            ),
+            after: (
+              <>
+                {cny(targetRev.advanceAmount)}
+                {targetRev.employeeName ? ` · ${targetRev.employeeName}` : ''}
+                {targetRev.advanceAttachments?.length ? (
+                  <span className="ml-2">
+                    <VoucherPreviewTrigger
+                      attachments={targetRev.advanceAttachments}
+                    />
+                  </span>
+                ) : null}
+              </>
+            ),
+            changed:
+              prevRev.advanceAmount !== targetRev.advanceAmount ||
+              prevRev.employeeId !== targetRev.employeeId,
+          },
+          {
+            key: 'directAmount',
+            field: t('purchase.colCompanyDirect', '公司直付额'),
+            before: cny(prevRev.directAmount),
+            after: cny(targetRev.directAmount),
+            changed: prevRev.directAmount !== targetRev.directAmount,
+          },
+          ...((prevRev.directAmount ?? 0) > 0 ||
+          (targetRev.directAmount ?? 0) > 0
+            ? [
+                {
+                  key: 'paymentTerm',
+                  field: t('purchase.supplierPaymentTerm', '供应商付款约定'),
+                  before: termText(prevRev),
+                  after: termText(targetRev),
+                  changed:
+                    prevRev.paymentTerm !== targetRev.paymentTerm ||
+                    prevRev.depositAmount !== targetRev.depositAmount,
+                },
+                {
+                  key: 'invoiceRequired',
+                  field: t('purchase.invoiceRequiredLabel', '须票后付款'),
+                  before: invoiceConditionText(prevRev),
+                  after: invoiceConditionText(targetRev),
+                },
+              ]
+            : []),
+        ]
+      : [];
+
+  const diffColumns: ProColumns<DiffRow>[] = [
+    {
+      title: t('purchase.diffField', '核对项'),
+      dataIndex: 'field',
+      key: 'field',
+      search: false,
+    },
+    {
+      title: t('purchase.diffBefore', '变更前（已锁版本）'),
+      key: 'before',
+      search: false,
+      render: (_, row) => row.before,
+    },
+    {
+      title: t('purchase.diffAfter', '变更后（待审版本）'),
+      key: 'after',
+      search: false,
+      render: (_, row) => (
+        <span
+          className={
+            row.changed
+              ? 'font-semibold text-[var(--ant-color-primary-text)]'
+              : ''
+          }
+        >
+          {row.after}
+        </span>
+      ),
+    },
+  ];
+
   return (
     <>
       {isChange && targetRev.changeReason && (
@@ -47,110 +168,18 @@ export function PurchaseReviewSummary({
       )}
 
       {isChange && prevRev ? (
-        <GridTable
-          minimum={560}
-          headers={[
-            t('purchase.diffField', '核对项'),
-            t('purchase.diffBefore', '变更前（已锁版本）'),
-            t('purchase.diffAfter', '变更后（待审版本）'),
-          ]}
-        >
-          <tr>
-            <td>{t('purchase.colSupplier', '供应商')}</td>
-            <td>{prevRev.supplierName}</td>
-            <td
-              className={
-                prevRev.supplierId !== targetRev.supplierId
-                  ? 'font-semibold text-[var(--ant-color-primary-text)]'
-                  : ''
-              }
-            >
-              {targetRev.supplierName}
-            </td>
-          </tr>
-          <tr>
-            <td>{t('purchase.colTotalAmount', '采购总额')}</td>
-            <td>{cny(prevRev.totalAmount)}</td>
-            <td
-              className={
-                prevRev.totalAmount !== targetRev.totalAmount
-                  ? 'font-semibold text-[var(--ant-color-primary-text)]'
-                  : ''
-              }
-            >
-              {cny(targetRev.totalAmount)}
-            </td>
-          </tr>
-          <tr>
-            <td>{t('purchase.colEmployeeAdvance', '员工垫付')}</td>
-            <td>
-              {cny(prevRev.advanceAmount)}
-              {prevRev.employeeName ? ` · ${prevRev.employeeName}` : ''}
-              {prevRev.advanceAttachments?.length ? (
-                <span className="ml-2">
-                  <VoucherPreviewTrigger
-                    attachments={prevRev.advanceAttachments}
-                  />
-                </span>
-              ) : null}
-            </td>
-            <td
-              className={
-                prevRev.advanceAmount !== targetRev.advanceAmount ||
-                prevRev.employeeId !== targetRev.employeeId
-                  ? 'font-semibold text-[var(--ant-color-primary-text)]'
-                  : ''
-              }
-            >
-              {cny(targetRev.advanceAmount)}
-              {targetRev.employeeName ? ` · ${targetRev.employeeName}` : ''}
-              {targetRev.advanceAttachments?.length ? (
-                <span className="ml-2">
-                  <VoucherPreviewTrigger
-                    attachments={targetRev.advanceAttachments}
-                  />
-                </span>
-              ) : null}
-            </td>
-          </tr>
-          <tr>
-            <td>{t('purchase.colCompanyDirect', '公司直付额')}</td>
-            <td>{cny(prevRev.directAmount)}</td>
-            <td
-              className={
-                prevRev.directAmount !== targetRev.directAmount
-                  ? 'font-semibold text-[var(--ant-color-primary-text)]'
-                  : ''
-              }
-            >
-              {cny(targetRev.directAmount)}
-            </td>
-          </tr>
-          {((prevRev.directAmount ?? 0) > 0 ||
-            (targetRev.directAmount ?? 0) > 0) && (
-            <>
-              <tr>
-                <td>{t('purchase.supplierPaymentTerm', '供应商付款约定')}</td>
-                <td>{termText(prevRev)}</td>
-                <td
-                  className={
-                    prevRev.paymentTerm !== targetRev.paymentTerm ||
-                    prevRev.depositAmount !== targetRev.depositAmount
-                      ? 'font-semibold text-[var(--ant-color-primary-text)]'
-                      : ''
-                  }
-                >
-                  {termText(targetRev)}
-                </td>
-              </tr>
-              <tr>
-                <td>{t('purchase.invoiceRequiredLabel', '须票后付款')}</td>
-                <td>{invoiceConditionText(prevRev)}</td>
-                <td>{invoiceConditionText(targetRev)}</td>
-              </tr>
-            </>
-          )}
-        </GridTable>
+        <ProTable<DiffRow>
+          rowKey="key"
+          columns={diffColumns}
+          dataSource={diffRows}
+          search={false}
+          options={false}
+          dateFormatter="string"
+          pagination={false}
+          toolBarRender={false}
+          cardProps={false}
+          scroll={{ x: 560 }}
+        />
       ) : (
         <dl className="grid gap-3 rounded border border-[var(--ant-color-border-secondary)] p-3 sm:grid-cols-2">
           <div>

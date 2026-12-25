@@ -1,3 +1,4 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useAccess } from '@umijs/max';
 import {
   Alert,
@@ -18,13 +19,7 @@ import VoucherUpload, {
 import { purchaseDetailPath } from '@/pages/purchase-manager/shared/ui';
 import { ORDER_SETTLEMENT_VOUCHER_MODEL } from '@/services/system/attachment';
 import { useStyles as useOrderStyles } from '../shared/style';
-import {
-  dateText,
-  errorMessage,
-  Field,
-  GridTable,
-  QueryStatus,
-} from '../shared/ui';
+import { dateText, errorMessage, Field, QueryStatus } from '../shared/ui';
 import { orderDetailPath, type TextKey } from './shared';
 
 export function isValidSettlementReferenceRate(value: string) {
@@ -585,40 +580,64 @@ export function CompletionCostsTable({
   costs: (Finance.SalesOrderCost | Finance.CompletionCostSnapshot)[];
 }) {
   const t = useI18n();
+  const columns: ProColumns<
+    Finance.SalesOrderCost | Finance.CompletionCostSnapshot
+  >[] = [
+    {
+      title: t('order.costItem', '成本项'),
+      key: 'costItemName',
+      render: (_, cost) => cost.costItemName || '—',
+    },
+    {
+      title: t('order.costAmountCny', '金额 · CNY'),
+      key: 'amount',
+      align: 'right',
+      render: (_, cost) => cny(cost.amount),
+    },
+    {
+      title: t('order.costSource', '来源'),
+      key: 'source',
+      render: (_, cost) =>
+        cost.source === 'PURCHASE'
+          ? t('order.costSourcePurchase', '采购归集')
+          : t('order.costSourceManual', '人工录入'),
+    },
+    {
+      title: t('order.occurredAt', '发生时间'),
+      key: 'occurredAt',
+      render: (_, cost) => (
+        <span className="whitespace-nowrap">
+          {cost.occurredAt ? revisionTime(cost.occurredAt) : '—'}
+        </span>
+      ),
+    },
+    {
+      title: t('order.costRemark', '成本备注'),
+      key: 'remark',
+      render: (_, cost) => (
+        <span className="whitespace-pre-wrap break-words">
+          {cost.remark || '—'}
+        </span>
+      ),
+    },
+  ];
   return (
-    <GridTable
-      minimum={620}
-      alignRight={[1]}
-      headers={[
-        t('order.costItem', '成本项'),
-        t('order.costAmountCny', '金额 · CNY'),
-        t('order.costSource', '来源'),
-        t('order.occurredAt', '发生时间'),
-        t('order.costRemark', '成本备注'),
-      ]}
-    >
-      {costs.map((cost, index) => (
-        <tr
-          key={String(
-            cost.id ?? `${cost.costItemId ?? cost.costItemName}-${index}`,
-          )}
-        >
-          <td>{cost.costItemName || '—'}</td>
-          <td className="quote-right">{cny(cost.amount)}</td>
-          <td>
-            {cost.source === 'PURCHASE'
-              ? t('order.costSourcePurchase', '采购归集')
-              : t('order.costSourceManual', '人工录入')}
-          </td>
-          <td className="whitespace-nowrap">
-            {cost.occurredAt ? revisionTime(cost.occurredAt) : '—'}
-          </td>
-          <td className="whitespace-pre-wrap break-words">
-            {cost.remark || '—'}
-          </td>
-        </tr>
-      ))}
-    </GridTable>
+    <ProTable<Finance.SalesOrderCost | Finance.CompletionCostSnapshot>
+      rowKey={(cost, index) =>
+        String(
+          cost.id ?? `${cost.costItemId ?? cost.costItemName}-${index ?? 0}`,
+        )
+      }
+      columns={columns}
+      dataSource={costs}
+      search={false}
+      options={false}
+      dateFormatter="string"
+      pagination={false}
+      toolBarRender={false}
+      cardProps={false}
+      scroll={{ x: 620 }}
+    />
   );
 }
 
@@ -640,31 +659,51 @@ export function CompletionDiff({
   afterLabel?: string;
 }) {
   const t = useI18n();
+  const columns: ProColumns<DiffRow>[] = [
+    {
+      title: t('order.revisionField', '项目'),
+      dataIndex: 'label',
+      key: 'label',
+    },
+    {
+      title: beforeLabel ?? t('order.revisionBefore', '原值'),
+      key: 'before',
+      render: (_, row) => (
+        <span className="whitespace-pre-wrap break-words">{row.before}</span>
+      ),
+    },
+    {
+      title: afterLabel ?? t('order.revisionAfter', '新值'),
+      key: 'after',
+      render: (_, row) => (
+        <span className="whitespace-pre-wrap break-words">{row.after}</span>
+      ),
+    },
+    {
+      title: t('order.state', '订单状态'),
+      key: 'changed',
+      render: (_, row) => (
+        <Tag color={row.changed ? 'blue' : 'default'}>
+          {row.changed
+            ? t('order.revisionChanged', '已变化')
+            : t('order.revisionUnchanged', '未变化')}
+        </Tag>
+      ),
+    },
+  ];
   return (
-    <GridTable
-      minimum={620}
-      headers={[
-        t('order.revisionField', '项目'),
-        beforeLabel ?? t('order.revisionBefore', '原值'),
-        afterLabel ?? t('order.revisionAfter', '新值'),
-        t('order.state', '订单状态'),
-      ]}
-    >
-      {rows.map((row) => (
-        <tr key={row.key}>
-          <td>{row.label}</td>
-          <td className="whitespace-pre-wrap break-words">{row.before}</td>
-          <td className="whitespace-pre-wrap break-words">{row.after}</td>
-          <td>
-            <Tag color={row.changed ? 'blue' : 'default'}>
-              {row.changed
-                ? t('order.revisionChanged', '已变化')
-                : t('order.revisionUnchanged', '未变化')}
-            </Tag>
-          </td>
-        </tr>
-      ))}
-    </GridTable>
+    <ProTable<DiffRow>
+      rowKey="key"
+      columns={columns}
+      dataSource={rows}
+      search={false}
+      options={false}
+      dateFormatter="string"
+      pagination={false}
+      toolBarRender={false}
+      cardProps={false}
+      scroll={{ x: 620 }}
+    />
   );
 }
 

@@ -3,9 +3,10 @@ import {
   PlusOutlined,
   SearchOutlined,
 } from '@ant-design/icons';
+import { ProTable } from '@ant-design/pro-components';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { history, useAccess, useLocation } from '@umijs/max';
-import { Button, Empty, Image, Input, Select, Table, TreeSelect } from 'antd';
+import { Button, Empty, Image, Input, Select, TreeSelect } from 'antd';
 import dayjs from 'dayjs';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { type Key, useRef, useState } from 'react';
@@ -212,7 +213,7 @@ export default function ProductCatalog() {
         {query.isError && !query.data ? (
           <LoadError retry={() => void query.refetch()} />
         ) : (
-          <Table<Product.Item>
+          <ProTable<Product.Item>
             rowKey={(product) => String(product.id)}
             rowClassName={(product) =>
               expandedRows.includes(String(product.id))
@@ -221,6 +222,11 @@ export default function ProductCatalog() {
             }
             className={`${styles.table} ${styles.catalogTable}`}
             size="medium"
+            search={false}
+            options={false}
+            dateFormatter="string"
+            toolBarRender={false}
+            cardProps={false}
             loading={query.isFetching}
             dataSource={query.data?.records}
             scroll={{
@@ -277,7 +283,6 @@ export default function ProductCatalog() {
               ),
             }}
             columns={[
-              Table.EXPAND_COLUMN,
               {
                 title: t('product.productIdentity', '商品 / 编码'),
                 key: 'product',
@@ -324,12 +329,12 @@ export default function ProductCatalog() {
                 title: t('product.category', '商品分类'),
                 dataIndex: 'categoryName',
                 width: '25%',
-                render: (name, product) => (
+                render: (_, product) => (
                   <div className={styles.catalogCategory}>
                     {flat.find((item) =>
                       sameId(item.category.id, product.categoryId),
                     )?.path ??
-                      name ??
+                      product.categoryName ??
                       '—'}
                   </div>
                 ),
@@ -338,26 +343,28 @@ export default function ProductCatalog() {
                 title: t('product.skuCount', 'SKU 数'),
                 dataIndex: 'skuCount',
                 width: '8%',
-                render: (count) => (
+                render: (_, product) => (
                   <span className="tabular-nums whitespace-nowrap">
-                    {count}
+                    {product.skuCount}
                   </span>
                 ),
               },
               {
                 title: t('product.status', '状态'),
                 dataIndex: 'status',
-                render: (value) => <StatusTag status={value} />,
+                render: (_, product) => <StatusTag status={product.status} />,
                 width: '10%',
               },
               {
                 title: t('product.updatedAt', '更新时间'),
                 dataIndex: 'gmtModified',
-                render: (value) => (
+                render: (_, product) => (
                   <span
                     className={`${styles.muted} whitespace-nowrap tabular-nums text-xs`}
                   >
-                    {value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '—'}
+                    {product.gmtModified
+                      ? dayjs(product.gmtModified).format('YYYY-MM-DD HH:mm')
+                      : '—'}
                   </span>
                 ),
                 width: '17%',

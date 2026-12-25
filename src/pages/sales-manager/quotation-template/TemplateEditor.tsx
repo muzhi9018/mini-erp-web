@@ -1,4 +1,5 @@
 import { PlusOutlined, SaveOutlined } from '@ant-design/icons';
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQueryClient } from '@tanstack/react-query';
 import { history } from '@umijs/max';
 import { Alert, App, Button, Input } from 'antd';
@@ -15,7 +16,6 @@ import { useStyles } from '../shared/style';
 import {
   errorMessage,
   Field,
-  GridTable,
   Panel,
   ProductLabel,
   TemplateEmpty,
@@ -198,6 +198,164 @@ export default function TemplateEditor({
       );
     }
   };
+  const columns: ProColumns<Row>[] = [
+    {
+      title: t('quotation.index', '序号'),
+      key: 'index',
+      width: 52,
+      render: (_, __, index) => (
+        <span className={styles.index}>
+          {String(index + 1).padStart(2, '0')}
+        </span>
+      ),
+    },
+    {
+      title: t('quotation.templateSku', '商品 / SKU'),
+      key: 'sku',
+      render: (_, row, index) => {
+        const line = index + 1;
+        return row.product ? (
+          <ProductLabel
+            name={row.product.productName}
+            code={row.product.code}
+            model={row.product.model}
+            specification={row.product.specificationText}
+          />
+        ) : (
+          <>
+            <strong>{row.skuId}</strong>
+            <div className={styles.muted}>
+              {t('quotation.templateLinePosition', '原明细位置 {line}', {
+                line,
+              })}
+            </div>
+          </>
+        );
+      },
+    },
+    {
+      title: t('quotation.templateCurrency', '当前售价币种'),
+      key: 'currency',
+      width: 124,
+      render: (_, row) => (
+        <span className={styles.money}>{row.referenceSaleCurrency || '—'}</span>
+      ),
+    },
+    {
+      title: t('quotation.lineFold', '行折扣'),
+      key: 'fold',
+      width: 142,
+      render: (_, row, index) => {
+        const line = index + 1;
+        const rowFoldError = foldError(row.fold);
+        return (
+          <>
+            <div className={styles.templateRate}>
+              <FoldInput
+                label={t('quotation.lineDiscountValue', '第 {line} 行优惠值', {
+                  line,
+                })}
+                value={row.fold}
+                error={rowFoldError}
+                onChange={(value) => {
+                  setRows((previous) =>
+                    previous.map((item) =>
+                      item.key === row.key ? { ...item, fold: value } : item,
+                    ),
+                  );
+                  markChanged();
+                }}
+              />
+            </div>
+            {rowFoldError && (
+              <div className={fieldStyles.error}>{rowFoldError}</div>
+            )}
+          </>
+        );
+      },
+    },
+    {
+      title: t('quotation.templateStatus', '当前可用性'),
+      key: 'status',
+      width: 160,
+      render: (_, row) => {
+        const issues = row.issues?.length
+          ? row.issues
+          : !row.product
+            ? ['OPTION_UNAVAILABLE']
+            : mixed
+              ? ['CURRENCY_CONFLICT']
+              : [];
+        return <TemplateLineStatus issues={issues} />;
+      },
+    },
+    {
+      title: t('quotation.remark', '备注'),
+      key: 'remark',
+      render: (_, row, index) => {
+        const line = index + 1;
+        return (
+          <Input.TextArea
+            aria-label={t('quotation.lineRemark', '第 {line} 行备注', {
+              line,
+            })}
+            value={row.remark ?? ''}
+            rows={1}
+            maxLength={1024}
+            onChange={(event) => {
+              setRows((previous) =>
+                previous.map((item) =>
+                  item.key === row.key
+                    ? { ...item, remark: event.target.value }
+                    : item,
+                ),
+              );
+              markChanged();
+            }}
+          />
+        );
+      },
+    },
+    {
+      title: t('quotation.actions', '操作'),
+      key: 'actions',
+      width: 108,
+      align: 'right',
+      render: (_, row, index) => {
+        const line = index + 1;
+        return (
+          <div className={styles.rowActions}>
+            <Button
+              type="link"
+              size="small"
+              aria-label={t('quotation.replace', '替换第 {line} 行商品', {
+                line,
+              })}
+              onClick={() => setPicker({ replace: row.key })}
+            >
+              {t('quotation.templateReplaceLine', '替换')}
+            </Button>
+            <Button
+              type="link"
+              size="small"
+              aria-label={t('quotation.remove', '移除第 {line} 行', {
+                line,
+              })}
+              danger
+              onClick={() => {
+                setRows((previous) =>
+                  previous.filter((item) => item.key !== row.key),
+                );
+                markChanged();
+              }}
+            >
+              {t('quotation.templateRemoveLine', '移除')}
+            </Button>
+          </div>
+        );
+      },
+    },
+  ];
   return (
     <WorkspacePage
       title={heading}
@@ -334,150 +492,19 @@ export default function TemplateEditor({
           </Button>
         </div>
         {rows.length ? (
-          <GridTable
-            edit
-            minimum={830}
-            widths={[52, undefined, 124, 142, 160, undefined, 108]}
-            headers={[
-              t('quotation.index', '序号'),
-              t('quotation.templateSku', '商品 / SKU'),
-              t('quotation.templateCurrency', '当前售价币种'),
-              t('quotation.lineFold', '行折扣'),
-              t('quotation.templateStatus', '当前可用性'),
-              t('quotation.remark', '备注'),
-              t('quotation.actions', '操作'),
-            ]}
-            alignRight={[6]}
-          >
-            {rows.map((row, index) => {
-              const line = index + 1;
-              const issues = row.issues?.length
-                ? row.issues
-                : !row.product
-                  ? ['OPTION_UNAVAILABLE']
-                  : mixed
-                    ? ['CURRENCY_CONFLICT']
-                    : [];
-              return (
-                <tr key={row.key}>
-                  <td className={styles.index}>
-                    {String(line).padStart(2, '0')}
-                  </td>
-                  <td>
-                    {row.product ? (
-                      <ProductLabel
-                        name={row.product.productName}
-                        code={row.product.code}
-                        model={row.product.model}
-                        specification={row.product.specificationText}
-                      />
-                    ) : (
-                      <>
-                        <strong>{row.skuId}</strong>
-                        <div className={styles.muted}>
-                          {t(
-                            'quotation.templateLinePosition',
-                            '原明细位置 {line}',
-                            {
-                              line: line,
-                            },
-                          )}
-                        </div>
-                      </>
-                    )}
-                  </td>
-                  <td className={styles.money}>
-                    {row.referenceSaleCurrency || '—'}
-                  </td>
-                  <td>
-                    <div className={styles.templateRate}>
-                      <FoldInput
-                        label={t(
-                          'quotation.lineDiscountValue',
-                          '第 {line} 行优惠值',
-                          { line },
-                        )}
-                        value={row.fold}
-                        error={foldError(row.fold)}
-                        onChange={(value) => {
-                          setRows((previous) =>
-                            previous.map((item) =>
-                              item.key === row.key
-                                ? { ...item, fold: value }
-                                : item,
-                            ),
-                          );
-                          markChanged();
-                        }}
-                      />
-                    </div>
-                    {foldError(row.fold) && (
-                      <div className={fieldStyles.error}>
-                        {foldError(row.fold)}
-                      </div>
-                    )}
-                  </td>
-                  <td>
-                    <TemplateLineStatus issues={issues} />
-                  </td>
-                  <td>
-                    <Input.TextArea
-                      aria-label={t(
-                        'quotation.lineRemark',
-                        '第 {line} 行备注',
-                        { line },
-                      )}
-                      value={row.remark ?? ''}
-                      rows={1}
-                      maxLength={1024}
-                      onChange={(event) => {
-                        setRows((previous) =>
-                          previous.map((item) =>
-                            item.key === row.key
-                              ? { ...item, remark: event.target.value }
-                              : item,
-                          ),
-                        );
-                        markChanged();
-                      }}
-                    />
-                  </td>
-                  <td>
-                    <div className={styles.rowActions}>
-                      <Button
-                        type="link"
-                        size="small"
-                        aria-label={t(
-                          'quotation.replace',
-                          '替换第 {line} 行商品',
-                          { line },
-                        )}
-                        onClick={() => setPicker({ replace: row.key })}
-                      >
-                        {t('quotation.templateReplaceLine', '替换')}
-                      </Button>
-                      <Button
-                        type="link"
-                        size="small"
-                        aria-label={t('quotation.remove', '移除第 {line} 行', {
-                          line,
-                        })}
-                        danger
-                        onClick={() => {
-                          setRows((previous) =>
-                            previous.filter((item) => item.key !== row.key),
-                          );
-                          markChanged();
-                        }}
-                      >
-                        {t('quotation.templateRemoveLine', '移除')}
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </GridTable>
+          <ProTable<Row>
+            className="erp-table-custom"
+            rowKey="key"
+            columns={columns}
+            dataSource={rows}
+            search={false}
+            options={false}
+            dateFormatter="string"
+            pagination={false}
+            toolBarRender={false}
+            cardProps={false}
+            scroll={{ x: 830 }}
+          />
         ) : (
           <TemplateEmpty
             title={t('quotation.templateNoItems', '还没有模板商品')}

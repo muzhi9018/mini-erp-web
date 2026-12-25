@@ -1,9 +1,8 @@
 import { FileSearchOutlined, SearchOutlined } from '@ant-design/icons';
 import { history } from '@umijs/max';
 import { Input, Tag } from 'antd';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useFieldStyles } from '@/components/Field/index.style';
-import { GridTable } from '@/components/GridTable';
 import { useI18n } from '@/hooks/useI18n';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import type zh from '@/locales/zh-CN/quotation';
@@ -13,7 +12,6 @@ import { type Amounts, discountAmounts, rateToFold } from './model';
 import { useStyles } from './style';
 
 export { Field } from '@/components/Field';
-export { GridTable } from '@/components/GridTable';
 export {
   Paginator,
   pageSize,
@@ -46,37 +44,6 @@ export const customerFields = {
 } as const;
 type TextKey = keyof typeof zh;
 
-export function QuotationLineTable({
-  edit = false,
-  children,
-}: {
-  edit?: boolean;
-  children: ReactNode;
-}) {
-  const t = useI18n();
-  const headers = [
-    t('quotation.index', '序号'),
-    t('quotation.sku', '商品/SKU'),
-    t('quotation.price', '单价'),
-    t('quotation.quantity', '数量'),
-    t('quotation.discount', '优惠'),
-    t('quotation.amount', '金额'),
-    t('quotation.remark', '备注'),
-  ];
-  const widths = [52, undefined, 112, 124, 260, 224, undefined];
-  return (
-    <GridTable
-      edit={edit}
-      minimum={edit ? 1224 : 1128}
-      headers={edit ? [...headers, t('quotation.actions', '操作')] : headers}
-      widths={edit ? [...widths, 96] : widths}
-      alignRight={edit ? [2, 5, 7] : [2, 5]}
-    >
-      {children}
-    </GridTable>
-  );
-}
-
 export function QuotationLinePrice({
   price,
   currency,
@@ -87,12 +54,12 @@ export function QuotationLinePrice({
   const { styles } = useStyles();
   const formatted = money(price, currency);
   return (
-    <td className="quote-right quote-line-price">
+    <div className="quote-line-price">
       <div>{formatted}</div>
       {formatted !== '—' && (
         <div className={styles.amountCaption}>{currency}</div>
       )}
-    </td>
+    </div>
   );
 }
 
@@ -110,14 +77,14 @@ export function QuotationLineAmount({
   const final = money(amount, currency);
   const before = money(original, currency);
   return (
-    <td className="quote-right quote-line-amount whitespace-nowrap">
+    <div className="quote-line-amount whitespace-nowrap">
       <strong className="block">{final}</strong>
       {final !== '—' && before !== '—' && final !== before && (
         <div className={styles.amountCaption}>
           {t('quotation.originalShort', '原价 {amount}', { amount: before })}
         </div>
       )}
-    </td>
+    </div>
   );
 }
 

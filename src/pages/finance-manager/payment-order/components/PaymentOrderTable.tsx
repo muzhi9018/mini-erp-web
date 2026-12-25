@@ -1,13 +1,12 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { history, Link } from '@umijs/max';
 import { Alert, Button, Empty, Input, Select } from 'antd';
-import { GridTable } from '@/components/GridTable';
-import { Paginator } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useI18n } from '@/hooks/useI18n';
 import purchaseZh from '@/locales/zh-CN/purchase';
-import { cny } from '@/pages/finance-manager/shared';
+import { cny, createFinancePagination } from '@/pages/finance-manager/shared';
 import {
   PaymentExecutionStatusTag,
   paymentDetailPath,
@@ -101,6 +100,309 @@ export function PaymentOrderTable({
       return t('purchase.payPartyPayroll', '销售员');
     return t('purchase.payPartyCommission', '代理');
   };
+  const columns: ProColumns<Finance.PaymentOrder>[] = [
+    {
+      title:
+        tabKey === 'EMPLOYEE'
+          ? t('purchase.payColDocNo', '付款单号')
+          : t('purchase.payColDoc', '付款单 / 类型'),
+      dataIndex: 'paymentNumber',
+      key: 'paymentNumber',
+      width: tabKey === 'EMPLOYEE' ? 211 : 212,
+      className: styles.listTitle,
+      render: (_, row) => {
+        const stage = row.paymentStage;
+        return (
+          <>
+            <Link to={`${paymentDetailPath(row.id)}?from=${tabKey}`}>
+              {row.paymentNumber}
+            </Link>
+            {tabKey === 'ALL' && (
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-[var(--ant-color-text-secondary)]">
+                <span
+                  className={`inline-block h-2 w-2 rounded-full ${
+                    row.sourceType === 'REIMBURSEMENT'
+                      ? 'bg-emerald-500'
+                      : row.sourceType === 'COMPENSATION'
+                        ? 'bg-amber-500'
+                        : row.sourceType === 'PURCHASE'
+                          ? 'bg-blue-500'
+                          : 'bg-violet-500'
+                  }`}
+                />
+                {t(
+                  `purchase.${paymentBusinessTypeKey(row.sourceType)}`,
+                  (purchaseZh as Record<string, string>)[
+                    paymentBusinessTypeKey(row.sourceType)
+                  ],
+                )}
+                {stage
+                  ? ` · ${t(`purchase.${stageLabelKey(stage)}`, (purchaseZh as Record<string, string>)[stageLabelKey(stage)])}`
+                  : row.sourceType === 'PAYROLL' ||
+                      row.sourceType === 'COMMISSION'
+                    ? ` · ${t('purchase.payActionFullPay', '整单全额发放')}`
+                    : ''}
+              </span>
+            )}
+          </>
+        );
+      },
+    },
+    ...(tabKey === 'EMPLOYEE'
+      ? ([
+          {
+            title: t('purchase.payColSourceReimb', '源报销单号'),
+            dataIndex: 'reimbursementNumber',
+            key: 'reimbursementNumber',
+            width: 192,
+            render: (_, row) => {
+              const reimbursementId =
+                row.sourceType === 'REIMBURSEMENT' ? row.sourceId : null;
+              const reimbursementNumber =
+                row.sourceType === 'REIMBURSEMENT'
+                  ? (row.reimbursementNumber ?? row.sourceNumber ?? null)
+                  : null;
+              return reimbursementId && canReimbQuery ? (
+                <Link to={reimbursementDetailPath(reimbursementId)}>
+                  {reimbursementNumber || reimbursementId}
+                </Link>
+              ) : (
+                reimbursementNumber || '—'
+              );
+            },
+          },
+          {
+            title: t('purchase.payColSourcePurchase', '源采购单号'),
+            dataIndex: 'purchaseNumber',
+            key: 'purchaseNumber',
+            width: 157,
+            render: (_, row) =>
+              row.purchaseOrderId && canPurchaseQuery ? (
+                <Link to={purchaseDetailPath(row.purchaseOrderId)}>
+                  {row.purchaseNumber || row.purchaseOrderId}
+                </Link>
+              ) : (
+                row.purchaseNumber || '—'
+              ),
+          },
+          {
+            title: t('purchase.payEmpFilterPayee', '收款员工'),
+            dataIndex: 'payeeName',
+            key: 'payeeName',
+            width: 80,
+            className: 'whitespace-nowrap',
+          },
+        ] as ProColumns<Finance.PaymentOrder>[])
+      : ([
+          {
+            title: t('purchase.payColPayee', '收款对象'),
+            dataIndex: 'payeeName',
+            key: 'payeeName',
+            width: 196,
+            render: (_, row) => (
+              <>
+                <div className="break-words">{row.payeeName}</div>
+                <div className={`${styles.muted} text-xs`}>
+                  {partyRoleKey(row.sourceType)}
+                </div>
+              </>
+            ),
+          },
+          {
+            title: t('purchase.payColSource', '业务来源'),
+            dataIndex: 'sourceNumber',
+            key: 'sourceNumber',
+            width: 192,
+            render: (_, row) => {
+              const reimbursementId =
+                row.sourceType === 'REIMBURSEMENT' ? row.sourceId : null;
+              const reimbursementNumber =
+                row.sourceType === 'REIMBURSEMENT'
+                  ? (row.reimbursementNumber ?? row.sourceNumber ?? null)
+                  : null;
+              const purchaseOrderId = row.purchaseOrderId;
+              const payableNumber =
+                row.payableNumber ??
+                (row.sourceType === 'PURCHASE'
+                  ? (row.purchaseNumber ?? row.sourceNumber)
+                  : null);
+              const purchaseNumber = row.purchaseNumber;
+              return (
+                <div className="grid gap-0.5 whitespace-nowrap">
+                  {row.sourceType === 'REIMBURSEMENT' ? (
+                    <>
+                      <div>
+                        {reimbursementId && canReimbQuery ? (
+                          <Link to={reimbursementDetailPath(reimbursementId)}>
+                            {reimbursementNumber || reimbursementId}
+                          </Link>
+                        ) : (
+                          reimbursementNumber || '—'
+                        )}
+                      </div>
+                      {purchaseNumber && (
+                        <div className={styles.muted}>
+                          {t('purchase.paySourcePurchaseLabel', '采购单')}{' '}
+                          {purchaseOrderId && canPurchaseQuery ? (
+                            <Link to={purchaseDetailPath(purchaseOrderId)}>
+                              {purchaseNumber}
+                            </Link>
+                          ) : (
+                            purchaseNumber
+                          )}
+                        </div>
+                      )}
+                    </>
+                  ) : row.sourceType === 'PURCHASE' ? (
+                    <>
+                      <div>
+                        {purchaseOrderId && canPurchaseQuery ? (
+                          <Link to={purchaseDetailPath(purchaseOrderId)}>
+                            {purchaseNumber || payableNumber || purchaseOrderId}
+                          </Link>
+                        ) : (
+                          purchaseNumber || payableNumber || '—'
+                        )}
+                      </div>
+                      <div className={styles.muted}>
+                        {row.orderNumber ? (
+                          <>
+                            {t('purchase.paySourceOrderLabel', '订单')}{' '}
+                            {row.orderId && canOrderQuery ? (
+                              <Link to={orderDetailPath(row.orderId)}>
+                                {row.orderNumber}
+                              </Link>
+                            ) : (
+                              row.orderNumber
+                            )}
+                          </>
+                        ) : (
+                          t('purchase.payNoLinkedOrder', '无关联订单')
+                        )}
+                      </div>
+                    </>
+                  ) : row.sourceType === 'PAYROLL' ||
+                    row.sourceType === 'COMMISSION' ? (
+                    <>
+                      <div>
+                        {row.sourceId != null &&
+                        ((row.sourceType === 'PAYROLL' &&
+                          canReadPayrollSource) ||
+                          (row.sourceType === 'COMMISSION' &&
+                            canReadCommissionSource)) ? (
+                          <Link
+                            to={payoutDetailPath(row.sourceType, row.sourceId)}
+                          >
+                            {row.sourceNumber || String(row.sourceId)}
+                          </Link>
+                        ) : (
+                          row.sourceNumber || '—'
+                        )}
+                      </div>
+                      <div className={styles.muted}>
+                        {row.sourceType === 'PAYROLL'
+                          ? t('purchase.payTabPayroll', '员工薪资')
+                          : t('purchase.payTabCommission', '代理佣金')}
+                      </div>
+                    </>
+                  ) : row.sourceType === 'COMPENSATION' ? (
+                    <>
+                      <div>
+                        {row.sourceId != null && canProblemQuery ? (
+                          <Link to={problemDetailPath(row.sourceId)}>
+                            {row.problemNumber ||
+                              row.sourceNumber ||
+                              String(row.sourceId)}
+                          </Link>
+                        ) : (
+                          row.problemNumber || row.sourceNumber || '—'
+                        )}
+                      </div>
+                      {row.orderNumber && (
+                        <div className={styles.muted}>
+                          {t('purchase.paySourceProblemOrderLabel', '原订单')}{' '}
+                          {row.orderId && canOrderQuery ? (
+                            <Link to={orderDetailPath(row.orderId)}>
+                              {row.orderNumber}
+                            </Link>
+                          ) : (
+                            row.orderNumber
+                          )}
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <div>{row.sourceNumber || '—'}</div>
+                  )}
+                </div>
+              );
+            },
+          },
+        ] as ProColumns<Finance.PaymentOrder>[])),
+    {
+      title: t('purchase.payColLocked', '锁定金额'),
+      dataIndex: 'amount',
+      key: 'amount',
+      width: tabKey === 'EMPLOYEE' ? 115 : 128,
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, row) => <strong>{cny(row.amount)}</strong>,
+    },
+    {
+      title:
+        tabKey === 'EMPLOYEE'
+          ? t('purchase.payColPaidShort', '已付')
+          : t('purchase.payColPaid', '已执行'),
+      dataIndex: 'netPaidAmount',
+      key: 'netPaidAmount',
+      width: tabKey === 'EMPLOYEE' ? 115 : 128,
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, row) => cny(row.netPaidAmount),
+    },
+    {
+      title:
+        tabKey === 'EMPLOYEE'
+          ? t('purchase.payColRemainingShort', '未付')
+          : t('purchase.payColRemaining', '未执行'),
+      dataIndex: 'remainingAmount',
+      key: 'remainingAmount',
+      width: tabKey === 'EMPLOYEE' ? 115 : 128,
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, row) => cny(row.remainingAmount),
+    },
+    {
+      title:
+        tabKey === 'EMPLOYEE'
+          ? t('purchase.payFilterStatus', '付款状态')
+          : t('purchase.status', '状态'),
+      dataIndex: 'executionStatus',
+      key: 'executionStatus',
+      width: 132,
+      render: (_, row) => (
+        <PaymentExecutionStatusTag status={row.executionStatus} />
+      ),
+    },
+    {
+      title: t('purchase.actions', '操作'),
+      key: 'actions',
+      width: tabKey === 'EMPLOYEE' ? 122 : 212,
+      align: 'right',
+      valueType: 'option',
+      render: (_, row) => (
+        <PaymentOrderActions
+          row={row}
+          fromTab={tabKey}
+          canExecutePay={canExecutePay}
+          requirePositiveRemaining
+          blockedFallback={t('purchase.payPaused', '采购变更暂停')}
+          onExecute={onExecute}
+          onResolve={onResolve}
+        />
+      ),
+    },
+  ];
   return (
     <div
       className={`${styles.listRows} ${styles.protoTableRows} ${styles.paymentRows}`}
@@ -196,293 +498,26 @@ export function PaymentOrderTable({
           />
         </div>
       ) : query.data?.records.length ? (
-        <>
-          <GridTable
-            minimum={tabKey === 'EMPLOYEE' ? 1239 : 1328}
-            widths={
-              tabKey === 'EMPLOYEE'
-                ? [211, 192, 157, 80, 115, 115, 115, 132, 122]
-                : [212, 196, 192, 128, 128, 128, 132, 212]
-            }
-            alignRight={tabKey === 'EMPLOYEE' ? [4, 5, 6] : [3, 4, 5]}
-            headers={
-              tabKey === 'EMPLOYEE'
-                ? [
-                    t('purchase.payColDocNo', '付款单号'),
-                    t('purchase.payColSourceReimb', '源报销单号'),
-                    t('purchase.payColSourcePurchase', '源采购单号'),
-                    t('purchase.payEmpFilterPayee', '收款员工'),
-                    t('purchase.payColLocked', '锁定金额'),
-                    t('purchase.payColPaidShort', '已付'),
-                    t('purchase.payColRemainingShort', '未付'),
-                    t('purchase.payFilterStatus', '付款状态'),
-                    t('purchase.actions', '操作'),
-                  ]
-                : [
-                    t('purchase.payColDoc', '付款单 / 类型'),
-                    t('purchase.payColPayee', '收款对象'),
-                    t('purchase.payColSource', '业务来源'),
-                    t('purchase.payColLocked', '锁定金额'),
-                    t('purchase.payColPaid', '已执行'),
-                    t('purchase.payColRemaining', '未执行'),
-                    t('purchase.status', '状态'),
-                    t('purchase.actions', '操作'),
-                  ]
-            }
-          >
-            {uniquePaymentOrders(query.data.records).map((row) => {
-              const reimbursementId =
-                row.sourceType === 'REIMBURSEMENT' ? row.sourceId : null;
-              const reimbursementNumber =
-                row.sourceType === 'REIMBURSEMENT'
-                  ? (row.reimbursementNumber ?? row.sourceNumber ?? null)
-                  : null;
-              const purchaseOrderId = row.purchaseOrderId;
-              const payableNumber =
-                row.payableNumber ??
-                (row.sourceType === 'PURCHASE'
-                  ? (row.purchaseNumber ?? row.sourceNumber)
-                  : null);
-              const purchaseNumber = row.purchaseNumber;
-              const stage = row.paymentStage;
-              return (
-                <tr key={String(row.id)}>
-                  <td className={styles.listTitle}>
-                    <Link to={`${paymentDetailPath(row.id)}?from=${tabKey}`}>
-                      {row.paymentNumber}
-                    </Link>
-                    {tabKey === 'ALL' && (
-                      <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-[var(--ant-color-text-secondary)]">
-                        <span
-                          className={`inline-block h-2 w-2 rounded-full ${
-                            row.sourceType === 'REIMBURSEMENT'
-                              ? 'bg-emerald-500'
-                              : row.sourceType === 'COMPENSATION'
-                                ? 'bg-amber-500'
-                                : row.sourceType === 'PURCHASE'
-                                  ? 'bg-blue-500'
-                                  : 'bg-violet-500'
-                          }`}
-                        />
-                        {t(
-                          `purchase.${paymentBusinessTypeKey(row.sourceType)}`,
-                          (purchaseZh as Record<string, string>)[
-                            paymentBusinessTypeKey(row.sourceType)
-                          ],
-                        )}
-                        {stage
-                          ? ` · ${t(`purchase.${stageLabelKey(stage)}`, (purchaseZh as Record<string, string>)[stageLabelKey(stage)])}`
-                          : row.sourceType === 'PAYROLL' ||
-                              row.sourceType === 'COMMISSION'
-                            ? ` · ${t('purchase.payActionFullPay', '整单全额发放')}`
-                            : ''}
-                      </span>
-                    )}
-                  </td>
-
-                  {tabKey === 'EMPLOYEE' ? (
-                    <>
-                      <td>
-                        {reimbursementId && canReimbQuery ? (
-                          <Link to={reimbursementDetailPath(reimbursementId)}>
-                            {reimbursementNumber || reimbursementId}
-                          </Link>
-                        ) : (
-                          reimbursementNumber || '—'
-                        )}
-                      </td>
-                      <td>
-                        {purchaseOrderId && canPurchaseQuery ? (
-                          <Link to={purchaseDetailPath(purchaseOrderId)}>
-                            {purchaseNumber || purchaseOrderId}
-                          </Link>
-                        ) : (
-                          purchaseNumber || '—'
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap">{row.payeeName}</td>
-                    </>
-                  ) : (
-                    <>
-                      <td>
-                        <div className="break-words">{row.payeeName}</div>
-                        <div className={`${styles.muted} text-xs`}>
-                          {partyRoleKey(row.sourceType)}
-                        </div>
-                      </td>
-                      <td>
-                        <div className="grid gap-0.5 whitespace-nowrap">
-                          {row.sourceType === 'REIMBURSEMENT' ? (
-                            <>
-                              <div>
-                                {reimbursementId && canReimbQuery ? (
-                                  <Link
-                                    to={reimbursementDetailPath(
-                                      reimbursementId,
-                                    )}
-                                  >
-                                    {reimbursementNumber || reimbursementId}
-                                  </Link>
-                                ) : (
-                                  reimbursementNumber || '—'
-                                )}
-                              </div>
-                              {purchaseNumber && (
-                                <div className={styles.muted}>
-                                  {t(
-                                    'purchase.paySourcePurchaseLabel',
-                                    '采购单',
-                                  )}{' '}
-                                  {purchaseOrderId && canPurchaseQuery ? (
-                                    <Link
-                                      to={purchaseDetailPath(purchaseOrderId)}
-                                    >
-                                      {purchaseNumber}
-                                    </Link>
-                                  ) : (
-                                    purchaseNumber
-                                  )}
-                                </div>
-                              )}
-                            </>
-                          ) : row.sourceType === 'PURCHASE' ? (
-                            <>
-                              <div>
-                                {purchaseOrderId && canPurchaseQuery ? (
-                                  <Link
-                                    to={purchaseDetailPath(purchaseOrderId)}
-                                  >
-                                    {purchaseNumber ||
-                                      payableNumber ||
-                                      purchaseOrderId}
-                                  </Link>
-                                ) : (
-                                  purchaseNumber || payableNumber || '—'
-                                )}
-                              </div>
-                              <div className={styles.muted}>
-                                {row.orderNumber ? (
-                                  <>
-                                    {t('purchase.paySourceOrderLabel', '订单')}{' '}
-                                    {row.orderId && canOrderQuery ? (
-                                      <Link to={orderDetailPath(row.orderId)}>
-                                        {row.orderNumber}
-                                      </Link>
-                                    ) : (
-                                      row.orderNumber
-                                    )}
-                                  </>
-                                ) : (
-                                  t('purchase.payNoLinkedOrder', '无关联订单')
-                                )}
-                              </div>
-                            </>
-                          ) : row.sourceType === 'PAYROLL' ||
-                            row.sourceType === 'COMMISSION' ? (
-                            <>
-                              <div>
-                                {row.sourceId != null &&
-                                ((row.sourceType === 'PAYROLL' &&
-                                  canReadPayrollSource) ||
-                                  (row.sourceType === 'COMMISSION' &&
-                                    canReadCommissionSource)) ? (
-                                  <Link
-                                    to={payoutDetailPath(
-                                      row.sourceType,
-                                      row.sourceId,
-                                    )}
-                                  >
-                                    {row.sourceNumber || String(row.sourceId)}
-                                  </Link>
-                                ) : (
-                                  row.sourceNumber || '—'
-                                )}
-                              </div>
-                              <div className={styles.muted}>
-                                {row.sourceType === 'PAYROLL'
-                                  ? t('purchase.payTabPayroll', '员工薪资')
-                                  : t('purchase.payTabCommission', '代理佣金')}
-                              </div>
-                            </>
-                          ) : row.sourceType === 'COMPENSATION' ? (
-                            <>
-                              <div>
-                                {row.sourceId != null && canProblemQuery ? (
-                                  <Link to={problemDetailPath(row.sourceId)}>
-                                    {row.problemNumber ||
-                                      row.sourceNumber ||
-                                      String(row.sourceId)}
-                                  </Link>
-                                ) : (
-                                  row.problemNumber || row.sourceNumber || '—'
-                                )}
-                              </div>
-                              {row.orderNumber && (
-                                <div className={styles.muted}>
-                                  {t(
-                                    'purchase.paySourceProblemOrderLabel',
-                                    '原订单',
-                                  )}{' '}
-                                  {row.orderId && canOrderQuery ? (
-                                    <Link to={orderDetailPath(row.orderId)}>
-                                      {row.orderNumber}
-                                    </Link>
-                                  ) : (
-                                    row.orderNumber
-                                  )}
-                                </div>
-                              )}
-                            </>
-                          ) : (
-                            <div>{row.sourceNumber || '—'}</div>
-                          )}
-                        </div>
-                      </td>
-                    </>
-                  )}
-
-                  <td className="quote-right whitespace-nowrap">
-                    <strong>{cny(row.amount)}</strong>
-                  </td>
-                  <td className="quote-right whitespace-nowrap">
-                    {cny(row.netPaidAmount)}
-                  </td>
-                  <td className="quote-right whitespace-nowrap">
-                    {cny(row.remainingAmount)}
-                  </td>
-                  <td>
-                    <PaymentExecutionStatusTag status={row.executionStatus} />
-                  </td>
-                  <td>
-                    <PaymentOrderActions
-                      row={row}
-                      fromTab={tabKey}
-                      canExecutePay={canExecutePay}
-                      requirePositiveRemaining
-                      blockedFallback={t('purchase.payPaused', '采购变更暂停')}
-                      onExecute={onExecute}
-                      onResolve={onResolve}
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-          </GridTable>
-          <footer className={styles.listPager}>
-            <span className={styles.muted}>
-              {t('purchase.recordCount', '共 {count} 条', {
-                count: query.data.total,
-              })}
-            </span>
-            <Paginator
-              page={applied.page}
-              total={query.data.total}
-              onChange={(nextPage) =>
-                onAppliedChange({ ...applied, page: nextPage })
-              }
-            />
-          </footer>
-        </>
+        <ProTable<Finance.PaymentOrder>
+          className={styles.protoProTable}
+          rowKey="id"
+          columns={columns}
+          dataSource={uniquePaymentOrders(query.data.records)}
+          loading={query.isFetching}
+          search={false}
+          options={false}
+          toolBarRender={false}
+          cardProps={false}
+          dateFormatter="string"
+          pagination={createFinancePagination({
+            current: applied.page,
+            total: query.data.total,
+            t,
+            onChange: (nextPage) =>
+              onAppliedChange({ ...applied, page: nextPage }),
+          })}
+          scroll={{ x: tabKey === 'EMPLOYEE' ? 1239 : 1328 }}
+        />
       ) : query.data ? (
         <div className="grid justify-items-center gap-3 py-10">
           <Empty

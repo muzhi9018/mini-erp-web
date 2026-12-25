@@ -1,14 +1,7 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
-import {
-  Button,
-  Input,
-  Modal,
-  Select,
-  Table,
-  type TableColumnsType,
-  Tag,
-} from 'antd';
+import { Button, Input, Modal, Select, Tag } from 'antd';
 import type { KeyboardEvent } from 'react';
 import { pageSize } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
@@ -95,7 +88,7 @@ export default function ProblemOrderPickerModal({
     target?.focus();
   };
 
-  const columns: TableColumnsType<Sales.ProblemOrderOption> = [
+  const columns: ProColumns<Sales.ProblemOrderOption>[] = [
     {
       title: t('problem.pickerColOrder', '订单编号 / 下单时间'),
       key: 'order',
@@ -285,10 +278,15 @@ export default function ProblemOrderPickerModal({
         </div>
 
         {ordersQuery.data?.records.length ? (
-          <Table<Sales.ProblemOrderOption>
+          <ProTable<Sales.ProblemOrderOption>
             rowKey={(item) => String(item.id)}
             columns={columns}
             dataSource={ordersQuery.data.records}
+            search={false}
+            options={false}
+            dateFormatter="string"
+            toolBarRender={false}
+            cardProps={false}
             rowSelection={{
               type: 'radio',
               selectedRowKeys: picker.selected

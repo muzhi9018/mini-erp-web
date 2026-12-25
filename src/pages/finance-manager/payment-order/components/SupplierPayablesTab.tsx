@@ -1,12 +1,11 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { history, Link } from '@umijs/max';
 import { Alert, Button, Input, Select, Tag, Tooltip } from 'antd';
-import { GridTable } from '@/components/GridTable';
-import { Paginator } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useI18n } from '@/hooks/useI18n';
-import { cny } from '@/pages/finance-manager/shared';
+import { cny, createFinancePagination } from '@/pages/finance-manager/shared';
 import {
   payableDetailPath,
   purchasePath,
@@ -83,6 +82,145 @@ export function SupplierPayablesTab({
       '当前无满足付款条件的供应商阶段付款单',
     );
   };
+  const columns: ProColumns<Finance.PurchasePayable>[] = [
+    {
+      title: t('purchase.payableColDoc', '供应商应付'),
+      dataIndex: 'payableNumber',
+      key: 'payableNumber',
+      width: 180,
+      className: styles.listTitle,
+      render: (_, row) => (
+        <Link
+          className="whitespace-nowrap"
+          to={payableDetailPath(row.purchaseOrderId)}
+        >
+          {row.payableNumber}
+        </Link>
+      ),
+    },
+    {
+      title: t('purchase.payableColSupplier', '往来供应商'),
+      dataIndex: 'supplierName',
+      key: 'supplierName',
+      width: 136,
+      render: (_, row) => (
+        <div className="whitespace-nowrap">{row.supplierName || '—'}</div>
+      ),
+    },
+    {
+      title: t('purchase.payableColTotal', '账面全额'),
+      dataIndex: 'totalAmount',
+      key: 'totalAmount',
+      width: 128,
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, row) => <strong>{cny(row.totalAmount)}</strong>,
+    },
+    {
+      title: t('purchase.payableColPaid', '已核销'),
+      dataIndex: 'paidAmount',
+      key: 'paidAmount',
+      width: 128,
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, row) => cny(row.paidAmount),
+    },
+    {
+      title: t('purchase.payableColUnpaid', '未核销'),
+      dataIndex: 'unpaidAmount',
+      key: 'unpaidAmount',
+      width: 128,
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, row) => cny(row.unpaidAmount),
+    },
+    {
+      title: t('purchase.payableColPlanned', '已安排核销'),
+      dataIndex: 'plannedWriteoffAmount',
+      key: 'plannedWriteoffAmount',
+      width: 128,
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, row) => cny(row.plannedWriteoffAmount),
+    },
+    {
+      title: t('purchase.status', '状态'),
+      dataIndex: 'writeoffStatus',
+      key: 'writeoffStatus',
+      width: 96,
+      render: (_, row) => (
+        <div className="flex flex-wrap gap-1">
+          <WriteoffStatusTag status={row.writeoffStatus} mode="payable" />
+          {row.hasPendingChange && (
+            <Tag color="orange">
+              {t('purchase.revPendingChange', '变更待审批')}
+            </Tag>
+          )}
+          {row.hasUnknownPayment && (
+            <Tag color="orange">{t('purchase.payUnknown', '结果待核对')}</Tag>
+          )}
+        </div>
+      ),
+    },
+    {
+      title: t('purchase.actions', '操作'),
+      key: 'actions',
+      width: 251,
+      align: 'right',
+      valueType: 'option',
+      render: (_, row) => {
+        const executable = (row.executableSupplierPayments ?? []).filter(
+          (item) => item.sourceType === 'PURCHASE' && item.executable,
+        );
+        const unknownPay = (row.payments ?? []).find(
+          (item) =>
+            item.sourceType === 'PURCHASE' && item.hasUnknownTransaction,
+        );
+        return (
+          <div className={styles.rowActions}>
+            <Button
+              type="link"
+              size="small"
+              onClick={() =>
+                history.push(payableDetailPath(row.purchaseOrderId))
+              }
+            >
+              {t('purchase.viewWriteoffDetail', '查看核销明细')}
+            </Button>
+            {canExecutePay && unknownPay && (
+              <Button
+                type="link"
+                size="small"
+                onClick={() => onResolve(unknownPay.id)}
+              >
+                {t('purchase.reimbActionResolveUnknown', '核对原结果')}
+              </Button>
+            )}
+            {canExecutePay && !unknownPay && (
+              <Tooltip
+                title={
+                  executable.length === 0
+                    ? payableBlockedReason(row)
+                    : undefined
+                }
+              >
+                <span>
+                  <Button
+                    type="link"
+                    size="small"
+                    disabled={executable.length === 0}
+                    onClick={() => handlePayableExecuteClick(row)}
+                  >
+                    {t('purchase.reimbActionPay', '执行支付')}
+                  </Button>
+                </span>
+              </Tooltip>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
 
   return (
     <div
@@ -168,135 +306,26 @@ export function SupplierPayablesTab({
           />
         </div>
       ) : query.data?.records.length ? (
-        <>
-          <GridTable
-            minimum={1175}
-            widths={[180, 136, 128, 128, 128, 128, 96, 251]}
-            alignRight={[2, 3, 4, 5]}
-            headers={[
-              t('purchase.payableColDoc', '供应商应付'),
-              t('purchase.payableColSupplier', '往来供应商'),
-              t('purchase.payableColTotal', '账面全额'),
-              t('purchase.payableColPaid', '已核销'),
-              t('purchase.payableColUnpaid', '未核销'),
-              t('purchase.payableColPlanned', '已安排核销'),
-              t('purchase.status', '状态'),
-              t('purchase.actions', '操作'),
-            ]}
-          >
-            {query.data.records.map((row) => {
-              const executable = (row.executableSupplierPayments ?? []).filter(
-                (item) => item.sourceType === 'PURCHASE' && item.executable,
-              );
-              const unknownPay = (row.payments ?? []).find(
-                (item) =>
-                  item.sourceType === 'PURCHASE' && item.hasUnknownTransaction,
-              );
-              return (
-                <tr key={String(row.purchaseOrderId)}>
-                  <td className={styles.listTitle}>
-                    <Link
-                      className="whitespace-nowrap"
-                      to={payableDetailPath(row.purchaseOrderId)}
-                    >
-                      {row.payableNumber}
-                    </Link>
-                  </td>
-                  <td>
-                    <div className="whitespace-nowrap">
-                      {row.supplierName || '—'}
-                    </div>
-                  </td>
-                  <td className="quote-right">
-                    <strong>{cny(row.totalAmount)}</strong>
-                  </td>
-                  <td className="quote-right">{cny(row.paidAmount)}</td>
-                  <td className="quote-right">{cny(row.unpaidAmount)}</td>
-                  <td className="quote-right">
-                    {cny(row.plannedWriteoffAmount)}
-                  </td>
-                  <td>
-                    <div className="flex flex-wrap gap-1">
-                      <WriteoffStatusTag
-                        status={row.writeoffStatus}
-                        mode="payable"
-                      />
-                      {row.hasPendingChange && (
-                        <Tag color="orange">
-                          {t('purchase.revPendingChange', '变更待审批')}
-                        </Tag>
-                      )}
-                      {row.hasUnknownPayment && (
-                        <Tag color="orange">
-                          {t('purchase.payUnknown', '结果待核对')}
-                        </Tag>
-                      )}
-                    </div>
-                  </td>
-                  <td>
-                    <div className={styles.rowActions}>
-                      <Button
-                        type="link"
-                        size="small"
-                        onClick={() =>
-                          history.push(payableDetailPath(row.purchaseOrderId))
-                        }
-                      >
-                        {t('purchase.viewWriteoffDetail', '查看核销明细')}
-                      </Button>
-                      {canExecutePay && unknownPay && (
-                        <Button
-                          type="link"
-                          size="small"
-                          onClick={() => onResolve(unknownPay.id)}
-                        >
-                          {t(
-                            'purchase.reimbActionResolveUnknown',
-                            '核对原结果',
-                          )}
-                        </Button>
-                      )}
-                      {canExecutePay && !unknownPay && (
-                        <Tooltip
-                          title={
-                            executable.length === 0
-                              ? payableBlockedReason(row)
-                              : undefined
-                          }
-                        >
-                          <span>
-                            <Button
-                              type="link"
-                              size="small"
-                              disabled={executable.length === 0}
-                              onClick={() => handlePayableExecuteClick(row)}
-                            >
-                              {t('purchase.reimbActionPay', '执行支付')}
-                            </Button>
-                          </span>
-                        </Tooltip>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </GridTable>
-          <footer className={styles.listPager}>
-            <span className={styles.muted}>
-              {t('purchase.recordCount', '共 {count} 条', {
-                count: query.data.total,
-              })}
-            </span>
-            <Paginator
-              page={applied.page}
-              total={query.data.total}
-              onChange={(nextPage) =>
-                onAppliedChange({ ...applied, page: nextPage })
-              }
-            />
-          </footer>
-        </>
+        <ProTable<Finance.PurchasePayable>
+          className={styles.protoProTable}
+          rowKey="purchaseOrderId"
+          columns={columns}
+          dataSource={query.data.records}
+          loading={query.isFetching}
+          search={false}
+          options={false}
+          toolBarRender={false}
+          cardProps={false}
+          dateFormatter="string"
+          pagination={createFinancePagination({
+            current: applied.page,
+            total: query.data.total,
+            t,
+            onChange: (nextPage) =>
+              onAppliedChange({ ...applied, page: nextPage }),
+          })}
+          scroll={{ x: 1175 }}
+        />
       ) : query.data ? (
         <div className="grid justify-items-center gap-3 py-10">
           <p className={`${styles.muted} m-0 text-center`}>

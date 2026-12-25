@@ -1,14 +1,7 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
-import {
-  Button,
-  Input,
-  Modal,
-  Select,
-  Table,
-  type TableColumnsType,
-  Tag,
-} from 'antd';
+import { Button, Input, Modal, Select, Tag } from 'antd';
 import type { KeyboardEvent } from 'react';
 import { pageSize } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
@@ -68,10 +61,11 @@ export default function OrderPickerModal({
     onSelect(target);
   };
 
-  const columns: TableColumnsType<Purchase.OrderOption> = [
+  const columns: ProColumns<Purchase.OrderOption>[] = [
     {
       title: t('purchase.orderPickerColOrder', '订单编号 / 下单时间'),
       key: 'order',
+      search: false,
       render: (_, item) => (
         <>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -92,6 +86,7 @@ export default function OrderPickerModal({
     {
       title: t('purchase.orderPickerColCustomer', '客户 / 联系人'),
       key: 'customer',
+      search: false,
       render: (_, item) => (
         <>
           <div>{item.customerName || '—'}</div>
@@ -102,11 +97,13 @@ export default function OrderPickerModal({
     {
       title: t('purchase.orderPickerColSales', '销售归属'),
       key: 'salesperson',
+      search: false,
       render: (_, item) => item.salespersonName || '—',
     },
     {
       title: t('purchase.orderPickerColGoods', '订单商品概览'),
       key: 'goods',
+      search: false,
       render: (_, item) => {
         const goods = (item as Purchase.OrderOption & { goodsSummary?: string })
           .goodsSummary;
@@ -116,6 +113,7 @@ export default function OrderPickerModal({
     {
       title: t('purchase.orderPickerColStatus', '状态 / 采购'),
       key: 'status',
+      search: false,
       render: (_, item) => (
         <>
           <OrderStatusTag status={item.status} />
@@ -133,6 +131,7 @@ export default function OrderPickerModal({
       title: t('purchase.orderPickerColAmount', '订单总售价'),
       key: 'amount',
       align: 'right',
+      search: false,
       render: (_, item) => {
         const taxAmount = (
           item as Purchase.OrderOption & { taxAmount?: number }
@@ -309,10 +308,16 @@ export default function OrderPickerModal({
         )}
 
         {ordersQuery.data?.records.length ? (
-          <Table<Purchase.OrderOption>
+          <ProTable<Purchase.OrderOption>
             rowKey={(item) => String(item.id)}
             columns={columns}
             dataSource={ordersQuery.data.records}
+            search={false}
+            options={false}
+            dateFormatter="string"
+            toolBarRender={false}
+            cardProps={false}
+            tableAlertRender={false}
             rowSelection={{
               type: 'radio',
               selectedRowKeys: picker.selected

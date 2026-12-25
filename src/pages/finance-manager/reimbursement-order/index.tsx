@@ -1,9 +1,8 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess, useModel } from '@umijs/max';
 import { Button, Input, Modal, Select } from 'antd';
 import { useEffect, useRef, useState } from 'react';
-import { GridTable } from '@/components/GridTable';
-import { Paginator } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
@@ -15,7 +14,7 @@ import {
   useFinanceScopeKey,
   useFinanceWriter,
 } from '@/pages/finance-manager/role';
-import { cny } from '@/pages/finance-manager/shared';
+import { cny, createFinancePagination } from '@/pages/finance-manager/shared';
 import { PurchaseOrderInvoiceModal } from '@/pages/purchase-manager/purchase-order/PurchaseOrderInvoiceModal';
 import {
   ActionCell,
@@ -384,6 +383,79 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
 
     return items;
   };
+  const columns: ProColumns<Finance.ReimbursementOrder>[] = [
+    {
+      title: t('purchase.reimbColDoc', '报销单 / 采购'),
+      dataIndex: 'reimbursementNumber',
+      key: 'reimbursementNumber',
+      className: styles.listTitle,
+      render: (_, row) => (
+        <>
+          <Link to={reimbursementDetailPath(row.id)}>
+            {row.reimbursementNumber}
+          </Link>
+          <span className={styles.muted}>
+            {canPurchaseQuery ? (
+              <Link
+                to={purchaseDetailPath(row.purchaseOrderId ?? row.sourceId)}
+              >
+                {row.purchaseNumber || row.purchaseOrderId || row.sourceId}
+              </Link>
+            ) : (
+              row.purchaseNumber || row.purchaseOrderId || row.sourceId || '—'
+            )}
+          </span>
+        </>
+      ),
+    },
+    {
+      title: t('purchase.reimbColEmployee', '垫付员工'),
+      dataIndex: 'employeeName',
+      key: 'employeeName',
+      render: (_, row) => row.employeeName || '—',
+    },
+    {
+      title: t('purchase.reimbColAmount', '报销金额'),
+      dataIndex: 'amount',
+      key: 'amount',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, row) => <strong>{cny(row.amount)}</strong>,
+    },
+    {
+      title: t('purchase.reimbColPaid', '已付'),
+      dataIndex: 'paidAmount',
+      key: 'paidAmount',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, row) => cny(row.paidAmount),
+    },
+    {
+      title: t('purchase.reimbColUnpaid', '未付'),
+      dataIndex: 'unpaidAmount',
+      key: 'unpaidAmount',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, row) => cny(row.unpaidAmount),
+    },
+    {
+      title: t('purchase.status', '状态'),
+      dataIndex: 'status',
+      key: 'status',
+      render: (_, row) => (
+        <ReimbursementLifecycleTag
+          status={row.status}
+          executionStatus={row.executionStatus}
+        />
+      ),
+    },
+    {
+      title: t('purchase.actions', '操作'),
+      key: 'actions',
+      valueType: 'option',
+      render: (_, row) => <ActionCell actions={buildActions(row)} />,
+    },
+  ];
 
   return (
     <WorkspacePage
@@ -556,76 +628,25 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
           </form>
 
           {listQuery.data?.records.length ? (
-            <>
-              <GridTable
-                minimum={920}
-                alignRight={[2, 3, 4]}
-                headers={[
-                  t('purchase.reimbColDoc', '报销单 / 采购'),
-                  t('purchase.reimbColEmployee', '垫付员工'),
-                  t('purchase.reimbColAmount', '报销金额'),
-                  t('purchase.reimbColPaid', '已付'),
-                  t('purchase.reimbColUnpaid', '未付'),
-                  t('purchase.status', '状态'),
-                  t('purchase.actions', '操作'),
-                ]}
-              >
-                {listQuery.data.records.map((row) => (
-                  <tr key={String(row.id)}>
-                    <td className={styles.listTitle}>
-                      <Link to={reimbursementDetailPath(row.id)}>
-                        {row.reimbursementNumber}
-                      </Link>
-                      <span className={styles.muted}>
-                        {canPurchaseQuery ? (
-                          <Link
-                            to={purchaseDetailPath(
-                              row.purchaseOrderId ?? row.sourceId,
-                            )}
-                          >
-                            {row.purchaseNumber ||
-                              row.purchaseOrderId ||
-                              row.sourceId}
-                          </Link>
-                        ) : (
-                          row.purchaseNumber ||
-                          row.purchaseOrderId ||
-                          row.sourceId ||
-                          '—'
-                        )}
-                      </span>
-                    </td>
-                    <td>{row.employeeName || '—'}</td>
-                    <td className="quote-right">
-                      <strong>{cny(row.amount)}</strong>
-                    </td>
-                    <td className="quote-right">{cny(row.paidAmount)}</td>
-                    <td className="quote-right">{cny(row.unpaidAmount)}</td>
-                    <td>
-                      <ReimbursementLifecycleTag
-                        status={row.status}
-                        executionStatus={row.executionStatus}
-                      />
-                    </td>
-                    <td>
-                      <ActionCell actions={buildActions(row)} />
-                    </td>
-                  </tr>
-                ))}
-              </GridTable>
-              <footer className={styles.listPager}>
-                <span className={styles.muted}>
-                  {t('purchase.recordCount', '共 {count} 条', {
-                    count: listQuery.data.total,
-                  })}
-                </span>
-                <Paginator
-                  page={page}
-                  total={listQuery.data.total}
-                  onChange={setPage}
-                />
-              </footer>
-            </>
+            <ProTable<Finance.ReimbursementOrder>
+              className={styles.protoProTable}
+              rowKey="id"
+              columns={columns}
+              dataSource={listQuery.data.records}
+              loading={listQuery.isFetching}
+              search={false}
+              options={false}
+              toolBarRender={false}
+              cardProps={false}
+              dateFormatter="string"
+              pagination={createFinancePagination({
+                current: page,
+                total: listQuery.data.total,
+                t,
+                onChange: setPage,
+              })}
+              scroll={{ x: 920 }}
+            />
           ) : listQuery.data ? (
             <div className="grid justify-items-center gap-3 px-4 py-10 text-center">
               <p className={`${styles.muted} m-0`}>

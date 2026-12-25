@@ -31,9 +31,7 @@ export const useStyles = createStyles(({ token, css }) => ({
   workspace: css`
     min-width: 0;
     h1:focus { outline: none; }
-    .ant-btn { font-size: 13px; padding-inline: 14px; box-shadow: none; }
-    .ant-btn-primary { font-weight: 600; }
-    .ant-btn:not(.ant-btn-primary) { font-weight: 400; }
+    .ant-btn { box-shadow: none; }
     .ant-btn-default.ant-btn-dangerous { border-color: ${token.colorBorder}; color: ${token.colorErrorText}; }
     .ant-input, .ant-input-affix-wrapper, .ant-select { font-size: 13px; }
     .ant-input, .ant-input-affix-wrapper { min-height: 36px; padding: 7px 11px; line-height: 20px; }
@@ -49,13 +47,13 @@ export const useStyles = createStyles(({ token, css }) => ({
   panel: css`
     min-width: 0; overflow: hidden; border: 1px solid ${token.colorBorderSecondary}; border-radius: 12px; background: ${token.colorBgContainer};
     > header { padding: 22px 24px 0; }
-    h2 { font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+    h2 { font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -.01em; }
     header p { margin-top: 6px; font-size: 12px; color: ${token.colorTextSecondary}; }
     @media(max-width: 800px) { > header { padding: 20px 16px 0; } }
   `,
   listTitle: css`
     padding: 18px 22px; display: flex; align-items: center; justify-content: space-between; gap: 16px;
-    h2 { font-size: 16px; font-weight: 700; }
+    h2 { font-size: 16px; line-height: 24px; font-weight: 600; }
     > span { color: ${token.colorTextSecondary}; font-size: 12px; }
     @media(max-width: 800px) { padding: 16px; align-items: flex-start; flex-wrap: wrap; gap: 6px; }
   `,
@@ -74,9 +72,9 @@ export const useStyles = createStyles(({ token, css }) => ({
     }
   `,
   table: css`
-    && .ant-table td [data-team-rate], && .ant-table td [data-team-salary] { font-size: 15px; font-weight: 550; }
+    && .ant-table td [data-team-rate], && .ant-table td [data-team-salary] { font-size: 14px; font-weight: 600; }
     && .ant-table-tbody > tr > td { white-space: nowrap; }
-    .ant-btn-link { padding: 0; height: auto; min-height: 0; font-size: 13px; font-weight: 400; line-height: 20px; }
+    .ant-btn-link { padding: 0; height: auto; min-height: 0; font-size: 13px; line-height: 20px; }
     .ant-btn-link:hover { text-decoration: underline; }
   `,
   muted: css`color: ${token.colorTextSecondary}; font-size: 12px; line-height: 18px;`,
@@ -100,12 +98,12 @@ export const useStyles = createStyles(({ token, css }) => ({
   `,
   form: css`
     width: 100%; min-width: 0;
-    .ant-form-item-label { padding-bottom: 5px; font-size: 13px; line-height: 20.15px; }
+    .ant-form-item-label { padding-bottom: 5px; }
     .ant-form-item-label > label::after { display: none; }
-    .ant-form-item-label > label { height: auto; font-size: 13px; font-weight: 550; line-height: 20px; }
+    .ant-form-item-label > label { height: auto; }
     .ant-form-item-label > label.ant-form-item-required::before { order: 1; margin: 0 0 0 4px; color: inherit; }
     .ant-form-item { margin-bottom: 0; }
-    .ant-form-item-extra { min-height: 0; font-size: 12px; padding-top: 5px; line-height: 1.6; }
+    .ant-form-item-extra { min-height: 0; font-size: 12px; padding-top: 5px; line-height: 18px; }
   `,
   formPanels: css`
     display: grid; gap: 16px; min-width: 0; max-width: 1120px; margin-inline: auto;
@@ -137,9 +135,7 @@ export const useStyles = createStyles(({ token, css }) => ({
   modal: css`
     --team-modal-inline: 24px; --team-modal-head: 20px;
     && { max-width: calc(100vw - 32px); }
-    .ant-modal-title { font-size: 19px; line-height: 1.55; }
-    .ant-btn { min-height: 36px; font-size: 13px; padding-inline: 14px; box-shadow: none; }
-    .ant-btn-primary { font-weight: 600; }
+    .ant-btn { min-height: 36px; box-shadow: none; }
     .ant-modal-close { top: 18px; inset-inline-end: 20px; width: 30px; height: 30px; }
     @media(max-width:800px) { --team-modal-inline: 16px; --team-modal-head: 16px; }
   `,
@@ -154,8 +150,8 @@ export const useStyles = createStyles(({ token, css }) => ({
     button:hover { text-decoration: underline; }
     button:focus-visible { outline: 2px solid ${token.colorPrimary}; outline-offset: 3px; }
   `,
-  empty: css`min-height: 280px; padding: 64px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; > span { font-size: 32px; color: ${token.colorTextSecondary}; } h2 { font-size: 17px; } p { max-width: 420px; font-size: 13px; color: ${token.colorTextSecondary}; }`,
-  logs: css`list-style: none; margin: 0; padding: 8px 24px 20px; li { padding: 16px 0; border-bottom: 1px solid ${token.colorBorderSecondary}; font-size: 13px; } li:last-child { border: 0; } p { overflow-wrap: anywhere; color: ${token.colorTextSecondary}; } strong { color: ${token.colorText}; font-weight: 550; } @media(max-width:800px) { padding: 4px 16px 16px; }`,
+  empty: css`min-height: 280px; padding: 64px 20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; > span { font-size: 32px; color: ${token.colorTextSecondary}; } h2 { font-size: 16px; line-height: 24px; font-weight: 600; } p { max-width: 420px; font-size: 13px; color: ${token.colorTextSecondary}; }`,
+  logs: css`list-style: none; margin: 0; padding: 8px 24px 20px; li { padding: 16px 0; border-bottom: 1px solid ${token.colorBorderSecondary}; font-size: 13px; } li:last-child { border: 0; } p { overflow-wrap: anywhere; color: ${token.colorTextSecondary}; } strong { color: ${token.colorText}; font-weight: 500; } @media(max-width:800px) { padding: 4px 16px 16px; }`,
   picker: css`
     display: grid; gap: 8px; margin-top: 18px;
     > button { display: flex; align-items: center; justify-content: space-between; gap: 14px; height: auto; min-height: 66px; padding: 12px 14px; border: 1px solid ${token.colorBorder}; border-radius: 8px; text-align: left; white-space: normal; background: ${token.colorBgContainer}; font-size: 13px; }

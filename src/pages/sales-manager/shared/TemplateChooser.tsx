@@ -1,6 +1,7 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
-import { Alert, Button, Modal, Table, type TableColumnsType } from 'antd';
+import { Alert, Button, Modal } from 'antd';
 import { useState } from 'react';
 import WorkspaceTabs from '@/components/WorkspaceTabs';
 import { useI18n } from '@/hooks/useI18n';
@@ -50,7 +51,7 @@ export default function TemplateChooser({
     retry: false,
   });
   const lineCounts = useTemplateLineCounts(scope, query.data?.records ?? []);
-  const columns: TableColumnsType<Sales.TemplateSummary> = [
+  const columns: ProColumns<Sales.TemplateSummary>[] = [
     {
       title: t('quotation.templateNameTitle', '模板名称 / 报价标题'),
       key: 'name',
@@ -123,11 +124,16 @@ export default function TemplateChooser({
         />
       </div>
       {query.data?.records.length ? (
-        <Table<Sales.TemplateSummary>
+        <ProTable<Sales.TemplateSummary>
           rowKey="id"
           className={styles.templateChooserTable}
           columns={columns}
           dataSource={query.data.records}
+          search={false}
+          options={false}
+          dateFormatter="string"
+          toolBarRender={false}
+          cardProps={false}
           pagination={{
             current: page,
             pageSize,

@@ -147,7 +147,7 @@ export function PurchaseOrderBasicCard({
                   : t('purchase.advanceNone', '不垫付')}
               ）
             </div>
-            <div className="mt-1 text-base font-bold text-[var(--ant-color-success)]">
+            <div className="mt-1 text-base font-semibold text-[var(--ant-color-success)]">
               {cny(rev?.advanceAmount)}
             </div>
             {advanceCents > 0n && (
@@ -167,7 +167,7 @@ export function PurchaseOrderBasicCard({
             <div className="text-xs text-[var(--ant-color-text-secondary)]">
               {t('purchase.colCompanyDirect', '公司直付额')}
             </div>
-            <div className="mt-1 text-base font-bold text-[var(--ant-color-primary-text)]">
+            <div className="mt-1 text-base font-semibold text-[var(--ant-color-primary-text)]">
               {cny(rev?.directAmount)}
             </div>
             {directCents > 0n && (
@@ -203,7 +203,7 @@ export function PurchaseOrderBasicCard({
             <div className="text-xs text-[var(--ant-color-text-secondary)]">
               {t('purchase.supplierCumulativeReceived', '供应商累计已收')}
             </div>
-            <div className="mt-1 text-base font-bold">
+            <div className="mt-1 text-base font-semibold">
               {cny(centsText(supplierReceivedCents))}
             </div>
             <div className="mt-1 text-xs text-[var(--ant-color-text-secondary)]">

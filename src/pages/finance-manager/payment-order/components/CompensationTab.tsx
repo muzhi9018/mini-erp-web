@@ -1,13 +1,12 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { history, Link } from '@umijs/max';
 import { Alert, Button, Empty, Input } from 'antd';
-import { GridTable } from '@/components/GridTable';
-import { Paginator } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useI18n } from '@/hooks/useI18n';
 import purchaseZh from '@/locales/zh-CN/purchase';
-import { cny } from '@/pages/finance-manager/shared';
+import { cny, createFinancePagination } from '@/pages/finance-manager/shared';
 import {
   PaymentExecutionStatusTag,
   paymentDetailPath,
@@ -65,6 +64,140 @@ export function CompensationTab({
     onDraftChange(empty);
     onAppliedChange(empty);
   };
+  const columns: ProColumns<Finance.PaymentOrder>[] = [
+    {
+      title: t('purchase.payColDocNo', '付款单号'),
+      dataIndex: 'paymentNumber',
+      key: 'paymentNumber',
+      width: 180,
+      className: styles.listTitle,
+      render: (_, row) => (
+        <>
+          <Link
+            className="whitespace-nowrap font-mono"
+            to={`${paymentDetailPath(row.id)}?from=COMPENSATION`}
+          >
+            {row.paymentNumber}
+          </Link>
+          <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
+            <span className="inline-block h-2 w-2 rounded-full bg-amber-500" />
+            {t(
+              `purchase.${paymentBusinessTypeKey(row.sourceType)}`,
+              (purchaseZh as Record<string, string>)[
+                paymentBusinessTypeKey(row.sourceType)
+              ],
+            )}
+          </span>
+        </>
+      ),
+    },
+    {
+      title: t('purchase.compColProblem', '来源问题单'),
+      dataIndex: 'problemNumber',
+      key: 'problemNumber',
+      width: 139,
+      className: 'whitespace-nowrap font-mono text-xs',
+      render: (_, row) =>
+        row.sourceId != null && canProblemQuery ? (
+          <Link to={problemDetailPath(row.sourceId)}>
+            {row.problemNumber || row.sourceNumber || String(row.sourceId)}
+          </Link>
+        ) : (
+          row.problemNumber || row.sourceNumber || '—'
+        ),
+    },
+    {
+      title: t('purchase.compColOrder', '关联原订单'),
+      dataIndex: 'orderNumber',
+      key: 'orderNumber',
+      width: 134,
+      className: 'whitespace-nowrap font-mono text-xs',
+      render: (_, row) =>
+        row.orderId && canOrderQuery ? (
+          <Link to={orderDetailPath(row.orderId)}>
+            {row.orderNumber || String(row.orderId)}
+          </Link>
+        ) : (
+          row.orderNumber || '—'
+        ),
+    },
+    {
+      title: t('purchase.payColPayeeAccount', '收款对象 / 账号快照'),
+      dataIndex: 'payeeName',
+      key: 'payeeName',
+      width: 218,
+      render: (_, row) => (
+        <>
+          <div>{row.payeeName}</div>
+          {(row.accountName || row.bankName || row.accountNo) && (
+            <div className={`${styles.muted} font-mono text-xs`}>
+              {row.accountName || '—'} · {row.bankName || '—'} ·{' '}
+              {row.accountNo || '—'}
+            </div>
+          )}
+        </>
+      ),
+    },
+    {
+      title: t('purchase.payColLocked', '锁定金额'),
+      dataIndex: 'amount',
+      key: 'amount',
+      width: 115,
+      align: 'right',
+      className: 'quote-right whitespace-nowrap tabular-nums',
+      render: (_, row) => <strong>{cny(row.amount)}</strong>,
+    },
+    {
+      title: t('purchase.payColPaidShort', '已付'),
+      dataIndex: 'netPaidAmount',
+      key: 'netPaidAmount',
+      width: 97,
+      align: 'right',
+      className:
+        'quote-right whitespace-nowrap tabular-nums text-[var(--ant-color-success)]',
+      render: (_, row) => cny(row.netPaidAmount),
+    },
+    {
+      title: t('purchase.payColRemainingShort', '未付'),
+      dataIndex: 'remainingAmount',
+      key: 'remainingAmount',
+      width: 115,
+      align: 'right',
+      className: 'quote-right whitespace-nowrap tabular-nums',
+      render: (_, row) => cny(row.remainingAmount),
+    },
+    {
+      title: t('purchase.payFilterStatus', '付款状态'),
+      dataIndex: 'executionStatus',
+      key: 'executionStatus',
+      width: 84,
+      render: (_, row) => (
+        <PaymentExecutionStatusTag status={row.executionStatus} />
+      ),
+    },
+    {
+      title: t('purchase.actions', '操作'),
+      key: 'actions',
+      width: 122,
+      align: 'right',
+      valueType: 'option',
+      render: (_, row) => (
+        <PaymentOrderActions
+          row={row}
+          fromTab="COMPENSATION"
+          canExecutePay={canExecutePay}
+          requirePositiveRemaining
+          resolveDanger
+          blockedFallback={t(
+            'purchase.compPausedHint',
+            '源问题单存在待确认财务变更，当前暂停支付执行，重新确认后恢复',
+          )}
+          onExecute={onExecute}
+          onResolve={onResolve}
+        />
+      ),
+    },
+  ];
 
   return (
     <div
@@ -159,116 +292,26 @@ export function CompensationTab({
           </Empty>
         </div>
       ) : (
-        <>
-          <GridTable
-            minimum={1195}
-            widths={[180, 139, 134, 218, 115, 97, 115, 84, 122]}
-            alignRight={[4, 5, 6]}
-            headers={[
-              t('purchase.payColDocNo', '付款单号'),
-              t('purchase.compColProblem', '来源问题单'),
-              t('purchase.compColOrder', '关联原订单'),
-              t('purchase.payColPayeeAccount', '收款对象 / 账号快照'),
-              t('purchase.payColLocked', '锁定金额'),
-              t('purchase.payColPaidShort', '已付'),
-              t('purchase.payColRemainingShort', '未付'),
-              t('purchase.payFilterStatus', '付款状态'),
-              t('purchase.actions', '操作'),
-            ]}
-          >
-            {rows.map((row) => (
-              <tr key={String(row.id)}>
-                <td className={styles.listTitle}>
-                  <Link
-                    className="whitespace-nowrap font-mono"
-                    to={`${paymentDetailPath(row.id)}?from=COMPENSATION`}
-                  >
-                    {row.paymentNumber}
-                  </Link>
-                  <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
-                    <span className="inline-block h-2 w-2 rounded-full bg-amber-500" />
-                    {t(
-                      `purchase.${paymentBusinessTypeKey(row.sourceType)}`,
-                      (purchaseZh as Record<string, string>)[
-                        paymentBusinessTypeKey(row.sourceType)
-                      ],
-                    )}
-                  </span>
-                </td>
-                <td className="whitespace-nowrap font-mono text-xs">
-                  {row.sourceId != null && canProblemQuery ? (
-                    <Link to={problemDetailPath(row.sourceId)}>
-                      {row.problemNumber ||
-                        row.sourceNumber ||
-                        String(row.sourceId)}
-                    </Link>
-                  ) : (
-                    row.problemNumber || row.sourceNumber || '—'
-                  )}
-                </td>
-                <td className="whitespace-nowrap font-mono text-xs">
-                  {row.orderId && canOrderQuery ? (
-                    <Link to={orderDetailPath(row.orderId)}>
-                      {row.orderNumber || String(row.orderId)}
-                    </Link>
-                  ) : (
-                    row.orderNumber || '—'
-                  )}
-                </td>
-                <td>
-                  <div>{row.payeeName}</div>
-                  {(row.accountName || row.bankName || row.accountNo) && (
-                    <div className={`${styles.muted} font-mono text-xs`}>
-                      {row.accountName || '—'} · {row.bankName || '—'} ·{' '}
-                      {row.accountNo || '—'}
-                    </div>
-                  )}
-                </td>
-                <td className="quote-right whitespace-nowrap tabular-nums">
-                  <strong>{cny(row.amount)}</strong>
-                </td>
-                <td className="quote-right whitespace-nowrap tabular-nums text-[var(--ant-color-success)]">
-                  {cny(row.netPaidAmount)}
-                </td>
-                <td className="quote-right whitespace-nowrap tabular-nums">
-                  {cny(row.remainingAmount)}
-                </td>
-                <td>
-                  <PaymentExecutionStatusTag status={row.executionStatus} />
-                </td>
-                <td>
-                  <PaymentOrderActions
-                    row={row}
-                    fromTab="COMPENSATION"
-                    canExecutePay={canExecutePay}
-                    requirePositiveRemaining
-                    resolveDanger
-                    blockedFallback={t(
-                      'purchase.compPausedHint',
-                      '源问题单存在待确认财务变更，当前暂停支付执行，重新确认后恢复',
-                    )}
-                    onExecute={onExecute}
-                    onResolve={onResolve}
-                  />
-                </td>
-              </tr>
-            ))}
-          </GridTable>
-          <footer className={styles.listPager}>
-            <span className={styles.muted}>
-              {t('purchase.recordCount', '共 {count} 条', {
-                count: query.data?.total ?? rows.length,
-              })}
-            </span>
-            <Paginator
-              page={applied.page}
-              total={query.data?.total ?? rows.length}
-              onChange={(nextPage) =>
-                onAppliedChange({ ...applied, page: nextPage })
-              }
-            />
-          </footer>
-        </>
+        <ProTable<Finance.PaymentOrder>
+          className={styles.protoProTable}
+          rowKey="id"
+          columns={columns}
+          dataSource={rows}
+          loading={query.isFetching}
+          search={false}
+          options={false}
+          toolBarRender={false}
+          cardProps={false}
+          dateFormatter="string"
+          pagination={createFinancePagination({
+            current: applied.page,
+            total: query.data?.total ?? rows.length,
+            t,
+            onChange: (nextPage) =>
+              onAppliedChange({ ...applied, page: nextPage }),
+          })}
+          scroll={{ x: 1195 }}
+        />
       )}
     </div>
   );

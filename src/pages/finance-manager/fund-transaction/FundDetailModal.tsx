@@ -1,8 +1,8 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useAccess } from '@umijs/max';
 import { Button, Modal, Spin, Tag } from 'antd';
 import { useEffect, useState } from 'react';
-import { GridTable } from '@/components/GridTable';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { type TranslateFn, useI18n } from '@/hooks/useI18n';
@@ -206,6 +206,70 @@ export default function FundDetailModal({
   const refundDetailById = new Map(
     (refundDetailsQuery.data ?? []).map((item) => [String(item.id), item]),
   );
+  const refundColumns: ProColumns<Finance.FundTransaction>[] = [
+    {
+      title: t('finance.ledgerNumber', '流水编号'),
+      dataIndex: 'ledgerNumber',
+      key: 'ledgerNumber',
+      render: (_, item) => (
+        <>
+          <Button
+            type="link"
+            size="small"
+            style={{ padding: 0, height: 'auto' }}
+            onClick={() => setCurrentId(item.id)}
+          >
+            {item.ledgerNumber ?? '—'}
+          </Button>
+          <div className="text-xs">
+            {t(
+              `finance.${transactionTypeKey(item.transactionType)}`,
+              (financeZh as Record<string, string>)[
+                transactionTypeKey(item.transactionType)
+              ],
+            )}
+          </div>
+        </>
+      ),
+    },
+    {
+      title: t('finance.companyAccount', '公司账户'),
+      dataIndex: 'accountTitle',
+      key: 'accountTitle',
+      render: (_, item) => item.accountTitle ?? '—',
+    },
+    {
+      title: t('finance.occurredAt', '实际发生时间'),
+      dataIndex: 'occurredAt',
+      key: 'occurredAt',
+      render: (_, item) => (item.occurredAt ? dateText(item.occurredAt) : '—'),
+    },
+    {
+      title: t('finance.refundAmount', '本次退款金额'),
+      dataIndex: 'amount',
+      key: 'amount',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, item) => cny(absAmount(item.amount)),
+    },
+    {
+      title: t('finance.voucher', '凭证'),
+      key: 'voucher',
+      render: (_, item) => {
+        const detail = refundDetailById.get(String(item.id));
+        return (
+          detail?.attachments?.map((file) => file.originalName).join('、') ||
+          '—'
+        );
+      },
+    },
+    {
+      title: t('finance.refundReason', '退款原因'),
+      dataIndex: 'reason',
+      key: 'reason',
+      render: (_, item) => item.reason ?? item.remark ?? '—',
+    },
+  ];
   const roleName = (code?: string | null) => {
     if (!code) return '—';
     const key = roleTextKey(code);
@@ -754,59 +818,18 @@ export default function FundDetailModal({
                           retry={() => refundDetailsQuery.refetch()}
                         />
                       )}
-                      <GridTable
-                        minimum={1040}
-                        alignRight={[3]}
-                        headers={[
-                          t('finance.ledgerNumber', '流水编号'),
-                          t('finance.companyAccount', '公司账户'),
-                          t('finance.occurredAt', '实际发生时间'),
-                          t('finance.refundAmount', '本次退款金额'),
-                          t('finance.voucher', '凭证'),
-                          t('finance.refundReason', '退款原因'),
-                        ]}
-                      >
-                        {refundState.refunds.map((item) => {
-                          const detail = refundDetailById.get(String(item.id));
-                          const vouchers =
-                            detail?.attachments
-                              ?.map((file) => file.originalName)
-                              .join('、') || '—';
-                          return (
-                            <tr key={String(item.id)}>
-                              <td>
-                                <Button
-                                  type="link"
-                                  size="small"
-                                  style={{ padding: 0, height: 'auto' }}
-                                  onClick={() => setCurrentId(item.id)}
-                                >
-                                  {item.ledgerNumber ?? '—'}
-                                </Button>
-                                <div className="text-xs">
-                                  {t(
-                                    `finance.${transactionTypeKey(item.transactionType)}`,
-                                    (financeZh as Record<string, string>)[
-                                      transactionTypeKey(item.transactionType)
-                                    ],
-                                  )}
-                                </div>
-                              </td>
-                              <td>{item.accountTitle ?? '—'}</td>
-                              <td>
-                                {item.occurredAt
-                                  ? dateText(item.occurredAt)
-                                  : '—'}
-                              </td>
-                              <td className="quote-right">
-                                {cny(absAmount(item.amount))}
-                              </td>
-                              <td>{vouchers}</td>
-                              <td>{item.reason ?? item.remark ?? '—'}</td>
-                            </tr>
-                          );
-                        })}
-                      </GridTable>
+                      <ProTable<Finance.FundTransaction>
+                        rowKey="id"
+                        columns={refundColumns}
+                        dataSource={refundState.refunds}
+                        search={false}
+                        options={false}
+                        pagination={false}
+                        toolBarRender={false}
+                        cardProps={false}
+                        dateFormatter="string"
+                        scroll={{ x: 1040 }}
+                      />
                     </>
                   ) : (
                     <div className="rounded-lg border border-dashed border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-4 py-4 text-center">

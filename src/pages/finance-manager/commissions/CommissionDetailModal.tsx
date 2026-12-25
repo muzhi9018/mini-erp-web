@@ -1,3 +1,4 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { useIntl } from '@umijs/max';
 import { Alert, Button, Modal, Spin, Tag } from 'antd';
@@ -110,6 +111,80 @@ export default function CommissionDetailModal({
           );
   const paidValue = !paidKnown || paidRaw == null ? '—' : cny(paidRaw);
   const remainingValue = remaining != null ? cny(remaining) : '—';
+  type CommissionCostItem = NonNullable<
+    NonNullable<typeof data>['costs']
+  >[number];
+  type CommissionEntryRow = {
+    key: string;
+    source: string;
+    desc: string;
+    amount: string;
+  };
+  const costColumns: ProColumns<CommissionCostItem>[] = [
+    {
+      title: t('finance.costItemName', '成本项名称'),
+      dataIndex: 'costItemName',
+      key: 'costItemName',
+    },
+    {
+      title: t('finance.amount', '金额'),
+      dataIndex: 'amount',
+      key: 'amount',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap tabular-nums',
+      render: (_, cost) => cny(cost.amount),
+    },
+    {
+      title: t('finance.source', '来源'),
+      dataIndex: 'source',
+      key: 'source',
+      render: (_, cost) =>
+        cost.source === 'PURCHASE'
+          ? t('finance.sourcePurchase', '系统采购成本')
+          : t('finance.sourceManual', '人工配置'),
+    },
+    {
+      title: t('finance.occurredAt', '实际发生时间'),
+      dataIndex: 'occurredAt',
+      key: 'occurredAt',
+      className: 'whitespace-nowrap',
+      render: (_, cost) => (cost.occurredAt ? dateText(cost.occurredAt) : '—'),
+    },
+    {
+      title: t('finance.remark', '备注'),
+      dataIndex: 'remark',
+      key: 'remark',
+      className: 'whitespace-pre-wrap break-words',
+      render: (_, cost) => cost.remark || '—',
+    },
+  ];
+  const entryColumns: ProColumns<CommissionEntryRow>[] = [
+    {
+      title: t('finance.commissionEntriesSource', '来源'),
+      dataIndex: 'source',
+      key: 'source',
+    },
+    {
+      title: t('finance.commissionEntriesDesc', '说明'),
+      dataIndex: 'desc',
+      key: 'desc',
+    },
+    {
+      title: t('finance.commissionEntriesAmount', '金额'),
+      dataIndex: 'amount',
+      key: 'amount',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap tabular-nums',
+    },
+  ];
+  const entryRows: CommissionEntryRow[] = [
+    {
+      key: 'original',
+      source: t('finance.commissionEntriesOriginal', '原始计提'),
+      desc: t('finance.commissionEntriesConfirmed', '完结时确认'),
+      amount: cny(amount),
+    },
+  ];
 
   const steps: {
     key: string;
@@ -598,54 +673,20 @@ export default function CommissionDetailModal({
               </Fact>
             </dl>
             {data.costs?.length ? (
-              <div className="overflow-x-auto border-t border-solid border-[var(--ant-color-border-secondary)]">
-                <table className="w-full border-collapse text-left text-[13px]">
-                  <thead>
-                    <tr className="bg-[var(--ant-color-fill-alter)] text-xs text-[var(--ant-color-text-secondary)]">
-                      <th className="px-[18px] py-2.5 font-medium">
-                        {t('finance.costItemName', '成本项名称')}
-                      </th>
-                      <th className="px-[18px] py-2.5 text-right font-medium">
-                        {t('finance.amount', '金额')}
-                      </th>
-                      <th className="px-[18px] py-2.5 font-medium">
-                        {t('finance.source', '来源')}
-                      </th>
-                      <th className="px-[18px] py-2.5 font-medium">
-                        {t('finance.occurredAt', '实际发生时间')}
-                      </th>
-                      <th className="px-[18px] py-2.5 font-medium">
-                        {t('finance.remark', '备注')}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.costs.map((cost) => (
-                      <tr
-                        key={String(cost.id)}
-                        className="border-t border-solid border-[var(--ant-color-border-secondary)]"
-                      >
-                        <td className="px-[18px] py-2.5">
-                          {cost.costItemName}
-                        </td>
-                        <td className="px-[18px] py-2.5 text-right tabular-nums">
-                          {cny(cost.amount)}
-                        </td>
-                        <td className="px-[18px] py-2.5">
-                          {cost.source === 'PURCHASE'
-                            ? t('finance.sourcePurchase', '系统采购成本')
-                            : t('finance.sourceManual', '人工配置')}
-                        </td>
-                        <td className="whitespace-nowrap px-[18px] py-2.5">
-                          {cost.occurredAt ? dateText(cost.occurredAt) : '—'}
-                        </td>
-                        <td className="whitespace-pre-wrap break-words px-[18px] py-2.5">
-                          {cost.remark || '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="border-t border-solid border-[var(--ant-color-border-secondary)]">
+                <ProTable<CommissionCostItem>
+                  rowKey="id"
+                  size="small"
+                  columns={costColumns}
+                  dataSource={data.costs}
+                  search={false}
+                  options={false}
+                  pagination={false}
+                  toolBarRender={false}
+                  cardProps={false}
+                  dateFormatter="string"
+                  scroll={{ x: 'max-content' }}
+                />
               </div>
             ) : null}
           </section>
@@ -670,36 +711,19 @@ export default function CommissionDetailModal({
                   })}
                 </Tag>
               </header>
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-[13px]">
-                  <thead>
-                    <tr className="text-xs text-[var(--ant-color-text-secondary)]">
-                      <th className="px-[18px] py-2.5 font-medium">
-                        {t('finance.commissionEntriesSource', '来源')}
-                      </th>
-                      <th className="px-[18px] py-2.5 font-medium">
-                        {t('finance.commissionEntriesDesc', '说明')}
-                      </th>
-                      <th className="px-[18px] py-2.5 text-right font-medium">
-                        {t('finance.commissionEntriesAmount', '金额')}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr className="border-t border-solid border-[var(--ant-color-border-secondary)]">
-                      <td className="px-[18px] py-2.5">
-                        {t('finance.commissionEntriesOriginal', '原始计提')}
-                      </td>
-                      <td className="px-[18px] py-2.5">
-                        {t('finance.commissionEntriesConfirmed', '完结时确认')}
-                      </td>
-                      <td className="px-[18px] py-2.5 text-right tabular-nums">
-                        {cny(amount)}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+              <ProTable<CommissionEntryRow>
+                rowKey="key"
+                size="small"
+                columns={entryColumns}
+                dataSource={entryRows}
+                search={false}
+                options={false}
+                pagination={false}
+                toolBarRender={false}
+                cardProps={false}
+                dateFormatter="string"
+                scroll={{ x: 'max-content' }}
+              />
               <p className="m-0 px-[18px] pb-3 text-xs text-[var(--ant-color-text-secondary)]">
                 {t(
                   'finance.commissionEntriesHistoryGap',

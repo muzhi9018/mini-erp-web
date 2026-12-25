@@ -1,21 +1,14 @@
 import { PlusOutlined } from '@ant-design/icons';
 import {
+  type ProColumns,
   ProFormDateRangePicker,
   ProFormSelect,
   ProFormText,
+  ProTable,
 } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess, useModel } from '@umijs/max';
-import {
-  Alert,
-  Button,
-  Form,
-  Modal,
-  Select,
-  Table,
-  type TableColumnsType,
-  Tag,
-} from 'antd';
+import { Alert, Button, Form, Modal, Select, Tag } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useEffect, useRef, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
@@ -28,13 +21,7 @@ import {
 import { listQuotations } from '@/services/sales/quotation';
 import { listOrders } from '@/services/sales/salesOrder';
 import { useStyles } from '../shared/style';
-import {
-  dateText,
-  GridTable,
-  money,
-  Paginator,
-  QueryStatus,
-} from '../shared/ui';
+import { dateText, money, QueryStatus } from '../shared/ui';
 import { PostingStatusTag } from './completionShared';
 import ProfileFilter from './ProfileFilter';
 import SalesOrderActions from './SalesOrderActions';
@@ -193,6 +180,179 @@ export default function OrderList() {
     setQuery(identity, { pageNum: 1, pageSize: 15 });
     setPage(1);
   };
+  const orderColumns: ProColumns<Sales.Order>[] = [
+    {
+      title: t('order.orderNumber', '订单号 / 来源'),
+      key: 'orderNumber',
+      render: (_, row) => (
+        <div className={styles.listTitle}>
+          <Link
+            className="whitespace-nowrap font-mono"
+            to={orderDetailPath(row.id)}
+          >
+            {row.orderNumber}
+          </Link>
+          <span className={`${styles.muted} font-mono`}>
+            {row.source === 'QUOTATION'
+              ? t('order.sourceQuotation', '报价转入')
+              : t('order.sourceDirect', '直接创建')}
+          </span>
+        </div>
+      ),
+    },
+    {
+      title: t('order.customer', '客户'),
+      key: 'customer',
+      render: (_, row) => (
+        <>
+          <strong>
+            {row.customerName || t('order.list.noCustomer', '未填写客户')}
+          </strong>
+          <div className={styles.muted}>
+            {row.contactName || t('order.notFilled', '未填写联系人')}
+          </div>
+        </>
+      ),
+    },
+    {
+      title: t('order.salespersonAgent', '销售员 / 代理'),
+      key: 'salespersonAgent',
+      render: (_, row) => (
+        <>
+          {row.salespersonName || '—'}
+          <div className={styles.muted}>
+            {row.agentName || t('order.noAgent', '无代理')}
+          </div>
+        </>
+      ),
+    },
+    {
+      title: t('order.totalSaleTax', '总售价 / 税金'),
+      key: 'totalSaleTax',
+      align: 'right',
+      render: (_, row) => (
+        <div className="whitespace-nowrap">
+          <strong>{money(row.totalAmount, row.currency)}</strong>
+          <div className={styles.amountCaption}>
+            {t('order.tax', '税金')} {money(row.taxAmount, row.currency)}
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: t('order.progress', '生效收款 / 含税应收'),
+      key: 'progress',
+      align: 'right',
+      width: 190,
+      render: (_, row) => {
+        const receivable =
+          row.receivableAmount ?? row.totalAmount + row.taxAmount;
+        const effective = row.effectivePaymentAmount ?? 0;
+        const percent =
+          receivable > 0 ? Math.min(100, (effective / receivable) * 100) : 100;
+        return row.status === 'CANCELLED' ? (
+          <div className="min-w-[170px] text-left">
+            <span>
+              {t('order.list.cancelledPayments', '已取消 · 全部作废')}
+            </span>
+            <div className={styles.muted}>
+              {t('order.confirmedBeforeCancel', '取消前已确认收款')}{' '}
+              {money(row.confirmedBeforeCancel ?? 0, row.currency)}
+            </div>
+          </div>
+        ) : (
+          <div className="min-w-[170px] text-left">
+            <div className={styles.money}>
+              {money(effective, row.currency)} /{' '}
+              {money(receivable, row.currency)}
+            </div>
+            <span
+              className={styles.progress}
+              role="progressbar"
+              aria-label={t('order.progress', '生效收款 / 含税应收')}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(percent)}
+            >
+              <i style={{ width: `${percent}%` }} />
+            </span>
+            <div className={styles.muted}>
+              {t('order.pendingPaid', '待审核')}{' '}
+              {money(row.pendingPaymentAmount ?? 0, row.currency)}
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      title: t('order.list.statusPosting', '状态 / 入账'),
+      key: 'statusPosting',
+      width: 220,
+      render: (_, row) => (
+        <div className="min-w-[210px] whitespace-normal">
+          <div className="flex flex-wrap items-center gap-1">
+            <OrderStatusTag status={row.status} />
+            {row.postingStatus && (
+              <PostingStatusTag
+                status={row.postingStatus}
+                failure={row.hasPostingFailure}
+              />
+            )}
+          </div>
+          {row.postingStatus && (
+            <div className="mt-1 grid gap-1">
+              {row.postingStatus === 'PENDING_POSTING' &&
+                row.hasPostingFailure && (
+                  <span className={styles.muted}>
+                    {t(
+                      'order.postingFailedHint',
+                      '入账失败仍属于待入账，核对失败原因后可重试。',
+                    )}
+                  </span>
+                )}
+              {row.postingStatus === 'PENDING_POSTING' && row.autoPostAt && (
+                <span className={styles.muted}>
+                  {t('order.postingPlanAt', '计划自动入账时间')}:{' '}
+                  {dateText(row.autoPostAt)}
+                </span>
+              )}
+              {row.postedAt && (
+                <span className={styles.muted}>
+                  {t('order.postingActualAt', '实际入账时间')}:{' '}
+                  {dateText(row.postedAt)}
+                  {row.postingSource === 'AUTO'
+                    ? ` · ${t('order.postingSourceAuto', '自动入账')}`
+                    : row.postingSource === 'MANUAL'
+                      ? ` · ${t('order.postingSourceManual', '手动入账')}`
+                      : ''}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      title: t('order.createdAt', '创建时间'),
+      dataIndex: 'gmtCreate',
+      key: 'gmtCreate',
+      render: (_, row) => (
+        <span className={`${styles.muted} whitespace-nowrap`}>
+          {dateText(row.gmtCreate)}
+        </span>
+      ),
+    },
+    {
+      title: t('order.actions', '操作'),
+      key: 'actions',
+      valueType: 'option',
+      render: (_, row) => (
+        <div className={styles.rowActions}>
+          <SalesOrderActions order={row} />
+        </div>
+      ),
+    },
+  ];
   return (
     <WorkspacePage
       title={t('order.management', '订单列表')}
@@ -482,187 +642,34 @@ export default function OrderList() {
           </div>
         )}
         {query.data?.records.length ? (
-          <>
-            <GridTable
-              minimum={1240}
-              alignRight={[3, 4]}
-              headers={[
-                t('order.orderNumber', '订单号 / 来源'),
-                t('order.customer', '客户'),
-                t('order.salespersonAgent', '销售员 / 代理'),
-                t('order.totalSaleTax', '总售价 / 税金'),
-                t('order.progress', '生效收款 / 含税应收'),
-                t('order.list.statusPosting', '状态 / 入账'),
-                t('order.createdAt', '创建时间'),
-                t('order.actions', '操作'),
-              ]}
-            >
-              {query.data.records.map((row) => {
-                const receivable =
-                  row.receivableAmount ?? row.totalAmount + row.taxAmount;
-                const effective = row.effectivePaymentAmount ?? 0;
-                const percent =
-                  receivable > 0
-                    ? Math.min(100, (effective / receivable) * 100)
-                    : 100;
-                return (
-                  <tr key={String(row.id)}>
-                    <td className={styles.listTitle}>
-                      <Link
-                        className="whitespace-nowrap font-mono"
-                        to={orderDetailPath(row.id)}
-                      >
-                        {row.orderNumber}
-                      </Link>
-                      <span className={`${styles.muted} font-mono`}>
-                        {row.source === 'QUOTATION'
-                          ? t('order.sourceQuotation', '报价转入')
-                          : t('order.sourceDirect', '直接创建')}
-                      </span>
-                    </td>
-                    <td>
-                      <strong>
-                        {row.customerName ||
-                          t('order.list.noCustomer', '未填写客户')}
-                      </strong>
-                      <div className={styles.muted}>
-                        {row.contactName ||
-                          t('order.notFilled', '未填写联系人')}
-                      </div>
-                    </td>
-                    <td>
-                      {row.salespersonName || '—'}
-                      <div className={styles.muted}>
-                        {row.agentName || t('order.noAgent', '无代理')}
-                      </div>
-                    </td>
-                    <td className="quote-right whitespace-nowrap">
-                      <strong>{money(row.totalAmount, row.currency)}</strong>
-                      <div className={styles.amountCaption}>
-                        {t('order.tax', '税金')}{' '}
-                        {money(row.taxAmount, row.currency)}
-                      </div>
-                    </td>
-                    <td className="min-w-[170px]">
-                      {row.status === 'CANCELLED' ? (
-                        <>
-                          <span>
-                            {t(
-                              'order.list.cancelledPayments',
-                              '已取消 · 全部作废',
-                            )}
-                          </span>
-                          <div className={styles.muted}>
-                            {t(
-                              'order.confirmedBeforeCancel',
-                              '取消前已确认收款',
-                            )}{' '}
-                            {money(
-                              row.confirmedBeforeCancel ?? 0,
-                              row.currency,
-                            )}
-                          </div>
-                        </>
-                      ) : (
-                        <>
-                          <div className={styles.money}>
-                            {money(effective, row.currency)} /{' '}
-                            {money(receivable, row.currency)}
-                          </div>
-                          <span
-                            className={styles.progress}
-                            role="progressbar"
-                            aria-label={t(
-                              'order.progress',
-                              '生效收款 / 含税应收',
-                            )}
-                            aria-valuemin={0}
-                            aria-valuemax={100}
-                            aria-valuenow={Math.round(percent)}
-                          >
-                            <i style={{ width: `${percent}%` }} />
-                          </span>
-                          <div className={styles.muted}>
-                            {t('order.pendingPaid', '待审核')}{' '}
-                            {money(row.pendingPaymentAmount ?? 0, row.currency)}
-                          </div>
-                        </>
-                      )}
-                    </td>
-                    <td className="min-w-[210px] whitespace-normal">
-                      <div className="flex flex-wrap items-center gap-1">
-                        <OrderStatusTag status={row.status} />
-                        {row.postingStatus && (
-                          <PostingStatusTag
-                            status={row.postingStatus}
-                            failure={row.hasPostingFailure}
-                          />
-                        )}
-                      </div>
-                      {row.postingStatus && (
-                        <div className="mt-1 grid gap-1">
-                          {row.postingStatus === 'PENDING_POSTING' &&
-                            row.hasPostingFailure && (
-                              <span className={styles.muted}>
-                                {t(
-                                  'order.postingFailedHint',
-                                  '入账失败仍属于待入账，核对失败原因后可重试。',
-                                )}
-                              </span>
-                            )}
-                          {row.postingStatus === 'PENDING_POSTING' &&
-                            row.autoPostAt && (
-                              <span className={styles.muted}>
-                                {t('order.postingPlanAt', '计划自动入账时间')}:{' '}
-                                {dateText(row.autoPostAt)}
-                              </span>
-                            )}
-                          {row.postedAt && (
-                            <span className={styles.muted}>
-                              {t('order.postingActualAt', '实际入账时间')}:{' '}
-                              {dateText(row.postedAt)}
-                              {row.postingSource === 'AUTO'
-                                ? ` · ${t('order.postingSourceAuto', '自动入账')}`
-                                : row.postingSource === 'MANUAL'
-                                  ? ` · ${t('order.postingSourceManual', '手动入账')}`
-                                  : ''}
-                            </span>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    <td className={`${styles.muted} whitespace-nowrap`}>
-                      {dateText(row.gmtCreate)}
-                    </td>
-                    <td>
-                      <div className={styles.rowActions}>
-                        <SalesOrderActions order={row} />
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </GridTable>
-            <footer className={styles.listPager}>
-              <span className={styles.muted}>
-                {t('order.recordCount', '共 {count} 条', {
-                  count: query.data.total,
-                })}
-              </span>
-              <Paginator
-                page={page}
-                total={query.data.total}
-                onChange={(next) => {
-                  setPage(next);
-                  setQuery(identity, {
-                    ...applied,
-                    pageNum: next,
-                    pageSize: 15,
-                  });
-                }}
-              />
-            </footer>
-          </>
+          <ProTable<Sales.Order>
+            rowKey={(row) => String(row.id)}
+            columns={orderColumns}
+            dataSource={query.data.records}
+            loading={query.isFetching}
+            search={false}
+            options={false}
+            dateFormatter="string"
+            toolBarRender={false}
+            cardProps={false}
+            pagination={{
+              current: page,
+              pageSize: 15,
+              total: query.data.total,
+              showSizeChanger: false,
+              showTotal: (count) =>
+                t('order.recordCount', '共 {count} 条', { count }),
+              onChange: (next) => {
+                setPage(next);
+                setQuery(identity, {
+                  ...applied,
+                  pageNum: next,
+                  pageSize: 15,
+                });
+              },
+            }}
+            scroll={{ x: 1240 }}
+          />
         ) : query.data ? (
           <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
             <h2 className="font-semibold text-[17px]">
@@ -751,7 +758,7 @@ function QuotePicker({
     queryFn: () => listQuotations(params),
     retry: false,
   });
-  const columns: TableColumnsType<Sales.QuotationSummary> = [
+  const columns: ProColumns<Sales.QuotationSummary>[] = [
     {
       title: t('order.orderNumber', '订单号 / 来源'),
       key: 'quoteNumber',
@@ -801,10 +808,15 @@ function QuotePicker({
           )}
         />
         {query.data?.records.length ? (
-          <Table<Sales.QuotationSummary>
+          <ProTable<Sales.QuotationSummary>
             rowKey="id"
             columns={columns}
             dataSource={query.data.records}
+            search={false}
+            options={false}
+            dateFormatter="string"
+            toolBarRender={false}
+            cardProps={false}
             pagination={{
               current: page,
               pageSize: 15,

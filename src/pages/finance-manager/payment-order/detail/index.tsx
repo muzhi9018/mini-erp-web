@@ -378,7 +378,7 @@ function PaymentDetailContent({
             <div className={styles.muted}>
               {t('purchase.payCardLockedTitle', '锁定付款金额')}
             </div>
-            <div className="mt-1 text-xl font-bold tabular-nums">
+            <div className="mt-1 text-xl font-semibold tabular-nums">
               {cny(payment.amount)}
             </div>
             <div className="mt-2">
@@ -394,7 +394,7 @@ function PaymentDetailContent({
             <div className={styles.muted}>
               {t('purchase.payCardPaidTitle', '已执行净额')}
             </div>
-            <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-success)]">
+            <div className="mt-1 text-xl font-semibold tabular-nums text-[var(--ant-color-success)]">
               {cny(payment.netPaidAmount)}
             </div>
             <div className={`${styles.muted} mt-2`}>
@@ -414,7 +414,7 @@ function PaymentDetailContent({
             <div className={styles.muted}>
               {t('purchase.payCardRemainingTitle', '当前未执行金额')}
             </div>
-            <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-primary-text)]">
+            <div className="mt-1 text-xl font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
               {cny(payment.remainingAmount)}
             </div>
             <div className={`${styles.muted} mt-2`}>

@@ -34,7 +34,7 @@ const useSalesStyles = createStyles(({ css, token }) => ({
       display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px;
       background: ${token.colorPrimaryBg}; color: ${token.colorPrimary}; font-size: 20px;
     }
-    > h3 { margin: 0; font-size: 15px; font-weight: 650; color: ${token.colorText}; }
+    > h3 { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: ${token.colorText}; }
   `,
   templateFields: css`
     && { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -144,7 +144,7 @@ const useSalesStyles = createStyles(({ css, token }) => ({
     && { padding-top: 8px; padding-right: 4px; }
     grid-column: 1; grid-row: 1 / 3;
     color: ${token.colorTextSecondary}; font-size: 12px;
-    font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+    font-family: ${token.fontFamilyCode};
     @container quote-lines (max-width: 520px) { && { padding-top: 0; } }
   `,
   quoteEditInfo: css`
@@ -169,7 +169,7 @@ const useSalesStyles = createStyles(({ css, token }) => ({
   quoteEditProduct: css`
     grid-column: 2; grid-row: 1; display: grid; align-content: start; gap: 2px;
     min-width: 0; overflow-wrap: anywhere;
-    > strong { display: block; font-weight: 650; overflow-wrap: anywhere; }
+    > strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
     > span { display: block; overflow-wrap: anywhere; }
     @container quote-lines (max-width: 1100px) { grid-column: 3 / 5; grid-row: 1; }
     @container quote-lines (max-width: 520px) { grid-column: 3 / -1; grid-row: 1; }
@@ -296,7 +296,7 @@ const useSalesStyles = createStyles(({ css, token }) => ({
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     td { height: 76px; overflow-wrap: anywhere; }
-    td:nth-child(4) { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; }
+    td:nth-child(4) { font-family: ${token.fontFamilyCode}; font-size: 12px; }
     tbody tr:last-child td { border-bottom: 0; }
     tbody tr:hover td { background: ${token.colorFillAlter}; }
     th:nth-child(1) { width: 54px; }
@@ -385,7 +385,7 @@ const useSalesStyles = createStyles(({ css, token }) => ({
     dt { color: ${token.colorTextSecondary}; }
     dd { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; }
     > div:last-child { border-top: 1px solid ${token.colorBorderSecondary}; margin-top: 3px; padding-top: 12px; }
-    > div:last-child dt { color: ${token.colorText}; font-weight: 650; }
+    > div:last-child dt { color: ${token.colorText}; font-weight: 600; }
     strong { color: ${token.colorPrimary}; font-size: 24px; line-height: 1.15; letter-spacing: -.03em; }
     small { font-size: .85em; letter-spacing: 0; }
   `,

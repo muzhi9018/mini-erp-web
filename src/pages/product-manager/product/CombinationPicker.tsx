@@ -1,4 +1,4 @@
-import { Table } from 'antd';
+import { ProTable } from '@ant-design/pro-components';
 import type { CSSProperties, Key } from 'react';
 import { useI18n } from '@/hooks/useI18n';
 import { useStyles } from '../index.style';
@@ -57,11 +57,16 @@ export default function CombinationPicker({
           </ProductCount>
         </span>
       </div>
-      <Table<DraftCombination>
+      <ProTable<DraftCombination>
         className={`${styles.table} ${styles.draftGrid} ${styles.combinationGrid}`}
         style={{ '--product-spec-columns': specs.length } as CSSProperties}
         rowKey="key"
         size="small"
+        search={false}
+        options={false}
+        dateFormatter="string"
+        toolBarRender={false}
+        cardProps={false}
         dataSource={rows}
         pagination={{
           ...pagination,

@@ -1,3 +1,4 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess, useModel } from '@umijs/max';
 import {
@@ -12,8 +13,6 @@ import {
 } from 'antd';
 import dayjs from 'dayjs';
 import { useEffect, useRef, useState } from 'react';
-import { GridTable } from '@/components/GridTable';
-import { Paginator } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
@@ -520,6 +519,202 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
 
   const intentProblem = intentDetailQuery.data;
 
+  const columns: ProColumns<Sales.Problem>[] = [
+    {
+      title: t('problem.colProblem', '问题单 / 标题'),
+      key: 'problem',
+      render: (_, row) => (
+        <div className={styles.listTitle}>
+          <Link
+            className="whitespace-nowrap font-mono font-semibold"
+            to={problemDetailPath(row.id)}
+            onClick={() => persistState()}
+          >
+            {row.problemNumber}
+          </Link>
+          <div className="text-xs">{row.title}</div>
+          {row.problemType && (
+            <div className={styles.muted}>
+              {t(
+                `problem.${problemTypeKey(row.problemType)}`,
+                (problemZh as Record<string, string>)[
+                  problemTypeKey(row.problemType)
+                ],
+              )}
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      title: t('problem.colOrderCustomer', '关联订单 / 客户'),
+      key: 'orderCustomer',
+      render: (_, row) => (
+        <>
+          <div className="whitespace-nowrap font-mono text-xs">
+            {canViewOrder ? (
+              <Link
+                to={orderDetailPath(row.orderId)}
+                onClick={() => persistState()}
+              >
+                {row.orderNumber || row.orderId}
+              </Link>
+            ) : (
+              row.orderNumber || row.orderId
+            )}
+          </div>
+          <div className="text-xs">{row.customerName || '—'}</div>
+        </>
+      ),
+    },
+    {
+      title: t('problem.colSalesperson', '销售员'),
+      dataIndex: 'salespersonName',
+      key: 'salespersonName',
+      render: (_, row) => row.salespersonName || '—',
+    },
+    {
+      title: t('problem.colDiscoveredDate', '发现日期'),
+      dataIndex: 'discoveredDate',
+      key: 'discoveredDate',
+      render: (_, row) => (
+        <span className="whitespace-nowrap text-xs tabular-nums">
+          {row.discoveredDate}
+        </span>
+      ),
+    },
+    {
+      title: t('problem.colProcessConfirm', '处理 / 确认'),
+      key: 'processConfirm',
+      render: (_, row) => (
+        <div className="flex flex-wrap gap-1">
+          <ProblemStatusTag status={row.status} />
+          <FinanceConfirmStatusTag status={row.financeConfirmStatus} />
+        </div>
+      ),
+    },
+    {
+      title: t('problem.colOriginalLoss', '销售币种损失'),
+      key: 'originalLoss',
+      align: 'right',
+      render: (_, row) => {
+        const currency = row.orderCurrency ?? 'CNY';
+        return (
+          <div className="tabular-nums">
+            {row.originalLossAmount != null ? (
+              <>
+                <strong>{money(row.originalLossAmount, currency)}</strong>
+                <div className={styles.muted}>
+                  {currency} · {t('problem.sourceTraceTag', '原币仅溯源')}
+                </div>
+              </>
+            ) : (
+              <span className={styles.muted}>
+                {currency} · {t('problem.notRecorded', '未记录')}
+              </span>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      title: t('problem.colCnyLoss', '人民币损失（CNY）'),
+      key: 'cnyLoss',
+      align: 'right',
+      render: (_, row) => (
+        <div className="tabular-nums">
+          {row.confirmedLossAmount != null ? (
+            <>
+              <strong>{cny(row.confirmedLossAmount)}</strong>
+              <div className={styles.muted}>
+                {t('problem.newLossInline', '新增计损 {amount}', {
+                  amount: cny(row.confirmedNewLossAmount ?? 0),
+                })}
+              </div>
+            </>
+          ) : (
+            <span className={styles.muted}>
+              {t('problem.unconfirmedLossInline', '待财务确认')}
+            </span>
+          )}
+        </div>
+      ),
+    },
+    {
+      title: t('problem.colCompensation', '赔付总额 / 进度'),
+      key: 'compensation',
+      align: 'right',
+      render: (_, row) => {
+        const hasComp = (row.confirmedCompensationAmount ?? 0) > 0;
+        return (
+          <div className="tabular-nums">
+            {hasComp ? (
+              <>
+                <strong>{cny(row.confirmedCompensationAmount)}</strong>
+                <div className={styles.muted}>
+                  {t(
+                    'problem.compPaidUnpaidInline',
+                    '已付 {paid} · 待付 {remaining}',
+                    {
+                      paid: cny(row.paidCompensationAmount ?? 0),
+                      remaining: cny(row.remainingCompensationAmount ?? 0),
+                    },
+                  )}
+                </div>
+              </>
+            ) : row.compensationProgress === 'NO_COMPENSATION' ? (
+              <span className={styles.muted}>
+                {t('problem.compNoCompensation', '无需赔付')}
+              </span>
+            ) : (
+              <span className={styles.muted}>—</span>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      title: t('problem.colCompensationStatus', '赔付状态'),
+      key: 'compensationStatus',
+      render: (_, row) => (
+        <>
+          <CompensationProgressTag
+            progress={row.compensationProgress}
+            financeConfirmStatus={row.financeConfirmStatus}
+          />
+          {row.hasUnknownTransaction && (
+            <div className="text-xs text-[var(--ant-color-error)]">
+              {t('problem.compUnknownInline', '含结果待核对交易')}
+            </div>
+          )}
+        </>
+      ),
+    },
+    {
+      title: t('problem.colDeduction', '例外扣提成'),
+      key: 'deduction',
+      render: (_, row) => (
+        <>
+          <DeductionStatusTag status={row.deductionStatus} />
+          {row.deductionStatus === 'PENDING' &&
+            row.confirmedDeductionAmount != null && (
+              <div className={`${styles.muted} tabular-nums`}>
+                {t('problem.deductionAmountInline', '拟扣 {amount}', {
+                  amount: cny(row.confirmedDeductionAmount),
+                })}
+              </div>
+            )}
+        </>
+      ),
+    },
+    {
+      title: t('problem.colActions', '操作'),
+      key: 'actions',
+      valueType: 'option',
+      render: (_, row) => <ActionCell actions={buildRowActions(row)} />,
+    },
+  ];
+
   return (
     <WorkspacePage
       title={t('problem.title', '问题订单')}
@@ -753,184 +948,28 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
               />
             </div>
           ) : listQuery.data?.records.length ? (
-            <>
-              <GridTable
-                minimum={1320}
-                alignRight={[5, 6, 7]}
-                headers={[
-                  t('problem.colProblem', '问题单 / 标题'),
-                  t('problem.colOrderCustomer', '关联订单 / 客户'),
-                  t('problem.colSalesperson', '销售员'),
-                  t('problem.colDiscoveredDate', '发现日期'),
-                  t('problem.colProcessConfirm', '处理 / 确认'),
-                  t('problem.colOriginalLoss', '销售币种损失'),
-                  t('problem.colCnyLoss', '人民币损失（CNY）'),
-                  t('problem.colCompensation', '赔付总额 / 进度'),
-                  t('problem.colCompensationStatus', '赔付状态'),
-                  t('problem.colDeduction', '例外扣提成'),
-                  t('problem.colActions', '操作'),
-                ]}
-              >
-                {listQuery.data.records.map((row) => {
-                  const currency = row.orderCurrency ?? 'CNY';
-                  const hasComp = (row.confirmedCompensationAmount ?? 0) > 0;
-                  return (
-                    <tr key={String(row.id)}>
-                      <td className={styles.listTitle}>
-                        <Link
-                          className="whitespace-nowrap font-mono font-semibold"
-                          to={problemDetailPath(row.id)}
-                          onClick={() => persistState()}
-                        >
-                          {row.problemNumber}
-                        </Link>
-                        <div className="text-xs">{row.title}</div>
-                        {row.problemType && (
-                          <div className={styles.muted}>
-                            {t(
-                              `problem.${problemTypeKey(row.problemType)}`,
-                              (problemZh as Record<string, string>)[
-                                problemTypeKey(row.problemType)
-                              ],
-                            )}
-                          </div>
-                        )}
-                      </td>
-                      <td>
-                        <div className="whitespace-nowrap font-mono text-xs">
-                          {canViewOrder ? (
-                            <Link
-                              to={orderDetailPath(row.orderId)}
-                              onClick={() => persistState()}
-                            >
-                              {row.orderNumber || row.orderId}
-                            </Link>
-                          ) : (
-                            row.orderNumber || row.orderId
-                          )}
-                        </div>
-                        <div className="text-xs">{row.customerName || '—'}</div>
-                      </td>
-                      <td>{row.salespersonName || '—'}</td>
-                      <td className="whitespace-nowrap text-xs tabular-nums">
-                        {row.discoveredDate}
-                      </td>
-                      <td>
-                        <div className="flex flex-wrap gap-1">
-                          <ProblemStatusTag status={row.status} />
-                          <FinanceConfirmStatusTag
-                            status={row.financeConfirmStatus}
-                          />
-                        </div>
-                      </td>
-                      <td className="quote-right tabular-nums">
-                        {row.originalLossAmount != null ? (
-                          <>
-                            <strong>
-                              {money(row.originalLossAmount, currency)}
-                            </strong>
-                            <div className={styles.muted}>
-                              {currency} ·{' '}
-                              {t('problem.sourceTraceTag', '原币仅溯源')}
-                            </div>
-                          </>
-                        ) : (
-                          <span className={styles.muted}>
-                            {currency} · {t('problem.notRecorded', '未记录')}
-                          </span>
-                        )}
-                      </td>
-                      <td className="quote-right tabular-nums">
-                        {row.confirmedLossAmount != null ? (
-                          <>
-                            <strong>{cny(row.confirmedLossAmount)}</strong>
-                            <div className={styles.muted}>
-                              {t('problem.newLossInline', '新增计损 {amount}', {
-                                amount: cny(row.confirmedNewLossAmount ?? 0),
-                              })}
-                            </div>
-                          </>
-                        ) : (
-                          <span className={styles.muted}>
-                            {t('problem.unconfirmedLossInline', '待财务确认')}
-                          </span>
-                        )}
-                      </td>
-                      <td className="quote-right tabular-nums">
-                        {hasComp ? (
-                          <>
-                            <strong>
-                              {cny(row.confirmedCompensationAmount)}
-                            </strong>
-                            <div className={styles.muted}>
-                              {t(
-                                'problem.compPaidUnpaidInline',
-                                '已付 {paid} · 待付 {remaining}',
-                                {
-                                  paid: cny(row.paidCompensationAmount ?? 0),
-                                  remaining: cny(
-                                    row.remainingCompensationAmount ?? 0,
-                                  ),
-                                },
-                              )}
-                            </div>
-                          </>
-                        ) : row.compensationProgress === 'NO_COMPENSATION' ? (
-                          <span className={styles.muted}>
-                            {t('problem.compNoCompensation', '无需赔付')}
-                          </span>
-                        ) : (
-                          <span className={styles.muted}>—</span>
-                        )}
-                      </td>
-                      <td>
-                        <CompensationProgressTag
-                          progress={row.compensationProgress}
-                          financeConfirmStatus={row.financeConfirmStatus}
-                        />
-                        {row.hasUnknownTransaction && (
-                          <div className="text-xs text-[var(--ant-color-error)]">
-                            {t('problem.compUnknownInline', '含结果待核对交易')}
-                          </div>
-                        )}
-                      </td>
-                      <td>
-                        <DeductionStatusTag status={row.deductionStatus} />
-                        {row.deductionStatus === 'PENDING' &&
-                          row.confirmedDeductionAmount != null && (
-                            <div className={`${styles.muted} tabular-nums`}>
-                              {t(
-                                'problem.deductionAmountInline',
-                                '拟扣 {amount}',
-                                {
-                                  amount: cny(row.confirmedDeductionAmount),
-                                },
-                              )}
-                            </div>
-                          )}
-                      </td>
-                      <td>
-                        <ActionCell actions={buildRowActions(row)} />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </GridTable>
-              <footer className={styles.listPager}>
-                <span className={styles.muted}>
-                  {t('problem.recordCount', '共 {count} 条', {
-                    count: listQuery.data.total,
-                  })}
-                </span>
-                <Paginator
-                  page={applied.page}
-                  total={listQuery.data.total}
-                  onChange={(nextPage) =>
-                    setApplied({ ...applied, page: nextPage })
-                  }
-                />
-              </footer>
-            </>
+            <ProTable<Sales.Problem>
+              rowKey={(row) => String(row.id)}
+              columns={columns}
+              dataSource={listQuery.data.records}
+              loading={listQuery.isFetching}
+              search={false}
+              options={false}
+              dateFormatter="string"
+              toolBarRender={false}
+              cardProps={false}
+              pagination={{
+                current: applied.page,
+                pageSize,
+                total: listQuery.data.total,
+                showSizeChanger: false,
+                showTotal: (count) =>
+                  t('problem.recordCount', '共 {count} 条', { count }),
+                onChange: (nextPage) =>
+                  setApplied({ ...applied, page: nextPage }),
+              }}
+              scroll={{ x: 1320 }}
+            />
           ) : (
             <div className="p-8">
               <Empty

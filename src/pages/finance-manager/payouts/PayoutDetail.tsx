@@ -1,8 +1,8 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { history, Link, useAccess, useParams } from '@umijs/max';
 import { Alert, Button, Empty, Tag } from 'antd';
 import { useState } from 'react';
-import { GridTable } from '@/components/GridTable';
 import { Panel } from '@/components/Panel';
 import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
@@ -277,28 +277,112 @@ function PayoutDetailContent({
   );
 
   const items = payout.items ?? [];
-  const itemHeaders = isPayroll
-    ? [
-        t('finance.payoutOrderNumber', '来源订单'),
-        t('finance.payoutCompletionTime', '完结时间'),
-        t('finance.payoutPostedAt', '实际入账日'),
-        t('finance.payoutEntitledAmount', '冻结应得'),
-        t('finance.payoutItemAmount', '本次归集'),
-        t('finance.payoutItemPaid', '已回写提成'),
-        t('finance.payoutItemKind', '归集类型'),
-      ]
-    : [
-        t('finance.payoutOrderNumber', '来源订单'),
-        t('finance.payoutCustomer', '客户'),
-        t('finance.payoutCompletionTime', '完结时间'),
-        t('finance.payoutPostedAt', '实际入账日'),
-        t('finance.payoutAgentA1', '逐单 A1 合计'),
-        t('finance.payoutAgentA2', '逐单 A2 合计'),
-        t('finance.payoutEntitledAmount', '冻结应得'),
-        t('finance.payoutItemAmount', '本次归集'),
-        t('finance.payoutItemPaidAgent', '已回写佣金'),
-        t('finance.payoutItemKind', '归集类型'),
-      ];
+  type PayoutItem = NonNullable<PayoutData['items']>[number];
+  const itemColumns: ProColumns<PayoutItem>[] = [
+    {
+      title: t('finance.payoutOrderNumber', '来源订单'),
+      dataIndex: 'orderNumber',
+      key: 'orderNumber',
+      className: styles.listTitle,
+      render: (_, item) => (
+        <>
+          {canOpenOrder && item.orderId ? (
+            <Link to={orderDetailPath(item.orderId)}>
+              {item.orderNumber || String(item.orderId)}
+            </Link>
+          ) : (
+            <strong>{item.orderNumber || '—'}</strong>
+          )}
+          {isPayroll && (
+            <span className={styles.muted}>{item.customerName || '—'}</span>
+          )}
+        </>
+      ),
+    },
+    ...(!isPayroll
+      ? ([
+          {
+            title: t('finance.payoutCustomer', '客户'),
+            dataIndex: 'customerName',
+            key: 'customerName',
+            render: (_, item) => item.customerName || '—',
+          },
+        ] as ProColumns<PayoutItem>[])
+      : []),
+    {
+      title: t('finance.payoutCompletionTime', '完结时间'),
+      dataIndex: 'completionTime',
+      key: 'completionTime',
+      className: 'whitespace-nowrap',
+      render: (_, item) =>
+        item.completionTime ? dateText(item.completionTime) : '—',
+    },
+    {
+      title: t('finance.payoutPostedAt', '实际入账日'),
+      dataIndex: 'postedAt',
+      key: 'postedAt',
+      className: 'whitespace-nowrap',
+      render: (_, item) => (item.postedAt ? dateText(item.postedAt) : '—'),
+    },
+    ...(!isPayroll
+      ? ([
+          {
+            title: t('finance.payoutAgentA1', '逐单 A1 合计'),
+            key: 'agentCommissionShare',
+            align: 'right',
+            className: 'quote-right whitespace-nowrap',
+            render: (_, item) =>
+              cny6((item as Finance.AgentPayoutItem).agentCommissionShare),
+          },
+          {
+            title: t('finance.payoutAgentA2', '逐单 A2 合计'),
+            key: 'agentProfitShare',
+            align: 'right',
+            className: 'quote-right whitespace-nowrap',
+            render: (_, item) =>
+              cny6((item as Finance.AgentPayoutItem).agentProfitShare),
+          },
+        ] as ProColumns<PayoutItem>[])
+      : []),
+    {
+      title: t('finance.payoutEntitledAmount', '冻结应得'),
+      dataIndex: 'entitledAmount',
+      key: 'entitledAmount',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, item) => cny(item.entitledAmount),
+    },
+    {
+      title: t('finance.payoutItemAmount', '本次归集'),
+      dataIndex: 'amount',
+      key: 'amount',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, item) => <strong>{cny(item.amount)}</strong>,
+    },
+    {
+      title: isPayroll
+        ? t('finance.payoutItemPaid', '已回写提成')
+        : t('finance.payoutItemPaidAgent', '已回写佣金'),
+      dataIndex: 'paidAmount',
+      key: 'paidAmount',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, item) => cny(item.paidAmount),
+    },
+    {
+      title: t('finance.payoutItemKind', '归集类型'),
+      dataIndex: 'originalItemId',
+      key: 'originalItemId',
+      render: (_, item) => (
+        <Tag color={item.originalItemId ? 'orange' : 'default'}>
+          {item.originalItemId
+            ? t('finance.payoutItemKindSupplement', '正向补发')
+            : t('finance.payoutItemKindNormal', '正常归集')}
+        </Tag>
+      ),
+    },
+  ];
 
   return (
     <WorkspacePage
@@ -588,70 +672,18 @@ function PayoutDetailContent({
         <Panel title={t('finance.payoutItemsTitle', '来源订单明细')}>
           {items.length ? (
             <div className="mt-3 min-w-0 max-w-full">
-              <GridTable
-                minimum={isPayroll ? 980 : 1320}
-                alignRight={isPayroll ? [3, 4, 5] : [4, 5, 6, 7, 8]}
-                headers={itemHeaders}
-              >
-                {items.map((item) => (
-                  <tr key={String(item.id)}>
-                    <td className={styles.listTitle}>
-                      {canOpenOrder && item.orderId ? (
-                        <Link to={orderDetailPath(item.orderId)}>
-                          {item.orderNumber || String(item.orderId)}
-                        </Link>
-                      ) : (
-                        <strong>{item.orderNumber || '—'}</strong>
-                      )}
-                      {isPayroll && (
-                        <span className={styles.muted}>
-                          {item.customerName || '—'}
-                        </span>
-                      )}
-                    </td>
-                    {!isPayroll && <td>{item.customerName || '—'}</td>}
-                    <td className="whitespace-nowrap">
-                      {item.completionTime
-                        ? dateText(item.completionTime)
-                        : '—'}
-                    </td>
-                    <td className="whitespace-nowrap">
-                      {item.postedAt ? dateText(item.postedAt) : '—'}
-                    </td>
-                    {!isPayroll && (
-                      <>
-                        <td className="quote-right whitespace-nowrap">
-                          {cny6(
-                            (item as Finance.AgentPayoutItem)
-                              .agentCommissionShare,
-                          )}
-                        </td>
-                        <td className="quote-right whitespace-nowrap">
-                          {cny6(
-                            (item as Finance.AgentPayoutItem).agentProfitShare,
-                          )}
-                        </td>
-                      </>
-                    )}
-                    <td className="quote-right whitespace-nowrap">
-                      {cny(item.entitledAmount)}
-                    </td>
-                    <td className="quote-right whitespace-nowrap">
-                      <strong>{cny(item.amount)}</strong>
-                    </td>
-                    <td className="quote-right whitespace-nowrap">
-                      {cny(item.paidAmount)}
-                    </td>
-                    <td>
-                      <Tag color={item.originalItemId ? 'orange' : 'default'}>
-                        {item.originalItemId
-                          ? t('finance.payoutItemKindSupplement', '正向补发')
-                          : t('finance.payoutItemKindNormal', '正常归集')}
-                      </Tag>
-                    </td>
-                  </tr>
-                ))}
-              </GridTable>
+              <ProTable<PayoutItem>
+                rowKey="id"
+                columns={itemColumns}
+                dataSource={items}
+                search={false}
+                options={false}
+                pagination={false}
+                toolBarRender={false}
+                cardProps={false}
+                dateFormatter="string"
+                scroll={{ x: isPayroll ? 980 : 1320 }}
+              />
             </div>
           ) : (
             <Empty

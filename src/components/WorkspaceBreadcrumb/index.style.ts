@@ -8,6 +8,7 @@ export const useStyles = createStyles(({ token, css }) => ({
     color: ${token.colorTextSecondary};
     font-size: 12px;
     line-height: 20px;
+    letter-spacing: 0.01em;
     ol {
       display: flex;
       flex-wrap: wrap;

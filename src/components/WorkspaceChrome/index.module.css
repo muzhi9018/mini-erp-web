@@ -33,9 +33,10 @@
   gap: 10px;
   min-width: 0;
   color: var(--erp-text);
-  font-size: 20px;
-  font-weight: 750;
-  letter-spacing: -0.02em;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
   white-space: nowrap;
   text-decoration: none;
 }
@@ -150,7 +151,7 @@
   background: var(--erp-surface-muted);
   color: var(--erp-brand);
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .backdrop {

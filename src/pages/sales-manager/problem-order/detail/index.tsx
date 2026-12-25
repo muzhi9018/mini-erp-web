@@ -1,8 +1,8 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess, useParams } from '@umijs/max';
 import { Alert, App, Button, Progress, Tag } from 'antd';
 import { useRef, useState } from 'react';
-import { GridTable } from '@/components/GridTable';
 import { Paginator } from '@/components/Paginator';
 import { Panel } from '@/components/Panel';
 import { QueryStatus } from '@/components/QueryStatus';
@@ -272,6 +272,241 @@ function ProblemDetailContent({
   const refreshAll = () => {
     refreshFinance(['account', 'ledger', 'purchase', 'problem']);
   };
+
+  const paymentColumns: ProColumns<(typeof payments)[number]>[] = [
+    {
+      title: t('problem.detailPayColDoc', '付款单号'),
+      key: 'paymentNumber',
+      render: (_, pay) => (
+        <span className="font-mono text-xs">
+          {canViewPayment ? (
+            <Link to={`${paymentDetailPath(pay.id)}?from=COMPENSATION`}>
+              {pay.paymentNumber}
+            </Link>
+          ) : (
+            pay.paymentNumber
+          )}
+        </span>
+      ),
+    },
+    {
+      title: t('problem.detailPayColPayee', '收款资料快照（保留前导零）'),
+      key: 'payee',
+      render: (_, pay) => {
+        const hasBankInfo = Boolean(
+          pay.accountName || pay.bankName || pay.accountNo,
+        );
+        return (
+          <>
+            <div>{pay.payeeName}</div>
+            <div className={`${styles.muted} font-mono text-xs`}>
+              {hasBankInfo
+                ? `${pay.accountName || '—'} · ${pay.bankName || '—'} · ${pay.accountNo || '—'}`
+                : t('problem.detailBankMasked', '已按权限脱敏')}
+            </div>
+          </>
+        );
+      },
+    },
+    {
+      title: t('problem.detailPayColLocked', '锁定金额'),
+      key: 'amount',
+      align: 'right',
+      render: (_, pay) => (
+        <span className="tabular-nums">{cny(pay.amount)}</span>
+      ),
+    },
+    {
+      title: t('problem.detailPayColPaid', '已付净额'),
+      key: 'netPaidAmount',
+      align: 'right',
+      render: (_, pay) => (
+        <span className="tabular-nums text-[var(--ant-color-success)]">
+          {cny(pay.netPaidAmount)}
+        </span>
+      ),
+    },
+    {
+      title: t('problem.detailPayColRemaining', '剩余可付'),
+      key: 'remainingAmount',
+      align: 'right',
+      render: (_, pay) => (
+        <span className="tabular-nums">{cny(pay.remainingAmount)}</span>
+      ),
+    },
+    {
+      title: t('problem.detailPayColStatus', '状态'),
+      key: 'executionStatus',
+      render: (_, pay) => (
+        <PaymentExecutionStatusTag status={pay.executionStatus} />
+      ),
+    },
+    {
+      title: t('problem.detailPayColAction', '操作'),
+      key: 'action',
+      valueType: 'option',
+      render: (_, pay) => (
+        <div className={styles.rowActions}>
+          {canViewPayment ? (
+            <Button
+              type="link"
+              size="small"
+              onClick={() =>
+                history.push(`${paymentDetailPath(pay.id)}?from=COMPENSATION`)
+              }
+            >
+              {t('problem.actionDetail', '详情')}
+            </Button>
+          ) : (
+            <span className={styles.muted}>
+              {t('problem.readOnly', '只读')}
+            </span>
+          )}
+          {canExecutePay && pay.hasUnknownTransaction && (
+            <Button
+              type="link"
+              size="small"
+              danger
+              onClick={() => setResolvePaymentId(pay.id)}
+            >
+              {t('problem.actionResolveUnknown', '核对原结果')}
+            </Button>
+          )}
+          {canExecutePay &&
+            !pay.hasUnknownTransaction &&
+            pay.executable &&
+            pay.executionStatus !== 'PAID' &&
+            pay.executionStatus !== 'VOIDED' &&
+            (toCents(pay.remainingAmount) ?? 0n) > 0n && (
+              <Button
+                type="link"
+                size="small"
+                onClick={() => setExecPaymentId(pay.id)}
+              >
+                {t('problem.actionExecutePay', '执行赔付')}
+              </Button>
+            )}
+        </div>
+      ),
+    },
+  ];
+
+  const transactionColumns: ProColumns<(typeof transactions)[number]>[] = [
+    {
+      title: t('problem.detailTxnColNo', '流水号 / 状态'),
+      key: 'ledgerNumber',
+      render: (_, txn) => (
+        <div className="font-mono text-xs">
+          <Button
+            type="link"
+            size="small"
+            className="!h-auto !p-0 font-mono text-xs"
+            onClick={() => setViewingTxnId(txn.id)}
+          >
+            {txn.ledgerNumber || txn.id}
+          </Button>
+          <div className={styles.muted}>{txn.status}</div>
+        </div>
+      ),
+    },
+    {
+      title: t('problem.detailTxnColType', '类型'),
+      key: 'transactionType',
+      render: (_, txn) => (
+        <div className="text-xs">
+          <Tag
+            color={
+              txn.transactionType === 'REFUND'
+                ? 'orange'
+                : txn.transactionType === 'REVERSAL' ||
+                    txn.transactionType === 'REPLACEMENT'
+                  ? 'purple'
+                  : 'default'
+            }
+          >
+            {t(
+              `finance.${transactionTypeKey(txn.transactionType)}`,
+              (financeZh as Record<string, string>)[
+                transactionTypeKey(txn.transactionType)
+              ],
+            )}
+          </Tag>
+          {txn.originalTransactionId && (
+            <div>
+              <Button
+                type="link"
+                size="small"
+                className="!h-auto !p-0 text-xs"
+                onClick={() =>
+                  setViewingTxnId(txn.originalTransactionId as Finance.Id)
+                }
+              >
+                {t('problem.detailTxnViewOrigin', '查看原流水')}
+              </Button>
+            </div>
+          )}
+        </div>
+      ),
+    },
+    {
+      title: t('problem.detailTxnColAccount', '公司账户'),
+      key: 'account',
+      render: (_, txn) => (
+        <span className="text-xs">
+          {txn.accountTitle ||
+            accountTitleById.get(String(txn.accountId)) ||
+            txn.accountId ||
+            '—'}
+        </span>
+      ),
+    },
+    {
+      title: t('problem.detailTxnColAmount', '金额（CNY）'),
+      key: 'amount',
+      align: 'right',
+      render: (_, txn) => (
+        <span className="tabular-nums">{cny(absAmount(txn.amount))}</span>
+      ),
+    },
+    ...(canBalance
+      ? [
+          {
+            title: t('problem.detailTxnColBalance', '入账后余额'),
+            key: 'balanceAfter',
+            align: 'right' as const,
+            render: (_: unknown, txn: (typeof transactions)[number]) => (
+              <span className="tabular-nums">
+                {txn.balanceAfter != null ? cny(txn.balanceAfter) : '—'}
+              </span>
+            ),
+          },
+        ]
+      : []),
+    {
+      title: t('problem.detailTxnColTime', '实际发生 / 入账时间'),
+      key: 'time',
+      render: (_, txn) => (
+        <div className="text-xs">
+          <div>{txn.occurredAt ? dateText(txn.occurredAt) : '—'}</div>
+          {txn.postedAt && (
+            <div className={styles.muted}>{dateText(txn.postedAt)}</div>
+          )}
+        </div>
+      ),
+    },
+    {
+      title: t('problem.detailTxnColVoucher', '回单 / 备注'),
+      key: 'voucher',
+      render: (_, txn) => (
+        <>
+          <VoucherPreviewTrigger attachments={txn.attachments} />
+          {(txn.remark || txn.reason) && (
+            <div className={styles.muted}>{txn.remark || txn.reason}</div>
+          )}
+        </>
+      ),
+    },
+  ];
 
   return (
     <WorkspacePage
@@ -679,107 +914,18 @@ function ProblemDetailContent({
 
             {/* 关联付款单 */}
             {payments.length > 0 ? (
-              <GridTable
-                minimum={860}
-                alignRight={[2, 3, 4]}
-                headers={[
-                  t('problem.detailPayColDoc', '付款单号'),
-                  t('problem.detailPayColPayee', '收款资料快照（保留前导零）'),
-                  t('problem.detailPayColLocked', '锁定金额'),
-                  t('problem.detailPayColPaid', '已付净额'),
-                  t('problem.detailPayColRemaining', '剩余可付'),
-                  t('problem.detailPayColStatus', '状态'),
-                  t('problem.detailPayColAction', '操作'),
-                ]}
-              >
-                {payments.map((pay) => {
-                  const hasBankInfo = Boolean(
-                    pay.accountName || pay.bankName || pay.accountNo,
-                  );
-                  return (
-                    <tr key={String(pay.id)}>
-                      <td className="font-mono text-xs">
-                        {canViewPayment ? (
-                          <Link
-                            to={`${paymentDetailPath(pay.id)}?from=COMPENSATION`}
-                          >
-                            {pay.paymentNumber}
-                          </Link>
-                        ) : (
-                          pay.paymentNumber
-                        )}
-                      </td>
-                      <td>
-                        <div>{pay.payeeName}</div>
-                        <div className={`${styles.muted} font-mono text-xs`}>
-                          {hasBankInfo
-                            ? `${pay.accountName || '—'} · ${pay.bankName || '—'} · ${pay.accountNo || '—'}`
-                            : t('problem.detailBankMasked', '已按权限脱敏')}
-                        </div>
-                      </td>
-                      <td className="quote-right tabular-nums">
-                        {cny(pay.amount)}
-                      </td>
-                      <td className="quote-right tabular-nums text-[var(--ant-color-success)]">
-                        {cny(pay.netPaidAmount)}
-                      </td>
-                      <td className="quote-right tabular-nums">
-                        {cny(pay.remainingAmount)}
-                      </td>
-                      <td>
-                        <PaymentExecutionStatusTag
-                          status={pay.executionStatus}
-                        />
-                      </td>
-                      <td>
-                        <div className={styles.rowActions}>
-                          {canViewPayment ? (
-                            <Button
-                              type="link"
-                              size="small"
-                              onClick={() =>
-                                history.push(
-                                  `${paymentDetailPath(pay.id)}?from=COMPENSATION`,
-                                )
-                              }
-                            >
-                              {t('problem.actionDetail', '详情')}
-                            </Button>
-                          ) : (
-                            <span className={styles.muted}>
-                              {t('problem.readOnly', '只读')}
-                            </span>
-                          )}
-                          {canExecutePay && pay.hasUnknownTransaction && (
-                            <Button
-                              type="link"
-                              size="small"
-                              danger
-                              onClick={() => setResolvePaymentId(pay.id)}
-                            >
-                              {t('problem.actionResolveUnknown', '核对原结果')}
-                            </Button>
-                          )}
-                          {canExecutePay &&
-                            !pay.hasUnknownTransaction &&
-                            pay.executable &&
-                            pay.executionStatus !== 'PAID' &&
-                            pay.executionStatus !== 'VOIDED' &&
-                            (toCents(pay.remainingAmount) ?? 0n) > 0n && (
-                              <Button
-                                type="link"
-                                size="small"
-                                onClick={() => setExecPaymentId(pay.id)}
-                              >
-                                {t('problem.actionExecutePay', '执行赔付')}
-                              </Button>
-                            )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </GridTable>
+              <ProTable<(typeof payments)[number]>
+                rowKey={(pay) => String(pay.id)}
+                columns={paymentColumns}
+                dataSource={payments}
+                search={false}
+                options={false}
+                dateFormatter="string"
+                pagination={false}
+                toolBarRender={false}
+                cardProps={false}
+                scroll={{ x: 860 }}
+              />
             ) : (
               <p className={styles.muted}>
                 {t('problem.detailNoPayments', '尚未安排赔付付款单')}
@@ -838,104 +984,18 @@ function ProblemDetailContent({
                 )}
               />
             ) : transactions.length > 0 ? (
-              <GridTable
-                minimum={860}
-                alignRight={canBalance ? [3, 4] : [3]}
-                headers={[
-                  t('problem.detailTxnColNo', '流水号 / 状态'),
-                  t('problem.detailTxnColType', '类型'),
-                  t('problem.detailTxnColAccount', '公司账户'),
-                  t('problem.detailTxnColAmount', '金额（CNY）'),
-                  ...(canBalance
-                    ? [t('problem.detailTxnColBalance', '入账后余额')]
-                    : []),
-                  t('problem.detailTxnColTime', '实际发生 / 入账时间'),
-                  t('problem.detailTxnColVoucher', '回单 / 备注'),
-                ]}
-              >
-                {transactions.map((txn) => (
-                  <tr key={String(txn.id)}>
-                    <td className="font-mono text-xs">
-                      <Button
-                        type="link"
-                        size="small"
-                        className="!h-auto !p-0 font-mono text-xs"
-                        onClick={() => setViewingTxnId(txn.id)}
-                      >
-                        {txn.ledgerNumber || txn.id}
-                      </Button>
-                      <div className={styles.muted}>{txn.status}</div>
-                    </td>
-                    <td className="text-xs">
-                      <Tag
-                        color={
-                          txn.transactionType === 'REFUND'
-                            ? 'orange'
-                            : txn.transactionType === 'REVERSAL' ||
-                                txn.transactionType === 'REPLACEMENT'
-                              ? 'purple'
-                              : 'default'
-                        }
-                      >
-                        {t(
-                          `finance.${transactionTypeKey(txn.transactionType)}`,
-                          (financeZh as Record<string, string>)[
-                            transactionTypeKey(txn.transactionType)
-                          ],
-                        )}
-                      </Tag>
-                      {txn.originalTransactionId && (
-                        <div>
-                          <Button
-                            type="link"
-                            size="small"
-                            className="!h-auto !p-0 text-xs"
-                            onClick={() =>
-                              setViewingTxnId(
-                                txn.originalTransactionId as Finance.Id,
-                              )
-                            }
-                          >
-                            {t('problem.detailTxnViewOrigin', '查看原流水')}
-                          </Button>
-                        </div>
-                      )}
-                    </td>
-                    <td className="text-xs">
-                      {txn.accountTitle ||
-                        accountTitleById.get(String(txn.accountId)) ||
-                        txn.accountId ||
-                        '—'}
-                    </td>
-                    <td className="quote-right tabular-nums">
-                      {cny(absAmount(txn.amount))}
-                    </td>
-                    {canBalance && (
-                      <td className="quote-right tabular-nums">
-                        {txn.balanceAfter != null ? cny(txn.balanceAfter) : '—'}
-                      </td>
-                    )}
-                    <td className="text-xs">
-                      <div>
-                        {txn.occurredAt ? dateText(txn.occurredAt) : '—'}
-                      </div>
-                      {txn.postedAt && (
-                        <div className={styles.muted}>
-                          {dateText(txn.postedAt)}
-                        </div>
-                      )}
-                    </td>
-                    <td>
-                      <VoucherPreviewTrigger attachments={txn.attachments} />
-                      {(txn.remark || txn.reason) && (
-                        <div className={styles.muted}>
-                          {txn.remark || txn.reason}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </GridTable>
+              <ProTable<(typeof transactions)[number]>
+                rowKey={(txn) => String(txn.id)}
+                columns={transactionColumns}
+                dataSource={transactions}
+                search={false}
+                options={false}
+                dateFormatter="string"
+                pagination={false}
+                toolBarRender={false}
+                cardProps={false}
+                scroll={{ x: 860 }}
+              />
             ) : (
               <p className={styles.muted}>
                 {t('problem.detailNoTransactions', '暂无已登记的赔付资金流水')}

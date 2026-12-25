@@ -18,8 +18,6 @@ export const useStyles = createStyles(({ token, css }) => ({
     &&& input.ant-input { font-size: 14px; }
   `,
   form: css`
-    .ant-form-item-label { line-height: 1.55; font-size: 13px; }
-    .ant-form-item-label > label { font-weight: 590; }
     .ant-form-item-extra { min-height: 0; margin-top: 5px; font-size: 12px; }
     .ant-input-number { width: 100%; }
     .ant-input, .ant-input-number, .ant-select { min-width: 0; }
@@ -51,9 +49,9 @@ export const useStyles = createStyles(({ token, css }) => ({
       border: 1px solid ${token.colorBorderSecondary};
       background: ${token.colorFillAlter};
       font-size: 12px;
-      font-weight: 650;
+      font-weight: 600;
     }
-    &[aria-current='step'] { color: ${token.colorPrimaryText}; font-weight: 650; }
+    &[aria-current='step'] { color: ${token.colorPrimaryText}; font-weight: 600; }
     &[aria-current='step'] > span:first-child {
       color: ${token.colorTextLightSolid};
       background: ${token.colorPrimary};
@@ -175,9 +173,9 @@ export const useStyles = createStyles(({ token, css }) => ({
   skuCode: css`
     font-family: ${token.fontFamilyCode};
     font-size: 12px;
-    line-height: 1.45;
-    letter-spacing: .015em;
-    font-weight: 650;
+    line-height: 18px;
+    letter-spacing: 0.01em;
+    font-weight: 600;
     color: ${token.colorText};
     overflow-wrap: anywhere;
   `,
@@ -478,14 +476,15 @@ export const useStyles = createStyles(({ token, css }) => ({
   `,
   archiveTitle: css`
     margin: 5px 0 0;
-    font-size: 29px;
-    line-height: 1.3;
-    font-weight: 700;
-    letter-spacing: -0.025em;
+    font-size: 24px;
+    line-height: 32px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
     color: ${token.colorTextHeading};
     overflow-wrap: anywhere;
-    @media (max-width: 500px) {
-      font-size: 23px;
+    @media (max-width: 800px) {
+      font-size: 22px;
+      line-height: 30px;
     }
   `,
   archiveBody: css`
@@ -552,12 +551,17 @@ export const useStyles = createStyles(({ token, css }) => ({
     display: inline-flex;
     align-items: center;
     gap: 5px;
+    height: 20px;
     padding: 2px 8px;
     border-radius: 5px;
     background: ${token.colorFillAlter};
     color: ${token.colorTextSecondary};
     font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    letter-spacing: 0.01em;
     white-space: nowrap;
+    vertical-align: top;
   `,
   status: css`
     &::before {
@@ -747,7 +751,7 @@ export const useStyles = createStyles(({ token, css }) => ({
       padding-block: 6px;
       align-content: center;
       border-radius: 8px;
-      font-weight: 560;
+      font-weight: 500;
       overflow-wrap: anywhere;
     }
     && .ant-tree-node-selected { color: ${token.colorPrimaryText}; background: transparent; }
@@ -771,8 +775,8 @@ export const useStyles = createStyles(({ token, css }) => ({
   productName: css`
     color: ${token.colorTextHeading};
     font-size: 14px;
-    font-weight: 650;
-    line-height: 1.45;
+    font-weight: 600;
+    line-height: 20px;
     overflow-wrap: break-word;
     word-break: normal;
     &:hover {
@@ -800,7 +804,7 @@ export const useStyles = createStyles(({ token, css }) => ({
     border-radius: 8px;
     margin: 0;
     padding: 8px 10px 11px;
-    legend { float: none; width: auto; margin: 0; border: 0; padding-inline: 4px; color: ${token.colorText}; font-weight: 630; }
+    legend { float: none; width: auto; margin: 0; border: 0; padding-inline: 4px; color: ${token.colorText}; font-weight: 600; }
   `,
   content: css`padding: clamp(13px, 2.3vw, 22px);`,
   catalogPager: css`

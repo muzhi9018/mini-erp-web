@@ -5,11 +5,9 @@
   overflow: hidden;
   background: var(--erp-background);
   color: var(--erp-text);
-  font-family:
-    -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
-    "PingFang TC", "Microsoft YaHei", sans-serif;
-  font-size: 14px;
-  line-height: 1.55;
+  font-family: var(--erp-font-sans);
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .erp-workspace-layout > .ant-layout {
@@ -68,7 +66,7 @@
   color: var(--erp-text);
   box-shadow: none;
   font-size: 13px;
-  font-weight: 400;
+  font-weight: 500;
   line-height: 20px;
 }
 
@@ -101,8 +99,8 @@
   padding: 0;
   border-inline-end: 0;
   background: transparent;
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: 13px;
+  line-height: 20px;
 }
 
 .erp-workspace-layout .ant-pro-sider .ant-menu-sub {
@@ -134,11 +132,13 @@
   > .ant-menu-submenu
   > .ant-menu-submenu-title {
   padding-inline: 12px !important;
+  font-weight: 500;
 }
 
 .erp-workspace-layout .ant-pro-sider .ant-menu-sub .ant-menu-item {
   padding-inline: 42px 12px !important;
   margin-bottom: 4px;
+  font-weight: 400;
 }
 
 .erp-workspace-layout .ant-pro-sider .ant-menu-sub .ant-menu-item:last-child {
@@ -178,7 +178,7 @@
 .erp-workspace-layout .ant-pro-sider .ant-menu-item-selected:hover {
   background: var(--erp-selected);
   color: var(--erp-action);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .erp-workspace-layout
@@ -186,7 +186,7 @@
   .ant-menu-submenu-selected
   > .ant-menu-submenu-title {
   color: var(--erp-action);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .erp-workspace-layout .ant-pro-sider-collapsed .ant-menu-root > .ant-menu-item,
@@ -234,7 +234,8 @@
   padding-inline: 12px;
   border-radius: 6px;
   color: var(--erp-text-secondary);
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 400;
 }
 
 .ant-menu-submenu-popup.ant-menu-submenu .ant-menu-item a {
@@ -250,7 +251,7 @@
 .ant-menu-submenu-popup.ant-menu-submenu .ant-menu-item-selected:hover {
   background: var(--erp-selected);
   color: var(--erp-action);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .erp-workspace-layout .ant-pro-sider-links,

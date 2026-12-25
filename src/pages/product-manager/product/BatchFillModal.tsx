@@ -1,13 +1,5 @@
-import {
-  Alert,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Select,
-  Table,
-  Tag,
-} from 'antd';
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
+import { Alert, Form, Input, InputNumber, Modal, Select, Tag } from 'antd';
 import { useState } from 'react';
 import { useI18n } from '@/hooks/useI18n';
 import productCatalogZh from '@/locales/zh-CN/productCatalog';
@@ -348,11 +340,16 @@ export default function BatchFillModal({
               )}
             />
           )}
-          <Table
+          <ProTable<(typeof proposal.rows)[number]>
             className={styles.table}
             rowKey="key"
             size="small"
             tableLayout="fixed"
+            search={false}
+            options={false}
+            dateFormatter="string"
+            toolBarRender={false}
+            cardProps={false}
             dataSource={proposal.rows}
             locale={{
               emptyText: t(
@@ -405,10 +402,12 @@ export default function BatchFillModal({
                   </div>
                 ),
               },
-              ...(['code', 'model'] as const).map((key) => ({
+              ...(['code', 'model'] as const).map<
+                ProColumns<(typeof proposal.rows)[number]>
+              >((key) => ({
                 title: labels[key],
                 key,
-                render: (_: unknown, row: (typeof proposal.rows)[number]) => (
+                render: (_, row) => (
                   <div className="wrap-anywhere">
                     <span className={styles.mono}>{row.after[key] || '—'}</span>
                     {row.before[key] && row.before[key] !== row.after[key] && (

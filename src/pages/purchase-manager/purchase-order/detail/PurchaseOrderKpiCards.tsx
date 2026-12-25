@@ -24,7 +24,7 @@ export function PurchaseOrderKpiCards({
         <div className={styles.muted}>
           {t('purchase.kpiTotalAmount', '采购总额')}
         </div>
-        <div className="mt-1 text-xl font-bold tabular-nums">
+        <div className="mt-1 text-xl font-semibold tabular-nums">
           {cny(rev?.totalAmount)}
         </div>
         <div
@@ -50,7 +50,7 @@ export function PurchaseOrderKpiCards({
           <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
           {t('purchase.kpiPaidEmployee', '公司已付员工')}
         </div>
-        <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-success)]">
+        <div className="mt-1 text-xl font-semibold tabular-nums text-[var(--ant-color-success)]">
           {cny(centsText(paidEmployeeCents))}
         </div>
         <div className={`${styles.muted} mt-2`}>
@@ -62,7 +62,7 @@ export function PurchaseOrderKpiCards({
           <span className="inline-block h-2 w-2 rounded-full bg-blue-500" />
           {t('purchase.kpiPaidSupplier', '公司已付供应商')}
         </div>
-        <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-primary-text)]">
+        <div className="mt-1 text-xl font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
           {cny(centsText(paidSupplierCents))}
         </div>
         <div className={`${styles.muted} mt-2`}>
@@ -74,7 +74,7 @@ export function PurchaseOrderKpiCards({
           {t('purchase.kpiRemainingUnpaid', '公司剩余未付')}
         </div>
         <div
-          className={`mt-1 text-xl font-bold tabular-nums ${settled ? 'text-[var(--ant-color-success)]' : ''}`}
+          className={`mt-1 text-xl font-semibold tabular-nums ${settled ? 'text-[var(--ant-color-success)]' : ''}`}
         >
           {cny(centsText(remainingCents))}
         </div>

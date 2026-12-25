@@ -30,6 +30,7 @@ export const useStyles = createStyles(({ css, token }) => ({
       background: transparent;
       color: ${token.colorTextSecondary};
       font-size: 13px;
+      font-weight: 400;
       line-height: 20px;
       transition: color 0.15s ease;
     }
@@ -127,7 +128,8 @@ export const useStyles = createStyles(({ css, token }) => ({
     color: ${token.colorTextSecondary};
     font-size: 11px;
     font-weight: 600;
-    line-height: 1;
+    line-height: 16px;
+    letter-spacing: 0.01em;
     font-variant-numeric: tabular-nums;
     transition: background-color 0.15s ease, color 0.15s ease;
 

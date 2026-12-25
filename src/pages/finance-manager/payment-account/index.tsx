@@ -104,7 +104,9 @@ export default function PaymentAccounts() {
       render: (_, account) => (
         <>
           <span className="font-mono">{account.accountNo}</span>
-          <div className={styles.muted}>{account.accountName}</div>
+          <div className={`${styles.muted} mt-[2px]`}>
+            {account.accountName}
+          </div>
         </>
       ),
     },
@@ -114,7 +116,7 @@ export default function PaymentAccounts() {
       render: (_, account) => (
         <>
           {account.bankName || '—'}
-          <div className={styles.muted}>
+          <div className={`${styles.muted} mt-[2px]`}>
             {[account.branchName, account.bankCode]
               .filter(Boolean)
               .join(' · ') || '—'}

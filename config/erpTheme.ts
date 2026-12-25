@@ -7,14 +7,33 @@ const prototypeBlue = {
 };
 const surface = '#FFFFFF';
 const accentText = '#2057C9';
+const fontFamily =
+  '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "PingFang TC", "Microsoft YaHei", system-ui, sans-serif';
+const fontFamilyCode =
+  'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace';
 
 export const erpTheme = {
   prototypeBlue,
+  fontFamily,
+  fontFamilyCode,
   tokens: {
     controlHeight: 36,
     borderRadius: 8,
-    fontSize: 14,
-    lineHeight: 1.55,
+    fontFamily,
+    fontFamilyCode,
+    fontSize: 13,
+    lineHeight: 20 / 13,
+    fontSizeSM: 12,
+    lineHeightSM: 18 / 12,
+    fontSizeLG: 14,
+    lineHeightLG: 20 / 14,
+    fontSizeHeading1: 24,
+    lineHeightHeading1: 32 / 24,
+    fontSizeHeading2: 16,
+    lineHeightHeading2: 24 / 16,
+    fontSizeHeading3: 14,
+    lineHeightHeading3: 20 / 14,
+    fontWeightStrong: 600,
   },
   colorPresets: [
     prototypeBlue,
@@ -87,17 +106,20 @@ export const erpTheme = {
   },
   components: {
     Card: { borderRadiusLG: 12 },
+    Breadcrumb: { fontSize: 12 },
+    Menu: { fontSize: 13, itemHeight: 44 },
     Button: {
-      fontWeight: 550,
+      fontWeight: 500,
+      contentFontSize: 13,
+      contentFontSizeSM: 12,
       iconGap: 7,
-      paddingInline: 11,
-      contentFontSizeSM: 13,
-      paddingInlineSM: 6,
+      paddingInline: 14,
+      paddingInlineSM: 10,
     },
     Form: {
       itemMarginBottom: 13,
       verticalLabelPadding: '0 0 5px',
-      labelFontSize: 13,
+      labelFontSize: 12,
     },
     Table: {
       headerSplitColor: 'transparent',
@@ -112,17 +134,29 @@ export const erpTheme = {
       cellPaddingBlockSM: 9,
       cellPaddingInlineSM: 12,
     },
-    Input: { inputFontSize: 13, paddingInline: 9 },
-    InputNumber: { inputFontSize: 13, paddingInline: 9 },
-    DatePicker: { inputFontSize: 13, paddingInline: 9 },
-    Modal: { titleFontSize: 19, titleLineHeight: 1.35, fontWeightStrong: 650 },
+    Tag: { fontSizeSM: 12 },
+    Pagination: { fontSize: 12 },
+    Input: { inputFontSize: 13, paddingInline: 11 },
+    InputNumber: { inputFontSize: 13, paddingInline: 11 },
+    Select: {
+      optionFontSize: 13,
+      optionLineHeight: '20px',
+      optionSelectedFontWeight: 600,
+    },
+    DatePicker: { inputFontSize: 13, paddingInline: 11 },
+    Tabs: { titleFontSize: 13, horizontalItemPadding: '10px 0' },
+    Modal: { titleFontSize: 16, titleLineHeight: 1.5, fontWeightStrong: 600 },
+    Drawer: { fontSizeLG: 16, lineHeightLG: 1.5, fontWeightStrong: 600 },
   } satisfies ThemeConfig['components'],
   button: {
     autoInsertSpace: false,
     styles: ({ props }) => ({
       root:
-        props.type === 'primary' && props.size !== 'small'
-          ? { paddingInline: 14 }
+        props.type === 'primary'
+          ? {
+              fontWeight: 600,
+              ...(props.size !== 'small' ? { paddingInline: 14 } : {}),
+            }
           : {},
       icon: { fontSize: 16 },
     }),

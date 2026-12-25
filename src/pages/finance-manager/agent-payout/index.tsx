@@ -1,8 +1,8 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess } from '@umijs/max';
 import { Alert, Button } from 'antd';
 import { useEffect, useState } from 'react';
-import { GridTable } from '@/components/GridTable';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useI18n } from '@/hooks/useI18n';
@@ -14,6 +14,7 @@ import {
   businessDateText,
   businessMonthText,
   cny,
+  createFinancePagination,
 } from '@/pages/finance-manager/shared';
 import { listAgentPayouts } from '@/services/finance/payouts';
 import {
@@ -28,9 +29,7 @@ import {
   PayoutCombinedStateTag,
   PayoutFilters,
   PayoutListFeedback,
-  PayoutListFooter,
   PayoutRowActions,
-  payoutListHeaders,
   payoutPaymentActions,
 } from '../payouts/shared';
 import AgentGenerateModal from './AgentGenerateModal';
@@ -120,6 +119,101 @@ function AgentPayoutList({ scopeKey }: { scopeKey: string }) {
   const paymentLink = (keyword: string) =>
     `${paymentPath}?tab=COMMISSION&keyword=${encodeURIComponent(keyword)}`;
   const inheritedMonth = clean.payoutMonth;
+  const columns: ProColumns<Finance.AgentPayout>[] = [
+    {
+      title: t('finance.payoutColDocAgent', '佣金结算单'),
+      dataIndex: 'payoutNumber',
+      key: 'payoutNumber',
+      className: styles.listTitle,
+      render: (_, row) => (
+        <>
+          <Link
+            className="whitespace-nowrap"
+            to={payoutDetailPath('COMMISSION', row.id)}
+          >
+            {row.payoutNumber}
+          </Link>
+          {row.originalPayoutId != null ? (
+            <span className={styles.muted}>
+              {t('finance.payoutItemKindSupplement', '正向补发')}
+            </span>
+          ) : (
+            <span className={styles.muted}>
+              {t('finance.payoutKindMonthlyFull', '月度全额发放')}
+            </span>
+          )}
+        </>
+      ),
+    },
+    {
+      title: t('finance.payoutColAgentName', '代理'),
+      dataIndex: 'agentName',
+      key: 'agentName',
+    },
+    {
+      title: t('finance.payoutColBelongMonth', '归属月份'),
+      dataIndex: 'payoutMonth',
+      key: 'payoutMonth',
+      className: 'whitespace-nowrap',
+      render: (_, row) => (
+        <>
+          <strong>{businessMonthText(row.payoutMonth)}</strong>
+          <div className={styles.muted}>
+            {t('finance.payoutCompletionShort', '完结 {month}', {
+              month: businessMonthText(row.completionMonth),
+            })}
+          </div>
+        </>
+      ),
+    },
+    {
+      title: t('finance.payoutColPlanDate', '计划发放日期'),
+      dataIndex: 'plannedPaymentDate',
+      key: 'plannedPaymentDate',
+      className: 'whitespace-nowrap',
+      render: (_, row) =>
+        row.plannedPaymentDate ? businessDateText(row.plannedPaymentDate) : '—',
+    },
+    {
+      title: t('finance.payoutColTotal', '整单应发'),
+      dataIndex: 'amount',
+      key: 'amount',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, row) => <strong>{cny(row.amount)}</strong>,
+    },
+    {
+      title: t('finance.payoutColState', '状态'),
+      dataIndex: 'status',
+      key: 'status',
+      render: (_, row) => (
+        <PayoutCombinedStateTag
+          status={row.status}
+          paymentState={row.paymentState}
+        />
+      ),
+    },
+    {
+      title: t('finance.payoutColActions', '操作'),
+      key: 'actions',
+      valueType: 'option',
+      render: (_, row) => {
+        const actions = payoutPaymentActions(canPaymentQuery, row);
+        const keyword = row.paymentNumber || row.payoutNumber;
+        return (
+          <PayoutRowActions
+            kind="COMMISSION"
+            id={row.id}
+            paymentOrderId={row.paymentOrderId}
+            canViewPayment={actions.canViewPayment}
+            canResolve={actions.canResolve}
+            canGoPay={actions.canGoPay}
+            paymentLink={paymentLink(keyword)}
+          />
+        );
+      },
+    },
+  ];
 
   return (
     <WorkspacePage
@@ -197,89 +291,25 @@ function AgentPayoutList({ scopeKey }: { scopeKey: string }) {
             }
           >
             {listQuery.data?.records.length ? (
-              <>
-                <GridTable
-                  minimum={960}
-                  alignRight={[4]}
-                  headers={payoutListHeaders(t, 'COMMISSION')}
-                >
-                  {listQuery.data.records.map((row) => {
-                    const actions = payoutPaymentActions(canPaymentQuery, row);
-                    const keyword = row.paymentNumber || row.payoutNumber;
-                    return (
-                      <tr key={String(row.id)}>
-                        <td className={styles.listTitle}>
-                          <Link
-                            className="whitespace-nowrap"
-                            to={payoutDetailPath('COMMISSION', row.id)}
-                          >
-                            {row.payoutNumber}
-                          </Link>
-                          {row.originalPayoutId != null && (
-                            <span className={styles.muted}>
-                              {t(
-                                'finance.payoutItemKindSupplement',
-                                '正向补发',
-                              )}
-                            </span>
-                          )}
-                          {row.originalPayoutId == null && (
-                            <span className={styles.muted}>
-                              {t(
-                                'finance.payoutKindMonthlyFull',
-                                '月度全额发放',
-                              )}
-                            </span>
-                          )}
-                        </td>
-                        <td>{row.agentName}</td>
-                        <td className="whitespace-nowrap">
-                          <strong>{businessMonthText(row.payoutMonth)}</strong>
-                          <div className={styles.muted}>
-                            {t(
-                              'finance.payoutCompletionShort',
-                              '完结 {month}',
-                              {
-                                month: businessMonthText(row.completionMonth),
-                              },
-                            )}
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap">
-                          {row.plannedPaymentDate
-                            ? businessDateText(row.plannedPaymentDate)
-                            : '—'}
-                        </td>
-                        <td className="quote-right whitespace-nowrap">
-                          <strong>{cny(row.amount)}</strong>
-                        </td>
-                        <td>
-                          <PayoutCombinedStateTag
-                            status={row.status}
-                            paymentState={row.paymentState}
-                          />
-                        </td>
-                        <td>
-                          <PayoutRowActions
-                            kind="COMMISSION"
-                            id={row.id}
-                            paymentOrderId={row.paymentOrderId}
-                            canViewPayment={actions.canViewPayment}
-                            canResolve={actions.canResolve}
-                            canGoPay={actions.canGoPay}
-                            paymentLink={paymentLink(keyword)}
-                          />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </GridTable>
-                <PayoutListFooter
-                  page={page}
-                  total={listQuery.data.total}
-                  onChange={setPage}
-                />
-              </>
+              <ProTable<Finance.AgentPayout>
+                className={styles.protoProTable}
+                rowKey="id"
+                columns={columns}
+                dataSource={listQuery.data.records}
+                loading={listQuery.isFetching}
+                search={false}
+                options={false}
+                toolBarRender={false}
+                cardProps={false}
+                dateFormatter="string"
+                pagination={createFinancePagination({
+                  current: page,
+                  total: listQuery.data.total,
+                  t,
+                  onChange: setPage,
+                })}
+                scroll={{ x: 960 }}
+              />
             ) : null}
           </PayoutListFeedback>
         </section>

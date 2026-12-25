@@ -1,3 +1,4 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useMutation } from '@tanstack/react-query';
 import {
   Alert,
@@ -11,7 +12,6 @@ import {
 import dayjs, { type Dayjs } from 'dayjs';
 import { useRef, useState } from 'react';
 import { Field } from '@/components/Field';
-import { GridTable } from '@/components/GridTable';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { useI18n } from '@/hooks/useI18n';
@@ -195,6 +195,84 @@ export default function PurchaseOrderReceiptModal({
     onCancel,
   );
 
+  const columns: ProColumns<ReceiptDraftRow>[] = [
+    {
+      title: t('purchase.itemName', '采购项名称'),
+      key: 'productName',
+      search: false,
+      render: (_, row) => (
+        <>
+          <strong>{row.productName}</strong>
+          {row.specification && (
+            <div className={styles.muted}>{row.specification}</div>
+          )}
+        </>
+      ),
+    },
+    {
+      title: t('purchase.orderedQty', '采购数量'),
+      key: 'orderedQuantity',
+      search: false,
+      className: 'whitespace-nowrap',
+      render: (_, row) => `${row.orderedQuantity} ${row.unitName || ''}`,
+    },
+    {
+      title: `${t('purchase.receivedQty', '实收 / 完成数量')} *`,
+      key: 'quantity',
+      search: false,
+      render: (_, row) => (
+        <Input
+          className="w-[130px]"
+          inputMode="decimal"
+          suffix={row.unitName || undefined}
+          value={row.quantity}
+          onChange={(e) => {
+            const nextVal = e.target.value;
+            setRows((prev) =>
+              prev.map((item) =>
+                item.purchaseItemId === row.purchaseItemId
+                  ? { ...item, quantity: nextVal }
+                  : item,
+              ),
+            );
+            setDirty(true);
+          }}
+        />
+      ),
+    },
+    {
+      title: t('purchase.qualityStatus', '规格及质量'),
+      key: 'qualityPassed',
+      search: false,
+      render: (_, row) => (
+        <Select
+          className="w-[160px]"
+          value={row.qualityPassed ? 'PASS' : 'FAIL'}
+          options={[
+            {
+              value: 'PASS',
+              label: t('purchase.qualityPassed', '符合采购约定'),
+            },
+            {
+              value: 'FAIL',
+              label: t('purchase.qualityFailed', '存在规格 / 质量问题'),
+            },
+          ]}
+          onChange={(val) => {
+            setRows((prev) =>
+              prev.map((item) =>
+                item.purchaseItemId === row.purchaseItemId
+                  ? { ...item, qualityPassed: val === 'PASS' }
+                  : item,
+              ),
+            );
+            setDirty(true);
+          }}
+        />
+      ),
+    },
+  ];
+
   return (
     <Modal
       open
@@ -264,74 +342,19 @@ export default function PurchaseOrderReceiptModal({
           </Field>
         </div>
 
-        <GridTable
-          minimum={620}
-          headers={[
-            t('purchase.itemName', '采购项名称'),
-            t('purchase.orderedQty', '采购数量'),
-            `${t('purchase.receivedQty', '实收 / 完成数量')} *`,
-            t('purchase.qualityStatus', '规格及质量'),
-          ]}
-        >
-          {rows.map((row) => (
-            <tr key={String(row.purchaseItemId)}>
-              <td>
-                <strong>{row.productName}</strong>
-                {row.specification && (
-                  <div className={styles.muted}>{row.specification}</div>
-                )}
-              </td>
-              <td className="whitespace-nowrap">
-                {row.orderedQuantity} {row.unitName || ''}
-              </td>
-              <td>
-                <Input
-                  className="w-[130px]"
-                  inputMode="decimal"
-                  suffix={row.unitName || undefined}
-                  value={row.quantity}
-                  onChange={(e) => {
-                    const nextVal = e.target.value;
-                    setRows((prev) =>
-                      prev.map((item) =>
-                        item.purchaseItemId === row.purchaseItemId
-                          ? { ...item, quantity: nextVal }
-                          : item,
-                      ),
-                    );
-                    setDirty(true);
-                  }}
-                />
-              </td>
-              <td>
-                <Select
-                  className="w-[160px]"
-                  value={row.qualityPassed ? 'PASS' : 'FAIL'}
-                  options={[
-                    {
-                      value: 'PASS',
-                      label: t('purchase.qualityPassed', '符合采购约定'),
-                    },
-                    {
-                      value: 'FAIL',
-                      label: t('purchase.qualityFailed', '存在规格 / 质量问题'),
-                    },
-                  ]}
-                  onChange={(val) => {
-                    setRows((prev) =>
-                      prev.map((item) =>
-                        item.purchaseItemId === row.purchaseItemId
-                          ? { ...item, qualityPassed: val === 'PASS' }
-                          : item,
-                      ),
-                    );
-                    setDirty(true);
-                  }}
-                />
-              </td>
-            </tr>
-          ))}
-        </GridTable>
+        <ProTable<ReceiptDraftRow>
+          className="erp-table-custom"
+          rowKey={(row) => String(row.purchaseItemId)}
+          columns={columns}
+          dataSource={rows}
+          search={false}
+          options={false}
+          dateFormatter="string"
+          pagination={false}
+          toolBarRender={false}
+          cardProps={false}
+          scroll={{ x: 620 }}
+        />
 
         <Field
           label={t('purchase.receiptRemark', '异常 / 处理说明')}

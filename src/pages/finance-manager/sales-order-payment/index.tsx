@@ -1,3 +1,4 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import {
   useMutation,
   useQueries,
@@ -8,8 +9,6 @@ import { Link, useAccess, useModel, useSearchParams } from '@umijs/max';
 import { Alert, App, Button, Input, Modal, Select, Tag } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { Field } from '@/components/Field';
-import { GridTable } from '@/components/GridTable';
-import { Paginator } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
@@ -33,7 +32,7 @@ import { dateText } from '@/utils/date';
 import { errorMessage } from '@/utils/error';
 import { money } from '@/utils/money';
 import { payoutRoleLabel } from '../payouts/shared';
-import { toCents } from '../shared';
+import { createFinancePagination, toCents } from '../shared';
 import ProviderRefundModal from './ProviderRefundModal';
 import Voucher from './Voucher';
 
@@ -115,6 +114,126 @@ export default function PaymentReview() {
     setApplied({ status: 'PENDING' });
     setPage(1);
   };
+  const columns: ProColumns<Finance.SalesOrderPayment>[] = [
+    {
+      title: t('finance.orderCustomer', '订单 / 客户'),
+      dataIndex: 'orderNumber',
+      key: 'orderNumber',
+      render: (_, payment) => (
+        <>
+          {canOrder ? (
+            <Link to={orderDetailPath(payment.orderId)}>
+              {payment.orderNumber}
+            </Link>
+          ) : (
+            <strong>{payment.orderNumber}</strong>
+          )}
+          <div className={`${styles.muted} mt-[2px]`}>
+            {payment.customerName}
+          </div>
+        </>
+      ),
+    },
+    {
+      title: t('finance.category', '收款分类'),
+      dataIndex: 'category',
+      key: 'category',
+      render: (_, payment) =>
+        t(
+          `order.${paymentCategoryKey(payment.category)}`,
+          (orderZh as Record<string, string>)[
+            paymentCategoryKey(payment.category)
+          ],
+        ),
+    },
+    {
+      title: t('finance.amount', '金额'),
+      dataIndex: 'amount',
+      key: 'amount',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, payment) => money(payment.amount, payment.orderCurrency),
+    },
+    {
+      title: t('finance.account', '收款账户'),
+      dataIndex: 'accountTitle',
+      key: 'accountTitle',
+      render: (_, payment) => (
+        <>
+          {payment.accountTitle}
+          <div className={`${styles.muted} mt-[2px]`}>{payment.accountNo}</div>
+        </>
+      ),
+    },
+    {
+      title: t('finance.recorder', '录入人'),
+      dataIndex: 'recorderName',
+      key: 'recorderName',
+      render: (_, payment) => payment.recorderName || '—',
+    },
+    {
+      title: t('finance.status', '状态'),
+      dataIndex: 'status',
+      key: 'status',
+      render: (_, payment) => (
+        <>
+          <PaymentStatusTag status={payment.status} />
+          <div className={`${styles.muted} mt-[2px]`}>
+            {payment.status === 'VOIDED'
+              ? `${t(
+                  'order.statusBeforeVoid',
+                  '作废前状态：{status}；保留原收款事实，不代表已退款。',
+                  {
+                    status:
+                      payment.statusBeforeVoid === 'EFFECTIVE'
+                        ? t('order.paymentEffective', '已生效')
+                        : payment.statusBeforeVoid === 'REJECTED'
+                          ? t('order.paymentRejected', '已驳回')
+                          : t('order.paymentPending', '待审核'),
+                  },
+                )} · ${t('order.orderStatusCancelled', '订单已取消')}`
+              : payment.orderStatus === 'COMPLETED'
+                ? t('order.orderCompletedReadonly', '订单已完结 · 只读')
+                : t('list.paymentVersionShort', 'V{version}', {
+                    version: payment.version,
+                  })}
+          </div>
+          {payment.status === 'EFFECTIVE' &&
+            (toCents(payment.providerRefundedAmount ?? 0) ?? 0n) > 0n && (
+              <div className="mt-1 text-xs tabular-nums text-[var(--ant-color-warning-text-active)]">
+                {t('finance.providerRefundInlineTag', '服务商侧已退 {amount}', {
+                  amount: money(
+                    payment.providerRefundedAmount ?? 0,
+                    payment.orderCurrency,
+                  ),
+                })}
+              </div>
+            )}
+        </>
+      ),
+    },
+    {
+      title: t('finance.actions', '操作'),
+      key: 'actions',
+      valueType: 'option',
+      render: (_, payment) => (
+        <div className={styles.rowActions}>
+          <Button
+            type="link"
+            size="small"
+            onClick={() => setOpenedId(payment.id)}
+          >
+            {canReview &&
+            payment.status === 'PENDING' &&
+            payment.orderStatus !== 'COMPLETED' &&
+            payment.orderStatus !== 'CANCELLED'
+              ? t('finance.reviewAction', '核对收款')
+              : t('finance.viewAction', '查看记录')}
+          </Button>
+        </div>
+      ),
+    },
+  ];
   return (
     <WorkspacePage
       title={t('finance.reviewTitle', '收款审核')}
@@ -242,122 +361,25 @@ export default function PaymentReview() {
           </div>
         </form>
         {query.data?.records.length ? (
-          <>
-            <GridTable
-              minimum={960}
-              alignRight={[2]}
-              headers={[
-                t('finance.orderCustomer', '订单 / 客户'),
-                t('finance.category', '收款分类'),
-                t('finance.amount', '金额'),
-                t('finance.account', '收款账户'),
-                t('finance.recorder', '录入人'),
-                t('finance.status', '状态'),
-                t('finance.actions', '操作'),
-              ]}
-            >
-              {query.data.records.map((payment) => (
-                <tr key={String(payment.id)}>
-                  <td>
-                    {canOrder ? (
-                      <Link to={orderDetailPath(payment.orderId)}>
-                        {payment.orderNumber}
-                      </Link>
-                    ) : (
-                      <strong>{payment.orderNumber}</strong>
-                    )}
-                    <div className={styles.muted}>{payment.customerName}</div>
-                  </td>
-                  <td>
-                    {t(
-                      `order.${paymentCategoryKey(payment.category)}`,
-                      (orderZh as Record<string, string>)[
-                        paymentCategoryKey(payment.category)
-                      ],
-                    )}
-                  </td>
-                  <td className="quote-right">
-                    {money(payment.amount, payment.orderCurrency)}
-                  </td>
-                  <td>
-                    {payment.accountTitle}
-                    <div className={styles.muted}>{payment.accountNo}</div>
-                  </td>
-                  <td>{payment.recorderName || '—'}</td>
-                  <td>
-                    <PaymentStatusTag status={payment.status} />
-                    <div className={styles.muted}>
-                      {payment.status === 'VOIDED'
-                        ? `${t(
-                            'order.statusBeforeVoid',
-                            '作废前状态：{status}；保留原收款事实，不代表已退款。',
-                            {
-                              status:
-                                payment.statusBeforeVoid === 'EFFECTIVE'
-                                  ? t('order.paymentEffective', '已生效')
-                                  : payment.statusBeforeVoid === 'REJECTED'
-                                    ? t('order.paymentRejected', '已驳回')
-                                    : t('order.paymentPending', '待审核'),
-                            },
-                          )} · ${t('order.orderStatusCancelled', '订单已取消')}`
-                        : payment.orderStatus === 'COMPLETED'
-                          ? t(
-                              'order.orderCompletedReadonly',
-                              '订单已完结 · 只读',
-                            )
-                          : t('list.paymentVersionShort', 'V{version}', {
-                              version: payment.version,
-                            })}
-                    </div>
-                    {payment.status === 'EFFECTIVE' &&
-                      (toCents(payment.providerRefundedAmount ?? 0) ?? 0n) >
-                        0n && (
-                        <div className="mt-1 text-xs tabular-nums text-[var(--ant-color-warning-text-active)]">
-                          {t(
-                            'finance.providerRefundInlineTag',
-                            '服务商侧已退 {amount}',
-                            {
-                              amount: money(
-                                payment.providerRefundedAmount ?? 0,
-                                payment.orderCurrency,
-                              ),
-                            },
-                          )}
-                        </div>
-                      )}
-                  </td>
-                  <td>
-                    <div className={styles.rowActions}>
-                      <Button
-                        type="link"
-                        size="small"
-                        onClick={() => setOpenedId(payment.id)}
-                      >
-                        {canReview &&
-                        payment.status === 'PENDING' &&
-                        payment.orderStatus !== 'COMPLETED' &&
-                        payment.orderStatus !== 'CANCELLED'
-                          ? t('finance.reviewAction', '核对收款')
-                          : t('finance.viewAction', '查看记录')}
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </GridTable>
-            <footer className={styles.listPager}>
-              <span className={styles.muted}>
-                {t('finance.recordCount', '共 {count} 条', {
-                  count: query.data.total,
-                })}
-              </span>
-              <Paginator
-                page={page}
-                total={query.data.total}
-                onChange={setPage}
-              />
-            </footer>
-          </>
+          <ProTable<Finance.SalesOrderPayment>
+            className={styles.protoProTable}
+            rowKey="id"
+            columns={columns}
+            dataSource={query.data.records}
+            loading={query.isFetching}
+            search={false}
+            options={false}
+            toolBarRender={false}
+            cardProps={false}
+            dateFormatter="string"
+            pagination={createFinancePagination({
+              current: page,
+              total: query.data.total,
+              t,
+              onChange: setPage,
+            })}
+            scroll={{ x: 960 }}
+          />
         ) : query.data ? (
           <div className="grid justify-items-center gap-3 px-4 py-10 text-center">
             <p className={styles.muted}>

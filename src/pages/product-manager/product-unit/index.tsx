@@ -1,9 +1,12 @@
 import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
-import { ProFormText } from '@ant-design/pro-components';
+import {
+  type ProColumns,
+  ProFormText,
+  ProTable,
+} from '@ant-design/pro-components';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
-import { App, Button, Empty, Input, type InputRef, Modal, Table } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { App, Button, Empty, Input, type InputRef, Modal } from 'antd';
 import { useRef, useState } from 'react';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles as useWorkspaceStyles } from '@/components/WorkspacePage/index.style';
@@ -236,26 +239,28 @@ export default function ProductUnits() {
     );
   });
 
-  const columns: ColumnsType<Product.Unit> = [
+  const columns: ProColumns<Product.Unit>[] = [
     {
       title: t('product.unit.name', '单位名称'),
       dataIndex: 'name',
-      render: (name: string) => (
-        <strong className="unit-name-cell">{name}</strong>
+      render: (_, unit) => (
+        <strong className="unit-name-cell">{unit.name}</strong>
       ),
     },
     {
       title: t('product.unit.codeColumn', '编码'),
       dataIndex: 'code',
-      render: (code: string) => (
-        <span className={`${styles.mono} unit-code-cell`}>{code}</span>
+      render: (_, unit) => (
+        <span className={`${styles.mono} unit-code-cell`}>{unit.code}</span>
       ),
     },
     {
       title: t('product.sortOrder', '排序'),
       dataIndex: 'sortOrder',
       className: 'unit-sort-cell',
-      render: (value: number) => <span className="tabular-nums">{value}</span>,
+      render: (_, unit) => (
+        <span className="tabular-nums">{unit.sortOrder}</span>
+      ),
     },
     {
       title: t('product.unit.usage', '使用情况'),
@@ -401,8 +406,13 @@ export default function ProductUnits() {
               />
             </div>
           ) : (
-            <Table<Product.Unit>
+            <ProTable<Product.Unit>
               rowKey="id"
+              search={false}
+              options={false}
+              dateFormatter="string"
+              toolBarRender={false}
+              cardProps={false}
               loading={query.isLoading}
               className={`${styles.table} ${styles.unitTable}`}
               dataSource={matches}

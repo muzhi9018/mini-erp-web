@@ -1,6 +1,6 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { Link } from '@umijs/max';
 import { Empty, Tag, Timeline } from 'antd';
-import { GridTable } from '@/components/GridTable';
 import { useI18n } from '@/hooks/useI18n';
 import type zh from '@/locales/zh-CN/problem';
 import problemZh from '@/locales/zh-CN/problem';
@@ -641,37 +641,58 @@ export function ProblemDiffTable({
   minimum?: number;
 }) {
   const t = useI18n();
+  const columns: ProColumns<RevisionDiffRow>[] = [
+    {
+      title: t('problem.detailDiffField', '核对项'),
+      key: 'field',
+      render: (_, row) =>
+        t(
+          `problem.${row.labelKey}`,
+          (problemZh as Record<string, string>)[row.labelKey],
+        ),
+    },
+    {
+      title: t('problem.detailDiffBefore', '当前生效值'),
+      key: 'before',
+      align: 'right',
+      render: (_, row) => (
+        <span className="tabular-nums">{cny(row.before)}</span>
+      ),
+    },
+    {
+      title: t('problem.detailDiffAfter', '待确认新值'),
+      key: 'after',
+      align: 'right',
+      render: (_, row) => (
+        <span className="font-semibold tabular-nums">{cny(row.after)}</span>
+      ),
+    },
+    {
+      title: t('problem.detailDiffDelta', '差额'),
+      key: 'delta',
+      align: 'right',
+      render: (_, row) => (
+        <span
+          className={`tabular-nums ${row.changed ? 'font-semibold text-[var(--ant-color-warning-text-active)]' : ''}`}
+        >
+          {signedDeltaText(row.delta)}
+        </span>
+      ),
+    },
+  ];
   return (
-    <GridTable
-      minimum={minimum}
-      alignRight={[1, 2, 3]}
-      headers={[
-        t('problem.detailDiffField', '核对项'),
-        t('problem.detailDiffBefore', '当前生效值'),
-        t('problem.detailDiffAfter', '待确认新值'),
-        t('problem.detailDiffDelta', '差额'),
-      ]}
-    >
-      {rows.map((row) => (
-        <tr key={row.key}>
-          <td>
-            {t(
-              `problem.${row.labelKey}`,
-              (problemZh as Record<string, string>)[row.labelKey],
-            )}
-          </td>
-          <td className="quote-right tabular-nums">{cny(row.before)}</td>
-          <td className="quote-right font-semibold tabular-nums">
-            {cny(row.after)}
-          </td>
-          <td
-            className={`quote-right tabular-nums ${row.changed ? 'font-semibold text-[var(--ant-color-warning-text-active)]' : ''}`}
-          >
-            {signedDeltaText(row.delta)}
-          </td>
-        </tr>
-      ))}
-    </GridTable>
+    <ProTable<RevisionDiffRow>
+      rowKey="key"
+      columns={columns}
+      dataSource={rows}
+      search={false}
+      options={false}
+      dateFormatter="string"
+      pagination={false}
+      toolBarRender={false}
+      cardProps={false}
+      scroll={{ x: minimum }}
+    />
   );
 }
 

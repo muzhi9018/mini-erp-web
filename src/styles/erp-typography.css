@@ -1,0 +1,147 @@
+/* 统一字体与排版规范（对齐设计中心 DESIGN.md 2 & 3.6）
+ * 提供全局 CSS 变量、渲染基线、语义辅助类（.erp-numeric / .erp-mono），
+ * 以及主工作区与弹窗/抽屉内 Ant Design / ProComponents 的组件级默认排版。
+ */
+
+:root {
+  --erp-font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+    "PingFang TC", "Microsoft YaHei", system-ui, sans-serif;
+  --erp-font-mono:
+    ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --erp-font-weight-regular: 400;
+  --erp-font-weight-medium: 500;
+  --erp-font-weight-semibold: 600;
+  --erp-text-title-lg: 24px;
+  --erp-text-kpi: 24px;
+  --erp-text-title-md: 16px;
+  --erp-text-title-sm: 14px;
+  --erp-text-body: 13px;
+  --erp-text-caption: 12px;
+  --erp-text-micro: 11px;
+}
+
+html,
+body {
+  font-family: var(--erp-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+}
+
+/* 金额、数量、比例、统计数值：主字体 + 等宽数字 */
+.erp-numeric {
+  font-family: var(--erp-font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 编码类字段（SKU 编码、订单号、报价单号、采购单号、流水号）：等宽字体 + 等宽数字 */
+.erp-mono {
+  font-family: var(--erp-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--erp-text-caption);
+  line-height: 18px;
+  letter-spacing: 0.01em;
+}
+
+/* ===== 主工作区及弹窗/抽屉内组件默认排版 ===== */
+
+/* 业务页头（PageContainer / PageHeader） */
+.erp-workspace-layout .ant-pro-page-container .ant-page-header-heading-title {
+  font-size: var(--erp-text-title-lg);
+  line-height: 32px;
+  font-weight: var(--erp-font-weight-semibold);
+  letter-spacing: -0.015em;
+}
+
+.erp-workspace-layout
+  .ant-pro-page-container
+  .ant-page-header-heading-sub-title {
+  font-size: var(--erp-text-body);
+  line-height: 20px;
+  font-weight: var(--erp-font-weight-regular);
+}
+
+@media (max-width: 800px) {
+  .erp-workspace-layout .ant-pro-page-container .ant-page-header-heading-title {
+    font-size: 22px;
+    line-height: 30px;
+  }
+}
+
+/* 面包屑（Breadcrumb） */
+.erp-workspace-layout .ant-breadcrumb {
+  font-size: var(--erp-text-caption);
+  line-height: 20px;
+  letter-spacing: 0.01em;
+  font-weight: var(--erp-font-weight-regular);
+}
+
+.erp-workspace-layout .ant-breadcrumb li:last-child,
+.erp-workspace-layout .ant-breadcrumb [aria-current="page"] {
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+/* 按钮（Button）：常规 13px/20px，次按钮 500，主按钮 600 */
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer) .ant-btn {
+  font-weight: var(--erp-font-weight-medium);
+}
+
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer) .ant-btn-primary {
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+/* 表单与筛选标签（Form） */
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer)
+  .ant-form-item-label
+  > label {
+  font-size: var(--erp-text-caption);
+  line-height: 18px;
+  font-weight: var(--erp-font-weight-medium);
+  letter-spacing: 0.01em;
+}
+
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer) .ant-form-item-explain,
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer)
+  .ant-form-item-explain-error {
+  font-size: var(--erp-text-caption);
+  line-height: 18px;
+  font-weight: var(--erp-font-weight-regular);
+}
+
+/* 状态胶囊（Tag） */
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer) .ant-tag {
+  font-size: var(--erp-text-caption);
+  line-height: 16px;
+  font-weight: var(--erp-font-weight-medium);
+  letter-spacing: 0.01em;
+}
+
+/* 分页（Pagination） */
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer) .ant-pagination {
+  font-size: var(--erp-text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 页签（Tabs）：未选 400，选中 600 */
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer) .ant-tabs .ant-tabs-tab {
+  font-size: var(--erp-text-body);
+  line-height: 20px;
+  font-weight: var(--erp-font-weight-regular);
+}
+
+:is(.erp-workspace-layout, .ant-modal, .ant-drawer)
+  .ant-tabs
+  .ant-tabs-tab.ant-tabs-tab-active
+  .ant-tabs-tab-btn {
+  font-weight: var(--erp-font-weight-semibold);
+}
+
+/* 弹窗与抽屉标题（Modal / Drawer） */
+.ant-modal .ant-modal-title,
+.ant-drawer .ant-drawer-title {
+  font-size: var(--erp-text-title-md);
+  line-height: 24px;
+  font-weight: var(--erp-font-weight-semibold);
+  letter-spacing: -0.01em;
+}

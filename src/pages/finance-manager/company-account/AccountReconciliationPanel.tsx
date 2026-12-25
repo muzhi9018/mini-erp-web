@@ -1,5 +1,6 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { Button, Table, type TableColumnsType } from 'antd';
+import { Button } from 'antd';
 import { Panel } from '@/components/Panel';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useI18n } from '@/hooks/useI18n';
@@ -22,7 +23,7 @@ export function AccountReconciliationPanel({
   formatRole: (code?: string | null) => string;
 }) {
   const t = useI18n();
-  const columns: TableColumnsType<Finance.CompanyAccountReconciliation> = [
+  const columns: ProColumns<Finance.CompanyAccountReconciliation>[] = [
     {
       title: t('finance.checkedAt', '核对时点'),
       dataIndex: 'checkedAt',
@@ -34,6 +35,7 @@ export function AccountReconciliationPanel({
       dataIndex: 'bankBalance',
       key: 'bankBalance',
       align: 'right',
+      className: 'quote-right whitespace-nowrap',
       render: (_, item) => cny(item.bankBalance),
     },
     {
@@ -41,6 +43,7 @@ export function AccountReconciliationPanel({
       dataIndex: 'bookBalance',
       key: 'bookBalance',
       align: 'right',
+      className: 'quote-right whitespace-nowrap',
       render: (_, item) => cny(item.bookBalance),
     },
     {
@@ -48,6 +51,7 @@ export function AccountReconciliationPanel({
       dataIndex: 'differenceAmount',
       key: 'differenceAmount',
       align: 'right',
+      className: 'quote-right whitespace-nowrap',
       render: (_, item) => cny(item.differenceAmount),
     },
     {
@@ -77,10 +81,16 @@ export function AccountReconciliationPanel({
       }
     >
       {query.data?.records.length ? (
-        <Table<Finance.CompanyAccountReconciliation>
+        <ProTable<Finance.CompanyAccountReconciliation>
           rowKey="id"
           columns={columns}
           dataSource={query.data.records}
+          loading={query.isFetching}
+          search={false}
+          options={false}
+          toolBarRender={false}
+          cardProps={false}
+          dateFormatter="string"
           pagination={createFinancePagination({
             current: page,
             total: query.data.total,

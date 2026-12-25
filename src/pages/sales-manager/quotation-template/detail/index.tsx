@@ -1,4 +1,5 @@
 import { EditOutlined } from '@ant-design/icons';
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { history, useAccess, useModel, useParams } from '@umijs/max';
 import { Alert, Button } from 'antd';
 import { Layers } from 'lucide-react';
@@ -9,7 +10,6 @@ import { useStyles } from '../../shared/style';
 import {
   DiscountText,
   dateText,
-  GridTable,
   Panel,
   ProductLabel,
   QueryStatus,
@@ -88,6 +88,75 @@ function TemplateDetail({
       .filter((item) => !item.issues?.length && item.referenceSaleCurrency)
       .map((item) => item.referenceSaleCurrency),
   );
+  const columns: ProColumns<Sales.TemplateLine>[] = [
+    {
+      title: t('quotation.index', '序号'),
+      key: 'index',
+      width: 64,
+      render: (_, item) => (
+        <span className={styles.index}>
+          {String(item.sortOrder + 1).padStart(2, '0')}
+        </span>
+      ),
+    },
+    {
+      title: t('quotation.templateSku', '商品 / SKU'),
+      key: 'sku',
+      render: (_, item) =>
+        item.product ? (
+          <>
+            <ProductLabel
+              name={item.product.productName}
+              code={item.product.code}
+              model={item.product.model}
+              specification={item.product.specificationText}
+            />
+            {item.remark && (
+              <div className={styles.templateLineRemark}>
+                {t('quotation.templateLineRemark', '备注：{remark}', {
+                  remark: item.remark,
+                })}
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+            <strong>{item.skuId}</strong>
+            <div className={styles.muted}>
+              {t('quotation.templateLinePosition', '原明细位置 {line}', {
+                line: item.sortOrder + 1,
+              })}
+            </div>
+            {item.remark && (
+              <div className={styles.templateLineRemark}>
+                {t('quotation.templateLineRemark', '备注：{remark}', {
+                  remark: item.remark,
+                })}
+              </div>
+            )}
+          </>
+        ),
+    },
+    {
+      title: t('quotation.templateCurrency', '当前售价币种'),
+      key: 'currency',
+      render: (_, item) => (
+        <span className={styles.money}>
+          {item.referenceSaleCurrency || '—'}
+        </span>
+      ),
+    },
+    {
+      title: t('quotation.lineFold', '行折扣'),
+      key: 'discount',
+      render: (_, item) => <DiscountText discount={item} />,
+    },
+    {
+      title: t('quotation.templateStatus', '当前可用性'),
+      key: 'status',
+      render: (_, item) => <TemplateLineStatus issues={item.issues} />,
+    },
+  ];
   return (
     <WorkspacePage
       title={data.name}
@@ -179,70 +248,18 @@ function TemplateDetail({
             </span>
           </div>
         </div>
-        <GridTable
-          minimum={830}
-          headers={[
-            t('quotation.index', '序号'),
-            t('quotation.templateSku', '商品 / SKU'),
-            t('quotation.templateCurrency', '当前售价币种'),
-            t('quotation.lineFold', '行折扣'),
-            t('quotation.templateStatus', '当前可用性'),
-          ]}
-        >
-          {data.items.map((item) => (
-            <tr key={item.sortOrder}>
-              <td className={styles.index}>
-                {String(item.sortOrder + 1).padStart(2, '0')}
-              </td>
-              <td>
-                {item.product ? (
-                  <>
-                    <ProductLabel
-                      name={item.product.productName}
-                      code={item.product.code}
-                      model={item.product.model}
-                      specification={item.product.specificationText}
-                    />
-                    {item.remark && (
-                      <div className={styles.templateLineRemark}>
-                        {t('quotation.templateLineRemark', '备注：{remark}', {
-                          remark: item.remark,
-                        })}
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <strong>{item.skuId}</strong>
-                    <div className={styles.muted}>
-                      {t(
-                        'quotation.templateLinePosition',
-                        '原明细位置 {line}',
-                        { line: item.sortOrder + 1 },
-                      )}
-                    </div>
-                    {item.remark && (
-                      <div className={styles.templateLineRemark}>
-                        {t('quotation.templateLineRemark', '备注：{remark}', {
-                          remark: item.remark,
-                        })}
-                      </div>
-                    )}
-                  </>
-                )}
-              </td>
-              <td className={styles.money}>
-                {item.referenceSaleCurrency || '—'}
-              </td>
-              <td>
-                <DiscountText discount={item} />
-              </td>
-              <td>
-                <TemplateLineStatus issues={item.issues} />
-              </td>
-            </tr>
-          ))}
-        </GridTable>
+        <ProTable<Sales.TemplateLine>
+          rowKey="sortOrder"
+          columns={columns}
+          dataSource={data.items}
+          search={false}
+          options={false}
+          dateFormatter="string"
+          pagination={false}
+          toolBarRender={false}
+          cardProps={false}
+          scroll={{ x: 830 }}
+        />
       </section>
     </WorkspacePage>
   );

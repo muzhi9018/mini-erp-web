@@ -1,4 +1,5 @@
-import { Button, Table, type TableColumnsType } from 'antd';
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
+import { Button } from 'antd';
 import { useI18n } from '@/hooks/useI18n';
 import teamZhBase from '@/locales/zh-CN/team';
 import teamAgentZh from '@/locales/zh-CN/teamAgent';
@@ -49,7 +50,7 @@ export default function PeopleTable({
     !related &&
     permissions.salaryRead &&
     records.some((profile) => Object.hasOwn(profile, 'baseSalary'));
-  const rates: TableColumnsType<Profile> = [
+  const rates: ProColumns<Profile>[] = [
     {
       key: 'commission',
       title: t('team.commission', '自身提成'),
@@ -76,7 +77,7 @@ export default function PeopleTable({
       ),
     },
   ];
-  const columns: TableColumnsType<Profile> = [
+  const columns: ProColumns<Profile>[] = [
     {
       key: 'name',
       title: t(
@@ -214,9 +215,14 @@ export default function PeopleTable({
       tabIndex={0}
       className="min-w-0 max-w-full overflow-x-auto overflow-y-hidden"
     >
-      <Table<Profile>
+      <ProTable<Profile>
         className={styles.table}
         rowKey="id"
+        search={false}
+        options={false}
+        dateFormatter="string"
+        toolBarRender={false}
+        cardProps={false}
         columns={columns}
         dataSource={records}
         pagination={false}

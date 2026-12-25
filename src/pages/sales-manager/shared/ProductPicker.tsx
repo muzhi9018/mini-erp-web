@@ -1,11 +1,12 @@
 import { PictureOutlined } from '@ant-design/icons';
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { Button, Input, Modal, Select } from 'antd';
 import { useState } from 'react';
 import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { money } from '@/utils/money';
 import { useStyles } from './style';
-import { Paginator, QueryStatus } from './ui';
+import { pageSize, QueryStatus } from './ui';
 
 export type PickerProduct = Pick<
   Sales.SkuOption,
@@ -153,6 +154,126 @@ export default function ProductPicker({
     Boolean(currency) &&
     (product.referenceSalePrice == null ||
       product.referenceSaleCurrency !== currency);
+  const columns: ProColumns<PickerProduct>[] = [
+    {
+      title: t('quotation.selection', '选择'),
+      key: 'selection',
+      width: 64,
+      render: (_, product) => {
+        const checked = selected.some(
+          (item) => String(item.skuId) === String(product.skuId),
+        );
+        const blocked = incompatible(product);
+        const label = t('quotation.selectSku', '选择 {name}', {
+          name: `${product.code} ${product.productName}`,
+        });
+        return (
+          <label className={styles.pickerChoice}>
+            <input
+              type={replace ? 'radio' : 'checkbox'}
+              name={replace ? 'picker-replace-sku' : undefined}
+              aria-label={label}
+              checked={checked}
+              disabled={blocked && !checked}
+              onChange={() => onToggle(product)}
+            />
+          </label>
+        );
+      },
+    },
+    {
+      title: t('quotation.productImage', '商品图片'),
+      key: 'image',
+      width: 84,
+      render: (_, product) => (
+        <PickerThumbnail product={product} label={product.productName} />
+      ),
+    },
+    {
+      title: t('quotation.productName', '商品名称'),
+      dataIndex: 'productName',
+      key: 'productName',
+      render: (_, product) => (
+        <strong title={product.productName}>{product.productName}</strong>
+      ),
+    },
+    {
+      title: t('quotation.pickerSkuColumn', 'SKU'),
+      dataIndex: 'code',
+      key: 'code',
+      render: (_, product) => <span title={product.code}>{product.code}</span>,
+    },
+    {
+      title: t('quotation.pickerCategoryColumn', '商品分类'),
+      dataIndex: 'categoryName',
+      key: 'categoryName',
+      render: (_, product) => (
+        <span title={product.categoryName ?? undefined}>
+          {product.categoryName || '—'}
+        </span>
+      ),
+    },
+    {
+      title: t('quotation.specification', '规格'),
+      dataIndex: 'specificationText',
+      key: 'specificationText',
+      render: (_, product) => (
+        <span title={product.specificationText ?? undefined}>
+          {product.specificationText || '—'}
+        </span>
+      ),
+    },
+    {
+      title: t('quotation.referenceStock', '参考价 / 库存'),
+      key: 'referenceStock',
+      width: 220,
+      render: (_, product) => {
+        const checked = selected.some(
+          (item) => String(item.skuId) === String(product.skuId),
+        );
+        const blocked = incompatible(product);
+        const needsPrice = orderNeedsPrice(product);
+        const price = money(
+          product.referenceSalePrice ?? undefined,
+          product.referenceSaleCurrency ?? undefined,
+        );
+        return (
+          <>
+            <span
+              title={`${price}${product.referenceSaleCurrency ? ` · ${product.referenceSaleCurrency}` : ''}`}
+            >
+              <strong>{price}</strong>
+              {product.referenceSaleCurrency &&
+                ` · ${product.referenceSaleCurrency}`}
+            </span>
+            {(blocked || needsPrice) && !checked && (
+              <span className={styles.pickerUnavailable}>
+                {needsPrice ||
+                product.referenceSalePrice == null ||
+                product.referenceSaleCurrency == null
+                  ? t('quotation.needsPrice', '需补价')
+                  : t('quotation.skuNotQuotable', '当前不可报价')}
+              </span>
+            )}
+            <small className={styles.pickerMeta}>
+              {t(
+                'quotation.pickerStockLine',
+                '库存 {stock} · 数量精度 {scale} 位 · {unit}',
+                {
+                  stock:
+                    product.stockQuantity == null
+                      ? '—'
+                      : String(product.stockQuantity),
+                  scale: product.quantityScale ?? 0,
+                  unit: product.unitName ?? '—',
+                },
+              )}
+            </small>
+          </>
+        );
+      },
+    },
+  ];
   return (
     <Modal
       open={open}
@@ -259,120 +380,27 @@ export default function ProductPicker({
           <Button onClick={reset}>{t('quotation.reset', '重置')}</Button>
         </div>
         {products.length ? (
-          <>
-            <div className={styles.pickerTableWrap}>
-              <table className={`${styles.pickerTable} erp-table-sku`}>
-                <thead>
-                  <tr>
-                    <th scope="col">{t('quotation.selection', '选择')}</th>
-                    <th scope="col">
-                      {t('quotation.productImage', '商品图片')}
-                    </th>
-                    <th scope="col">
-                      {t('quotation.productName', '商品名称')}
-                    </th>
-                    <th scope="col">{t('quotation.pickerSkuColumn', 'SKU')}</th>
-                    <th scope="col">
-                      {t('quotation.pickerCategoryColumn', '商品分类')}
-                    </th>
-                    <th scope="col">{t('quotation.specification', '规格')}</th>
-                    <th scope="col">
-                      {t('quotation.referenceStock', '参考价 / 库存')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {products.map((product) => {
-                    const checked = selected.some(
-                      (item) => String(item.skuId) === String(product.skuId),
-                    );
-                    const blocked = incompatible(product);
-                    const needsPrice = orderNeedsPrice(product);
-                    const price = money(
-                      product.referenceSalePrice ?? undefined,
-                      product.referenceSaleCurrency ?? undefined,
-                    );
-                    const label = t('quotation.selectSku', '选择 {name}', {
-                      name: `${product.code} ${product.productName}`,
-                    });
-                    return (
-                      <tr key={String(product.skuId)}>
-                        <td>
-                          <label className={styles.pickerChoice}>
-                            <input
-                              type={replace ? 'radio' : 'checkbox'}
-                              name={replace ? 'picker-replace-sku' : undefined}
-                              aria-label={label}
-                              checked={checked}
-                              disabled={blocked && !checked}
-                              onChange={() => onToggle(product)}
-                            />
-                          </label>
-                        </td>
-                        <td>
-                          <PickerThumbnail
-                            product={product}
-                            label={product.productName}
-                          />
-                        </td>
-                        <td>
-                          <strong title={product.productName}>
-                            {product.productName}
-                          </strong>
-                        </td>
-                        <td>
-                          <span title={product.code}>{product.code}</span>
-                        </td>
-                        <td>
-                          <span title={product.categoryName ?? undefined}>
-                            {product.categoryName || '—'}
-                          </span>
-                        </td>
-                        <td>
-                          <span title={product.specificationText ?? undefined}>
-                            {product.specificationText || '—'}
-                          </span>
-                        </td>
-                        <td>
-                          <span
-                            title={`${price}${product.referenceSaleCurrency ? ` · ${product.referenceSaleCurrency}` : ''}`}
-                          >
-                            <strong>{price}</strong>
-                            {product.referenceSaleCurrency &&
-                              ` · ${product.referenceSaleCurrency}`}
-                          </span>
-                          {(blocked || needsPrice) && !checked && (
-                            <span className={styles.pickerUnavailable}>
-                              {needsPrice ||
-                              product.referenceSalePrice == null ||
-                              product.referenceSaleCurrency == null
-                                ? t('quotation.needsPrice', '需补价')
-                                : t('quotation.skuNotQuotable', '当前不可报价')}
-                            </span>
-                          )}
-                          <small className={styles.pickerMeta}>
-                            {t(
-                              'quotation.pickerStockLine',
-                              '库存 {stock} · 数量精度 {scale} 位 · {unit}',
-                              {
-                                stock:
-                                  product.stockQuantity == null
-                                    ? '—'
-                                    : String(product.stockQuantity),
-                                scale: product.quantityScale ?? 0,
-                                unit: product.unitName ?? '—',
-                              },
-                            )}
-                          </small>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <Paginator page={page} total={total} onChange={onPageChange} />
-          </>
+          <div className={styles.pickerTableWrap}>
+            <ProTable<PickerProduct>
+              className={`${styles.pickerTable} erp-table-sku`}
+              rowKey={(product) => String(product.skuId)}
+              columns={columns}
+              dataSource={products}
+              search={false}
+              options={false}
+              dateFormatter="string"
+              toolBarRender={false}
+              cardProps={false}
+              pagination={{
+                current: page,
+                pageSize,
+                total,
+                showSizeChanger: false,
+                onChange: onPageChange,
+              }}
+              scroll={{ x: 960 }}
+            />
+          </div>
         ) : (
           <QueryStatus
             pending={pending}

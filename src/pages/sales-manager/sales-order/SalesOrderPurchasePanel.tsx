@@ -1,9 +1,9 @@
 import { PlusOutlined } from '@ant-design/icons';
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useAccess } from '@umijs/max';
 import { Alert, Button, Tag } from 'antd';
 import { useState } from 'react';
-import { GridTable } from '@/components/GridTable';
 import { Panel } from '@/components/Panel';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useI18n } from '@/hooks/useI18n';
@@ -67,6 +67,126 @@ export default function SalesOrderPurchasePanel({
   const unlinkedRecords = (changesQuery.data?.records ?? []).filter(
     (entry) => entry.action === 'UNLINK_ORDER',
   );
+  const purchaseColumns: ProColumns<
+    NonNullable<typeof summary>['purchases'][number]
+  >[] = [
+    {
+      title: t('purchase.filterPurchaseNumber', '采购单号'),
+      key: 'purchaseNumber',
+      render: (_, item) => (
+        <div className={styles.listTitle}>
+          {canOpenPurchase ? (
+            <Link to={purchaseDetailPath(item.purchaseOrderId)}>
+              {item.purchaseNumber ||
+                t('purchase.unnumberedDraft', '未编号草稿')}
+            </Link>
+          ) : (
+            <span>
+              {item.purchaseNumber ||
+                t('purchase.unnumberedDraft', '未编号草稿')}
+            </span>
+          )}
+          <div className="mt-0.5 flex flex-wrap gap-1">
+            {item.externalNumber && (
+              <span className="font-mono text-xs text-black/45">
+                {item.externalNumber}
+              </span>
+            )}
+            {item.cancelled && (
+              <Tag color="red">{t('purchase.revCancelled', '已取消')}</Tag>
+            )}
+            {item.hasPendingChange && (
+              <Tag color="orange">
+                {t('purchase.revPendingChange', '变更待审批')}
+              </Tag>
+            )}
+            {item.closed && (
+              <Tag color="green">{t('purchase.revFulfilled', '履约完成')}</Tag>
+            )}
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: t('purchase.colSupplier', '供应商'),
+      key: 'supplierName',
+      render: (_, item) => item.supplierName || '—',
+    },
+    {
+      title: t('purchase.colTotalAmount', '采购总额'),
+      key: 'totalAmount',
+      align: 'right',
+      render: (_, item) => <strong>{cny(item.totalAmount)}</strong>,
+    },
+    {
+      title: t('purchase.reimbColPaid', '已付'),
+      key: 'paidAmount',
+      align: 'right',
+      render: (_, item) => cny(item.paidAmount),
+    },
+    {
+      title: t('purchase.reimbColUnpaid', '未付'),
+      key: 'unpaidAmount',
+      align: 'right',
+      render: (_, item) => cny(item.unpaidAmount),
+    },
+    {
+      title: t('purchase.progressPayment', '公司付款'),
+      key: 'writeoffStatus',
+      align: 'right',
+      render: (_, item) => <WriteoffStatusTag status={item.writeoffStatus} />,
+    },
+    {
+      title: t('purchase.progressReceipt', '收货验收'),
+      key: 'receiptStatus',
+      render: (_, item) => <ReceiptStatusTag status={item.receiptStatus} />,
+    },
+    {
+      title: t('purchase.progressInvoice', '发票核对'),
+      key: 'invoiceStatus',
+      render: (_, item) => <InvoiceStatusTag status={item.invoiceStatus} />,
+    },
+  ];
+  const unlinkedColumns: ProColumns<(typeof unlinkedRecords)[number]>[] = [
+    {
+      title: t('purchase.filterPurchaseNumber', '采购单号'),
+      key: 'purchaseNumber',
+      render: (_, entry) => {
+        const poNumber =
+          (entry.afterData?.purchaseNumber as string | undefined) ||
+          (entry.beforeData?.purchaseNumber as string | undefined) ||
+          String(entry.purchaseOrderId ?? entry.targetId);
+        return canOpenPurchase && entry.purchaseOrderId ? (
+          <Link to={purchaseDetailPath(entry.purchaseOrderId)}>{poNumber}</Link>
+        ) : (
+          poNumber
+        );
+      },
+    },
+    {
+      title: t('purchase.unlinkedHistoryRelation', '解除前后关系'),
+      key: 'relation',
+      render: () =>
+        `${order.orderNumber} → ${t('purchase.unlinkAfterValue', '无关联订单（独立采购）')}`,
+    },
+    {
+      title: t('purchase.unlinkedHistoryOperator', '操作人 / 角色'),
+      key: 'operator',
+      render: (_, entry) =>
+        `${entry.operatorName || '—'}${entry.operatorRoleCode ? ` · ${entry.operatorRoleCode}` : ''}`,
+    },
+    {
+      title: t('purchase.unlinkedHistoryTime', '解除时间'),
+      key: 'gmtCreate',
+      render: (_, entry) => dateText(entry.gmtCreate),
+    },
+    {
+      title: t('purchase.remark', '备注'),
+      key: 'remark',
+      render: (_, entry) =>
+        (entry.afterData?.remark as string | undefined) || '—',
+    },
+  ];
 
   return (
     <div className={styles.stack}>
@@ -129,75 +249,18 @@ export default function SalesOrderPurchasePanel({
               retry={() => summaryQuery.refetch()}
             />
           ) : summary?.purchases.length ? (
-            <GridTable
-              minimum={900}
-              alignRight={[2, 3, 4, 5]}
-              headers={[
-                t('purchase.filterPurchaseNumber', '采购单号'),
-                t('purchase.colSupplier', '供应商'),
-                t('purchase.colTotalAmount', '采购总额'),
-                t('purchase.reimbColPaid', '已付'),
-                t('purchase.reimbColUnpaid', '未付'),
-                t('purchase.progressPayment', '公司付款'),
-                t('purchase.progressReceipt', '收货验收'),
-                t('purchase.progressInvoice', '发票核对'),
-              ]}
-            >
-              {summary.purchases.map((item) => (
-                <tr key={String(item.purchaseOrderId)}>
-                  <td className={styles.listTitle}>
-                    {canOpenPurchase ? (
-                      <Link to={purchaseDetailPath(item.purchaseOrderId)}>
-                        {item.purchaseNumber ||
-                          t('purchase.unnumberedDraft', '未编号草稿')}
-                      </Link>
-                    ) : (
-                      <span>
-                        {item.purchaseNumber ||
-                          t('purchase.unnumberedDraft', '未编号草稿')}
-                      </span>
-                    )}
-                    <div className="mt-0.5 flex flex-wrap gap-1">
-                      {item.externalNumber && (
-                        <span className="font-mono text-xs text-black/45">
-                          {item.externalNumber}
-                        </span>
-                      )}
-                      {item.cancelled && (
-                        <Tag color="red">
-                          {t('purchase.revCancelled', '已取消')}
-                        </Tag>
-                      )}
-                      {item.hasPendingChange && (
-                        <Tag color="orange">
-                          {t('purchase.revPendingChange', '变更待审批')}
-                        </Tag>
-                      )}
-                      {item.closed && (
-                        <Tag color="green">
-                          {t('purchase.revFulfilled', '履约完成')}
-                        </Tag>
-                      )}
-                    </div>
-                  </td>
-                  <td>{item.supplierName || '—'}</td>
-                  <td className="quote-right">
-                    <strong>{cny(item.totalAmount)}</strong>
-                  </td>
-                  <td className="quote-right">{cny(item.paidAmount)}</td>
-                  <td className="quote-right">{cny(item.unpaidAmount)}</td>
-                  <td className="quote-right">
-                    <WriteoffStatusTag status={item.writeoffStatus} />
-                  </td>
-                  <td>
-                    <ReceiptStatusTag status={item.receiptStatus} />
-                  </td>
-                  <td>
-                    <InvoiceStatusTag status={item.invoiceStatus} />
-                  </td>
-                </tr>
-              ))}
-            </GridTable>
+            <ProTable<NonNullable<typeof summary>['purchases'][number]>
+              rowKey={(item) => String(item.purchaseOrderId)}
+              columns={purchaseColumns}
+              dataSource={summary.purchases}
+              search={false}
+              options={false}
+              dateFormatter="string"
+              pagination={false}
+              toolBarRender={false}
+              cardProps={false}
+              scroll={{ x: 900 }}
+            />
           ) : (
             <p className={styles.muted}>
               {t(
@@ -212,50 +275,18 @@ export default function SalesOrderPurchasePanel({
       {unlinkedRecords.length > 0 && (
         <Panel title={t('purchase.unlinkedHistoryTitle', '已解除采购关联回查')}>
           <div className="mt-3">
-            <GridTable
-              minimum={720}
-              headers={[
-                t('purchase.filterPurchaseNumber', '采购单号'),
-                t('purchase.unlinkedHistoryRelation', '解除前后关系'),
-                t('purchase.unlinkedHistoryOperator', '操作人 / 角色'),
-                t('purchase.unlinkedHistoryTime', '解除时间'),
-                t('purchase.remark', '备注'),
-              ]}
-            >
-              {unlinkedRecords.map((entry) => {
-                const poNumber =
-                  (entry.afterData?.purchaseNumber as string | undefined) ||
-                  (entry.beforeData?.purchaseNumber as string | undefined) ||
-                  String(entry.purchaseOrderId ?? entry.targetId);
-                return (
-                  <tr key={String(entry.id)}>
-                    <td>
-                      {canOpenPurchase && entry.purchaseOrderId ? (
-                        <Link to={purchaseDetailPath(entry.purchaseOrderId)}>
-                          {poNumber}
-                        </Link>
-                      ) : (
-                        poNumber
-                      )}
-                    </td>
-                    <td>
-                      {order.orderNumber} →{' '}
-                      {t('purchase.unlinkAfterValue', '无关联订单（独立采购）')}
-                    </td>
-                    <td>
-                      {entry.operatorName || '—'}
-                      {entry.operatorRoleCode
-                        ? ` · ${entry.operatorRoleCode}`
-                        : ''}
-                    </td>
-                    <td>{dateText(entry.gmtCreate)}</td>
-                    <td>
-                      {(entry.afterData?.remark as string | undefined) || '—'}
-                    </td>
-                  </tr>
-                );
-              })}
-            </GridTable>
+            <ProTable<(typeof unlinkedRecords)[number]>
+              rowKey={(entry) => String(entry.id)}
+              columns={unlinkedColumns}
+              dataSource={unlinkedRecords}
+              search={false}
+              options={false}
+              dateFormatter="string"
+              pagination={false}
+              toolBarRender={false}
+              cardProps={false}
+              scroll={{ x: 720 }}
+            />
           </div>
         </Panel>
       )}

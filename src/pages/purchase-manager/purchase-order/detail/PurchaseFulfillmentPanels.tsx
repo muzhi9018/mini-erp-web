@@ -1,5 +1,5 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { Button, Tag } from 'antd';
-import { GridTable } from '@/components/GridTable';
 import { Panel } from '@/components/Panel';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useI18n } from '@/hooks/useI18n';
@@ -33,6 +33,45 @@ export function PurchaseFulfillmentPanels({
 }) {
   const t = useI18n();
   const { styles } = useStyles();
+
+  const receiptItemColumns: ProColumns<Purchase.PurchaseOrderReceiptItem>[] = [
+    {
+      title: t('purchase.itemName', '采购项名称'),
+      dataIndex: 'productName',
+      key: 'productName',
+      search: false,
+    },
+    {
+      title: t('purchase.orderedQty', '采购数量'),
+      key: 'orderedQuantity',
+      search: false,
+      render: (_, line) => `${line.orderedQuantity} ${line.unitName || ''}`,
+    },
+    {
+      title: t('purchase.receivedQty', '实收 / 完成数量'),
+      key: 'quantity',
+      search: false,
+      render: (_, line) => `${line.quantity} ${line.unitName || ''}`,
+    },
+    {
+      title: t('purchase.receiptLineStatus', '验收情况'),
+      key: 'status',
+      search: false,
+      render: (_, line) => {
+        const matched =
+          line.qualityPassed &&
+          Math.abs(line.quantity - (line.orderedQuantity ?? 0)) < 1e-6;
+        return (
+          <Tag color={matched ? 'green' : 'red'}>
+            {matched
+              ? t('purchase.receiptLineMatch', '一致')
+              : t('purchase.receiptLineDiff', '存在差异')}
+          </Tag>
+        );
+      },
+    },
+  ];
+
   return (
     <div className={styles.dualAt1100}>
       <Panel
@@ -90,40 +129,18 @@ export function PurchaseFulfillmentPanels({
                   </div>
                 )}
               </dl>
-              <GridTable
-                minimum={420}
-                headers={[
-                  t('purchase.itemName', '采购项名称'),
-                  t('purchase.orderedQty', '采购数量'),
-                  t('purchase.receivedQty', '实收 / 完成数量'),
-                  t('purchase.receiptLineStatus', '验收情况'),
-                ]}
-              >
-                {order.receipt.items.map((line) => {
-                  const matched =
-                    line.qualityPassed &&
-                    Math.abs(line.quantity - (line.orderedQuantity ?? 0)) <
-                      1e-6;
-                  return (
-                    <tr key={String(line.purchaseItemId)}>
-                      <td>{line.productName}</td>
-                      <td>
-                        {line.orderedQuantity} {line.unitName || ''}
-                      </td>
-                      <td>
-                        {line.quantity} {line.unitName || ''}
-                      </td>
-                      <td>
-                        <Tag color={matched ? 'green' : 'red'}>
-                          {matched
-                            ? t('purchase.receiptLineMatch', '一致')
-                            : t('purchase.receiptLineDiff', '存在差异')}
-                        </Tag>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </GridTable>
+              <ProTable<Purchase.PurchaseOrderReceiptItem>
+                rowKey={(line) => String(line.purchaseItemId)}
+                columns={receiptItemColumns}
+                dataSource={order.receipt.items}
+                search={false}
+                options={false}
+                dateFormatter="string"
+                pagination={false}
+                toolBarRender={false}
+                cardProps={false}
+                scroll={{ x: 420 }}
+              />
             </>
           ) : (
             <p className={styles.muted}>

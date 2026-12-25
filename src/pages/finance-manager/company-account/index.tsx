@@ -1,10 +1,9 @@
 import { PlusOutlined } from '@ant-design/icons';
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useAccess } from '@umijs/max';
 import { Alert, App, Button, Input, Select, Tag } from 'antd';
 import { useEffect, useRef, useState } from 'react';
-import { GridTable } from '@/components/GridTable';
-import { Paginator } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
@@ -20,7 +19,12 @@ import { dateText } from '@/utils/date';
 import { errorMessage } from '@/utils/error';
 import { useFinanceRefresh } from '../refresh';
 import { useFinanceScopeKey, useFinanceWriter } from '../role';
-import { accountStatusKey, cny, isVersionConflict } from '../shared';
+import {
+  accountStatusKey,
+  cny,
+  createFinancePagination,
+  isVersionConflict,
+} from '../shared';
 import AccountFormModal from './AccountFormModal';
 import { ConfirmOpeningModal } from './OpeningModals';
 import { companyAccountDetailPath } from './path';
@@ -301,17 +305,138 @@ function CompanyAccounts() {
       delivered: true,
     },
   ];
-  const headers = [
-    t('finance.accountNameAndBank', '账户名称 / 银行'),
-    t('finance.accountNoAndName', '账号 / 户名'),
+  const columns: ProColumns<Finance.CompanyAccount>[] = [
+    {
+      title: t('finance.accountNameAndBank', '账户名称 / 银行'),
+      dataIndex: 'title',
+      key: 'title',
+      render: (_, account) => (
+        <>
+          <Link
+            to={companyAccountDetailPath(account.id)}
+            state={{ focusAccountId: String(account.id) }}
+            onClick={() => rememberListPosition(String(account.id))}
+          >
+            <strong>{account.title}</strong>
+          </Link>
+          <div className={`${styles.muted} mt-[2px]`}>
+            {account.bankName}
+            {account.branchName ? ` · ${account.branchName}` : ''}
+          </div>
+        </>
+      ),
+    },
+    {
+      title: t('finance.accountNoAndName', '账号 / 户名'),
+      dataIndex: 'accountNo',
+      key: 'accountNo',
+      render: (_, account) => (
+        <>
+          <span className="font-mono">{account.accountNo}</span>
+          <div className={`${styles.muted} mt-[2px]`}>
+            {account.accountName}
+          </div>
+        </>
+      ),
+    },
     ...(canBalance
       ? [
-          t('finance.openingBalance', '期初余额'),
-          t('finance.bookBalance', '账面余额'),
+          {
+            title: t('finance.openingBalance', '期初余额'),
+            dataIndex: 'openingBalance',
+            key: 'openingBalance',
+            align: 'right' as const,
+            className: 'quote-right whitespace-nowrap',
+            render: (_: unknown, account: Finance.CompanyAccount) =>
+              cny(account.openingBalance),
+          },
+          {
+            title: t('finance.bookBalance', '账面余额'),
+            dataIndex: 'bookBalance',
+            key: 'bookBalance',
+            align: 'right' as const,
+            className: 'quote-right whitespace-nowrap',
+            render: (_: unknown, account: Finance.CompanyAccount) =>
+              cny(account.bookBalance),
+          },
         ]
       : []),
-    t('finance.openingAndStatus', '启账 / 状态'),
-    t('finance.actions', '操作'),
+    {
+      title: t('finance.openingAndStatus', '启账 / 状态'),
+      dataIndex: 'status',
+      key: 'status',
+      render: (_, account) => (
+        <>
+          <Tag color={account.opened ? 'green' : 'default'}>
+            {account.opened
+              ? t('finance.opened', '已启账')
+              : t('finance.notOpened', '尚未启账')}
+          </Tag>
+          <Tag color={account.status === 'ENABLED' ? 'green' : 'default'}>
+            {t(
+              `finance.${accountStatusKey(account.status)}`,
+              (financeZh as Record<string, string>)[
+                accountStatusKey(account.status)
+              ],
+            )}
+          </Tag>
+          <div className={`${styles.muted} mt-[2px]`}>
+            {account.opened
+              ? t('finance.cutoffValue', '启账于 {value}', {
+                  value: account.cutoffAt ? dateText(account.cutoffAt) : '—',
+                })
+              : t('finance.notOpened', '尚未启账')}
+          </div>
+        </>
+      ),
+    },
+    {
+      title: t('finance.actions', '操作'),
+      key: 'actions',
+      valueType: 'option',
+      render: (_, account) => (
+        <div className={styles.rowActions}>
+          <Link
+            to={companyAccountDetailPath(account.id)}
+            state={{ focusAccountId: String(account.id) }}
+            data-account-focus={String(account.id)}
+            onClick={() => rememberListPosition(String(account.id))}
+          >
+            {t('finance.detail', '详情')}
+          </Link>
+          {canUpdate && account.opened && (
+            <Button
+              type="link"
+              size="small"
+              onClick={() => setEditing(account)}
+            >
+              {t('finance.edit', '编辑')}
+            </Button>
+          )}
+          {canOpening && !account.opened && (
+            <Button
+              type="link"
+              size="small"
+              onClick={() => setOpening(account)}
+            >
+              {t('finance.confirmOpening', '确认期初')}
+            </Button>
+          )}
+          {canStatus && (
+            <Button
+              type="link"
+              size="small"
+              danger={account.status === 'ENABLED'}
+              onClick={() => toggleStatus(account)}
+            >
+              {account.status === 'ENABLED'
+                ? t('finance.disable', '停用')
+                : t('finance.enable', '启用')}
+            </Button>
+          )}
+        </div>
+      ),
+    },
   ];
   return (
     <WorkspacePage
@@ -639,129 +764,25 @@ function CompanyAccounts() {
             </div>
           </form>
           {canRead && query.data?.records.length ? (
-            <>
-              <GridTable
-                minimum={1120}
-                alignRight={canBalance ? [2, 3] : []}
-                headers={headers}
-              >
-                {query.data.records.map((account) => (
-                  <tr key={String(account.id)}>
-                    <td>
-                      <Link
-                        to={companyAccountDetailPath(account.id)}
-                        state={{ focusAccountId: String(account.id) }}
-                        onClick={() => rememberListPosition(String(account.id))}
-                      >
-                        <strong>{account.title}</strong>
-                      </Link>
-                      <div className={styles.muted}>
-                        {account.bankName}
-                        {account.branchName ? ` · ${account.branchName}` : ''}
-                      </div>
-                    </td>
-                    <td>
-                      <span className="font-mono">{account.accountNo}</span>
-                      <div className={styles.muted}>{account.accountName}</div>
-                    </td>
-                    {canBalance && (
-                      <>
-                        <td className="quote-right whitespace-nowrap">
-                          {cny(account.openingBalance)}
-                        </td>
-                        <td className="quote-right whitespace-nowrap">
-                          {cny(account.bookBalance)}
-                        </td>
-                      </>
-                    )}
-                    <td>
-                      <Tag color={account.opened ? 'green' : 'default'}>
-                        {account.opened
-                          ? t('finance.opened', '已启账')
-                          : t('finance.notOpened', '尚未启账')}
-                      </Tag>
-                      <Tag
-                        color={
-                          account.status === 'ENABLED' ? 'green' : 'default'
-                        }
-                      >
-                        {t(
-                          `finance.${accountStatusKey(account.status)}`,
-                          (financeZh as Record<string, string>)[
-                            accountStatusKey(account.status)
-                          ],
-                        )}
-                      </Tag>
-                      <div className={styles.muted}>
-                        {account.opened
-                          ? t('finance.cutoffValue', '启账于 {value}', {
-                              value: account.cutoffAt
-                                ? dateText(account.cutoffAt)
-                                : '—',
-                            })
-                          : t('finance.notOpened', '尚未启账')}
-                      </div>
-                    </td>
-                    <td>
-                      <div className={styles.rowActions}>
-                        <Link
-                          to={companyAccountDetailPath(account.id)}
-                          state={{ focusAccountId: String(account.id) }}
-                          data-account-focus={String(account.id)}
-                          onClick={() =>
-                            rememberListPosition(String(account.id))
-                          }
-                        >
-                          {t('finance.detail', '详情')}
-                        </Link>
-                        {canUpdate && account.opened && (
-                          <Button
-                            type="link"
-                            size="small"
-                            onClick={() => setEditing(account)}
-                          >
-                            {t('finance.edit', '编辑')}
-                          </Button>
-                        )}
-                        {canOpening && !account.opened && (
-                          <Button
-                            type="link"
-                            size="small"
-                            onClick={() => setOpening(account)}
-                          >
-                            {t('finance.confirmOpening', '确认期初')}
-                          </Button>
-                        )}
-                        {canStatus && (
-                          <Button
-                            type="link"
-                            size="small"
-                            danger={account.status === 'ENABLED'}
-                            onClick={() => toggleStatus(account)}
-                          >
-                            {account.status === 'ENABLED'
-                              ? t('finance.disable', '停用')
-                              : t('finance.enable', '启用')}
-                          </Button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </GridTable>
-              <footer className={styles.listPager}>
-                <span className={styles.muted}>
-                  {t('finance.recordCount', '共 {count} 条', {
-                    count: query.data.total,
-                  })}
-                </span>
-                <Paginator
-                  page={page}
-                  total={query.data.total}
-                  onChange={setPage}
-                />
-              </footer>
-            </>
+            <ProTable<Finance.CompanyAccount>
+              className={styles.protoProTable}
+              rowKey="id"
+              columns={columns}
+              dataSource={query.data.records}
+              loading={query.isFetching}
+              search={false}
+              options={false}
+              toolBarRender={false}
+              cardProps={false}
+              dateFormatter="string"
+              pagination={createFinancePagination({
+                current: page,
+                total: query.data.total,
+                t,
+                onChange: setPage,
+              })}
+              scroll={{ x: 1120 }}
+            />
           ) : (
             <QueryStatus
               pending={query.isPending && canRead}

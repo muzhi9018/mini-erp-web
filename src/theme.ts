@@ -1,8 +1,8 @@
 import { type ThemeConfig, theme } from 'antd';
 import { erpTheme } from '../config/erpTheme';
 
-export const systemFontFamily =
-  '-apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "PingFang TC", "Microsoft YaHei", sans-serif';
+export const systemFontFamily = erpTheme.fontFamily;
+export const monoFontFamily = erpTheme.fontFamilyCode;
 
 export type ErpThemePreference = 'system' | 'light' | 'dark';
 
@@ -78,11 +78,18 @@ export function buildErpTheme(
       ...(isPrototypeBlue
         ? {
             Menu: {
+              ...erpTheme.components.Menu,
               itemSelectedColor: accent,
               horizontalItemSelectedColor: accent,
             },
-            Select: { optionSelectedColor: accent },
-            Tabs: { itemSelectedColor: accent },
+            Select: {
+              ...erpTheme.components.Select,
+              optionSelectedColor: accent,
+            },
+            Tabs: {
+              ...erpTheme.components.Tabs,
+              itemSelectedColor: accent,
+            },
           }
         : {}),
     },

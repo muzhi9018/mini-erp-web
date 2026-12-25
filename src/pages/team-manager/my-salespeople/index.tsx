@@ -1,6 +1,7 @@
+import { ProTable } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { useAccess, useModel } from '@umijs/max';
-import { Alert, Button, Table } from 'antd';
+import { Alert, Button } from 'antd';
 import { useI18n } from '@/hooks/useI18n';
 import { listMySalespeople } from '@/services/team/agent';
 import { errorMessage } from '@/utils/error';
@@ -122,9 +123,14 @@ function OwnSalespeople({ identity }: { identity: string }) {
                     tabIndex={0}
                     className="min-w-0 max-w-full overflow-x-auto overflow-y-hidden"
                   >
-                    <Table<Team.OwnSalesperson>
+                    <ProTable<Team.OwnSalesperson>
                       className={styles.table}
                       rowKey="id"
+                      search={false}
+                      options={false}
+                      dateFormatter="string"
+                      toolBarRender={false}
+                      cardProps={false}
                       dataSource={list.data.records}
                       pagination={false}
                       style={{ minWidth: 700 }}

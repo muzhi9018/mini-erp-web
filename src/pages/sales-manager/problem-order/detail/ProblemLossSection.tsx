@@ -1,6 +1,6 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { Link } from '@umijs/max';
 import { Tag } from 'antd';
-import { GridTable } from '@/components/GridTable';
 import { Panel } from '@/components/Panel';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useI18n } from '@/hooks/useI18n';
@@ -21,6 +21,81 @@ export function ProblemLossSection({
   const { styles } = useStyles();
   const currency = problem.orderCurrency ?? 'CNY';
   const activeRevision = problem.confirmedRevision ?? problem.draftRevision;
+  const lossColumns: ProColumns<Sales.ProblemLossItem>[] = [
+    {
+      title: t('problem.lossItemDesc', '损失项目及说明'),
+      dataIndex: 'description',
+      key: 'description',
+    },
+    {
+      title: t('problem.lossItemSourceType', '计损归属 / 已计损来源'),
+      key: 'sourceType',
+      render: (_, li) => (
+        <Tag color={li.sourceType ? 'default' : 'blue'}>
+          {t(
+            `problem.${lossSourceTypeKey(li.sourceType)}`,
+            (problemZh as Record<string, string>)[
+              lossSourceTypeKey(li.sourceType)
+            ],
+          )}
+        </Tag>
+      ),
+    },
+    {
+      title: t('problem.lossItemAmount', '金额（CNY）'),
+      key: 'amount',
+      align: 'right',
+      render: (_, li) => (
+        <span className="font-medium tabular-nums">{cny(li.amount)}</span>
+      ),
+    },
+    {
+      title: t('problem.lossItemSourceId', '引用来源记录'),
+      key: 'sourceId',
+      render: (_, li) => (
+        <span className="font-mono text-xs">
+          {li.sourceLabel || li.sourceId || '—'}
+        </span>
+      ),
+    },
+    {
+      title: t('problem.lossItemRefUsageCol', '他单引用情况'),
+      key: 'refUsage',
+      render: (_, li) => {
+        const prot =
+          !li.sourceType && li.id != null
+            ? protectedOwnItems.get(String(li.id))
+            : undefined;
+        return (
+          <div className="text-xs">
+            {prot ? (
+              <div className="flex flex-wrap items-center gap-1">
+                <Tag color="orange">
+                  {t(
+                    'problem.lossItemReferencedAmountTag',
+                    '已被引用 {amount}',
+                    {
+                      amount: cny(centsText(prot.referencedAmountCents)),
+                    },
+                  )}
+                </Tag>
+                {prot.referencingProblems.map((ref, refIdx) => (
+                  <span key={String(ref.id)}>
+                    {refIdx > 0 ? '、' : ''}
+                    <Link to={problemDetailPath(ref.id)}>
+                      {ref.problemNumber}
+                    </Link>
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <span className={styles.muted}>—</span>
+            )}
+          </div>
+        );
+      },
+    },
+  ];
 
   return (
     <Panel title={t('problem.detailSectionLoss', '双币种损失与计损组成')}>
@@ -36,7 +111,7 @@ export function ProblemLossSection({
               </strong>
               <Tag>{currency}</Tag>
             </div>
-            <div className="mt-2 text-lg font-bold tabular-nums">
+            <div className="mt-2 text-lg font-semibold tabular-nums">
               {problem.originalLossAmount != null
                 ? money(problem.originalLossAmount, currency)
                 : t('problem.notRecorded', '未记录')}
@@ -61,7 +136,7 @@ export function ProblemLossSection({
                 <dt className={styles.muted}>
                   {t('problem.fieldLossAmount', '人民币确认损失（CNY）')}
                 </dt>
-                <dd className="m-0 font-bold tabular-nums">
+                <dd className="m-0 font-semibold tabular-nums">
                   {problem.confirmedLossAmount != null
                     ? cny(problem.confirmedLossAmount)
                     : activeRevision?.lossAmount != null
@@ -73,7 +148,7 @@ export function ProblemLossSection({
                 <dt className={styles.muted}>
                   {t('problem.statNewLoss', '本次新增计损')}
                 </dt>
-                <dd className="m-0 font-bold tabular-nums text-[var(--ant-color-primary-text)]">
+                <dd className="m-0 font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
                   {problem.confirmedNewLossAmount != null
                     ? cny(problem.confirmedNewLossAmount)
                     : activeRevision?.newLossAmount != null
@@ -85,7 +160,7 @@ export function ProblemLossSection({
                 <dt className={styles.muted}>
                   {t('problem.fieldPlannedCompanyBear', '计划公司承担金额')}
                 </dt>
-                <dd className="m-0 font-bold tabular-nums">
+                <dd className="m-0 font-semibold tabular-nums">
                   {problem.plannedCompanyBearAmount != null
                     ? cny(problem.plannedCompanyBearAmount)
                     : '—'}
@@ -101,72 +176,18 @@ export function ProblemLossSection({
         </div>
 
         {activeRevision?.lossItems && activeRevision.lossItems.length > 0 && (
-          <GridTable
-            minimum={680}
-            alignRight={[2]}
-            headers={[
-              t('problem.lossItemDesc', '损失项目及说明'),
-              t('problem.lossItemSourceType', '计损归属 / 已计损来源'),
-              t('problem.lossItemAmount', '金额（CNY）'),
-              t('problem.lossItemSourceId', '引用来源记录'),
-              t('problem.lossItemRefUsageCol', '他单引用情况'),
-            ]}
-          >
-            {activeRevision.lossItems.map((li, idx) => {
-              const prot =
-                !li.sourceType && li.id != null
-                  ? protectedOwnItems.get(String(li.id))
-                  : undefined;
-              return (
-                <tr key={String(li.id ?? idx)}>
-                  <td>{li.description}</td>
-                  <td>
-                    <Tag color={li.sourceType ? 'default' : 'blue'}>
-                      {t(
-                        `problem.${lossSourceTypeKey(li.sourceType)}`,
-                        (problemZh as Record<string, string>)[
-                          lossSourceTypeKey(li.sourceType)
-                        ],
-                      )}
-                    </Tag>
-                  </td>
-                  <td className="quote-right font-medium tabular-nums">
-                    {cny(li.amount)}
-                  </td>
-                  <td className="font-mono text-xs">
-                    {li.sourceLabel || li.sourceId || '—'}
-                  </td>
-                  <td className="text-xs">
-                    {prot ? (
-                      <div className="flex flex-wrap items-center gap-1">
-                        <Tag color="orange">
-                          {t(
-                            'problem.lossItemReferencedAmountTag',
-                            '已被引用 {amount}',
-                            {
-                              amount: cny(
-                                centsText(prot.referencedAmountCents),
-                              ),
-                            },
-                          )}
-                        </Tag>
-                        {prot.referencingProblems.map((ref, refIdx) => (
-                          <span key={String(ref.id)}>
-                            {refIdx > 0 ? '、' : ''}
-                            <Link to={problemDetailPath(ref.id)}>
-                              {ref.problemNumber}
-                            </Link>
-                          </span>
-                        ))}
-                      </div>
-                    ) : (
-                      <span className={styles.muted}>—</span>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </GridTable>
+          <ProTable<Sales.ProblemLossItem>
+            rowKey={(li, idx) => String(li.id ?? idx ?? 0)}
+            columns={lossColumns}
+            dataSource={activeRevision.lossItems}
+            search={false}
+            options={false}
+            dateFormatter="string"
+            pagination={false}
+            toolBarRender={false}
+            cardProps={false}
+            scroll={{ x: 680 }}
+          />
         )}
       </div>
     </Panel>

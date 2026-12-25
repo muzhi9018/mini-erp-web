@@ -1,10 +1,9 @@
 import { EditOutlined, PlusOutlined } from '@ant-design/icons';
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { history, Link, useAccess, useModel } from '@umijs/max';
 import { App, Button, Form, Input, Modal, Tag } from 'antd';
 import { useEffect, useRef, useState } from 'react';
-import { GridTable } from '@/components/GridTable';
-import { Paginator } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
@@ -479,6 +478,196 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
     return items;
   };
 
+  const columns: ProColumns<Purchase.PurchaseOrder>[] = [
+    {
+      title: t('purchase.colPurchaseOrder', '采购 / 订单'),
+      key: 'purchaseOrder',
+      search: false,
+      className: styles.listTitle,
+      render: (_, row) => (
+        <>
+          <Link
+            to={purchaseDetailPath(row.id)}
+            className="whitespace-nowrap font-mono"
+            onClick={saveSnapshot}
+          >
+            {row.purchaseNumber || t('purchase.unnumberedDraft', '未编号草稿')}
+          </Link>
+          {renderOrderSubtext(row)}
+        </>
+      ),
+    },
+    {
+      title: t('purchase.colExternalNumber', '第三方采购单号'),
+      key: 'externalNumber',
+      search: false,
+      render: (_, row) => {
+        const canQuickEditExt =
+          !row.cancelled && canUpdate && canMaintainPurchase(row, currentUser);
+        const isEditingExt = editingExtId === row.id;
+
+        if (isEditingExt) {
+          return (
+            <div className="flex items-center gap-1">
+              <Input
+                size="small"
+                className="w-[168px] font-mono"
+                maxLength={128}
+                autoFocus
+                value={editingExtVal}
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => setEditingExtVal(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (extMutation.isPending) return;
+                    extMutation.mutate({
+                      id: row.id,
+                      version: row.version,
+                      externalNumber: editingExtVal.trim() || null,
+                    });
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    pendingExtFocusRef.current = String(row.id);
+                    setEditingExtId(undefined);
+                  }
+                }}
+              />
+              <Button
+                type="link"
+                size="small"
+                loading={extMutation.isPending}
+                disabled={extMutation.isPending}
+                onClick={() => {
+                  if (extMutation.isPending) return;
+                  extMutation.mutate({
+                    id: row.id,
+                    version: row.version,
+                    externalNumber: editingExtVal.trim() || null,
+                  });
+                }}
+              >
+                {t('purchase.save', '保存')}
+              </Button>
+              <Button
+                type="link"
+                size="small"
+                disabled={extMutation.isPending}
+                onClick={() => {
+                  pendingExtFocusRef.current = String(row.id);
+                  setEditingExtId(undefined);
+                }}
+              >
+                {t('purchase.cancel', '取消')}
+              </Button>
+            </div>
+          );
+        }
+
+        return (
+          <div className="flex items-center gap-1 whitespace-nowrap">
+            <span
+              className={
+                row.externalNumber ? 'font-mono text-xs' : styles.muted
+              }
+            >
+              {row.externalNumber || t('purchase.notFilled', '未填写')}
+            </span>
+            {canQuickEditExt && (
+              <Button
+                type="link"
+                size="small"
+                className="!px-1"
+                aria-label={t(
+                  'purchase.editExternalNumber',
+                  '填写 / 修改第三方采购单号',
+                )}
+                ref={(node) => {
+                  if (node) {
+                    extTriggerRefs.current.set(String(row.id), node);
+                  }
+                }}
+                onClick={() => {
+                  setEditingExtId(row.id);
+                  setEditingExtVal(row.externalNumber ?? '');
+                }}
+              >
+                <EditOutlined aria-hidden="true" />
+                {row.externalNumber
+                  ? t('purchase.editExternalEdit', '修改')
+                  : t('purchase.editExternalFill', '填写')}
+              </Button>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      title: t('purchase.colSupplier', '供应商'),
+      key: 'supplierName',
+      search: false,
+      className: 'min-w-[160px]',
+      render: (_, row) => row.currentRevision?.supplierName || '—',
+    },
+    {
+      title: t('purchase.colApprovalFulfillment', '审批 / 履约'),
+      key: 'status',
+      search: false,
+      className: 'whitespace-nowrap',
+      render: (_, row) => <PurchaseBusinessTag order={row} />,
+    },
+    {
+      title: t('purchase.colTotalAmount', '采购总额'),
+      key: 'totalAmount',
+      align: 'right',
+      search: false,
+      className: 'whitespace-nowrap tabular-nums',
+      render: (_, row) => (
+        <strong>{cny(row.currentRevision?.totalAmount)}</strong>
+      ),
+    },
+    {
+      title: t('purchase.colAdvanceMode', '垫付方式'),
+      key: 'advanceMode',
+      search: false,
+      className: 'whitespace-nowrap',
+      render: (_, row) => {
+        const advMode = detectAdvanceMode(
+          row.currentRevision?.totalAmount,
+          row.currentRevision?.advanceAmount,
+        );
+        return advMode === 'FULL'
+          ? t('purchase.advanceFull', '全额垫付')
+          : advMode === 'PARTIAL'
+            ? t('purchase.advancePartial', '部分垫付')
+            : t('purchase.advanceNone', '不垫付');
+      },
+    },
+    {
+      title: t('purchase.colEmployeeAdvance', '员工垫付'),
+      key: 'advanceAmount',
+      align: 'right',
+      search: false,
+      className: 'whitespace-nowrap tabular-nums',
+      render: (_, row) => cny(row.currentRevision?.advanceAmount),
+    },
+    {
+      title: t('purchase.colCompanyDirect', '公司直付额'),
+      key: 'directAmount',
+      align: 'right',
+      search: false,
+      className: 'whitespace-nowrap tabular-nums',
+      render: (_, row) => cny(row.currentRevision?.directAmount),
+    },
+    {
+      title: t('purchase.actions', '操作'),
+      key: 'actions',
+      valueType: 'option',
+      search: false,
+      render: (_, row) => <ActionCell actions={buildRowActions(row)} />,
+    },
+  ];
+
   return (
     <WorkspacePage
       title={t('purchase.purchasesTitle', '采购单')}
@@ -599,215 +788,58 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
             </div>
           </Form>
 
-          {listQuery.data?.records.length ? (
-            <>
-              <GridTable
-                minimum={1240}
-                alignRight={[4, 6, 7]}
-                headers={[
-                  t('purchase.colPurchaseOrder', '采购 / 订单'),
-                  t('purchase.colExternalNumber', '第三方采购单号'),
-                  t('purchase.colSupplier', '供应商'),
-                  t('purchase.colApprovalFulfillment', '审批 / 履约'),
-                  t('purchase.colTotalAmount', '采购总额'),
-                  t('purchase.colAdvanceMode', '垫付方式'),
-                  t('purchase.colEmployeeAdvance', '员工垫付'),
-                  t('purchase.colCompanyDirect', '公司直付额'),
-                  t('purchase.actions', '操作'),
-                ]}
-              >
-                {listQuery.data.records.map((row) => {
-                  const rev = row.currentRevision;
-                  const advMode = detectAdvanceMode(
-                    rev?.totalAmount,
-                    rev?.advanceAmount,
-                  );
-                  const canQuickEditExt =
-                    !row.cancelled &&
-                    canUpdate &&
-                    canMaintainPurchase(row, currentUser);
-                  const isEditingExt = editingExtId === row.id;
-
-                  return (
-                    <tr key={String(row.id)}>
-                      <td className={styles.listTitle}>
-                        <Link
-                          to={purchaseDetailPath(row.id)}
-                          className="whitespace-nowrap font-mono"
-                          onClick={saveSnapshot}
-                        >
-                          {row.purchaseNumber ||
-                            t('purchase.unnumberedDraft', '未编号草稿')}
-                        </Link>
-                        {renderOrderSubtext(row)}
-                      </td>
-                      <td>
-                        {isEditingExt ? (
-                          <div className="flex items-center gap-1">
-                            <Input
-                              size="small"
-                              className="w-[168px] font-mono"
-                              maxLength={128}
-                              autoFocus
-                              value={editingExtVal}
-                              onFocus={(e) => e.currentTarget.select()}
-                              onChange={(e) => setEditingExtVal(e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault();
-                                  if (extMutation.isPending) return;
-                                  extMutation.mutate({
-                                    id: row.id,
-                                    version: row.version,
-                                    externalNumber:
-                                      editingExtVal.trim() || null,
-                                  });
-                                } else if (e.key === 'Escape') {
-                                  e.preventDefault();
-                                  pendingExtFocusRef.current = String(row.id);
-                                  setEditingExtId(undefined);
-                                }
-                              }}
-                            />
-                            <Button
-                              type="link"
-                              size="small"
-                              loading={extMutation.isPending}
-                              disabled={extMutation.isPending}
-                              onClick={() => {
-                                if (extMutation.isPending) return;
-                                extMutation.mutate({
-                                  id: row.id,
-                                  version: row.version,
-                                  externalNumber: editingExtVal.trim() || null,
-                                });
-                              }}
-                            >
-                              {t('purchase.save', '保存')}
-                            </Button>
-                            <Button
-                              type="link"
-                              size="small"
-                              disabled={extMutation.isPending}
-                              onClick={() => {
-                                pendingExtFocusRef.current = String(row.id);
-                                setEditingExtId(undefined);
-                              }}
-                            >
-                              {t('purchase.cancel', '取消')}
-                            </Button>
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-1 whitespace-nowrap">
-                            <span
-                              className={
-                                row.externalNumber
-                                  ? 'font-mono text-xs'
-                                  : styles.muted
-                              }
-                            >
-                              {row.externalNumber ||
-                                t('purchase.notFilled', '未填写')}
-                            </span>
-                            {canQuickEditExt && (
-                              <Button
-                                type="link"
-                                size="small"
-                                className="!px-1"
-                                aria-label={t(
-                                  'purchase.editExternalNumber',
-                                  '填写 / 修改第三方采购单号',
-                                )}
-                                ref={(node) => {
-                                  if (node) {
-                                    extTriggerRefs.current.set(
-                                      String(row.id),
-                                      node,
-                                    );
-                                  }
-                                }}
-                                onClick={() => {
-                                  setEditingExtId(row.id);
-                                  setEditingExtVal(row.externalNumber ?? '');
-                                }}
-                              >
-                                <EditOutlined aria-hidden="true" />
-                                {row.externalNumber
-                                  ? t('purchase.editExternalEdit', '修改')
-                                  : t('purchase.editExternalFill', '填写')}
-                              </Button>
-                            )}
-                          </div>
-                        )}
-                      </td>
-                      <td className="min-w-[160px]">
-                        {rev?.supplierName || '—'}
-                      </td>
-                      <td className="whitespace-nowrap">
-                        <PurchaseBusinessTag order={row} />
-                      </td>
-                      <td className="quote-right whitespace-nowrap tabular-nums">
-                        <strong>{cny(rev?.totalAmount)}</strong>
-                      </td>
-                      <td className="whitespace-nowrap">
-                        {advMode === 'FULL'
-                          ? t('purchase.advanceFull', '全额垫付')
-                          : advMode === 'PARTIAL'
-                            ? t('purchase.advancePartial', '部分垫付')
-                            : t('purchase.advanceNone', '不垫付')}
-                      </td>
-                      <td className="quote-right whitespace-nowrap tabular-nums">
-                        {cny(rev?.advanceAmount)}
-                      </td>
-                      <td className="quote-right whitespace-nowrap tabular-nums">
-                        {cny(rev?.directAmount)}
-                      </td>
-                      <td>
-                        <ActionCell actions={buildRowActions(row)} />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </GridTable>
-              <footer className={styles.listPager}>
-                <span className={styles.muted}>
-                  {t('purchase.recordCount', '共 {count} 条', {
-                    count: listQuery.data.total,
-                  })}
-                </span>
-                <Paginator
-                  page={page}
-                  total={listQuery.data.total}
-                  onChange={setPage}
+          <ProTable<Purchase.PurchaseOrder>
+            className={styles.protoProTable}
+            rowKey={(row) => String(row.id)}
+            columns={columns}
+            dataSource={listQuery.data?.records ?? []}
+            loading={listQuery.isFetching}
+            options={false}
+            dateFormatter="string"
+            search={false}
+            pagination={{
+              current: page,
+              pageSize: 15,
+              total: listQuery.data?.total ?? 0,
+              showSizeChanger: false,
+              showQuickJumper: true,
+              showTotal: (total) =>
+                t('purchase.recordCount', '共 {count} 条', { count: total }),
+              onChange: (nextPage) => setPage(nextPage),
+            }}
+            locale={{
+              emptyText: listQuery.error ? (
+                <QueryStatus
+                  pending={false}
+                  error={listQuery.error}
+                  retry={() => listQuery.refetch()}
                 />
-              </footer>
-            </>
-          ) : listQuery.data ? (
-            <div className="grid justify-items-center gap-2 px-4 py-10 text-center">
-              <p className={`${styles.muted} m-0`}>
-                {hasActiveFilters
-                  ? t('purchase.purchasesEmptyNoMatch', '没有符合条件的采购单')
-                  : t('purchase.purchasesEmptyNoData', '暂无采购单')}
-              </p>
-              {hasActiveFilters && (
-                <Button
-                  size="small"
-                  onClick={() => {
-                    filterForm.resetFields();
-                    handleReset();
-                  }}
-                >
-                  {t('purchase.reset', '重置筛选')}
-                </Button>
-              )}
-            </div>
-          ) : (
-            <QueryStatus
-              pending={listQuery.isPending}
-              error={listQuery.error}
-              retry={() => listQuery.refetch()}
-            />
-          )}
+              ) : listQuery.isFetching ? null : (
+                <div className="grid justify-items-center gap-2 px-4 py-10 text-center">
+                  <p className={`${styles.muted} m-0`}>
+                    {hasActiveFilters
+                      ? t(
+                          'purchase.purchasesEmptyNoMatch',
+                          '没有符合条件的采购单',
+                        )
+                      : t('purchase.purchasesEmptyNoData', '暂无采购单')}
+                  </p>
+                  {hasActiveFilters && (
+                    <Button
+                      size="small"
+                      onClick={() => {
+                        filterForm.resetFields();
+                        handleReset();
+                      }}
+                    >
+                      {t('purchase.reset', '重置筛选')}
+                    </Button>
+                  )}
+                </div>
+              ),
+            }}
+            scroll={{ x: 1240 }}
+          />
         </section>
       </div>
 

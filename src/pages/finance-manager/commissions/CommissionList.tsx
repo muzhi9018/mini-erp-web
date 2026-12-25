@@ -697,9 +697,9 @@ function createCommissionColumns<T extends CommissionRow>({
     key: 'salespersonName',
     render: (_, row) => (
       <div className={styles.listTitle}>
-        <span>{row.salespersonName || '—'}</span>
+        <div>{row.salespersonName || '—'}</div>
         {row.salespersonId ? (
-          <span className={`${styles.muted} !mt-1`}>{row.salespersonId}</span>
+          <span className={styles.muted}>{row.salespersonId}</span>
         ) : null}
       </div>
     ),
@@ -736,12 +736,7 @@ function createCommissionColumns<T extends CommissionRow>({
     key: 'actions',
     valueType: 'option',
     render: (_, row) => (
-      <Button
-        type="link"
-        size="small"
-        className="!h-9"
-        onClick={() => onView(row.completionId)}
-      >
+      <Button type="link" size="small" onClick={() => onView(row.completionId)}>
         {t('finance.commissionViewDetail', '查看详情')}
       </Button>
     ),

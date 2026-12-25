@@ -1,4 +1,5 @@
 import { EyeOutlined } from '@ant-design/icons';
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { history, useAccess, useParams } from '@umijs/max';
 import { Alert, Button } from 'antd';
 import { useState } from 'react';
@@ -15,7 +16,6 @@ import {
   QueryStatus,
   QuotationLineAmount,
   QuotationLinePrice,
-  QuotationLineTable,
   QuoteStatus,
   quotePath,
   quotePermission,
@@ -65,6 +65,90 @@ function QuotationDetails({ detail }: { detail: Sales.Detail }) {
   const document = detail;
   const { orderGenerated } = detail;
   const { actions, dialog } = useQuotationActions(true);
+  const lineColumns: ProColumns<Sales.Detail['items'][number]>[] = [
+    {
+      title: t('quotation.index', '序号'),
+      key: 'index',
+      width: 52,
+      render: (_, __, index) => (
+        <span className={styles.index}>
+          {String(index + 1).padStart(2, '0')}
+        </span>
+      ),
+    },
+    {
+      title: t('quotation.sku', '商品/SKU'),
+      key: 'sku',
+      render: (_, line) => (
+        <ProductLabel
+          name={line.productName}
+          code={line.skuCode}
+          model={line.model}
+          specification={line.specificationText}
+        />
+      ),
+    },
+    {
+      title: t('quotation.price', '单价'),
+      key: 'price',
+      width: 112,
+      align: 'right',
+      render: (_, line) => (
+        <QuotationLinePrice
+          price={line.unitPrice}
+          currency={document.currency}
+        />
+      ),
+    },
+    {
+      title: t('quotation.quantity', '数量'),
+      key: 'quantity',
+      width: 124,
+      render: (_, line) => (
+        <span className={styles.money}>
+          {line.quantity} {line.unitName}
+        </span>
+      ),
+    },
+    {
+      title: t('quotation.discount', '优惠'),
+      key: 'discount',
+      width: 260,
+      render: (_, line) => (
+        <>
+          <DiscountText discount={line} currency={document.currency} />
+          {line.discountedAmount != null && (
+            <div className={styles.amountCaption}>{document.currency}</div>
+          )}
+        </>
+      ),
+    },
+    {
+      title: t('quotation.amount', '金额'),
+      key: 'amount',
+      width: 224,
+      align: 'right',
+      render: (_, line) => (
+        <QuotationLineAmount
+          amount={line.lineAmount}
+          original={line.originalAmount}
+          currency={document.currency}
+        />
+      ),
+    },
+    {
+      title: t('quotation.remark', '备注'),
+      key: 'remark',
+      render: (_, line) => (
+        <div
+          className={styles.detailLineRemark}
+          title={line.remark || undefined}
+        >
+          {line.remark || '—'}
+        </div>
+      ),
+    },
+  ];
   return (
     <>
       <WorkspacePage
@@ -137,55 +221,18 @@ function QuotationDetails({ detail }: { detail: Sales.Detail }) {
                   </span>
                 </div>
               </div>
-              <QuotationLineTable>
-                {document.items.map((line, index) => (
-                  // biome-ignore lint/suspicious/noArrayIndexKey: The server document is ordered and allows duplicate SKUs.
-                  <tr key={`${index}-${line.skuCode}`}>
-                    <td className={styles.index}>
-                      {String(index + 1).padStart(2, '0')}
-                    </td>
-                    <td>
-                      <ProductLabel
-                        name={line.productName}
-                        code={line.skuCode}
-                        model={line.model}
-                        specification={line.specificationText}
-                      />
-                    </td>
-                    <QuotationLinePrice
-                      price={line.unitPrice}
-                      currency={document.currency}
-                    />
-                    <td className={styles.money}>
-                      {line.quantity} {line.unitName}
-                    </td>
-                    <td>
-                      <DiscountText
-                        discount={line}
-                        currency={document.currency}
-                      />
-                      {line.discountedAmount != null && (
-                        <div className={styles.amountCaption}>
-                          {document.currency}
-                        </div>
-                      )}
-                    </td>
-                    <QuotationLineAmount
-                      amount={line.lineAmount}
-                      original={line.originalAmount}
-                      currency={document.currency}
-                    />
-                    <td>
-                      <div
-                        className={styles.detailLineRemark}
-                        title={line.remark || undefined}
-                      >
-                        {line.remark || '—'}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </QuotationLineTable>
+              <ProTable<Sales.Detail['items'][number]>
+                rowKey={(line, index) => `${index ?? 0}-${line.skuCode}`}
+                columns={lineColumns}
+                dataSource={document.items}
+                search={false}
+                options={false}
+                dateFormatter="string"
+                pagination={false}
+                toolBarRender={false}
+                cardProps={false}
+                scroll={{ x: 1128 }}
+              />
             </section>
             {document.remark && (
               <Panel title={t('quotation.quoteRemark', '报价备注')}>

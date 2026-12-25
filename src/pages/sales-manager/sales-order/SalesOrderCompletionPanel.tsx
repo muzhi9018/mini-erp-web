@@ -1,3 +1,4 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { useAccess, useModel } from '@umijs/max';
 import { Alert, Button } from 'antd';
@@ -11,14 +12,7 @@ import {
   listPostingFailures,
 } from '@/services/finance/salesOrderFinance';
 import { useStyles as useOrderStyles } from '../shared/style';
-import {
-  dateText,
-  GridTable,
-  money,
-  Paginator,
-  Panel,
-  QueryStatus,
-} from '../shared/ui';
+import { dateText, money, Paginator, Panel, QueryStatus } from '../shared/ui';
 import {
   CompletionBlockers,
   CompletionBreakdown,
@@ -682,45 +676,73 @@ export default function SalesOrderCompletionPanel({
                 retry={() => void failuresQuery.refetch()}
               />
             ) : failuresQuery.data?.records.length ? (
-              <>
-                <GridTable
-                  minimum={760}
-                  headers={[
-                    t('order.postingActualAt', '实际入账时间'),
-                    t('order.postingOperator', '入账操作人'),
-                    t('order.postingFailureVersion', '尝试版本'),
-                    t('order.postingFailureReason', '失败原因'),
-                  ]}
-                >
-                  {failuresQuery.data.records.map((failure) => (
-                    <tr key={String(failure.id)}>
-                      <td className="whitespace-nowrap">
-                        {dateText(failure.gmtCreate)}
-                      </td>
-                      <td>
-                        {failure.createRoleCode === 'SYSTEM'
-                          ? t('order.postingSystemTask', '系统任务')
-                          : failure.operatorName || '—'}
-                        {failure.createRoleCode &&
-                          failure.createRoleCode !== 'SYSTEM' && (
-                            <div className={styles.muted}>
-                              {failure.createRoleCode}
-                            </div>
-                          )}
-                      </td>
-                      <td>V{failure.completionVersion ?? '—'}</td>
-                      <td className="whitespace-pre-wrap break-words">
-                        {failure.failureReason || '—'}
-                      </td>
-                    </tr>
-                  ))}
-                </GridTable>
-                <Paginator
-                  page={failurePage}
-                  total={failuresQuery.data.total}
-                  onChange={setFailurePage}
-                />
-              </>
+              <ProTable<
+                NonNullable<typeof failuresQuery.data>['records'][number]
+              >
+                rowKey={(failure) => String(failure.id)}
+                columns={
+                  [
+                    {
+                      title: t('order.postingActualAt', '实际入账时间'),
+                      key: 'gmtCreate',
+                      render: (_, failure) => (
+                        <span className="whitespace-nowrap">
+                          {dateText(failure.gmtCreate)}
+                        </span>
+                      ),
+                    },
+                    {
+                      title: t('order.postingOperator', '入账操作人'),
+                      key: 'operator',
+                      render: (_, failure) => (
+                        <>
+                          {failure.createRoleCode === 'SYSTEM'
+                            ? t('order.postingSystemTask', '系统任务')
+                            : failure.operatorName || '—'}
+                          {failure.createRoleCode &&
+                            failure.createRoleCode !== 'SYSTEM' && (
+                              <div className={styles.muted}>
+                                {failure.createRoleCode}
+                              </div>
+                            )}
+                        </>
+                      ),
+                    },
+                    {
+                      title: t('order.postingFailureVersion', '尝试版本'),
+                      key: 'completionVersion',
+                      render: (_, failure) =>
+                        `V${failure.completionVersion ?? '—'}`,
+                    },
+                    {
+                      title: t('order.postingFailureReason', '失败原因'),
+                      key: 'failureReason',
+                      render: (_, failure) => (
+                        <span className="whitespace-pre-wrap break-words">
+                          {failure.failureReason || '—'}
+                        </span>
+                      ),
+                    },
+                  ] satisfies ProColumns<
+                    NonNullable<typeof failuresQuery.data>['records'][number]
+                  >[]
+                }
+                dataSource={failuresQuery.data.records}
+                loading={failuresQuery.isFetching}
+                search={false}
+                options={false}
+                dateFormatter="string"
+                toolBarRender={false}
+                cardProps={false}
+                pagination={{
+                  current: failurePage,
+                  pageSize: 15,
+                  total: failuresQuery.data.total,
+                  showSizeChanger: false,
+                  onChange: setFailurePage,
+                }}
+                scroll={{ x: 760 }}
+              />
             ) : (
               <p className={styles.muted}>
                 {t('order.postingFailureEmpty', '暂无入账失败记录。')}

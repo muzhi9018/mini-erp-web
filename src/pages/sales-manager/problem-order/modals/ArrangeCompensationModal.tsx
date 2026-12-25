@@ -1,3 +1,4 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
 import {
@@ -15,7 +16,6 @@ import {
 import dayjs, { type Dayjs } from 'dayjs';
 import { useEffect, useRef, useState } from 'react';
 import { Field } from '@/components/Field';
-import { GridTable } from '@/components/GridTable';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { useI18n } from '@/hooks/useI18n';
@@ -295,6 +295,53 @@ export function ArrangeCompensationModal({
     mutation.mutate({ ...corePayload, requestId: sub.requestId });
   };
 
+  const existingPaymentColumns: ProColumns<
+    (typeof existingPayments)[number]
+  >[] = [
+    {
+      title: t('problem.detailPayColDoc', '付款单号'),
+      key: 'paymentNumber',
+      render: (_, pay) => (
+        <span className="font-mono text-xs">{pay.paymentNumber}</span>
+      ),
+    },
+    {
+      title: t('problem.detailPayColPayee', '收款资料快照（保留前导零）'),
+      key: 'payee',
+      render: (_, pay) => (
+        <>
+          <div>{pay.accountName || pay.payeeName}</div>
+          <div className={`${styles.muted} font-mono text-xs`}>
+            {pay.bankName || '—'} · {pay.accountNo || '—'}
+          </div>
+        </>
+      ),
+    },
+    {
+      title: t('problem.detailPayColLocked', '锁定金额'),
+      key: 'amount',
+      align: 'right',
+      render: (_, pay) => (
+        <span className="tabular-nums">{cny(pay.amount)}</span>
+      ),
+    },
+    {
+      title: t('problem.detailPayColRemaining', '剩余可付'),
+      key: 'remainingAmount',
+      align: 'right',
+      render: (_, pay) => (
+        <span className="tabular-nums">{cny(pay.remainingAmount)}</span>
+      ),
+    },
+    {
+      title: t('problem.detailPayColStatus', '状态'),
+      key: 'status',
+      render: (_, pay) => (
+        <PaymentExecutionStatusTag status={pay.executionStatus} />
+      ),
+    },
+  ];
+
   return (
     <Modal
       open
@@ -449,38 +496,18 @@ export function ArrangeCompensationModal({
 
           {existingPayments.length > 0 && (
             <div className="grid gap-1">
-              <GridTable
-                minimum={560}
-                alignRight={[2, 3]}
-                headers={[
-                  t('problem.detailPayColDoc', '付款单号'),
-                  t('problem.detailPayColPayee', '收款资料快照（保留前导零）'),
-                  t('problem.detailPayColLocked', '锁定金额'),
-                  t('problem.detailPayColRemaining', '剩余可付'),
-                  t('problem.detailPayColStatus', '状态'),
-                ]}
-              >
-                {existingPayments.map((pay) => (
-                  <tr key={String(pay.id)}>
-                    <td className="font-mono text-xs">{pay.paymentNumber}</td>
-                    <td>
-                      <div>{pay.accountName || pay.payeeName}</div>
-                      <div className={`${styles.muted} font-mono text-xs`}>
-                        {pay.bankName || '—'} · {pay.accountNo || '—'}
-                      </div>
-                    </td>
-                    <td className="quote-right tabular-nums">
-                      {cny(pay.amount)}
-                    </td>
-                    <td className="quote-right tabular-nums">
-                      {cny(pay.remainingAmount)}
-                    </td>
-                    <td>
-                      <PaymentExecutionStatusTag status={pay.executionStatus} />
-                    </td>
-                  </tr>
-                ))}
-              </GridTable>
+              <ProTable<(typeof existingPayments)[number]>
+                rowKey={(pay) => String(pay.id)}
+                columns={existingPaymentColumns}
+                dataSource={existingPayments}
+                search={false}
+                options={false}
+                dateFormatter="string"
+                pagination={false}
+                toolBarRender={false}
+                cardProps={false}
+                scroll={{ x: 560 }}
+              />
             </div>
           )}
 

@@ -30,7 +30,7 @@
   );
   color: var(--site-ink);
   background: var(--site-paper);
-  font-family: AlibabaSans, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-family: var(--erp-font-sans);
   overflow: clip;
 }
 

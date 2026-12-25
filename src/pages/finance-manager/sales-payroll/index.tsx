@@ -1,8 +1,8 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess } from '@umijs/max';
 import { Alert, Button, DatePicker, Spin, Tag } from 'antd';
 import { useEffect, useState } from 'react';
-import { GridTable } from '@/components/GridTable';
 import WorkspacePage from '@/components/WorkspacePage';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useI18n } from '@/hooks/useI18n';
@@ -15,6 +15,7 @@ import {
   businessDateText,
   businessMonthText,
   cny,
+  createFinancePagination,
 } from '@/pages/finance-manager/shared';
 import {
   getSalesPayrollMonth,
@@ -37,12 +38,10 @@ import {
   PayoutFailureList,
   PayoutFilters,
   PayoutListFeedback,
-  PayoutListFooter,
   PayoutPendingPostingAlert,
   PayoutReviewStatusTag,
   PayoutRowActions,
   payoutBlockKey,
-  payoutListHeaders,
   payoutMissingReasonKey,
   payoutPaymentActions,
   profileStatusKey,
@@ -249,6 +248,192 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
 
   const paymentLink = (keyword: string) =>
     `${paymentPath}?tab=PAYROLL&keyword=${encodeURIComponent(keyword)}`;
+  const payrollColumns: ProColumns<Finance.SalesPayroll>[] = [
+    {
+      title: t('finance.payoutColDocPayroll', '工资单'),
+      dataIndex: 'payrollNumber',
+      key: 'payrollNumber',
+      className: styles.listTitle,
+      render: (_, row) => (
+        <>
+          <Link
+            className="whitespace-nowrap"
+            to={payoutDetailPath('PAYROLL', row.id)}
+          >
+            {row.payrollNumber}
+          </Link>
+          <span className={styles.muted}>
+            {row.originalPayrollId != null
+              ? t('finance.payoutItemKindSupplement', '正向补发')
+              : t('finance.payoutKindMonthlyFull', '月度全额发放')}
+          </span>
+        </>
+      ),
+    },
+    {
+      title: t('finance.payoutColSalesperson', '销售员'),
+      dataIndex: 'salespersonName',
+      key: 'salespersonName',
+    },
+    {
+      title: t('finance.payoutColBelongMonth', '归属月份'),
+      dataIndex: 'payoutMonth',
+      key: 'payoutMonth',
+      className: 'whitespace-nowrap',
+      render: (_, row) => (
+        <>
+          <strong>{businessMonthText(row.payoutMonth)}</strong>
+          <div className={styles.muted}>
+            {t('finance.payoutCompletionShort', '完结 {month}', {
+              month: businessMonthText(row.completionMonth),
+            })}
+          </div>
+        </>
+      ),
+    },
+    {
+      title: t('finance.payoutColPlanDate', '计划发放日期'),
+      dataIndex: 'plannedPaymentDate',
+      key: 'plannedPaymentDate',
+      className: 'whitespace-nowrap',
+      render: (_, row) =>
+        row.plannedPaymentDate ? businessDateText(row.plannedPaymentDate) : '—',
+    },
+    {
+      title: t('finance.payoutSalaryColumn', '基本工资'),
+      dataIndex: 'baseSalary',
+      key: 'baseSalary',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, row) => cny(row.baseSalary),
+    },
+    {
+      title: t('finance.payoutColOrderCommission', '订单销售提成'),
+      dataIndex: 'commissionAmount',
+      key: 'commissionAmount',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, row) => cny(row.commissionAmount),
+    },
+    {
+      title: t('finance.payoutColTotal', '整单应发'),
+      dataIndex: 'amount',
+      key: 'amount',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, row) => <strong>{cny(row.amount)}</strong>,
+    },
+    {
+      title: t('finance.payoutColState', '状态'),
+      dataIndex: 'status',
+      key: 'status',
+      render: (_, row) => (
+        <PayoutCombinedStateTag
+          status={row.status}
+          paymentState={row.paymentState}
+        />
+      ),
+    },
+    {
+      title: t('finance.payoutColActions', '操作'),
+      key: 'actions',
+      valueType: 'option',
+      render: (_, row) => {
+        const actions = payoutPaymentActions(canPaymentQuery, row);
+        const keyword = row.paymentNumber || row.payrollNumber;
+        return (
+          <PayoutRowActions
+            kind="PAYROLL"
+            id={row.id}
+            paymentOrderId={row.paymentOrderId}
+            canViewPayment={actions.canViewPayment}
+            canResolve={actions.canResolve}
+            canGoPay={actions.canGoPay}
+            paymentLink={paymentLink(keyword)}
+          />
+        );
+      },
+    },
+  ];
+  const missingColumns: ProColumns<Finance.PersonnelPayoutMissing>[] = [
+    {
+      title: t('finance.payoutColPerson', '人员'),
+      dataIndex: 'payeeName',
+      key: 'payeeName',
+      render: (_, row) => <strong>{row.payeeName}</strong>,
+    },
+    {
+      title: t('finance.payoutProfileStatus', '档案状态'),
+      dataIndex: 'profileStatus',
+      key: 'profileStatus',
+      render: (_, row) => {
+        const key = row.profileStatus
+          ? profileStatusKey(row.profileStatus)
+          : undefined;
+        return key
+          ? t(
+              `finance.${key as 'payoutProfileEnabled' | 'payoutProfileDisabled'}`,
+              (financeZh as Record<string, string>)[
+                key as 'payoutProfileEnabled' | 'payoutProfileDisabled'
+              ],
+            )
+          : '—';
+      },
+    },
+    {
+      title: t('finance.payoutSalaryColumn', '基本工资'),
+      dataIndex: 'baseSalary',
+      key: 'baseSalary',
+      render: (_, row) =>
+        row.baseSalary == null ? (
+          <Tag color="red">{t('finance.payoutUnsetShort', '未配置')}</Tag>
+        ) : (
+          <span className="tabular-nums">
+            {cny(row.baseSalary)}
+            {Number(row.baseSalary) === 0 && (
+              <span className={`${styles.muted} ml-1 text-xs`}>
+                ({t('finance.payoutMissingSalaryZeroHint', '显式 0 为有效值')})
+              </span>
+            )}
+          </span>
+        ),
+    },
+    {
+      title: t('finance.payoutReason', '原因 / 最新失败'),
+      dataIndex: 'reasonMessage',
+      key: 'reasonMessage',
+      render: (_, row) => (
+        <details>
+          <summary className="cursor-pointer">{missingReasonText(row)}</summary>
+          <div className="mt-1 space-y-1">
+            {row.lastFailureReason && (
+              <div className="text-[var(--ant-color-error)]">
+                {t('finance.payoutLastFailure', '最近失败')}：
+                {row.lastFailureReason}
+              </div>
+            )}
+            {row.lastFailureAt && (
+              <div className={styles.muted}>
+                {dateText(row.lastFailureAt)}
+                {row.lastOperatorName ? ` · ${row.lastOperatorName}` : ''}
+              </div>
+            )}
+          </div>
+        </details>
+      ),
+    },
+    {
+      title: t('finance.payoutActions', '操作'),
+      key: 'actions',
+      valueType: 'option',
+      render: () =>
+        canOpenSalesperson ? (
+          <Link to="/team-manager/salesperson">
+            {t('finance.payoutGoSalesperson', '前往销售档案')}
+          </Link>
+        ) : null,
+    },
+  ];
 
   return (
     <WorkspacePage
@@ -324,90 +509,25 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
             }
           >
             {listQuery.data?.records.length ? (
-              <>
-                <GridTable
-                  minimum={1020}
-                  alignRight={[4, 5, 6]}
-                  headers={payoutListHeaders(t, 'PAYROLL')}
-                >
-                  {listQuery.data.records.map((row) => {
-                    const actions = payoutPaymentActions(canPaymentQuery, row);
-                    const keyword = row.paymentNumber || row.payrollNumber;
-                    return (
-                      <tr key={String(row.id)}>
-                        <td className={styles.listTitle}>
-                          <Link
-                            className="whitespace-nowrap"
-                            to={payoutDetailPath('PAYROLL', row.id)}
-                          >
-                            {row.payrollNumber}
-                          </Link>
-                          <span className={styles.muted}>
-                            {row.originalPayrollId != null
-                              ? t(
-                                  'finance.payoutItemKindSupplement',
-                                  '正向补发',
-                                )
-                              : t(
-                                  'finance.payoutKindMonthlyFull',
-                                  '月度全额发放',
-                                )}
-                          </span>
-                        </td>
-                        <td>{row.salespersonName}</td>
-                        <td className="whitespace-nowrap">
-                          <strong>{businessMonthText(row.payoutMonth)}</strong>
-                          <div className={styles.muted}>
-                            {t(
-                              'finance.payoutCompletionShort',
-                              '完结 {month}',
-                              {
-                                month: businessMonthText(row.completionMonth),
-                              },
-                            )}
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap">
-                          {row.plannedPaymentDate
-                            ? businessDateText(row.plannedPaymentDate)
-                            : '—'}
-                        </td>
-                        <td className="quote-right whitespace-nowrap">
-                          {cny(row.baseSalary)}
-                        </td>
-                        <td className="quote-right whitespace-nowrap">
-                          {cny(row.commissionAmount)}
-                        </td>
-                        <td className="quote-right whitespace-nowrap">
-                          <strong>{cny(row.amount)}</strong>
-                        </td>
-                        <td>
-                          <PayoutCombinedStateTag
-                            status={row.status}
-                            paymentState={row.paymentState}
-                          />
-                        </td>
-                        <td>
-                          <PayoutRowActions
-                            kind="PAYROLL"
-                            id={row.id}
-                            paymentOrderId={row.paymentOrderId}
-                            canViewPayment={actions.canViewPayment}
-                            canResolve={actions.canResolve}
-                            canGoPay={actions.canGoPay}
-                            paymentLink={paymentLink(keyword)}
-                          />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </GridTable>
-                <PayoutListFooter
-                  page={page}
-                  total={listQuery.data.total}
-                  onChange={setPage}
-                />
-              </>
+              <ProTable<Finance.SalesPayroll>
+                className={styles.protoProTable}
+                rowKey="id"
+                columns={payrollColumns}
+                dataSource={listQuery.data.records}
+                loading={listQuery.isFetching}
+                search={false}
+                options={false}
+                toolBarRender={false}
+                cardProps={false}
+                dateFormatter="string"
+                pagination={createFinancePagination({
+                  current: page,
+                  total: listQuery.data.total,
+                  t,
+                  onChange: setPage,
+                })}
+                scroll={{ x: 1020 }}
+              />
             ) : null}
           </PayoutListFeedback>
         </section>
@@ -587,100 +707,18 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
                     </summary>
                     <div className="mt-2 min-w-0 max-w-full">
                       {missing.length ? (
-                        <GridTable
-                          minimum={900}
-                          headers={[
-                            t('finance.payoutColPerson', '人员'),
-                            t('finance.payoutProfileStatus', '档案状态'),
-                            t('finance.payoutSalaryColumn', '基本工资'),
-                            t('finance.payoutReason', '原因 / 最新失败'),
-                            t('finance.payoutActions', '操作'),
-                          ]}
-                        >
-                          {missing.map((row) => (
-                            <tr key={String(row.payeeId)}>
-                              <td>
-                                <strong>{row.payeeName}</strong>
-                              </td>
-                              <td>
-                                {row.profileStatus &&
-                                profileStatusKey(row.profileStatus)
-                                  ? t(
-                                      `finance.${
-                                        profileStatusKey(row.profileStatus) as
-                                          | 'payoutProfileEnabled'
-                                          | 'payoutProfileDisabled'
-                                      }`,
-                                      (financeZh as Record<string, string>)[
-                                        profileStatusKey(row.profileStatus) as
-                                          | 'payoutProfileEnabled'
-                                          | 'payoutProfileDisabled'
-                                      ],
-                                    )
-                                  : '—'}
-                              </td>
-                              <td>
-                                {row.baseSalary == null ? (
-                                  <Tag color="red">
-                                    {t('finance.payoutUnsetShort', '未配置')}
-                                  </Tag>
-                                ) : (
-                                  <span className="tabular-nums">
-                                    {cny(row.baseSalary)}
-                                    {Number(row.baseSalary) === 0 && (
-                                      <span
-                                        className={`${styles.muted} ml-1 text-xs`}
-                                      >
-                                        (
-                                        {t(
-                                          'finance.payoutMissingSalaryZeroHint',
-                                          '显式 0 为有效值',
-                                        )}
-                                        )
-                                      </span>
-                                    )}
-                                  </span>
-                                )}
-                              </td>
-                              <td>
-                                <details>
-                                  <summary className="cursor-pointer">
-                                    {missingReasonText(row)}
-                                  </summary>
-                                  <div className="mt-1 space-y-1">
-                                    {row.lastFailureReason && (
-                                      <div className="text-[var(--ant-color-error)]">
-                                        {t(
-                                          'finance.payoutLastFailure',
-                                          '最近失败',
-                                        )}
-                                        ：{row.lastFailureReason}
-                                      </div>
-                                    )}
-                                    {row.lastFailureAt && (
-                                      <div className={styles.muted}>
-                                        {dateText(row.lastFailureAt)}
-                                        {row.lastOperatorName
-                                          ? ` · ${row.lastOperatorName}`
-                                          : ''}
-                                      </div>
-                                    )}
-                                  </div>
-                                </details>
-                              </td>
-                              <td>
-                                {canOpenSalesperson && (
-                                  <Link to="/team-manager/salesperson">
-                                    {t(
-                                      'finance.payoutGoSalesperson',
-                                      '前往销售档案',
-                                    )}
-                                  </Link>
-                                )}
-                              </td>
-                            </tr>
-                          ))}
-                        </GridTable>
+                        <ProTable<Finance.PersonnelPayoutMissing>
+                          rowKey="payeeId"
+                          columns={missingColumns}
+                          dataSource={missing}
+                          search={false}
+                          options={false}
+                          pagination={false}
+                          toolBarRender={false}
+                          cardProps={false}
+                          dateFormatter="string"
+                          scroll={{ x: 900 }}
+                        />
                       ) : (
                         <p className={`${styles.muted} text-sm`}>
                           {t('finance.payoutNoMissing', '本期没有缺失人员')}

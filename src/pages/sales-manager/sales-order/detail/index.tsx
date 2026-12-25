@@ -1,3 +1,4 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { history, useAccess, useIntl, useParams } from '@umijs/max';
 import { Alert, Button, Descriptions, Tag } from 'antd';
@@ -20,14 +21,7 @@ import {
 } from '@/services/finance/salesOrderPayment';
 import { getOrder } from '@/services/sales/salesOrder';
 import { useStyles } from '../../shared/style';
-import {
-  dateText,
-  GridTable,
-  money,
-  Paginator,
-  Panel,
-  QueryStatus,
-} from '../../shared/ui';
+import { dateText, money, Panel, QueryStatus } from '../../shared/ui';
 import SalesOrderActions, { useOrderPermissions } from '../SalesOrderActions';
 import SalesOrderCompletionPanel from '../SalesOrderCompletionPanel';
 import SalesOrderCostModal from '../SalesOrderCostModal';
@@ -204,6 +198,216 @@ export default function OrderDetail() {
       .reduce((sum, cost) => sum + Math.round(cost.amount * 100), 0) / 100;
   const purchaseCost = cents(costs.data, true);
   const otherCost = cents(costs.data, false);
+  const paymentColumns: ProColumns<Finance.SalesOrderPayment>[] = [
+    {
+      title: t('order.paymentCategory', '收款分类'),
+      key: 'category',
+      render: (_, payment) =>
+        t(
+          `order.${paymentCategoryKey(payment.category)}`,
+          (orderZh as Record<string, string>)[
+            paymentCategoryKey(payment.category)
+          ],
+        ),
+    },
+    {
+      title: t('order.amount', '金额'),
+      key: 'amount',
+      align: 'right',
+      render: (_, payment) => money(payment.amount, order.currency),
+    },
+    {
+      title: t('order.account', '收款账户'),
+      key: 'account',
+      render: (_, payment) => (
+        <>
+          {payment.accountTitle}
+          <div className={styles.muted}>{payment.accountNo}</div>
+        </>
+      ),
+    },
+    {
+      title: t('order.paymentSource', '来源 / 录入人'),
+      key: 'source',
+      render: (_, payment) => (
+        <>
+          {payment.source === 'FINANCE'
+            ? t('order.paymentSourceFinance', '财务直接录入')
+            : t('order.paymentSourceSales', '销售提交')}
+          <div className={styles.muted}>{payment.recorderName || '—'}</div>
+        </>
+      ),
+    },
+    {
+      title: t('order.paymentStatus', '状态'),
+      key: 'status',
+      render: (_, payment) => (
+        <>
+          <PaymentStatusTag status={payment.status} />
+          <div className={styles.muted}>
+            {payment.status === 'VOIDED'
+              ? t('order.orderStatusCancelled', '订单已取消')
+              : `V${payment.version}`}
+          </div>
+          {payment.status === 'EFFECTIVE' &&
+            (toCents(payment.providerRefundedAmount ?? 0) ?? 0n) > 0n && (
+              <div className="mt-1 text-xs tabular-nums text-[var(--ant-color-warning-text-active)]">
+                {t('finance.providerRefundInlineTag', '服务商侧已退 {amount}', {
+                  amount: money(
+                    payment.providerRefundedAmount ?? 0,
+                    order.currency,
+                  ),
+                })}
+              </div>
+            )}
+          {payment.rejectReason && (
+            <div className={styles.muted}>{payment.rejectReason}</div>
+          )}
+        </>
+      ),
+    },
+    {
+      title: t('order.paidAt', '收款时间'),
+      key: 'paidAt',
+      render: (_, payment) => (
+        <span className={styles.muted}>{dateText(payment.paidAt)}</span>
+      ),
+    },
+    {
+      title: t('order.actions', '操作'),
+      key: 'actions',
+      valueType: 'option',
+      render: (_, payment) => (
+        <div className={styles.rowActions}>
+          <Button
+            type="link"
+            size="small"
+            onClick={() => setViewingPayment(payment)}
+          >
+            {permissions.review &&
+            payment.status === 'EFFECTIVE' &&
+            (toCents(payment.providerRemainingRefundableAmount ?? 0) ?? 0n) > 0n
+              ? t('finance.providerRefundViewOrRecord', '查看 / 核对退款')
+              : t('order.view', '查看详情')}
+          </Button>
+          {canPay &&
+            !closed &&
+            (payment.status === 'PENDING' ||
+              (permissions.sales &&
+                String(payment.createUser) === String(permissions.userId) &&
+                payment.source === 'SALESPERSON' &&
+                payment.status === 'REJECTED')) && (
+              <Button
+                type="link"
+                size="small"
+                onClick={() => {
+                  setCorrecting(payment);
+                }}
+              >
+                {payment.status === 'PENDING'
+                  ? t('order.editPendingPayment', '修改待审收款')
+                  : t('order.correctPayment', '补正重提')}
+              </Button>
+            )}
+        </div>
+      ),
+    },
+  ];
+  const providerRefundColumns: ProColumns<
+    NonNullable<typeof providerRefundsQuery.data>[number]
+  >[] = [
+    {
+      title: t('finance.providerRefundTimeLabel', '服务商侧实际退款时间'),
+      key: 'refundedAt',
+      render: (_, ref) => (
+        <span className="whitespace-nowrap text-xs tabular-nums">
+          {dateText(ref.refundedAt)}
+        </span>
+      ),
+    },
+    {
+      title: `${t('finance.providerRefundAmountLabel', '服务商侧原币退款金额')} (${order.currency})`,
+      key: 'amount',
+      align: 'right',
+      render: (_, ref) => (
+        <span className="font-semibold tabular-nums">
+          {money(ref.amount, ref.currency)}
+        </span>
+      ),
+    },
+    {
+      title: t('finance.account', '收款账户'),
+      key: 'account',
+      render: (_, ref) => (
+        <div className="text-xs">
+          <div>{ref.accountTitle || '—'}</div>
+          <div className={`${styles.muted} font-mono`}>
+            {ref.accountNo || '—'}
+          </div>
+        </div>
+      ),
+    },
+    {
+      title: t('finance.providerRefundReasonLabel', '退款原因及核对依据'),
+      key: 'reason',
+      render: (_, ref) => (
+        <div className="text-xs">
+          <div>{ref.reason}</div>
+          {ref.remark && <div className={styles.muted}>{ref.remark}</div>}
+        </div>
+      ),
+    },
+    {
+      title: t('finance.recorder', '录入人'),
+      key: 'operator',
+      render: (_, ref) => (
+        <div className="text-xs">
+          <div>{ref.operatorName || '—'}</div>
+          <div className={styles.muted}>
+            {ref.gmtCreate ? dateText(ref.gmtCreate) : '—'}
+          </div>
+        </div>
+      ),
+    },
+  ];
+  const costColumns: ProColumns<Finance.SalesOrderCost>[] = [
+    {
+      title: t('order.costItem', '成本项'),
+      dataIndex: 'costItemName',
+      key: 'costItemName',
+    },
+    {
+      title: t('order.costAmountCny', '金额 · CNY'),
+      key: 'amount',
+      align: 'right',
+      render: (_, cost) => money(cost.amount, 'CNY'),
+    },
+    {
+      title: t('order.costSource', '来源'),
+      key: 'source',
+      render: (_, cost) =>
+        cost.source === 'PURCHASE'
+          ? t('order.costSourcePurchase', '采购归集')
+          : t('order.costSourceManual', '人工录入'),
+    },
+    {
+      title: t('order.occurredAt', '发生时间'),
+      key: 'occurredAt',
+      render: (_, cost) => (
+        <span className={styles.muted}>{dateText(cost.occurredAt)}</span>
+      ),
+    },
+    {
+      title: t('order.costRecorder', '记录人 / 备注'),
+      key: 'recorder',
+      render: (_, cost) => (
+        <>
+          {cost.creatorName || '—'}
+          {cost.remark && <div className={styles.muted}>{cost.remark}</div>}
+        </>
+      ),
+    },
+  ];
   return (
     <WorkspacePage
       title={order.orderNumber}
@@ -463,136 +667,27 @@ export default function OrderDetail() {
               }
             />
             {payments.data?.records.length ? (
-              <>
-                <GridTable
-                  minimum={920}
-                  alignRight={[1]}
-                  headers={[
-                    t('order.paymentCategory', '收款分类'),
-                    t('order.amount', '金额'),
-                    t('order.account', '收款账户'),
-                    t('order.paymentSource', '来源 / 录入人'),
-                    t('order.paymentStatus', '状态'),
-                    t('order.paidAt', '收款时间'),
-                    t('order.actions', '操作'),
-                  ]}
-                >
-                  {payments.data.records.map((payment) => (
-                    <tr key={String(payment.id)}>
-                      <td>
-                        {t(
-                          `order.${paymentCategoryKey(payment.category)}`,
-                          (orderZh as Record<string, string>)[
-                            paymentCategoryKey(payment.category)
-                          ],
-                        )}
-                      </td>
-                      <td className="quote-right">
-                        {money(payment.amount, order.currency)}
-                      </td>
-                      <td>
-                        {payment.accountTitle}
-                        <div className={styles.muted}>{payment.accountNo}</div>
-                      </td>
-                      <td>
-                        {payment.source === 'FINANCE'
-                          ? t('order.paymentSourceFinance', '财务直接录入')
-                          : t('order.paymentSourceSales', '销售提交')}
-                        <div className={styles.muted}>
-                          {payment.recorderName || '—'}
-                        </div>
-                      </td>
-                      <td>
-                        <PaymentStatusTag status={payment.status} />
-                        <div className={styles.muted}>
-                          {payment.status === 'VOIDED'
-                            ? t('order.orderStatusCancelled', '订单已取消')
-                            : `V${payment.version}`}
-                        </div>
-                        {payment.status === 'EFFECTIVE' &&
-                          (toCents(payment.providerRefundedAmount ?? 0) ?? 0n) >
-                            0n && (
-                            <div className="mt-1 text-xs tabular-nums text-[var(--ant-color-warning-text-active)]">
-                              {t(
-                                'finance.providerRefundInlineTag',
-                                '服务商侧已退 {amount}',
-                                {
-                                  amount: money(
-                                    payment.providerRefundedAmount ?? 0,
-                                    order.currency,
-                                  ),
-                                },
-                              )}
-                            </div>
-                          )}
-                        {payment.rejectReason && (
-                          <div className={styles.muted}>
-                            {payment.rejectReason}
-                          </div>
-                        )}
-                      </td>
-                      <td className={styles.muted}>
-                        {dateText(payment.paidAt)}
-                      </td>
-                      <td>
-                        <div className={styles.rowActions}>
-                          <Button
-                            type="link"
-                            size="small"
-                            onClick={() => setViewingPayment(payment)}
-                          >
-                            {permissions.review &&
-                            payment.status === 'EFFECTIVE' &&
-                            (toCents(
-                              payment.providerRemainingRefundableAmount ?? 0,
-                            ) ?? 0n) > 0n
-                              ? t(
-                                  'finance.providerRefundViewOrRecord',
-                                  '查看 / 核对退款',
-                                )
-                              : t('order.view', '查看详情')}
-                          </Button>
-                          {canPay &&
-                            !closed &&
-                            (payment.status === 'PENDING' ||
-                              (permissions.sales &&
-                                String(payment.createUser) ===
-                                  String(permissions.userId) &&
-                                payment.source === 'SALESPERSON' &&
-                                payment.status === 'REJECTED')) && (
-                              <Button
-                                type="link"
-                                size="small"
-                                onClick={() => {
-                                  setCorrecting(payment);
-                                }}
-                              >
-                                {payment.status === 'PENDING'
-                                  ? t(
-                                      'order.editPendingPayment',
-                                      '修改待审收款',
-                                    )
-                                  : t('order.correctPayment', '补正重提')}
-                              </Button>
-                            )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </GridTable>
-                <footer className={styles.listPager}>
-                  <span className={styles.muted}>
-                    {t('order.recordCount', '共 {count} 条', {
-                      count: payments.data.total,
-                    })}
-                  </span>
-                  <Paginator
-                    page={paymentPage}
-                    total={payments.data.total}
-                    onChange={setPaymentPage}
-                  />
-                </footer>
-              </>
+              <ProTable<Finance.SalesOrderPayment>
+                rowKey={(payment) => String(payment.id)}
+                columns={paymentColumns}
+                dataSource={payments.data.records}
+                loading={payments.isFetching}
+                search={false}
+                options={false}
+                dateFormatter="string"
+                toolBarRender={false}
+                cardProps={false}
+                pagination={{
+                  current: paymentPage,
+                  pageSize: 15,
+                  total: payments.data.total,
+                  showSizeChanger: false,
+                  showTotal: (count) =>
+                    t('order.recordCount', '共 {count} 条', { count }),
+                  onChange: setPaymentPage,
+                }}
+                scroll={{ x: 920 }}
+              />
             ) : payments.data ? (
               <p className={`${styles.muted} py-6`}>
                 {t(
@@ -627,52 +722,20 @@ export default function OrderDetail() {
                       )}
                     </span>
                   </div>
-                  <GridTable
-                    minimum={840}
-                    alignRight={[1]}
-                    headers={[
-                      t(
-                        'finance.providerRefundTimeLabel',
-                        '服务商侧实际退款时间',
-                      ),
-                      `${t('finance.providerRefundAmountLabel', '服务商侧原币退款金额')} (${order.currency})`,
-                      t('finance.account', '收款账户'),
-                      t(
-                        'finance.providerRefundReasonLabel',
-                        '退款原因及核对依据',
-                      ),
-                      t('finance.recorder', '录入人'),
-                    ]}
+                  <ProTable<
+                    NonNullable<typeof providerRefundsQuery.data>[number]
                   >
-                    {providerRefundsQuery.data.map((ref) => (
-                      <tr key={String(ref.id)}>
-                        <td className="whitespace-nowrap text-xs tabular-nums">
-                          {dateText(ref.refundedAt)}
-                        </td>
-                        <td className="quote-right font-semibold tabular-nums">
-                          {money(ref.amount, ref.currency)}
-                        </td>
-                        <td className="text-xs">
-                          <div>{ref.accountTitle || '—'}</div>
-                          <div className={`${styles.muted} font-mono`}>
-                            {ref.accountNo || '—'}
-                          </div>
-                        </td>
-                        <td className="text-xs">
-                          <div>{ref.reason}</div>
-                          {ref.remark && (
-                            <div className={styles.muted}>{ref.remark}</div>
-                          )}
-                        </td>
-                        <td className="text-xs">
-                          <div>{ref.operatorName || '—'}</div>
-                          <div className={styles.muted}>
-                            {ref.gmtCreate ? dateText(ref.gmtCreate) : '—'}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </GridTable>
+                    rowKey={(ref) => String(ref.id)}
+                    columns={providerRefundColumns}
+                    dataSource={providerRefundsQuery.data}
+                    search={false}
+                    options={false}
+                    dateFormatter="string"
+                    pagination={false}
+                    toolBarRender={false}
+                    cardProps={false}
+                    scroll={{ x: 840 }}
+                  />
                 </div>
               )}
           </Panel>
@@ -752,40 +815,18 @@ export default function OrderDetail() {
                 }
               >
                 {costs.data?.length ? (
-                  <GridTable
-                    minimum={760}
-                    alignRight={[1]}
-                    headers={[
-                      t('order.costItem', '成本项'),
-                      t('order.costAmountCny', '金额 · CNY'),
-                      t('order.costSource', '来源'),
-                      t('order.occurredAt', '发生时间'),
-                      t('order.costRecorder', '记录人 / 备注'),
-                    ]}
-                  >
-                    {costs.data.map((cost) => (
-                      <tr key={String(cost.id)}>
-                        <td>{cost.costItemName}</td>
-                        <td className="quote-right">
-                          {money(cost.amount, 'CNY')}
-                        </td>
-                        <td>
-                          {cost.source === 'PURCHASE'
-                            ? t('order.costSourcePurchase', '采购归集')
-                            : t('order.costSourceManual', '人工录入')}
-                        </td>
-                        <td className={styles.muted}>
-                          {dateText(cost.occurredAt)}
-                        </td>
-                        <td>
-                          {cost.creatorName || '—'}
-                          {cost.remark && (
-                            <div className={styles.muted}>{cost.remark}</div>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </GridTable>
+                  <ProTable<Finance.SalesOrderCost>
+                    rowKey={(cost) => String(cost.id)}
+                    columns={costColumns}
+                    dataSource={costs.data}
+                    search={false}
+                    options={false}
+                    dateFormatter="string"
+                    pagination={false}
+                    toolBarRender={false}
+                    cardProps={false}
+                    scroll={{ x: 760 }}
+                  />
                 ) : costs.data ? (
                   <p className={`${styles.muted} py-6`}>
                     {t(
@@ -894,103 +935,141 @@ export default function OrderDetail() {
 function GoodsTable({ order }: { order: Sales.Order }) {
   const t = useI18n();
   const { styles } = useStyles();
-  return (
-    <GridTable
-      minimum={980}
-      alignRight={[3, 4, 5]}
-      headers={[
-        t('order.productImage', '商品图片'),
-        t('order.detailSourceProduct', '来源 / 商品'),
-        t('order.detailSpecSnapshot', '规格 / 快照'),
-        t('order.detailUnitPrice', '单价'),
-        t('order.quantity', '数量'),
-        t('order.dealAmount', '成交金额'),
-        t('order.lineRemark', '行备注'),
-      ]}
-    >
-      {(order.items ?? []).map((line, index) => (
-        <tr key={String(line.id ?? `${line.productName}-${index}`)}>
-          <td>
-            <Thumbnail
-              images={
-                line.itemSource === 'SKU' ? line.snapshot?.images : undefined
-              }
-              label={t('order.noImage', '暂无图片')}
-              size={48}
-            />
-          </td>
-          <td>
-            <Tag className="!me-0 mb-1">
-              {line.itemSource === 'SKU'
-                ? t('order.systemItem', '系统商品')
-                : t('order.manualItem', '手动录入')}
-            </Tag>
-            <strong className="block">
-              {line.itemSource === 'SKU'
-                ? line.snapshot?.productName
-                : line.productName}
-            </strong>
-            <div className={`${styles.muted} font-mono`}>
-              {line.itemSource === 'SKU'
-                ? line.snapshot?.skuCode || '—'
-                : t('order.onlyForThisOrder', '仅用于本订单')}
-            </div>
-          </td>
-          <td>
+  const items = order.items ?? [];
+  const columns: ProColumns<(typeof items)[number]>[] = [
+    {
+      title: t('order.productImage', '商品图片'),
+      key: 'image',
+      render: (_, line) => (
+        <Thumbnail
+          images={line.itemSource === 'SKU' ? line.snapshot?.images : undefined}
+          label={t('order.noImage', '暂无图片')}
+          size={48}
+        />
+      ),
+    },
+    {
+      title: t('order.detailSourceProduct', '来源 / 商品'),
+      key: 'product',
+      render: (_, line) => (
+        <>
+          <Tag className="!me-0 mb-1">
             {line.itemSource === 'SKU'
-              ? line.snapshot?.specificationText || '—'
-              : line.specification || '—'}
+              ? t('order.systemItem', '系统商品')
+              : t('order.manualItem', '手动录入')}
+          </Tag>
+          <strong className="block">
+            {line.itemSource === 'SKU'
+              ? line.snapshot?.productName
+              : line.productName}
+          </strong>
+          <div className={`${styles.muted} font-mono`}>
+            {line.itemSource === 'SKU'
+              ? line.snapshot?.skuCode || '—'
+              : t('order.onlyForThisOrder', '仅用于本订单')}
+          </div>
+        </>
+      ),
+    },
+    {
+      title: t('order.detailSpecSnapshot', '规格 / 快照'),
+      key: 'spec',
+      render: (_, line) => (
+        <>
+          {line.itemSource === 'SKU'
+            ? line.snapshot?.specificationText || '—'
+            : line.specification || '—'}
+          <div className={styles.muted}>
+            {line.itemSource === 'SKU'
+              ? [
+                  line.snapshot?.version != null
+                    ? t(
+                        'order.snapshotVersion',
+                        '商品 V{product} / SKU V{sku}',
+                        {
+                          product: line.snapshot.version,
+                          sku: line.snapshot.sourceSkuVersion ?? '—',
+                        },
+                      )
+                    : null,
+                  line.snapshot?.quantityScale != null
+                    ? t(
+                        'order.quantityScaleSnapshot',
+                        '快照锁定 · 精度 {scale} 位',
+                        {
+                          scale: line.snapshot.quantityScale,
+                        },
+                      )
+                    : t('order.snapshotLocked', '快照锁定'),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              : t('order.manualFilled', '手动填写')}
+          </div>
+        </>
+      ),
+    },
+    {
+      title: t('order.detailUnitPrice', '单价'),
+      key: 'unitPrice',
+      align: 'right',
+      render: (_, line) => (
+        <span className="whitespace-nowrap">
+          {money(line.unitPrice, order.currency)}
+        </span>
+      ),
+    },
+    {
+      title: t('order.quantity', '数量'),
+      key: 'quantity',
+      align: 'right',
+      render: (_, line) => (
+        <span className="whitespace-nowrap">
+          {line.quantity}{' '}
+          {line.itemSource === 'SKU' ? line.snapshot?.unitName : line.unitName}
+        </span>
+      ),
+    },
+    {
+      title: t('order.dealAmount', '成交金额'),
+      key: 'dealAmount',
+      align: 'right',
+      render: (_, line) => (
+        <>
+          {money(line.lineAmount ?? line.originalAmount, order.currency)}
+          {(line.discountRate != null || line.discountedAmount != null) && (
             <div className={styles.muted}>
-              {line.itemSource === 'SKU'
-                ? [
-                    line.snapshot?.version != null
-                      ? t(
-                          'order.snapshotVersion',
-                          '商品 V{product} / SKU V{sku}',
-                          {
-                            product: line.snapshot.version,
-                            sku: line.snapshot.sourceSkuVersion ?? '—',
-                          },
-                        )
-                      : null,
-                    line.snapshot?.quantityScale != null
-                      ? t(
-                          'order.quantityScaleSnapshot',
-                          '快照锁定 · 精度 {scale} 位',
-                          {
-                            scale: line.snapshot.quantityScale,
-                          },
-                        )
-                      : t('order.snapshotLocked', '快照锁定'),
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')
-                : t('order.manualFilled', '手动填写')}
+              {t('order.lineDiscountLabel', '行优惠')}{' '}
+              {line.discountRate != null
+                ? line.discountRate / 10
+                : money(line.discountedAmount, order.currency)}
             </div>
-          </td>
-          <td className="quote-right whitespace-nowrap">
-            {money(line.unitPrice, order.currency)}
-          </td>
-          <td className="whitespace-nowrap">
-            {line.quantity}{' '}
-            {line.itemSource === 'SKU'
-              ? line.snapshot?.unitName
-              : line.unitName}
-          </td>
-          <td className="quote-right">
-            {money(line.lineAmount ?? line.originalAmount, order.currency)}
-            {(line.discountRate != null || line.discountedAmount != null) && (
-              <div className={styles.muted}>
-                {t('order.lineDiscountLabel', '行优惠')}{' '}
-                {line.discountRate != null
-                  ? line.discountRate / 10
-                  : money(line.discountedAmount, order.currency)}
-              </div>
-            )}
-          </td>
-          <td className="whitespace-normal">{line.remark || '—'}</td>
-        </tr>
-      ))}
-    </GridTable>
+          )}
+        </>
+      ),
+    },
+    {
+      title: t('order.lineRemark', '行备注'),
+      key: 'remark',
+      render: (_, line) => (
+        <span className="whitespace-normal">{line.remark || '—'}</span>
+      ),
+    },
+  ];
+  return (
+    <ProTable<(typeof items)[number]>
+      rowKey={(line, index) =>
+        String(line.id ?? `${line.productName}-${index ?? 0}`)
+      }
+      columns={columns}
+      dataSource={items}
+      search={false}
+      options={false}
+      dateFormatter="string"
+      pagination={false}
+      toolBarRender={false}
+      cardProps={false}
+      scroll={{ x: 980 }}
+    />
   );
 }

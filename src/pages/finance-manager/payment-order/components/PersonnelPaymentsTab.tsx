@@ -1,8 +1,7 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { history, Link } from '@umijs/max';
 import { Alert, Button, Empty, Input, Select, Tag, Tooltip } from 'antd';
-import { GridTable } from '@/components/GridTable';
-import { Paginator } from '@/components/Paginator';
 import { QueryStatus } from '@/components/QueryStatus';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useI18n } from '@/hooks/useI18n';
@@ -10,6 +9,7 @@ import purchaseZh from '@/locales/zh-CN/purchase';
 import {
   businessMonthText,
   cny,
+  createFinancePagination,
   toCents,
 } from '@/pages/finance-manager/shared';
 import {
@@ -118,6 +118,281 @@ export function PersonnelPaymentsTab({
     onDraftChange(clean);
     onAppliedChange(clean);
   };
+  const getRowContext = (row: Finance.PaymentOrder) => {
+    const sourceId = validSourceId(row.sourceId);
+    const sourceQuery = sourceId ? sourceQueries.get(sourceId) : undefined;
+    const detail = canReadSource ? sourceQuery?.data : undefined;
+    const sourceFailed =
+      sourceId !== undefined && canReadSource && sourceQuery?.isError === true;
+    const sourceLoading =
+      sourceId !== undefined &&
+      canReadSource &&
+      detail == null &&
+      !sourceFailed;
+    return { sourceId, sourceQuery, detail, sourceFailed, sourceLoading };
+  };
+  const columns: ProColumns<Finance.PaymentOrder>[] = [
+    {
+      title: isPayroll
+        ? t('purchase.payColPayrollDoc', '工资单号')
+        : t('purchase.payColCommissionDoc', '佣金结算单号'),
+      dataIndex: 'paymentNumber',
+      key: 'paymentNumber',
+      width: 154,
+      className: styles.listTitle,
+      render: (_, row) => {
+        const { sourceId, sourceQuery, detail, sourceFailed, sourceLoading } =
+          getRowContext(row);
+        const sourceUrl = canReadSource
+          ? payoutDetailPath(tabKey, sourceId ?? row.sourceId ?? '')
+          : `${paymentDetailPath(row.id)}?from=${tabKey}`;
+        const docText =
+          canReadSource && sourceId
+            ? row.sourceNumber || sourceId
+            : row.paymentNumber;
+        return (
+          <>
+            {canReadSource && sourceId ? (
+              <Link className="whitespace-nowrap" to={sourceUrl}>
+                {docText}
+              </Link>
+            ) : (
+              <span className="whitespace-nowrap font-mono">{docText}</span>
+            )}
+            <span className="text-xs text-[var(--ant-color-text-secondary)]">
+              {detail?.plannedPaymentDate ? (
+                t('purchase.payPlannedPayout', '计划 {date} 发放', {
+                  date: detail.plannedPaymentDate,
+                })
+              ) : sourceFailed ? (
+                <Button
+                  type="link"
+                  size="small"
+                  className="!h-auto !p-0 text-xs"
+                  onClick={() => void sourceQuery?.refetch()}
+                >
+                  {t('component.retry', '重试')}
+                </Button>
+              ) : (
+                <span
+                  title={
+                    canReadSource
+                      ? undefined
+                      : t(
+                          'purchase.payPayoutNoSourceDetail',
+                          '缺少来源发放单查询权限，无法展开底薪/笔数明细',
+                        )
+                  }
+                >
+                  {sourceLoading ? '…' : '—'}
+                </span>
+              )}
+            </span>
+          </>
+        );
+      },
+    },
+    {
+      title: isPayroll
+        ? t('purchase.payColPayrollParty', '销售员')
+        : t('purchase.payColCommissionParty', '代理'),
+      dataIndex: 'payeeName',
+      key: 'payeeName',
+      width: isPayroll ? 76 : 196,
+      className: 'whitespace-nowrap',
+      render: (_, row) => {
+        const { detail } = getRowContext(row);
+        const personName = isPayroll
+          ? detail && 'salespersonName' in detail
+            ? detail.salespersonName
+            : ''
+          : detail && 'agentName' in detail
+            ? detail.agentName
+            : '';
+        const personId = isPayroll
+          ? detail && 'salespersonId' in detail
+            ? detail.salespersonId
+            : ''
+          : detail && 'agentId' in detail
+            ? detail.agentId
+            : '';
+        return (
+          <>
+            <div>{personName || row.payeeName || '—'}</div>
+            {personId && (
+              <div className={`${styles.muted} text-xs`}>{personId}</div>
+            )}
+          </>
+        );
+      },
+    },
+    {
+      title: t('purchase.payColAttribution', '归属与来源'),
+      key: 'attribution',
+      width: isPayroll ? 271 : 174,
+      className: 'whitespace-nowrap',
+      render: (_, row) => {
+        const { detail, sourceFailed, sourceLoading } = getRowContext(row);
+        if (detail) {
+          return (
+            <>
+              <div>
+                {t('purchase.payMonthMeta', '{month} 月结 · {type}', {
+                  month: businessMonthText(detail.payoutMonth),
+                  type: isPayroll
+                    ? t('purchase.payPayrollSourceLabel', '销售薪资')
+                    : t('purchase.payCommissionSourceLabel', '代理发放'),
+                })}
+              </div>
+              <div className={`${styles.muted} text-xs`}>
+                {isPayroll && 'baseSalary' in detail
+                  ? t(
+                      'purchase.paySalarySplit',
+                      '基本工资 {base} ＋ 提成 {commission}',
+                      {
+                        base: cny(detail.baseSalary),
+                        commission: cny(detail.commissionAmount),
+                      },
+                    )
+                  : detail && 'items' in detail
+                    ? t(
+                        'purchase.payCommissionItems',
+                        '共 {count} 笔订单佣金',
+                        {
+                          count: detail.items?.length ?? 0,
+                        },
+                      )
+                    : '—'}
+              </div>
+            </>
+          );
+        }
+        return (
+          <span className={styles.muted}>
+            {sourceFailed ? '—' : sourceLoading ? '…' : '—'}
+          </span>
+        );
+      },
+    },
+    {
+      title: t('purchase.payColReceiptAccount', '收款资料'),
+      dataIndex: 'accountNo',
+      key: 'accountNo',
+      width: isPayroll ? 164 : 196,
+      render: (_, row) => (
+        <>
+          <div className="text-xs">{row.accountName || '—'}</div>
+          <div className={`${styles.muted} text-xs`}>
+            {row.bankName || '—'} ·{' '}
+            <span className="font-mono">{row.accountNo || '—'}</span>
+          </div>
+        </>
+      ),
+    },
+    {
+      title: t('purchase.payColTotalDue', '整单应发'),
+      dataIndex: 'amount',
+      key: 'amount',
+      width: isPayroll ? 119 : 99,
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, row) => (
+        <strong className="tabular-nums">{cny(row.amount)}</strong>
+      ),
+    },
+    {
+      title: t('purchase.status', '状态'),
+      dataIndex: 'executionStatus',
+      key: 'executionStatus',
+      width: 84,
+      render: (_, row) => {
+        const statusLabel = t(
+          `purchase.${personnelStatusLabelKey(row)}`,
+          (purchaseZh as Record<string, string>)[personnelStatusLabelKey(row)],
+        );
+        return (
+          <Tag color={payoutStatusColor[row.executionStatus] ?? 'default'}>
+            {statusLabel}
+          </Tag>
+        );
+      },
+    },
+    {
+      title: t('purchase.actions', '操作'),
+      key: 'actions',
+      width: isPayroll ? 185 : 150,
+      align: 'right',
+      valueType: 'option',
+      render: (_, row) => {
+        const sourceId = validSourceId(row.sourceId);
+        const canShowPay =
+          canExecutePay &&
+          !row.hasUnknownTransaction &&
+          row.executionStatus !== 'PAID' &&
+          row.executionStatus !== 'VOIDED' &&
+          (toCents(row.remainingAmount) ?? 0n) > 0n;
+        return (
+          <div className="flex flex-wrap items-start justify-end gap-x-2">
+            <Button
+              type="link"
+              size="small"
+              onClick={() =>
+                history.push(
+                  canReadSource && sourceId
+                    ? payoutDetailPath(tabKey, sourceId)
+                    : `${paymentDetailPath(row.id)}?from=${tabKey}`,
+                )
+              }
+            >
+              {t('purchase.detail', '详情')}
+            </Button>
+            {canExecutePay && row.hasUnknownTransaction && (
+              <Button
+                type="link"
+                size="small"
+                onClick={() => onResolve(row.id)}
+              >
+                {t('purchase.reimbActionResolveUnknown', '核对原结果')}
+              </Button>
+            )}
+            {canShowPay && (
+              <Tooltip
+                title={
+                  !row.executable
+                    ? row.blockReason ||
+                      t(
+                        'purchase.payPayoutNotApproved',
+                        '来源发放单尚未复核通过',
+                      )
+                    : undefined
+                }
+              >
+                <span>
+                  <Button
+                    type="link"
+                    size="small"
+                    disabled={!row.executable}
+                    onClick={() => onExecute(row.id)}
+                  >
+                    {t('purchase.payActionFullPay', '整单全额发放')}
+                  </Button>
+                </span>
+              </Tooltip>
+            )}
+            <Button
+              type="link"
+              size="small"
+              onClick={() =>
+                history.push(`${paymentDetailPath(row.id)}?from=${tabKey}`)
+              }
+            >
+              {t('purchase.payActionPaymentRecord', '发放记录')}
+            </Button>
+          </div>
+        );
+      },
+    },
+  ];
 
   return (
     <div
@@ -282,272 +557,26 @@ export function PersonnelPaymentsTab({
           )}
         </div>
       ) : (
-        <>
-          <GridTable
-            minimum={1053}
-            widths={
-              isPayroll
-                ? [154, 76, 271, 164, 119, 84, 185]
-                : [154, 196, 174, 196, 99, 84, 150]
-            }
-            alignRight={[4]}
-            headers={[
-              isPayroll
-                ? t('purchase.payColPayrollDoc', '工资单号')
-                : t('purchase.payColCommissionDoc', '佣金结算单号'),
-              isPayroll
-                ? t('purchase.payColPayrollParty', '销售员')
-                : t('purchase.payColCommissionParty', '代理'),
-              t('purchase.payColAttribution', '归属与来源'),
-              t('purchase.payColReceiptAccount', '收款资料'),
-              t('purchase.payColTotalDue', '整单应发'),
-              t('purchase.status', '状态'),
-              t('purchase.actions', '操作'),
-            ]}
-          >
-            {rows.map((row) => {
-              const sourceId = validSourceId(row.sourceId);
-              const sourceQuery = sourceId
-                ? sourceQueries.get(sourceId)
-                : undefined;
-              const detail = canReadSource ? sourceQuery?.data : undefined;
-              const sourceFailed =
-                sourceId !== undefined &&
-                canReadSource &&
-                sourceQuery?.isError === true;
-              const sourceLoading =
-                sourceId !== undefined &&
-                canReadSource &&
-                detail == null &&
-                !sourceFailed;
-              const personName = isPayroll
-                ? detail && 'salespersonName' in detail
-                  ? detail.salespersonName
-                  : ''
-                : detail && 'agentName' in detail
-                  ? detail.agentName
-                  : '';
-              const personId = isPayroll
-                ? detail && 'salespersonId' in detail
-                  ? detail.salespersonId
-                  : ''
-                : detail && 'agentId' in detail
-                  ? detail.agentId
-                  : '';
-              const statusLabel = t(
-                `purchase.${personnelStatusLabelKey(row)}`,
-                (purchaseZh as Record<string, string>)[
-                  personnelStatusLabelKey(row)
-                ],
-              );
-              const canShowPay =
-                canExecutePay &&
-                !row.hasUnknownTransaction &&
-                row.executionStatus !== 'PAID' &&
-                row.executionStatus !== 'VOIDED' &&
-                (toCents(row.remainingAmount) ?? 0n) > 0n;
-              const sourceUrl = canReadSource
-                ? payoutDetailPath(tabKey, sourceId ?? row.sourceId ?? '')
-                : `${paymentDetailPath(row.id)}?from=${tabKey}`;
-              const docText =
-                canReadSource && sourceId
-                  ? row.sourceNumber || sourceId
-                  : row.paymentNumber;
-              return (
-                <tr key={String(row.id)}>
-                  <td className={styles.listTitle}>
-                    {canReadSource && sourceId ? (
-                      <Link className="whitespace-nowrap" to={sourceUrl}>
-                        {docText}
-                      </Link>
-                    ) : (
-                      <span className="whitespace-nowrap font-mono">
-                        {docText}
-                      </span>
-                    )}
-                    <span className="text-xs text-[var(--ant-color-text-secondary)]">
-                      {detail?.plannedPaymentDate ? (
-                        t('purchase.payPlannedPayout', '计划 {date} 发放', {
-                          date: detail.plannedPaymentDate,
-                        })
-                      ) : sourceFailed ? (
-                        <Button
-                          type="link"
-                          size="small"
-                          className="!h-auto !p-0 text-xs"
-                          onClick={() => void sourceQuery?.refetch()}
-                        >
-                          {t('component.retry', '重试')}
-                        </Button>
-                      ) : (
-                        <span
-                          title={
-                            canReadSource
-                              ? undefined
-                              : t(
-                                  'purchase.payPayoutNoSourceDetail',
-                                  '缺少来源发放单查询权限，无法展开底薪/笔数明细',
-                                )
-                          }
-                        >
-                          {sourceLoading ? '…' : '—'}
-                        </span>
-                      )}
-                    </span>
-                  </td>
-                  <td className="whitespace-nowrap">
-                    <div>{personName || row.payeeName || '—'}</div>
-                    {personId && (
-                      <div className={`${styles.muted} text-xs`}>
-                        {personId}
-                      </div>
-                    )}
-                  </td>
-                  <td className="whitespace-nowrap">
-                    {detail ? (
-                      <>
-                        <div>
-                          {t('purchase.payMonthMeta', '{month} 月结 · {type}', {
-                            month: businessMonthText(detail.payoutMonth),
-                            type: isPayroll
-                              ? t('purchase.payPayrollSourceLabel', '销售薪资')
-                              : t(
-                                  'purchase.payCommissionSourceLabel',
-                                  '代理发放',
-                                ),
-                          })}
-                        </div>
-                        <div className={`${styles.muted} text-xs`}>
-                          {isPayroll && 'baseSalary' in detail
-                            ? t(
-                                'purchase.paySalarySplit',
-                                '基本工资 {base} ＋ 提成 {commission}',
-                                {
-                                  base: cny(detail.baseSalary),
-                                  commission: cny(detail.commissionAmount),
-                                },
-                              )
-                            : detail && 'items' in detail
-                              ? t(
-                                  'purchase.payCommissionItems',
-                                  '共 {count} 笔订单佣金',
-                                  {
-                                    count: detail.items?.length ?? 0,
-                                  },
-                                )
-                              : '—'}
-                        </div>
-                      </>
-                    ) : sourceFailed ? (
-                      <span className={styles.muted}>—</span>
-                    ) : (
-                      <span className={styles.muted}>
-                        {sourceLoading ? '…' : '—'}
-                      </span>
-                    )}
-                  </td>
-                  <td>
-                    <div className="text-xs">{row.accountName || '—'}</div>
-                    <div className={`${styles.muted} text-xs`}>
-                      {row.bankName || '—'} ·{' '}
-                      <span className="font-mono">{row.accountNo || '—'}</span>
-                    </div>
-                  </td>
-                  <td className="quote-right whitespace-nowrap">
-                    <strong className="tabular-nums">{cny(row.amount)}</strong>
-                  </td>
-                  <td>
-                    <Tag
-                      color={
-                        payoutStatusColor[row.executionStatus] ?? 'default'
-                      }
-                    >
-                      {statusLabel}
-                    </Tag>
-                  </td>
-                  <td>
-                    <div className="flex flex-wrap items-start justify-end gap-x-2">
-                      <Button
-                        type="link"
-                        size="small"
-                        onClick={() =>
-                          history.push(
-                            canReadSource && sourceId
-                              ? payoutDetailPath(tabKey, sourceId)
-                              : `${paymentDetailPath(row.id)}?from=${tabKey}`,
-                          )
-                        }
-                      >
-                        {t('purchase.detail', '详情')}
-                      </Button>
-                      {canExecutePay && row.hasUnknownTransaction && (
-                        <Button
-                          type="link"
-                          size="small"
-                          onClick={() => onResolve(row.id)}
-                        >
-                          {t(
-                            'purchase.reimbActionResolveUnknown',
-                            '核对原结果',
-                          )}
-                        </Button>
-                      )}
-                      {canShowPay && (
-                        <Tooltip
-                          title={
-                            !row.executable
-                              ? row.blockReason ||
-                                t(
-                                  'purchase.payPayoutNotApproved',
-                                  '来源发放单尚未复核通过',
-                                )
-                              : undefined
-                          }
-                        >
-                          <span>
-                            <Button
-                              type="link"
-                              size="small"
-                              disabled={!row.executable}
-                              onClick={() => onExecute(row.id)}
-                            >
-                              {t('purchase.payActionFullPay', '整单全额发放')}
-                            </Button>
-                          </span>
-                        </Tooltip>
-                      )}
-                      <Button
-                        type="link"
-                        size="small"
-                        onClick={() =>
-                          history.push(
-                            `${paymentDetailPath(row.id)}?from=${tabKey}`,
-                          )
-                        }
-                      >
-                        {t('purchase.payActionPaymentRecord', '发放记录')}
-                      </Button>
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </GridTable>
-          <footer className={styles.listPager}>
-            <span className={styles.muted}>
-              {t('purchase.recordCount', '共 {count} 条', {
-                count: query.data?.total ?? rows.length,
-              })}
-            </span>
-            <Paginator
-              page={applied.page}
-              total={query.data?.total ?? rows.length}
-              onChange={(nextPage) =>
-                onAppliedChange({ ...applied, page: nextPage })
-              }
-            />
-          </footer>
-        </>
+        <ProTable<Finance.PaymentOrder>
+          className={styles.protoProTable}
+          rowKey="id"
+          columns={columns}
+          dataSource={rows}
+          loading={query.isFetching}
+          search={false}
+          options={false}
+          toolBarRender={false}
+          cardProps={false}
+          dateFormatter="string"
+          pagination={createFinancePagination({
+            current: applied.page,
+            total: query.data?.total ?? rows.length,
+            t,
+            onChange: (nextPage) =>
+              onAppliedChange({ ...applied, page: nextPage }),
+          })}
+          scroll={{ x: 1053 }}
+        />
       )}
     </div>
   );

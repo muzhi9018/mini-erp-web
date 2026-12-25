@@ -1,8 +1,8 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess, useParams } from '@umijs/max';
 import { Button, Progress, Tooltip } from 'antd';
 import { useState } from 'react';
-import { GridTable } from '@/components/GridTable';
 import { Panel } from '@/components/Panel';
 import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
@@ -114,6 +114,130 @@ function PayableDetailContent({ id }: { id: string }) {
   const advPercent =
     totalCents > 0n ? Math.min(100, Number((advCents * 100n) / totalCents)) : 0;
   const dirPercent = totalCents > 0n ? Math.max(0, 100 - advPercent) : 0;
+  const paymentColumns: ProColumns<Finance.PaymentOrder>[] = [
+    {
+      title: t('purchase.payColDocNo', '付款单号'),
+      dataIndex: 'paymentNumber',
+      key: 'paymentNumber',
+      className: styles.listTitle,
+      render: (_, pay) => (
+        <Link to={`${paymentDetailPath(pay.id)}?from=SUPPLIER`}>
+          {pay.paymentNumber}
+        </Link>
+      ),
+    },
+    {
+      title: t('purchase.payLockedTypeStage', '付款类型 / 阶段'),
+      dataIndex: 'sourceType',
+      key: 'sourceType',
+      render: (_, pay) => (
+        <span className="inline-flex items-center gap-1.5">
+          <span
+            className={`inline-block h-2 w-2 rounded-full ${
+              pay.sourceType === 'REIMBURSEMENT'
+                ? 'bg-emerald-500'
+                : 'bg-blue-500'
+            }`}
+          />
+          {t(
+            `purchase.${paymentBusinessTypeKey(pay.sourceType)}`,
+            (purchaseZh as Record<string, string>)[
+              paymentBusinessTypeKey(pay.sourceType)
+            ],
+          )}
+          {pay.paymentStage
+            ? ` · ${t(`purchase.${stageLabelKey(pay.paymentStage)}`, (purchaseZh as Record<string, string>)[stageLabelKey(pay.paymentStage)])}`
+            : ''}
+        </span>
+      ),
+    },
+    {
+      title: t('purchase.payColPayee', '收款对象'),
+      dataIndex: 'payeeName',
+      key: 'payeeName',
+      render: (_, pay) => (
+        <>
+          <div>{pay.payeeName}</div>
+          <div className={`${styles.muted} text-xs`}>
+            {pay.sourceType === 'REIMBURSEMENT'
+              ? t('purchase.payableEmpSub', '员工报销实付')
+              : t('purchase.payableDirectSub', '供应商实付')}
+          </div>
+        </>
+      ),
+    },
+    {
+      title: t('purchase.plannedWriteoff', '计划核销'),
+      dataIndex: 'amount',
+      key: 'amount',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, pay) => cny(pay.amount),
+    },
+    {
+      title: t('purchase.actualWriteoff', '实际核销'),
+      dataIndex: 'netPaidAmount',
+      key: 'netPaidAmount',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, pay) => cny(pay.netPaidAmount),
+    },
+    {
+      title: t('purchase.payColRemaining', '未执行'),
+      dataIndex: 'remainingAmount',
+      key: 'remainingAmount',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, pay) => cny(pay.remainingAmount),
+    },
+    {
+      title: t('purchase.status', '状态'),
+      dataIndex: 'executionStatus',
+      key: 'executionStatus',
+      render: (_, pay) => (
+        <PaymentExecutionStatusTag status={pay.executionStatus} />
+      ),
+    },
+    {
+      title: t('purchase.actions', '操作'),
+      key: 'actions',
+      align: 'right',
+      valueType: 'option',
+      render: (_, pay) => (
+        <div className={styles.rowActions}>
+          <Button
+            type="link"
+            size="small"
+            onClick={() =>
+              history.push(`${paymentDetailPath(pay.id)}?from=SUPPLIER`)
+            }
+          >
+            {t('purchase.detail', '详情')}
+          </Button>
+          {canExecutePay &&
+            pay.sourceType === 'PURCHASE' &&
+            pay.hasUnknownTransaction && (
+              <Button
+                type="link"
+                size="small"
+                onClick={() => setResolvePaymentId(pay.id)}
+              >
+                {t('purchase.reimbActionResolveUnknown', '核对原结果')}
+              </Button>
+            )}
+          {canExecutePay && pay.sourceType === 'PURCHASE' && pay.executable && (
+            <Button
+              type="link"
+              size="small"
+              onClick={() => setExecPaymentId(pay.id)}
+            >
+              {t('purchase.reimbActionPay', '执行支付')}
+            </Button>
+          )}
+        </div>
+      ),
+    },
+  ];
 
   return (
     <WorkspacePage
@@ -189,7 +313,7 @@ function PayableDetailContent({ id }: { id: string }) {
             <div className={styles.muted}>
               {t('purchase.payableColTotal', '账面全额')}
             </div>
-            <div className="mt-1 text-xl font-bold tabular-nums">
+            <div className="mt-1 text-xl font-semibold tabular-nums">
               {cny(payable.totalAmount)}
             </div>
             <div className="mt-2">
@@ -207,7 +331,7 @@ function PayableDetailContent({ id }: { id: string }) {
             <div className={styles.muted}>
               {t('purchase.payableColPaid', '已核销')}
             </div>
-            <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-success)]">
+            <div className="mt-1 text-xl font-semibold tabular-nums text-[var(--ant-color-success)]">
               {cny(payable.paidAmount)}
             </div>
             <div className={`${styles.muted} mt-2`}>
@@ -218,7 +342,7 @@ function PayableDetailContent({ id }: { id: string }) {
             <div className={styles.muted}>
               {t('purchase.payableColUnpaid', '未核销')}
             </div>
-            <div className="mt-1 text-xl font-bold tabular-nums text-[var(--ant-color-primary-text)]">
+            <div className="mt-1 text-xl font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
               {cny(payable.unpaidAmount)}
             </div>
             <div className={`${styles.muted} mt-2`}>
@@ -231,7 +355,7 @@ function PayableDetailContent({ id }: { id: string }) {
             <div className={styles.muted}>
               {t('purchase.payableColPlanned', '已安排核销')}
             </div>
-            <div className="mt-1 text-xl font-bold tabular-nums">
+            <div className="mt-1 text-xl font-semibold tabular-nums">
               {cny(payable.plannedWriteoffAmount)}
             </div>
             <div className={`${styles.muted} mt-2`}>
@@ -488,104 +612,18 @@ function PayableDetailContent({ id }: { id: string }) {
         >
           <div className="mt-3">
             {payable.payments?.length ? (
-              <GridTable
-                minimum={880}
-                alignRight={[3, 4, 5]}
-                headers={[
-                  t('purchase.payColDocNo', '付款单号'),
-                  t('purchase.payLockedTypeStage', '付款类型 / 阶段'),
-                  t('purchase.payColPayee', '收款对象'),
-                  t('purchase.plannedWriteoff', '计划核销'),
-                  t('purchase.actualWriteoff', '实际核销'),
-                  t('purchase.payColRemaining', '未执行'),
-                  t('purchase.status', '状态'),
-                  t('purchase.actions', '操作'),
-                ]}
-              >
-                {payable.payments.map((pay) => (
-                  <tr key={String(pay.id)}>
-                    <td className={styles.listTitle}>
-                      <Link to={`${paymentDetailPath(pay.id)}?from=SUPPLIER`}>
-                        {pay.paymentNumber}
-                      </Link>
-                    </td>
-                    <td>
-                      <span className="inline-flex items-center gap-1.5">
-                        <span
-                          className={`inline-block h-2 w-2 rounded-full ${
-                            pay.sourceType === 'REIMBURSEMENT'
-                              ? 'bg-emerald-500'
-                              : 'bg-blue-500'
-                          }`}
-                        />
-                        {t(
-                          `purchase.${paymentBusinessTypeKey(pay.sourceType)}`,
-                          (purchaseZh as Record<string, string>)[
-                            paymentBusinessTypeKey(pay.sourceType)
-                          ],
-                        )}
-                        {pay.paymentStage
-                          ? ` · ${t(`purchase.${stageLabelKey(pay.paymentStage)}`, (purchaseZh as Record<string, string>)[stageLabelKey(pay.paymentStage)])}`
-                          : ''}
-                      </span>
-                    </td>
-                    <td>
-                      <div>{pay.payeeName}</div>
-                      <div className={`${styles.muted} text-xs`}>
-                        {pay.sourceType === 'REIMBURSEMENT'
-                          ? t('purchase.payableEmpSub', '员工报销实付')
-                          : t('purchase.payableDirectSub', '供应商实付')}
-                      </div>
-                    </td>
-                    <td className="quote-right">{cny(pay.amount)}</td>
-                    <td className="quote-right">{cny(pay.netPaidAmount)}</td>
-                    <td className="quote-right">{cny(pay.remainingAmount)}</td>
-                    <td>
-                      <PaymentExecutionStatusTag status={pay.executionStatus} />
-                    </td>
-                    <td>
-                      <div className={styles.rowActions}>
-                        <Button
-                          type="link"
-                          size="small"
-                          onClick={() =>
-                            history.push(
-                              `${paymentDetailPath(pay.id)}?from=SUPPLIER`,
-                            )
-                          }
-                        >
-                          {t('purchase.detail', '详情')}
-                        </Button>
-                        {canExecutePay &&
-                          pay.sourceType === 'PURCHASE' &&
-                          pay.hasUnknownTransaction && (
-                            <Button
-                              type="link"
-                              size="small"
-                              onClick={() => setResolvePaymentId(pay.id)}
-                            >
-                              {t(
-                                'purchase.reimbActionResolveUnknown',
-                                '核对原结果',
-                              )}
-                            </Button>
-                          )}
-                        {canExecutePay &&
-                          pay.sourceType === 'PURCHASE' &&
-                          pay.executable && (
-                            <Button
-                              type="link"
-                              size="small"
-                              onClick={() => setExecPaymentId(pay.id)}
-                            >
-                              {t('purchase.reimbActionPay', '执行支付')}
-                            </Button>
-                          )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </GridTable>
+              <ProTable<Finance.PaymentOrder>
+                rowKey="id"
+                columns={paymentColumns}
+                dataSource={payable.payments}
+                search={false}
+                options={false}
+                pagination={false}
+                toolBarRender={false}
+                cardProps={false}
+                dateFormatter="string"
+                scroll={{ x: 880 }}
+              />
             ) : (
               <div className="grid justify-items-center gap-2 py-8 text-center">
                 <p className={`${styles.muted} m-0`}>

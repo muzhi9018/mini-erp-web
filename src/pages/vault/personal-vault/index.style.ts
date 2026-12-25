@@ -38,7 +38,7 @@ export const useStyles = createStyles(({ css, token }) => ({
     margin: 0 0 22px;
     color: ${token.colorTextHeading};
     font-size: clamp(30px, 3.1vw, 44px);
-    font-weight: 650;
+    font-weight: 600;
     letter-spacing: -0.04em;
     line-height: 1.4;
     span {

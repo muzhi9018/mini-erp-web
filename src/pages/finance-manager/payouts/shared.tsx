@@ -1,3 +1,4 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { history, Link } from '@umijs/max';
 import {
   Alert,
@@ -11,8 +12,6 @@ import {
   Timeline,
 } from 'antd';
 import type { ReactNode } from 'react';
-import { GridTable } from '@/components/GridTable';
-import { Paginator } from '@/components/Paginator';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { type TranslateFn, useI18n } from '@/hooks/useI18n';
 import financeZh from '@/locales/zh-CN/finance';
@@ -173,51 +172,6 @@ export function PayoutCombinedStateTag({
         ],
       )}
     </Tag>
-  );
-}
-
-export function payoutListHeaders(t: TranslateFn, kind: PayoutKind) {
-  return kind === 'PAYROLL'
-    ? [
-        t('finance.payoutColDocPayroll', '工资单'),
-        t('finance.payoutColSalesperson', '销售员'),
-        t('finance.payoutColBelongMonth', '归属月份'),
-        t('finance.payoutColPlanDate', '计划发放日期'),
-        t('finance.payoutSalaryColumn', '基本工资'),
-        t('finance.payoutColOrderCommission', '订单销售提成'),
-        t('finance.payoutColTotal', '整单应发'),
-        t('finance.payoutColState', '状态'),
-        t('finance.payoutColActions', '操作'),
-      ]
-    : [
-        t('finance.payoutColDocAgent', '佣金结算单'),
-        t('finance.payoutColAgentName', '代理'),
-        t('finance.payoutColBelongMonth', '归属月份'),
-        t('finance.payoutColPlanDate', '计划发放日期'),
-        t('finance.payoutColTotal', '整单应发'),
-        t('finance.payoutColState', '状态'),
-        t('finance.payoutColActions', '操作'),
-      ];
-}
-
-export function PayoutListFooter({
-  page,
-  total,
-  onChange,
-}: {
-  page: number;
-  total: number;
-  onChange: (page: number) => void;
-}) {
-  const t = useI18n();
-  const { styles } = useStyles();
-  return (
-    <footer className={styles.listPager}>
-      <span className={styles.muted}>
-        {t('finance.recordCount', '共 {count} 条', { count: total })}
-      </span>
-      <Paginator page={page} total={total} onChange={onChange} />
-    </footer>
   );
 }
 
@@ -689,35 +643,53 @@ export function EmployeePayoutTable({
       />
     );
   }
-  return (
-    <GridTable
-      minimum={460}
-      alignRight={[1]}
-      headers={[
-        t('purchase.colEmployeePayoutTime', '付款时间'),
-        t('purchase.colEmployeePayoutAmount', '实付金额'),
-        t('purchase.colEmployeePayoutReceipt', '凭证回单'),
-      ]}
-    >
-      {transactions.map((txn) => {
+  const columns: ProColumns<Finance.FundTransaction>[] = [
+    {
+      title: t('purchase.colEmployeePayoutTime', '付款时间'),
+      dataIndex: 'occurredAt',
+      key: 'occurredAt',
+      render: (_, txn) => (txn.occurredAt ? dateText(txn.occurredAt) : '—'),
+    },
+    {
+      title: t('purchase.colEmployeePayoutAmount', '实付金额'),
+      dataIndex: 'amount',
+      key: 'amount',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, txn) => {
         const isRefund = txn.transactionType === 'REFUND';
         return (
-          <tr key={String(txn.id)}>
-            <td>{txn.occurredAt ? dateText(txn.occurredAt) : '—'}</td>
-            <td
-              className={`quote-right whitespace-nowrap${isRefund ? ' text-[var(--ant-color-error)]' : ''}`}
-            >
-              {isRefund
-                ? `−${cny(absAmount(txn.amount))}`
-                : cny(absAmount(txn.amount))}
-            </td>
-            <td>
-              <VoucherPreviewTrigger attachments={txn.attachments} />
-            </td>
-          </tr>
+          <span
+            className={isRefund ? 'text-[var(--ant-color-error)]' : undefined}
+          >
+            {isRefund
+              ? `−${cny(absAmount(txn.amount))}`
+              : cny(absAmount(txn.amount))}
+          </span>
         );
-      })}
-    </GridTable>
+      },
+    },
+    {
+      title: t('purchase.colEmployeePayoutReceipt', '凭证回单'),
+      key: 'attachments',
+      render: (_, txn) => (
+        <VoucherPreviewTrigger attachments={txn.attachments} />
+      ),
+    },
+  ];
+  return (
+    <ProTable<Finance.FundTransaction>
+      rowKey="id"
+      columns={columns}
+      dataSource={transactions}
+      search={false}
+      options={false}
+      pagination={false}
+      toolBarRender={false}
+      cardProps={false}
+      dateFormatter="string"
+      scroll={{ x: 460 }}
+    />
   );
 }
 
@@ -750,57 +722,96 @@ export function PayoutTransactionsTable({
       />
     );
   }
-  return (
-    <GridTable
-      minimum={minimum}
-      alignRight={canBalance ? [2, 3] : [2]}
-      headers={[
-        t('purchase.colTxnNumber', '资金流水号'),
-        t('purchase.colAccount', '公司付款账户'),
-        t('purchase.colTxnAmount', '实付 / 退回金额'),
-        ...(canBalance ? [t('purchase.colBalanceAfter', '入账后余额')] : []),
-        t('purchase.colOccurredAt', '实际发生 / 入账时间'),
-        t('purchase.colVoucherRemark', '回单 / 备注'),
-      ]}
-    >
-      {transactions.map((txn) => (
-        <tr key={String(txn.id)}>
-          <td className="font-mono text-xs">
-            {txn.ledgerNumber || txn.id}
-            {showStatus && txn.status && (
-              <div className={styles.muted}>
-                {payoutTxnStatusLabel(t, txn.status)}
-              </div>
-            )}
-          </td>
-          <td>
-            {txn.accountTitle ||
-              (txn.accountId != null
-                ? accountTitleById?.get(String(txn.accountId)) ||
-                  String(txn.accountId)
-                : accountFallback)}
-          </td>
-          <td className="quote-right">{cny(absAmount(txn.amount))}</td>
-          {canBalance && (
-            <td className="quote-right">{cny(txn.balanceAfter)}</td>
+  const columns: ProColumns<Finance.FundTransaction>[] = [
+    {
+      title: t('purchase.colTxnNumber', '资金流水号'),
+      dataIndex: 'ledgerNumber',
+      key: 'ledgerNumber',
+      className: 'font-mono text-xs',
+      render: (_, txn) => (
+        <>
+          {txn.ledgerNumber || txn.id}
+          {showStatus && txn.status && (
+            <div className={styles.muted}>
+              {payoutTxnStatusLabel(t, txn.status)}
+            </div>
           )}
-          <td>
-            <div>{txn.occurredAt ? dateText(txn.occurredAt) : '—'}</div>
-            {showPostedAt && txn.postedAt && (
-              <div className={styles.muted}>{dateText(txn.postedAt)}</div>
-            )}
-          </td>
-          <td>
-            <VoucherPreviewTrigger attachments={txn.attachments} />
-            {(showReason ? txn.remark || txn.reason : txn.remark) && (
-              <div className={styles.muted}>
-                {showReason ? txn.remark || txn.reason : txn.remark}
-              </div>
-            )}
-          </td>
-        </tr>
-      ))}
-    </GridTable>
+        </>
+      ),
+    },
+    {
+      title: t('purchase.colAccount', '公司付款账户'),
+      dataIndex: 'accountTitle',
+      key: 'accountTitle',
+      render: (_, txn) =>
+        txn.accountTitle ||
+        (txn.accountId != null
+          ? accountTitleById?.get(String(txn.accountId)) ||
+            String(txn.accountId)
+          : accountFallback),
+    },
+    {
+      title: t('purchase.colTxnAmount', '实付 / 退回金额'),
+      dataIndex: 'amount',
+      key: 'amount',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, txn) => cny(absAmount(txn.amount)),
+    },
+    ...(canBalance
+      ? [
+          {
+            title: t('purchase.colBalanceAfter', '入账后余额'),
+            dataIndex: 'balanceAfter',
+            key: 'balanceAfter',
+            align: 'right' as const,
+            className: 'quote-right whitespace-nowrap',
+            render: (_: unknown, txn: Finance.FundTransaction) =>
+              cny(txn.balanceAfter),
+          },
+        ]
+      : []),
+    {
+      title: t('purchase.colOccurredAt', '实际发生 / 入账时间'),
+      dataIndex: 'occurredAt',
+      key: 'occurredAt',
+      render: (_, txn) => (
+        <>
+          <div>{txn.occurredAt ? dateText(txn.occurredAt) : '—'}</div>
+          {showPostedAt && txn.postedAt && (
+            <div className={styles.muted}>{dateText(txn.postedAt)}</div>
+          )}
+        </>
+      ),
+    },
+    {
+      title: t('purchase.colVoucherRemark', '回单 / 备注'),
+      key: 'voucherRemark',
+      render: (_, txn) => (
+        <>
+          <VoucherPreviewTrigger attachments={txn.attachments} />
+          {(showReason ? txn.remark || txn.reason : txn.remark) && (
+            <div className={styles.muted}>
+              {showReason ? txn.remark || txn.reason : txn.remark}
+            </div>
+          )}
+        </>
+      ),
+    },
+  ];
+  return (
+    <ProTable<Finance.FundTransaction>
+      rowKey="id"
+      columns={columns}
+      dataSource={transactions}
+      search={false}
+      options={false}
+      pagination={false}
+      toolBarRender={false}
+      cardProps={false}
+      dateFormatter="string"
+      scroll={{ x: minimum }}
+    />
   );
 }
 

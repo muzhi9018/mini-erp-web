@@ -1,3 +1,4 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useMutation } from '@tanstack/react-query';
 import {
   Alert,
@@ -12,7 +13,6 @@ import {
 import dayjs, { type Dayjs } from 'dayjs';
 import { useRef, useState } from 'react';
 import { Field } from '@/components/Field';
-import { GridTable } from '@/components/GridTable';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { useI18n } from '@/hooks/useI18n';
@@ -244,6 +244,81 @@ export function PurchaseOrderInvoiceModal({
     onCancel,
   );
 
+  const columns: ProColumns<InvoiceDraftRow>[] = [
+    {
+      title: t('purchase.itemName', '采购项名称'),
+      key: 'productName',
+      search: false,
+      render: (_, row) => (
+        <>
+          <strong>{row.productName}</strong>
+          <div className={styles.muted}>
+            {t('purchase.orderedQty', '采购数量')}: {row.orderedQuantity}{' '}
+            {row.unitName || ''} · {cny(row.orderedUnitPrice)}
+          </div>
+        </>
+      ),
+    },
+    {
+      title: `${t('purchase.invoiceLineQty', '发票数量')} *`,
+      key: 'quantity',
+      search: false,
+      render: (_, row) => (
+        <Input
+          className="w-[120px]"
+          inputMode="decimal"
+          value={row.quantity}
+          onChange={(e) => {
+            const val = e.target.value;
+            setRows((prev) =>
+              prev.map((item) =>
+                item.purchaseItemId === row.purchaseItemId
+                  ? { ...item, quantity: val }
+                  : item,
+              ),
+            );
+            setDirty(true);
+          }}
+        />
+      ),
+    },
+    {
+      title: `${t('purchase.invoiceLinePrice', '发票单价（CNY）')} *`,
+      key: 'unitPrice',
+      search: false,
+      render: (_, row) => (
+        <Input
+          className="w-[140px]"
+          prefix="¥"
+          inputMode="decimal"
+          value={row.unitPrice}
+          onChange={(e) => {
+            const val = e.target.value;
+            setRows((prev) =>
+              prev.map((item) =>
+                item.purchaseItemId === row.purchaseItemId
+                  ? { ...item, unitPrice: val }
+                  : item,
+              ),
+            );
+            setDirty(true);
+          }}
+        />
+      ),
+    },
+    {
+      title: t('purchase.invoiceLineAmount', '发票小计'),
+      key: 'lineAmount',
+      align: 'right',
+      search: false,
+      className: 'whitespace-nowrap',
+      render: (_, row) => {
+        const lineCents = calcLineAmountCents(row.quantity, row.unitPrice);
+        return lineCents != null ? cny(centsText(lineCents)) : '—';
+      },
+    },
+  ];
+
   return (
     <Modal
       open
@@ -392,72 +467,19 @@ export function PurchaseOrderInvoiceModal({
           </div>
         </div>
 
-        <GridTable
-          minimum={680}
-          alignRight={[3]}
-          headers={[
-            t('purchase.itemName', '采购项名称'),
-            `${t('purchase.invoiceLineQty', '发票数量')} *`,
-            `${t('purchase.invoiceLinePrice', '发票单价（CNY）')} *`,
-            t('purchase.invoiceLineAmount', '发票小计'),
-          ]}
-        >
-          {rows.map((row) => {
-            const lineCents = calcLineAmountCents(row.quantity, row.unitPrice);
-            return (
-              <tr key={String(row.purchaseItemId)}>
-                <td>
-                  <strong>{row.productName}</strong>
-                  <div className={styles.muted}>
-                    {t('purchase.orderedQty', '采购数量')}:{' '}
-                    {row.orderedQuantity} {row.unitName || ''} ·{' '}
-                    {cny(row.orderedUnitPrice)}
-                  </div>
-                </td>
-                <td>
-                  <Input
-                    className="w-[120px]"
-                    inputMode="decimal"
-                    value={row.quantity}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setRows((prev) =>
-                        prev.map((item) =>
-                          item.purchaseItemId === row.purchaseItemId
-                            ? { ...item, quantity: val }
-                            : item,
-                        ),
-                      );
-                      setDirty(true);
-                    }}
-                  />
-                </td>
-                <td>
-                  <Input
-                    className="w-[140px]"
-                    prefix="¥"
-                    inputMode="decimal"
-                    value={row.unitPrice}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setRows((prev) =>
-                        prev.map((item) =>
-                          item.purchaseItemId === row.purchaseItemId
-                            ? { ...item, unitPrice: val }
-                            : item,
-                        ),
-                      );
-                      setDirty(true);
-                    }}
-                  />
-                </td>
-                <td className="quote-right whitespace-nowrap">
-                  {lineCents != null ? cny(centsText(lineCents)) : '—'}
-                </td>
-              </tr>
-            );
-          })}
-        </GridTable>
+        <ProTable<InvoiceDraftRow>
+          className="erp-table-custom"
+          rowKey={(row) => String(row.purchaseItemId)}
+          columns={columns}
+          dataSource={rows}
+          search={false}
+          options={false}
+          dateFormatter="string"
+          pagination={false}
+          toolBarRender={false}
+          cardProps={false}
+          scroll={{ x: 680 }}
+        />
 
         <Field label={t('purchase.invoiceVoucher', '发票凭证')} required>
           {() => (

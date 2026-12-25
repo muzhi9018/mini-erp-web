@@ -1,4 +1,5 @@
 import { PictureOutlined } from '@ant-design/icons';
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQueryClient } from '@tanstack/react-query';
 import { history, useAccess } from '@umijs/max';
 import {
@@ -59,7 +60,6 @@ import {
   dateText,
   errorMessage,
   Field,
-  GridTable,
   money,
   Panel,
   quoteDetailPath,
@@ -178,28 +178,50 @@ export default function QuotationEditor({
         return;
       }
       const rows = [
-        [
-          t('quotation.referencePrice', '参考售价'),
-          money(line.price, line.currency),
-          money(current.referenceSalePrice, current.referenceSaleCurrency),
-        ],
-        [
-          t('quotation.currency', '售价币种'),
-          line.currency,
-          current.referenceSaleCurrency,
-        ],
-        [
-          t('quotation.skuSpec', '商品 / 型号规格'),
-          [line.model, line.specification].filter(Boolean).join(' · '),
-          [current.model, current.specificationText]
+        {
+          label: t('quotation.referencePrice', '参考售价'),
+          before: money(line.price, line.currency),
+          after: money(
+            current.referenceSalePrice,
+            current.referenceSaleCurrency,
+          ),
+        },
+        {
+          label: t('quotation.currency', '售价币种'),
+          before: line.currency,
+          after: current.referenceSaleCurrency,
+        },
+        {
+          label: t('quotation.skuSpec', '商品 / 型号规格'),
+          before: [line.model, line.specification].filter(Boolean).join(' · '),
+          after: [current.model, current.specificationText]
             .filter(Boolean)
             .join(' · '),
-        ],
-        [
-          t('quotation.unitPrecision', '单位 / 精度'),
-          `${line.unit} / ${line.scale}`,
-          `${current.unitName} / ${current.quantityScale}`,
-        ],
+        },
+        {
+          label: t('quotation.unitPrecision', '单位 / 精度'),
+          before: `${line.unit} / ${line.scale}`,
+          after: `${current.unitName} / ${current.quantityScale}`,
+        },
+      ];
+      const refreshColumns: ProColumns<(typeof rows)[number]>[] = [
+        {
+          title: t('quotation.changedField', '变更项'),
+          dataIndex: 'label',
+          key: 'label',
+        },
+        {
+          title: t('quotation.draftValue', '当前草稿'),
+          dataIndex: 'before',
+          key: 'before',
+          render: (_, row) => row.before || '—',
+        },
+        {
+          title: t('quotation.latestValue', '最新商品资料'),
+          dataIndex: 'after',
+          key: 'after',
+          render: (_, row) => <strong>{row.after || '—'}</strong>,
+        },
       ];
       modal.confirm({
         title: t('quotation.refreshTitle', '确认使用最新商品资料'),
@@ -207,23 +229,18 @@ export default function QuotationEditor({
         okText: t('quotation.refreshConfirm', '确认刷新'),
         cancelText: t('quotation.cancel', '取消'),
         content: (
-          <GridTable
-            headers={[
-              t('quotation.changedField', '变更项'),
-              t('quotation.draftValue', '当前草稿'),
-              t('quotation.latestValue', '最新商品资料'),
-            ]}
-          >
-            {rows.map(([label, before, after]) => (
-              <tr key={label}>
-                <td>{label}</td>
-                <td>{before || '—'}</td>
-                <td>
-                  <strong>{after || '—'}</strong>
-                </td>
-              </tr>
-            ))}
-          </GridTable>
+          <ProTable<(typeof rows)[number]>
+            rowKey="label"
+            size="small"
+            columns={refreshColumns}
+            dataSource={rows}
+            search={false}
+            options={false}
+            dateFormatter="string"
+            pagination={false}
+            toolBarRender={false}
+            cardProps={false}
+          />
         ),
         onOk: () => {
           changeLine(line.key, (previous) => selectLine(current, previous));

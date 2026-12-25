@@ -1,8 +1,8 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@umijs/max';
 import { Alert, Button, DatePicker, Empty, Modal, Spin, Tag } from 'antd';
 import { useState } from 'react';
-import { GridTable } from '@/components/GridTable';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
@@ -106,6 +106,74 @@ export default function AgentGenerateModal({
           { month: businessMonthText(preview?.payoutMonth) },
         )
       : undefined);
+  const itemColumns: ProColumns<Finance.AgentPayoutItem>[] = [
+    {
+      title: t('finance.payoutOrderNumber', '来源订单'),
+      dataIndex: 'orderNumber',
+      key: 'orderNumber',
+      className: styles.listTitle,
+      render: (_, item) =>
+        canOpenOrder && item.orderId ? (
+          <Link
+            to={`/sales-manager/sales-order/${encodeURIComponent(String(item.orderId))}`}
+          >
+            {item.orderNumber || '—'}
+          </Link>
+        ) : (
+          <strong>{item.orderNumber || '—'}</strong>
+        ),
+    },
+    {
+      title: t('finance.payoutCustomer', '客户'),
+      dataIndex: 'customerName',
+      key: 'customerName',
+      render: (_, item) => item.customerName || '—',
+    },
+    {
+      title: t('finance.payoutColPerson', '人员'),
+      dataIndex: 'salespersonName',
+      key: 'salespersonName',
+      render: (_, item) => item.salespersonName || '—',
+    },
+    {
+      title: t('finance.payoutCompletionMonth', '完结归属月'),
+      dataIndex: 'completionMonth',
+      key: 'completionMonth',
+      className: 'whitespace-nowrap',
+      render: (_, item) => (
+        <>
+          {item.completionMonth || '—'}
+          {item.postedAt && (
+            <div className={styles.muted}>{dateText(item.postedAt)}</div>
+          )}
+        </>
+      ),
+    },
+    {
+      title: t('finance.payoutAgentA1', '逐单 A1 合计'),
+      dataIndex: 'agentCommissionShare',
+      key: 'agentCommissionShare',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, item) => cny6(item.agentCommissionShare),
+    },
+    {
+      title: t('finance.payoutAgentA2', '逐单 A2 合计'),
+      dataIndex: 'agentProfitShare',
+      key: 'agentProfitShare',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, item) => cny6(item.agentProfitShare),
+    },
+    {
+      title: t('finance.payoutAgentAmount', '佣金合计'),
+      dataIndex: 'amount',
+      key: 'amount',
+      align: 'right',
+      className: 'quote-right whitespace-nowrap',
+      render: (_, item) => <strong>{cny(item.amount)}</strong>,
+    },
+  ];
 
   return (
     <>
@@ -378,57 +446,20 @@ export default function AgentGenerateModal({
                         )}
                         {agent.items?.length ? (
                           <div className="mt-2 min-w-0 max-w-full">
-                            <GridTable
-                              minimum={1080}
-                              alignRight={[4, 5, 6]}
-                              headers={[
-                                t('finance.payoutOrderNumber', '来源订单'),
-                                t('finance.payoutCustomer', '客户'),
-                                t('finance.payoutColPerson', '人员'),
-                                t(
-                                  'finance.payoutCompletionMonth',
-                                  '完结归属月',
-                                ),
-                                t('finance.payoutAgentA1', '逐单 A1 合计'),
-                                t('finance.payoutAgentA2', '逐单 A2 合计'),
-                                t('finance.payoutAgentAmount', '佣金合计'),
-                              ]}
-                            >
-                              {(agent.items ?? []).map((item) => (
-                                <tr key={String(item.id ?? item.completionId)}>
-                                  <td className={styles.listTitle}>
-                                    {canOpenOrder && item.orderId ? (
-                                      <Link
-                                        to={`/sales-manager/sales-order/${encodeURIComponent(String(item.orderId))}`}
-                                      >
-                                        {item.orderNumber || '—'}
-                                      </Link>
-                                    ) : (
-                                      <strong>{item.orderNumber || '—'}</strong>
-                                    )}
-                                  </td>
-                                  <td>{item.customerName || '—'}</td>
-                                  <td>{item.salespersonName || '—'}</td>
-                                  <td className="whitespace-nowrap">
-                                    {item.completionMonth || '—'}
-                                    {item.postedAt && (
-                                      <div className={styles.muted}>
-                                        {dateText(item.postedAt)}
-                                      </div>
-                                    )}
-                                  </td>
-                                  <td className="quote-right whitespace-nowrap">
-                                    {cny6(item.agentCommissionShare)}
-                                  </td>
-                                  <td className="quote-right whitespace-nowrap">
-                                    {cny6(item.agentProfitShare)}
-                                  </td>
-                                  <td className="quote-right whitespace-nowrap">
-                                    <strong>{cny(item.amount)}</strong>
-                                  </td>
-                                </tr>
-                              ))}
-                            </GridTable>
+                            <ProTable<Finance.AgentPayoutItem>
+                              rowKey={(item) =>
+                                String(item.id ?? item.completionId)
+                              }
+                              columns={itemColumns}
+                              dataSource={agent.items}
+                              search={false}
+                              options={false}
+                              pagination={false}
+                              toolBarRender={false}
+                              cardProps={false}
+                              dateFormatter="string"
+                              scroll={{ x: 1080 }}
+                            />
                           </div>
                         ) : null}
                       </div>

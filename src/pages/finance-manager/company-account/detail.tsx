@@ -1,9 +1,8 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess, useLocation, useParams } from '@umijs/max';
 import { Alert, App, Button, Descriptions, Tag } from 'antd';
 import { useState } from 'react';
-import { GridTable } from '@/components/GridTable';
-import { Paginator } from '@/components/Paginator';
 import { Panel } from '@/components/Panel';
 import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
@@ -27,6 +26,7 @@ import { useFinanceScopeKey, useFinanceWriter } from '../role';
 import {
   accountStatusKey,
   cny,
+  createFinancePagination,
   type FinanceTextKey,
   isVersionConflict,
 } from '../shared';
@@ -250,6 +250,40 @@ function CompanyAccountDetail() {
       ? lines
       : [t('finance.noSnapshotChanges', '无字段变化')];
   };
+  const changeColumns: ProColumns<Finance.CompanyAccountChange>[] = [
+    {
+      title: t('finance.changeVersion', '版本'),
+      dataIndex: 'accountVersion',
+      key: 'accountVersion',
+      render: (_, change) =>
+        change.beforeData
+          ? `V${change.beforeData.version} → V${change.afterData?.version ?? change.accountVersion}`
+          : `V${change.afterData?.version ?? 0}`,
+    },
+    {
+      title: t('finance.changeTime', '变更时间'),
+      dataIndex: 'gmtCreate',
+      key: 'gmtCreate',
+      render: (_, change) =>
+        change.gmtCreate ? dateText(change.gmtCreate) : '—',
+    },
+    {
+      title: t('finance.operatorRole', '操作角色'),
+      dataIndex: 'operatorRoleCode',
+      key: 'operatorRoleCode',
+      render: (_, change) => roleName(change.operatorRoleCode),
+    },
+    {
+      title: t('finance.beforeAfterValues', '前后值'),
+      key: 'beforeAfterValues',
+      render: (_, change) =>
+        changeLines(change).map((line) => (
+          <div key={line} className={styles.prose}>
+            {line}
+          </div>
+        )),
+    },
+  ];
   if (!canRead) {
     return (
       <WorkspacePage title={t('finance.companyAccountDetailTitle', '账户详情')}>
@@ -552,25 +586,17 @@ function CompanyAccountDetail() {
                 }
               >
                 {ledgerQuery.data?.records.length ? (
-                  <>
-                    <LedgerTable
-                      records={ledgerQuery.data.records}
-                      canBalance={canBalance}
-                      onView={setViewingTransaction}
-                    />
-                    <footer className={styles.listPager}>
-                      <span className={styles.muted}>
-                        {t('finance.recordCount', '共 {count} 条', {
-                          count: ledgerQuery.data.total,
-                        })}
-                      </span>
-                      <Paginator
-                        page={ledgerPage}
-                        total={ledgerQuery.data.total}
-                        onChange={setLedgerPage}
-                      />
-                    </footer>
-                  </>
+                  <LedgerTable
+                    records={ledgerQuery.data.records}
+                    canBalance={canBalance}
+                    onView={setViewingTransaction}
+                    pagination={createFinancePagination({
+                      current: ledgerPage,
+                      total: ledgerQuery.data.total,
+                      t,
+                      onChange: setLedgerPage,
+                    })}
+                  />
                 ) : (
                   <QueryStatus
                     pending={ledgerQuery.isPending}
@@ -593,52 +619,24 @@ function CompanyAccountDetail() {
                 title={t('finance.changeHistoryTitle', '账户资料变更历史')}
               >
                 {changesQuery.data?.records.length ? (
-                  <>
-                    <GridTable
-                      minimum={760}
-                      headers={[
-                        t('finance.changeVersion', '版本'),
-                        t('finance.changeTime', '变更时间'),
-                        t('finance.operatorRole', '操作角色'),
-                        t('finance.beforeAfterValues', '前后值'),
-                      ]}
-                    >
-                      {changesQuery.data.records.map((change) => (
-                        <tr key={String(change.id)}>
-                          <td>
-                            {change.beforeData
-                              ? `V${change.beforeData.version} → V${change.afterData?.version ?? change.accountVersion}`
-                              : `V${change.afterData?.version ?? 0}`}
-                          </td>
-                          <td>
-                            {change.gmtCreate
-                              ? dateText(change.gmtCreate)
-                              : '—'}
-                          </td>
-                          <td>{roleName(change.operatorRoleCode)}</td>
-                          <td>
-                            {changeLines(change).map((line) => (
-                              <div key={line} className={styles.prose}>
-                                {line}
-                              </div>
-                            ))}
-                          </td>
-                        </tr>
-                      ))}
-                    </GridTable>
-                    <footer className={styles.listPager}>
-                      <span className={styles.muted}>
-                        {t('finance.recordCount', '共 {count} 条', {
-                          count: changesQuery.data.total,
-                        })}
-                      </span>
-                      <Paginator
-                        page={changesPage}
-                        total={changesQuery.data.total}
-                        onChange={setChangesPage}
-                      />
-                    </footer>
-                  </>
+                  <ProTable<Finance.CompanyAccountChange>
+                    rowKey="id"
+                    columns={changeColumns}
+                    dataSource={changesQuery.data.records}
+                    loading={changesQuery.isFetching}
+                    search={false}
+                    options={false}
+                    toolBarRender={false}
+                    cardProps={false}
+                    dateFormatter="string"
+                    pagination={createFinancePagination({
+                      current: changesPage,
+                      total: changesQuery.data.total,
+                      t,
+                      onChange: setChangesPage,
+                    })}
+                    scroll={{ x: 760 }}
+                  />
                 ) : (
                   <QueryStatus
                     pending={changesQuery.isPending}

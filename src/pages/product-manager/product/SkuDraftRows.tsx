@@ -1,5 +1,6 @@
 import { DownOutlined, RightOutlined } from '@ant-design/icons';
-import { Alert, Button, Checkbox, Empty, Form, Table } from 'antd';
+import { ProTable } from '@ant-design/pro-components';
+import { Alert, Button, Checkbox, Empty, Form } from 'antd';
 import { type Key, useEffect, useState } from 'react';
 import { useI18n } from '@/hooks/useI18n';
 import { useStyles } from '../index.style';
@@ -129,10 +130,15 @@ function DraftTable({
     );
   }, [rowError]);
   return (
-    <Table
+    <ProTable<(typeof activeRows)[number]>
       className={`${styles.table} ${styles.draftGrid} ${styles.draftSkuGrid}`}
       rowKey="key"
       size="small"
+      search={false}
+      options={false}
+      dateFormatter="string"
+      toolBarRender={false}
+      cardProps={false}
       dataSource={activeRows}
       locale={{
         emptyText: (
@@ -260,13 +266,12 @@ function DraftTable({
         ),
       }}
       columns={[
-        Table.EXPAND_COLUMN,
         {
           title: t('product.draftSpecification', '规格组合'),
           dataIndex: 'label',
-          render: (label) => (
+          render: (_, row) => (
             <span className="font-semibold">
-              {label || t('product.defaultSpec', '默认规格')}
+              {row.label || t('product.defaultSpec', '默认规格')}
             </span>
           ),
         },

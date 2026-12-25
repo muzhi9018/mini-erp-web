@@ -7,20 +7,20 @@ export const useStyles = createStyles(({ token, css }) => ({
     background: ${token.colorBgLayout};
     color: ${token.colorText};
     font-family: ${token.fontFamily};
-    font-size: 14px;
-    line-height: 1.55;
+    font-size: 13px;
+    line-height: 20px;
     h1, h2, p, dl, dd { margin: 0; }
-    h2 { line-height: 1.35; }
-    h3 { font-size: 15px; }
+    h2 { line-height: 24px; }
+    h3 { font-size: 14px; line-height: 20px; font-weight: 600; }
   `,
   header: css`
-    padding: 22px 36px 18px;
+    padding: 20px 36px 18px;
     background: ${token.colorBgContainer};
     border-bottom: 1px solid ${token.colorBorderSecondary};
-    line-height: 1.55;
-    .erp-page-crumb { margin-bottom: 16px; }
+    line-height: 20px;
+    .erp-page-crumb { margin-bottom: 12px; }
     @media (max-width: 800px) {
-      padding: 22px 16px 18px;
+      padding: 20px 16px 18px;
     }
   `,
   compactHeader: css`
@@ -28,33 +28,34 @@ export const useStyles = createStyles(({ token, css }) => ({
   `,
   headline: css`
     display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
-    min-height: 63px;
+    min-height: 56px;
     gap: 12px;
-    @media (max-width: 800px) { min-height: 59px; gap: 16px; }
+    @media (max-width: 800px) { min-height: 54px; gap: 16px; }
   `,
   titleRow: css`
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 12px;
-    min-height: 38px;
-    @media (max-width: 800px) { min-height: 34px; }
+    min-height: 32px;
+    @media (max-width: 800px) { min-height: 30px; }
   `,
   title: css`
     margin: 0;
-    font-size: 29px;
-    line-height: 38px;
-    font-weight: 700;
-    letter-spacing: -.025em;
+    font-size: 24px;
+    line-height: 32px;
+    font-weight: 600;
+    letter-spacing: -.015em;
     overflow-wrap: anywhere;
     outline: none;
-    @media (max-width: 800px) { font-size: 26px; line-height: 34px; }
+    @media (max-width: 800px) { font-size: 22px; line-height: 30px; }
   `,
   subtitle: css`
-    margin-top: 5px;
+    margin-top: 4px;
     color: ${token.colorTextSecondary};
     font-size: 13px;
     line-height: 20px;
+    font-weight: 400;
     overflow-wrap: anywhere;
   `,
   actions: css`
@@ -76,7 +77,7 @@ export const useStyles = createStyles(({ token, css }) => ({
   panel: css`
     background: ${token.colorBgContainer}; border: 1px solid ${token.colorBorderSecondary};
     border-radius: 12px; min-width: 0;
-    h2 { font-size: 19px; line-height: 1.35; font-weight: 670; }
+    h2 { font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -.01em; }
   `,
   padded: css`padding: 22px;`,
   stack: css`display: grid; min-width: 0; gap: 16px;`,
@@ -141,7 +142,7 @@ export const useStyles = createStyles(({ token, css }) => ({
     && { vertical-align: middle; }
     > a {
       display: block; width: fit-content; max-width: 100%;
-      color: ${token.colorText}; font-weight: 650;
+      color: ${token.colorText}; font-weight: 600;
       overflow-wrap: anywhere; text-decoration: none;
     }
     > a:hover { color: ${token.colorPrimary}; text-decoration: underline; }
@@ -200,9 +201,10 @@ export const useStyles = createStyles(({ token, css }) => ({
       display: block;
       margin: 5px 0;
       color: ${token.colorText};
-      font-size: 25px;
+      font-size: 24px;
       font-weight: 600;
-      line-height: 1.55;
+      line-height: 28px;
+      letter-spacing: -.02em;
       font-variant-numeric: tabular-nums;
       overflow-wrap: anywhere;
     }
@@ -210,11 +212,11 @@ export const useStyles = createStyles(({ token, css }) => ({
       display: block;
       color: ${token.colorTextSecondary};
       font-size: 12px;
-      line-height: 18.6px;
+      line-height: 18px;
     }
     @media (max-width: 800px) {
       padding: 14px;
-      > strong { font-size: 20px; }
+      > strong { font-size: 20px; line-height: 24px; }
     }
   `,
   queryFilters: css`
@@ -242,6 +244,7 @@ export const useStyles = createStyles(({ token, css }) => ({
       font-size: 12px;
       font-weight: 500;
       line-height: 18px;
+      letter-spacing: 0.01em;
     }
     .ant-form-item-label > label::after { display: none; }
     .ant-form-item-control-input { min-height: 36px; }
@@ -343,7 +346,7 @@ export const useStyles = createStyles(({ token, css }) => ({
   rowActions: css`
     display: flex; justify-content: flex-end; align-items: center;
     gap: 6px; white-space: nowrap;
-    && .ant-btn-link { height: auto; min-height: 0; padding: 0 3px; font-size: 13px; font-weight: 400; line-height: 20px; }
+    && .ant-btn-link { height: auto; min-height: 0; padding: 0 3px; font-size: 13px; font-weight: 500; line-height: 20px; }
     && .ant-btn-link:hover:not(:disabled) { text-decoration: underline; }
   `,
   muted: css`color: ${token.colorTextSecondary}; font-size: 12px; line-height: 18px;`,

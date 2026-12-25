@@ -3,9 +3,9 @@ import {
   PlusOutlined,
   ReloadOutlined,
 } from '@ant-design/icons';
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { Button, Input, type InputRef, Tag } from 'antd';
 import { useEffect, useRef } from 'react';
-import { GridTable } from '@/components/GridTable';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useI18n } from '@/hooks/useI18n';
 import { centsText, cny } from '@/pages/finance-manager/shared';
@@ -63,6 +63,166 @@ export function PurchaseOrderItemsEditor({
     }
     prevLenRef.current = lines.length;
   }, [lines]);
+
+  const columns: ProColumns<DraftLine>[] = [
+    {
+      title: '#',
+      key: 'index',
+      search: false,
+      className: 'whitespace-nowrap',
+      render: (_, line, idx) => (
+        <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--ant-color-text-secondary)]">
+          {idx + 1}
+          {line.orderItemId && (
+            <span
+              className="inline-block h-2 w-2 rounded-full bg-blue-500"
+              title={t('purchase.itemSourceOrder', '订单带入')}
+            />
+          )}
+        </span>
+      ),
+    },
+    {
+      title: `${t('purchase.itemName', '采购项名称')} *`,
+      key: 'productName',
+      search: false,
+      render: (_, line) => (
+        <Input
+          ref={(node) => {
+            if (node) nameInputRefs.current.set(line.key, node);
+            else nameInputRefs.current.delete(line.key);
+          }}
+          maxLength={256}
+          value={line.productName}
+          placeholder={t('purchase.itemName', '采购项名称')}
+          onChange={(e) =>
+            onUpdateLine(line.key, {
+              productName: e.target.value,
+            })
+          }
+        />
+      ),
+    },
+    {
+      title: t('purchase.itemSpec', '规格说明'),
+      key: 'specification',
+      search: false,
+      render: (_, line) => (
+        <Input
+          maxLength={256}
+          value={line.specification}
+          placeholder={t('purchase.itemSpec', '规格说明')}
+          onChange={(e) =>
+            onUpdateLine(line.key, {
+              specification: e.target.value,
+            })
+          }
+        />
+      ),
+    },
+    {
+      title: `${t('purchase.itemQtyUnit', '数量 / 单位')} *`,
+      key: 'quantity',
+      search: false,
+      render: (_, line) => {
+        const scaleHint =
+          line.orderItemId && line.quantityScale != null
+            ? line.quantityScale
+            : 2;
+        return (
+          <div className="flex gap-1">
+            <Input
+              className="w-[96px]"
+              inputMode="decimal"
+              value={line.quantity}
+              placeholder={`≤${scaleHint}位`}
+              onChange={(e) =>
+                onUpdateLine(line.key, {
+                  quantity: e.target.value,
+                })
+              }
+            />
+            <Input
+              className="w-[82px]"
+              maxLength={64}
+              value={line.unitName}
+              placeholder={t('purchase.itemUnitPlaceholder', '单位（选填）')}
+              onChange={(e) =>
+                onUpdateLine(line.key, {
+                  unitName: e.target.value,
+                })
+              }
+            />
+          </div>
+        );
+      },
+    },
+    {
+      title: `${t('purchase.itemUnitPrice', '采购单价（CNY）')} *`,
+      key: 'unitPrice',
+      search: false,
+      render: (_, line) => (
+        <Input
+          inputMode="decimal"
+          prefix="¥"
+          allowClear
+          value={line.unitPrice}
+          placeholder={t('purchase.waitingUnitPrice', '待填单价')}
+          onChange={(e) =>
+            onUpdateLine(line.key, {
+              unitPrice: e.target.value,
+            })
+          }
+        />
+      ),
+    },
+    {
+      title: t('purchase.itemSubtotal', '小计（CNY）'),
+      key: 'subtotal',
+      align: 'right',
+      search: false,
+      className: 'whitespace-nowrap align-middle',
+      render: (_, line) => {
+        const lineCents = calcLineAmountCents(line.quantity, line.unitPrice);
+        return line.unitPrice.trim() && lineCents != null ? (
+          <strong>¥ {centsText(lineCents)}</strong>
+        ) : (
+          <span className={styles.muted}>
+            {t('purchase.waitingUnitPrice', '待填单价')}
+          </span>
+        );
+      },
+    },
+    {
+      title: t('purchase.itemRemark', '行备注'),
+      key: 'remark',
+      search: false,
+      render: (_, line) => (
+        <Input
+          maxLength={1024}
+          value={line.remark}
+          onChange={(e) => onUpdateLine(line.key, { remark: e.target.value })}
+        />
+      ),
+    },
+    {
+      title: t('purchase.actions', '操作'),
+      key: 'actions',
+      align: 'right',
+      valueType: 'option',
+      search: false,
+      render: (_, line) => (
+        <Button
+          type="text"
+          danger
+          aria-label={t('purchase.removeItem', '移除采购项')}
+          icon={<DeleteOutlined aria-hidden="true" />}
+          onClick={() => onRemoveLine(line.key)}
+        />
+      ),
+    },
+  ];
+
   return (
     <section className={`${styles.panel} ${styles.padded}`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -114,144 +274,19 @@ export function PurchaseOrderItemsEditor({
 
       {lines.length ? (
         <>
-          <GridTable
-            minimum={1040}
-            alignRight={[5]}
-            headers={[
-              '#',
-              `${t('purchase.itemName', '采购项名称')} *`,
-              t('purchase.itemSpec', '规格说明'),
-              `${t('purchase.itemQtyUnit', '数量 / 单位')} *`,
-              `${t('purchase.itemUnitPrice', '采购单价（CNY）')} *`,
-              t('purchase.itemSubtotal', '小计（CNY）'),
-              t('purchase.itemRemark', '行备注'),
-              t('purchase.actions', '操作'),
-            ]}
-          >
-            {lines.map((line, idx) => {
-              const lineCents = calcLineAmountCents(
-                line.quantity,
-                line.unitPrice,
-              );
-              const scaleHint =
-                line.orderItemId && line.quantityScale != null
-                  ? line.quantityScale
-                  : 2;
-              return (
-                <tr key={line.key}>
-                  <td className="whitespace-nowrap">
-                    <span className="inline-flex items-center gap-1.5 font-mono text-xs text-[var(--ant-color-text-secondary)]">
-                      {idx + 1}
-                      {line.orderItemId && (
-                        <span
-                          className="inline-block h-2 w-2 rounded-full bg-blue-500"
-                          title={t('purchase.itemSourceOrder', '订单带入')}
-                        />
-                      )}
-                    </span>
-                  </td>
-                  <td>
-                    <Input
-                      ref={(node) => {
-                        if (node) nameInputRefs.current.set(line.key, node);
-                        else nameInputRefs.current.delete(line.key);
-                      }}
-                      maxLength={256}
-                      value={line.productName}
-                      placeholder={t('purchase.itemName', '采购项名称')}
-                      onChange={(e) =>
-                        onUpdateLine(line.key, {
-                          productName: e.target.value,
-                        })
-                      }
-                    />
-                  </td>
-                  <td>
-                    <Input
-                      maxLength={256}
-                      value={line.specification}
-                      placeholder={t('purchase.itemSpec', '规格说明')}
-                      onChange={(e) =>
-                        onUpdateLine(line.key, {
-                          specification: e.target.value,
-                        })
-                      }
-                    />
-                  </td>
-                  <td>
-                    <div className="flex gap-1">
-                      <Input
-                        className="w-[96px]"
-                        inputMode="decimal"
-                        value={line.quantity}
-                        placeholder={`≤${scaleHint}位`}
-                        onChange={(e) =>
-                          onUpdateLine(line.key, {
-                            quantity: e.target.value,
-                          })
-                        }
-                      />
-                      <Input
-                        className="w-[82px]"
-                        maxLength={64}
-                        value={line.unitName}
-                        placeholder={t(
-                          'purchase.itemUnitPlaceholder',
-                          '单位（选填）',
-                        )}
-                        onChange={(e) =>
-                          onUpdateLine(line.key, {
-                            unitName: e.target.value,
-                          })
-                        }
-                      />
-                    </div>
-                  </td>
-                  <td>
-                    <Input
-                      inputMode="decimal"
-                      prefix="¥"
-                      allowClear
-                      value={line.unitPrice}
-                      placeholder={t('purchase.waitingUnitPrice', '待填单价')}
-                      onChange={(e) =>
-                        onUpdateLine(line.key, {
-                          unitPrice: e.target.value,
-                        })
-                      }
-                    />
-                  </td>
-                  <td className="quote-right whitespace-nowrap align-middle">
-                    {line.unitPrice.trim() && lineCents != null ? (
-                      <strong>¥ {centsText(lineCents)}</strong>
-                    ) : (
-                      <span className={styles.muted}>
-                        {t('purchase.waitingUnitPrice', '待填单价')}
-                      </span>
-                    )}
-                  </td>
-                  <td>
-                    <Input
-                      maxLength={1024}
-                      value={line.remark}
-                      onChange={(e) =>
-                        onUpdateLine(line.key, { remark: e.target.value })
-                      }
-                    />
-                  </td>
-                  <td className="text-right">
-                    <Button
-                      type="text"
-                      danger
-                      aria-label={t('purchase.removeItem', '移除采购项')}
-                      icon={<DeleteOutlined aria-hidden="true" />}
-                      onClick={() => onRemoveLine(line.key)}
-                    />
-                  </td>
-                </tr>
-              );
-            })}
-          </GridTable>
+          <ProTable<DraftLine>
+            className="erp-table-custom"
+            rowKey="key"
+            columns={columns}
+            dataSource={lines}
+            search={false}
+            options={false}
+            dateFormatter="string"
+            pagination={false}
+            toolBarRender={false}
+            cardProps={false}
+            scroll={{ x: 1040 }}
+          />
           <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <Button

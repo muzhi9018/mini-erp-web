@@ -93,7 +93,7 @@ export default function CostItems() {
         <>
           <strong>{item.name}</strong>
           {item.source === 'PURCHASE' && (
-            <div className={styles.muted}>
+            <div className={`${styles.muted} mt-[2px]`}>
               {t('finance.systemHint', '系统保留 · 不可编辑或停用')}
             </div>
           )}
@@ -113,7 +113,7 @@ export default function CostItems() {
                   '采购验收通过时自动归集的系统成本项',
                 )
               : '—')}
-          <div className={styles.muted}>
+          <div className={`${styles.muted} mt-[2px]`}>
             {t('finance.sourceInline', '来源：{source}', {
               source:
                 item.source === 'PURCHASE'
@@ -132,7 +132,7 @@ export default function CostItems() {
         <>
           <FinanceStatusText status={item.status} />
           {item.status === 'DISABLED' && (
-            <div className={styles.muted}>
+            <div className={`${styles.muted} mt-[2px]`}>
               {t(
                 'finance.disabledReason',
                 '停用项不可用于新成本选择，历史记录保留。',

@@ -51,7 +51,9 @@ export const useSupplierStyles = createStyles(({ token, css }) => ({
     overflow-wrap: anywhere;
   `,
   monoAccount: css`
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    display: inline-block;
+    vertical-align: top;
+    font-family: ${token.fontFamilyCode};
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   `,

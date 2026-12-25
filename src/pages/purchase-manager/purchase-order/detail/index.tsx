@@ -1,9 +1,9 @@
+import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess, useModel, useParams } from '@umijs/max';
 import { Alert, App, Button, Input, Modal, Tag, Tooltip } from 'antd';
 import { useState } from 'react';
 import { Field } from '@/components/Field';
-import { GridTable } from '@/components/GridTable';
 import { Panel } from '@/components/Panel';
 import { QueryStatus } from '@/components/QueryStatus';
 import WorkspacePage from '@/components/WorkspacePage';
@@ -409,6 +409,109 @@ function PurchaseDetailContent({
 
   const advMode = detectAdvanceMode(rev?.totalAmount, rev?.advanceAmount);
 
+  type SupplierScheduleRow = (typeof supplierScheduleRows)[number];
+
+  const itemColumns: ProColumns<Purchase.PurchaseOrderItem>[] = [
+    {
+      title: t('purchase.itemSourceTitle', '来源 / 采购项'),
+      key: 'productName',
+      search: false,
+      render: (_, item) => (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Tag color={item.orderItemId ? 'blue' : 'default'}>
+            {item.orderItemId
+              ? t('purchase.itemSourceOrder', '订单带入')
+              : t('purchase.itemSourceManual', '手动录入')}
+          </Tag>
+          <strong>{item.productName}</strong>
+        </div>
+      ),
+    },
+    {
+      title: t('purchase.itemSpec', '规格说明'),
+      key: 'specification',
+      search: false,
+      render: (_, item) => item.specification || '—',
+    },
+    {
+      title: t('purchase.itemUnitPrice', '采购单价（CNY）'),
+      key: 'unitPrice',
+      align: 'right',
+      search: false,
+      render: (_, item) => cny(item.unitPrice),
+    },
+    {
+      title: t('purchase.orderedQty', '采购数量'),
+      key: 'quantity',
+      search: false,
+      render: (_, item) => `${item.quantity} ${item.unitName || ''}`,
+    },
+    {
+      title: t('purchase.itemSubtotal', '小计（CNY）'),
+      key: 'lineAmount',
+      align: 'right',
+      search: false,
+      render: (_, item) => <strong>{cny(item.lineAmount)}</strong>,
+    },
+    {
+      title: t('purchase.itemRemark', '行备注'),
+      key: 'remark',
+      search: false,
+      render: (_, item) => item.remark || '—',
+    },
+  ];
+
+  const scheduleColumns: ProColumns<SupplierScheduleRow>[] = [
+    {
+      title: t('purchase.scheduleStage', '阶段'),
+      key: 'stage',
+      search: false,
+      render: (_, row) =>
+        t(
+          `purchase.${stageLabelKey(row.stage)}`,
+          (purchaseZh as Record<string, string>)[stageLabelKey(row.stage)],
+        ),
+    },
+    {
+      title: t('purchase.scheduleAmount', '阶段金额'),
+      key: 'amount',
+      align: 'right',
+      search: false,
+      render: (_, row) => cny(row.amount),
+    },
+    {
+      title: t('purchase.scheduleCondition', '付款条件'),
+      dataIndex: 'condition',
+      key: 'condition',
+      search: false,
+    },
+    {
+      title: t('purchase.scheduleProgress', '当前进度'),
+      dataIndex: 'progress',
+      key: 'progress',
+      search: false,
+    },
+    {
+      title: t('purchase.schedulePaymentDoc', '付款单'),
+      key: 'payment',
+      search: false,
+      render: (_, row) =>
+        row.payment ? (
+          canPaymentQuery ? (
+            <Link to={paymentDetailPath(row.payment.id)}>
+              {row.payment.paymentNumber}
+            </Link>
+          ) : (
+            row.payment.paymentNumber
+          )
+        ) : (
+          <span className={styles.muted}>
+            {t('purchase.scheduleWaitCondition', '条件满足后自动生成')}
+          </span>
+        ),
+    },
+  ];
+
   return (
     <WorkspacePage
       title={
@@ -696,42 +799,20 @@ function PurchaseDetailContent({
           })}
         >
           <div className="mt-3">
-            <GridTable
-              minimum={940}
-              alignRight={[2, 4]}
-              headers={[
-                t('purchase.itemSourceTitle', '来源 / 采购项'),
-                t('purchase.itemSpec', '规格说明'),
-                t('purchase.itemUnitPrice', '采购单价（CNY）'),
-                t('purchase.orderedQty', '采购数量'),
-                t('purchase.itemSubtotal', '小计（CNY）'),
-                t('purchase.itemRemark', '行备注'),
-              ]}
-            >
-              {(rev?.items ?? []).map((item, idx) => (
-                <tr key={String(item.id ?? idx)}>
-                  <td>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Tag color={item.orderItemId ? 'blue' : 'default'}>
-                        {item.orderItemId
-                          ? t('purchase.itemSourceOrder', '订单带入')
-                          : t('purchase.itemSourceManual', '手动录入')}
-                      </Tag>
-                      <strong>{item.productName}</strong>
-                    </div>
-                  </td>
-                  <td>{item.specification || '—'}</td>
-                  <td className="quote-right">{cny(item.unitPrice)}</td>
-                  <td>
-                    {item.quantity} {item.unitName || ''}
-                  </td>
-                  <td className="quote-right">
-                    <strong>{cny(item.lineAmount)}</strong>
-                  </td>
-                  <td>{item.remark || '—'}</td>
-                </tr>
-              ))}
-            </GridTable>
+            <ProTable<Purchase.PurchaseOrderItem>
+              rowKey={(item) =>
+                String(item.id ?? `${item.productName}-${item.quantity}`)
+              }
+              columns={itemColumns}
+              dataSource={rev?.items ?? []}
+              search={false}
+              options={false}
+              dateFormatter="string"
+              pagination={false}
+              toolBarRender={false}
+              cardProps={false}
+              scroll={{ x: 940 }}
+            />
             <div className="mt-3 flex flex-wrap justify-between gap-2 text-sm">
               <span className={styles.muted}>
                 {t('purchase.itemsCount', '共 {count} 项', {
@@ -751,51 +832,18 @@ function PurchaseDetailContent({
         {supplierScheduleRows.length > 0 && (
           <Panel title={t('purchase.supplierScheduleTitle', '供应商付款约定')}>
             <div className="mt-3">
-              <GridTable
-                minimum={660}
-                alignRight={[1]}
-                headers={[
-                  t('purchase.scheduleStage', '阶段'),
-                  t('purchase.scheduleAmount', '阶段金额'),
-                  t('purchase.scheduleCondition', '付款条件'),
-                  t('purchase.scheduleProgress', '当前进度'),
-                  t('purchase.schedulePaymentDoc', '付款单'),
-                ]}
-              >
-                {supplierScheduleRows.map((row) => (
-                  <tr key={row.stage}>
-                    <td>
-                      {t(
-                        `purchase.${stageLabelKey(row.stage)}`,
-                        (purchaseZh as Record<string, string>)[
-                          stageLabelKey(row.stage)
-                        ],
-                      )}
-                    </td>
-                    <td className="quote-right">{cny(row.amount)}</td>
-                    <td>{row.condition}</td>
-                    <td>{row.progress}</td>
-                    <td>
-                      {row.payment ? (
-                        canPaymentQuery ? (
-                          <Link to={paymentDetailPath(row.payment.id)}>
-                            {row.payment.paymentNumber}
-                          </Link>
-                        ) : (
-                          row.payment.paymentNumber
-                        )
-                      ) : (
-                        <span className={styles.muted}>
-                          {t(
-                            'purchase.scheduleWaitCondition',
-                            '条件满足后自动生成',
-                          )}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </GridTable>
+              <ProTable<SupplierScheduleRow>
+                rowKey="stage"
+                columns={scheduleColumns}
+                dataSource={supplierScheduleRows}
+                search={false}
+                options={false}
+                dateFormatter="string"
+                pagination={false}
+                toolBarRender={false}
+                cardProps={false}
+                scroll={{ x: 660 }}
+              />
             </div>
           </Panel>
         )}

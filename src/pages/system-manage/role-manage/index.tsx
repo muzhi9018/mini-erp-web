@@ -311,6 +311,7 @@ const RoleManage: React.FC = () => {
       title: '角色名称',
       width: 200,
       dataIndex: 'roleName',
+      onCell: () => ({ style: { whiteSpace: 'nowrap' } }),
     },
     {
       title: '角色编码',
@@ -505,6 +506,7 @@ const RoleManage: React.FC = () => {
             return loadListData(params);
           }}
           rowKey="id"
+          scroll={{ x: 970 }}
           pagination={{
             showQuickJumper: true,
             defaultCurrent: queryCache.current,
