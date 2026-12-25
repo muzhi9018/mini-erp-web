@@ -2,11 +2,12 @@ import { CopyOutlined, DeleteOutlined, EditOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { history, useAccess, useModel } from '@umijs/max';
 import type { TablePaginationConfig } from 'antd';
-import { App, Button, Modal, Radio } from 'antd';
+import { App, Button, Modal, Radio, Tooltip } from 'antd';
 import { useEffect, useRef, useState } from 'react';
 import { type TranslateFn, useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { deleteQuotation, getQuotation } from '@/services/sales/quotation';
+import { orderDetailPath, orderPath } from '../sales-order/shared';
 import { useStyles } from '../shared/style';
 import { quoteDetailPath, quotePath, quotePermission } from '../shared/ui';
 
@@ -120,6 +121,7 @@ type ActionRecord = {
   quoteNumber?: string | null;
   title: string;
   orderGenerated: boolean;
+  orderId?: Sales.Id | null;
 };
 
 export function useQuotationActions(
@@ -132,26 +134,42 @@ export function useQuotationActions(
   const canCreateOrder =
     initialState?.currentUser?.roleCode?.toUpperCase() === 'SALES' &&
     hasPermission('sales-manager:sales-order:create');
+  const canQueryOrder =
+    hasPermission('sales-manager:sales-order:query') ||
+    hasPermission('sales-manager:sales-order:query-all');
   const { message, modal } = App.useApp();
   const client = useQueryClient();
   const [copy, setCopy] = useState<ActionRecord>();
   const [clearCustomer, setClearCustomer] = useState(false);
   const actions = (row: ActionRecord) => (
     <>
-      {!row.orderGenerated && hasPermission(quotePermission('update')) && (
-        <Button
-          type={fromDetailPage ? 'default' : 'link'}
-          size={fromDetailPage ? 'middle' : 'small'}
-          icon={fromDetailPage && <EditOutlined aria-hidden="true" />}
-          onClick={() =>
-            history.push(
-              `${quoteDetailPath(row.id)}/edit${fromDetailPage ? '?from=detail' : ''}`,
-            )
-          }
-        >
-          {t('quotation.edit', '修改')}
-        </Button>
-      )}
+      {hasPermission(quotePermission('update')) &&
+        (row.orderGenerated ? (
+          !fromDetailPage && (
+            <Tooltip
+              title={t('quotation.editLockedTip', '已生成订单，不可修改')}
+            >
+              <span>
+                <Button type="link" size="small" disabled>
+                  {t('quotation.edit', '修改')}
+                </Button>
+              </span>
+            </Tooltip>
+          )
+        ) : (
+          <Button
+            type={fromDetailPage ? 'default' : 'link'}
+            size={fromDetailPage ? 'middle' : 'small'}
+            icon={fromDetailPage && <EditOutlined aria-hidden="true" />}
+            onClick={() =>
+              history.push(
+                `${quoteDetailPath(row.id)}/edit${fromDetailPage ? '?from=detail' : ''}`,
+              )
+            }
+          >
+            {t('quotation.edit', '修改')}
+          </Button>
+        ))}
       {hasPermission(quotePermission('create')) &&
         hasPermission(quotePermission('query')) && (
           <Button
@@ -176,52 +194,80 @@ export function useQuotationActions(
             )
           }
         >
-          {t('quotation.toOrder', '转为订单')}
+          {t('quotation.toOrder', '生成订单')}
         </Button>
       )}
-      {!row.orderGenerated && hasPermission(quotePermission('delete')) && (
+      {!fromDetailPage && row.orderGenerated && canQueryOrder && (
         <Button
-          type={fromDetailPage ? 'default' : 'link'}
-          size={fromDetailPage ? 'middle' : 'small'}
-          danger
-          icon={fromDetailPage && <DeleteOutlined aria-hidden="true" />}
+          type="link"
+          size="small"
           onClick={() =>
-            modal.confirm({
-              title: t('quotation.deleteQuote', '删除报价单？'),
-              content: t('quotation.deleteHint', '将删除「{name}」。', {
-                name: row.title,
-              }),
-              okText: t('quotation.delete', '删除'),
-              okButtonProps: { danger: true },
-              onOk: async () => {
-                try {
-                  await deleteQuotation({
-                    id: String(row.id),
-                    version: row.version,
-                  });
-                  // 删除末页唯一记录后跳过旧页的立即重取，由新页码查询刷新列表。
-                  if (onDeleted?.() === true) {
-                    await client.invalidateQueries({
-                      queryKey: ['quotations'],
-                      refetchType: 'none',
-                    });
-                  } else {
-                    await client.invalidateQueries({
-                      queryKey: ['quotations'],
-                    });
-                  }
-                  message.success(t('quotation.quoteDeleted', '报价单已删除'));
-                  if (fromDetailPage) history.replace(quotePath);
-                } catch {
-                  /* Global request handler reports errors; keep the list unchanged for retry. */
-                }
-              },
-            })
+            history.push(
+              row.orderId ? orderDetailPath(String(row.orderId)) : orderPath,
+            )
           }
         >
-          {t('quotation.delete', '删除')}
+          {t('quotation.viewOrder', '查看订单')}
         </Button>
       )}
+      {hasPermission(quotePermission('delete')) &&
+        (row.orderGenerated ? (
+          !fromDetailPage && (
+            <Tooltip
+              title={t('quotation.deleteLockedTip', '已生成订单，不可删除')}
+            >
+              <span>
+                <Button type="link" size="small" danger disabled>
+                  {t('quotation.delete', '删除')}
+                </Button>
+              </span>
+            </Tooltip>
+          )
+        ) : (
+          <Button
+            type={fromDetailPage ? 'default' : 'link'}
+            size={fromDetailPage ? 'middle' : 'small'}
+            danger
+            icon={fromDetailPage && <DeleteOutlined aria-hidden="true" />}
+            onClick={() =>
+              modal.confirm({
+                title: t('quotation.deleteQuote', '删除报价单？'),
+                content: t('quotation.deleteHint', '将删除「{name}」。', {
+                  name: row.title,
+                }),
+                okText: t('quotation.delete', '删除'),
+                okButtonProps: { danger: true },
+                onOk: async () => {
+                  try {
+                    await deleteQuotation({
+                      id: String(row.id),
+                      version: row.version,
+                    });
+                    // 删除末页唯一记录后跳过旧页的立即重取，由新页码查询刷新列表。
+                    if (onDeleted?.() === true) {
+                      await client.invalidateQueries({
+                        queryKey: ['quotations'],
+                        refetchType: 'none',
+                      });
+                    } else {
+                      await client.invalidateQueries({
+                        queryKey: ['quotations'],
+                      });
+                    }
+                    message.success(
+                      t('quotation.quoteDeleted', '报价单已删除'),
+                    );
+                    if (fromDetailPage) history.replace(quotePath);
+                  } catch {
+                    /* Global request handler reports errors; keep the list unchanged for retry. */
+                  }
+                },
+              })
+            }
+          >
+            {t('quotation.delete', '删除')}
+          </Button>
+        ))}
     </>
   );
   const dialog = copy && (

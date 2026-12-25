@@ -208,10 +208,10 @@ export default function QuotationList() {
     {
       title: t('quotation.actions', '操作'),
       key: 'actions',
-      align: 'right',
+      align: 'left',
       valueType: 'option',
       render: (_, row) => (
-        <div className={styles.rowActions}>
+        <div className={styles.listRowActions}>
           <Button
             type="link"
             size="small"

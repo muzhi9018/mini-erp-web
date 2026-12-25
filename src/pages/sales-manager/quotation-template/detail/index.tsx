@@ -12,6 +12,7 @@ import {
   dateText,
   Panel,
   ProductLabel,
+  ProductThumbnail,
   QueryStatus,
   quotePermission,
   TemplateLineStatus,
@@ -102,15 +103,30 @@ function TemplateDetail({
     {
       title: t('quotation.templateSku', '商品 / SKU'),
       key: 'sku',
-      render: (_, item) =>
-        item.product ? (
-          <>
-            <ProductLabel
-              name={item.product.productName}
-              code={item.product.code}
-              model={item.product.model}
-              specification={item.product.specificationText}
-            />
+      render: (_, item) => (
+        <div className={styles.detailProduct}>
+          <ProductThumbnail
+            images={item.product?.images}
+            name={item.product?.productName || item.skuId}
+          />
+          <div>
+            {item.product ? (
+              <ProductLabel
+                name={item.product.productName}
+                code={item.product.code}
+                model={item.product.model}
+                specification={item.product.specificationText}
+              />
+            ) : (
+              <>
+                <strong>{item.skuId}</strong>
+                <div className={styles.muted}>
+                  {t('quotation.templateLinePosition', '原明细位置 {line}', {
+                    line: item.sortOrder + 1,
+                  })}
+                </div>
+              </>
+            )}
             {item.remark && (
               <div className={styles.templateLineRemark}>
                 {t('quotation.templateLineRemark', '备注：{remark}', {
@@ -118,24 +134,9 @@ function TemplateDetail({
                 })}
               </div>
             )}
-          </>
-        ) : (
-          <>
-            <strong>{item.skuId}</strong>
-            <div className={styles.muted}>
-              {t('quotation.templateLinePosition', '原明细位置 {line}', {
-                line: item.sortOrder + 1,
-              })}
-            </div>
-            {item.remark && (
-              <div className={styles.templateLineRemark}>
-                {t('quotation.templateLineRemark', '备注：{remark}', {
-                  remark: item.remark,
-                })}
-              </div>
-            )}
-          </>
-        ),
+          </div>
+        </div>
+      ),
     },
     {
       title: t('quotation.templateCurrency', '当前售价币种'),
@@ -228,14 +229,6 @@ function TemplateDetail({
             </dd>
           </div>
         </dl>
-        {data.remark && (
-          <dl className={styles.templateOrderRemark}>
-            <div>
-              <dt>{t('quotation.orderRemark', '整单备注')}</dt>
-              <dd>{data.remark}</dd>
-            </div>
-          </dl>
-        )}
       </Panel>
       <section className={styles.panel}>
         <div className={styles.section}>
@@ -261,6 +254,13 @@ function TemplateDetail({
           scroll={{ x: 830 }}
         />
       </section>
+      <Panel title={t('quotation.orderRemark', '整单备注')}>
+        <div
+          className={`mt-[15px] ${data.remark ? styles.prose : styles.muted}`}
+        >
+          {data.remark || '—'}
+        </div>
+      </Panel>
     </WorkspacePage>
   );
 }

@@ -13,6 +13,7 @@ import {
   dateText,
   Panel,
   ProductLabel,
+  ProductThumbnail,
   QueryStatus,
   QuotationLineAmount,
   QuotationLinePrice,
@@ -69,7 +70,7 @@ function QuotationDetails({ detail }: { detail: Sales.Detail }) {
     {
       title: t('quotation.index', '序号'),
       key: 'index',
-      width: 52,
+      width: 64,
       render: (_, __, index) => (
         <span className={styles.index}>
           {String(index + 1).padStart(2, '0')}
@@ -79,19 +80,27 @@ function QuotationDetails({ detail }: { detail: Sales.Detail }) {
     {
       title: t('quotation.sku', '商品/SKU'),
       key: 'sku',
+      width: 320,
       render: (_, line) => (
-        <ProductLabel
-          name={line.productName}
-          code={line.skuCode}
-          model={line.model}
-          specification={line.specificationText}
-        />
+        <div className={styles.detailProduct}>
+          <ProductThumbnail
+            images={line.images}
+            fallbackUrl={line.productImageUrl}
+            name={line.productName}
+          />
+          <ProductLabel
+            name={line.productName}
+            code={line.skuCode}
+            model={line.model}
+            specification={line.specificationText}
+          />
+        </div>
       ),
     },
     {
       title: t('quotation.price', '单价'),
       key: 'price',
-      width: 112,
+      width: 128,
       align: 'right',
       render: (_, line) => (
         <QuotationLinePrice
@@ -103,7 +112,7 @@ function QuotationDetails({ detail }: { detail: Sales.Detail }) {
     {
       title: t('quotation.quantity', '数量'),
       key: 'quantity',
-      width: 124,
+      width: 108,
       render: (_, line) => (
         <span className={styles.money}>
           {line.quantity} {line.unitName}
@@ -113,20 +122,17 @@ function QuotationDetails({ detail }: { detail: Sales.Detail }) {
     {
       title: t('quotation.discount', '优惠'),
       key: 'discount',
-      width: 260,
+      width: 124,
       render: (_, line) => (
-        <>
+        <span className={`${styles.money} whitespace-nowrap`}>
           <DiscountText discount={line} currency={document.currency} />
-          {line.discountedAmount != null && (
-            <div className={styles.amountCaption}>{document.currency}</div>
-          )}
-        </>
+        </span>
       ),
     },
     {
       title: t('quotation.amount', '金额'),
       key: 'amount',
-      width: 224,
+      width: 176,
       align: 'right',
       render: (_, line) => (
         <QuotationLineAmount

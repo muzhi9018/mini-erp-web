@@ -50,11 +50,6 @@ const useSalesStyles = createStyles(({ css, token }) => ({
     column-gap: 20px;
     dt { margin-bottom: 3px; }
   `,
-  templateOrderRemark: css`
-    && { margin-top: 13px; }
-    dt { color: ${token.colorTextSecondary}; font-size: 12px; margin-bottom: 3px; }
-    dd { white-space: pre-wrap; overflow-wrap: anywhere; }
-  `,
   templateLineRemark: css`
     margin-top: 4px; color: ${token.colorTextSecondary};
     font-size: 12px; line-height: 18px;
@@ -78,6 +73,19 @@ const useSalesStyles = createStyles(({ css, token }) => ({
   detailFacts: css`
     column-gap: 20px;
     dt { margin-bottom: 3px; font-weight: 400; }
+  `,
+  detailProduct: css`
+    display: flex; align-items: flex-start; gap: 12px; min-width: 0;
+    > :last-child { min-width: 0; flex: 1; }
+  `,
+  listRowActions: css`
+    display: flex; justify-content: flex-start; align-items: center;
+    gap: 12px; white-space: nowrap;
+    && .ant-btn-link {
+      height: auto; min-height: 0; padding: 0;
+      font-size: 13px; font-weight: 500; line-height: 20px;
+    }
+    && .ant-btn-link:hover:not(:disabled) { text-decoration: underline; }
   `,
   detailLineRemark: css`
     display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;

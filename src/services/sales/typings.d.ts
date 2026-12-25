@@ -75,6 +75,7 @@ declare namespace Sales {
     customerName?: string | null;
     totalAmount: number;
     orderGenerated: boolean;
+    orderId?: Id | null;
   };
   type Detail = Document & VersionedId & {
     quoteNumber: string;

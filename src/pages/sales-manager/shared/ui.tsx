@@ -1,4 +1,8 @@
-import { FileSearchOutlined, SearchOutlined } from '@ant-design/icons';
+import {
+  FileSearchOutlined,
+  PictureOutlined,
+  SearchOutlined,
+} from '@ant-design/icons';
 import { history } from '@umijs/max';
 import { Input, Tag } from 'antd';
 import { useEffect, useRef, useState } from 'react';
@@ -52,14 +56,85 @@ export function QuotationLinePrice({
   currency: Sales.Currency;
 }) {
   const { styles } = useStyles();
-  const formatted = money(price, currency);
   return (
-    <div className="quote-line-price">
-      <div>{formatted}</div>
-      {formatted !== '—' && (
-        <div className={styles.amountCaption}>{currency}</div>
-      )}
+    <div className={`quote-line-price ${styles.money} whitespace-nowrap`}>
+      {money(price, currency)}
     </div>
+  );
+}
+
+export function ProductThumbnail({
+  images,
+  fallbackUrl,
+  name,
+}: {
+  images?: {
+    url?: string | null;
+    isCover?: boolean;
+    imageSource?: 'SKU' | 'PRODUCT';
+  }[];
+  fallbackUrl?: string | null;
+  name: string;
+}) {
+  const { styles } = useStyles();
+  const t = useI18n();
+  const ordered = [...(images ?? [])].sort(
+    (left, right) =>
+      Number(Boolean(right.isCover)) - Number(Boolean(left.isCover)),
+  );
+  const rawCandidates = [
+    ...ordered
+      .filter((image) => image.url && image.imageSource !== 'PRODUCT')
+      .map((image) => ({ url: image.url as string, source: 'SKU' as const })),
+    ...ordered
+      .filter((image) => image.url && image.imageSource === 'PRODUCT')
+      .map((image) => ({
+        url: image.url as string,
+        source: 'PRODUCT' as const,
+      })),
+    ...(fallbackUrl ? [{ url: fallbackUrl, source: 'PRODUCT' as const }] : []),
+  ];
+  const seen = new Set<string>();
+  const candidates = rawCandidates.filter((item) => {
+    if (seen.has(item.url)) return false;
+    seen.add(item.url);
+    return true;
+  });
+  const [failed, setFailed] = useState<string[]>([]);
+  const current = candidates.find((item) => !failed.includes(item.url));
+  return (
+    <span
+      className={styles.pickerThumb}
+      role="img"
+      aria-label={`${name} · ${
+        current
+          ? current.source === 'SKU'
+            ? t('quotation.sku', '商品/SKU')
+            : t('quotation.productImage', '商品图片')
+          : t('quotation.noImage', '暂无图片')
+      }`}
+      title={name}
+    >
+      {current ? (
+        <img
+          src={current.url}
+          alt=""
+          loading="lazy"
+          onError={() =>
+            setFailed((previous) =>
+              previous.includes(current.url)
+                ? previous
+                : [...previous, current.url],
+            )
+          }
+        />
+      ) : (
+        <span aria-hidden="true">
+          <PictureOutlined />
+          {t('quotation.noImage', '暂无图片')}
+        </span>
+      )}
+    </span>
   );
 }
 
