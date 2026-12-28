@@ -1,4 +1,9 @@
-import { DownOutlined, LockOutlined, PictureOutlined } from '@ant-design/icons';
+import {
+  DownOutlined,
+  InfoCircleOutlined,
+  LockOutlined,
+  PictureOutlined,
+} from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { history, useAccess, useParams } from '@umijs/max';
 import { App, Button, Collapse, Empty, Image, Spin } from 'antd';
@@ -75,7 +80,14 @@ export default function ProductDetail() {
           onClick={() => {
             const status =
               product.status === 'ENABLED' ? 'DISABLED' : 'ENABLED';
+            const isDisabling = status === 'DISABLED';
             modal.confirm({
+              centered: true,
+              width: 416,
+              maskClosable: false,
+              className: isDisabling ? undefined : 'erp-alert-info',
+              icon: isDisabling ? undefined : <InfoCircleOutlined />,
+              autoFocusButton: isDisabling ? 'cancel' : 'ok',
               title: t(
                 'product.statusConfirm',
                 '确认将“{name}”设为{status}？',
@@ -87,6 +99,11 @@ export default function ProductDetail() {
                       : t('product.disabled', '停用'),
                 },
               ),
+              okText: isDisabling
+                ? t('product.confirmDisable', '确认停用')
+                : t('product.confirmEnable', '确认启用'),
+              cancelText: t('product.cancel', '取消'),
+              okButtonProps: isDisabling ? { danger: true } : undefined,
               onOk: async () => {
                 await changeProductStatus({
                   id: product.id,
@@ -114,6 +131,11 @@ export default function ProductDetail() {
           )}
           onClick={() => {
             modal.confirm({
+              centered: true,
+              width: 416,
+              maskClosable: false,
+              className: 'erp-alert-danger',
+              autoFocusButton: 'cancel',
               title: t(
                 'product.deleteConfirm',
                 '确认删除“{name}”？库存必须为零，历史快照将保留。',
@@ -121,6 +143,8 @@ export default function ProductDetail() {
                   name: product.name,
                 },
               ),
+              okText: t('product.confirmDelete', '确认删除'),
+              cancelText: t('product.cancel', '取消'),
               okButtonProps: { danger: true },
               onOk: async () => {
                 await deleteProduct({

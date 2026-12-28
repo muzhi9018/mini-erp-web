@@ -22,6 +22,13 @@ import { useStyles as useOrderStyles } from '../shared/style';
 import { dateText, errorMessage, Field, QueryStatus } from '../shared/ui';
 import { orderDetailPath, type TextKey } from './shared';
 
+/** 展示提成 6 位中间值时去除多余尾随零，至少保留 2 位小数。 */
+export function cnyTrimmed(value?: string | number | null) {
+  const formatted = cny6(value);
+  if (formatted === '—') return formatted;
+  return formatted.replace(/(\.\d{2}\d*?)0+$/, '$1');
+}
+
 export function isValidSettlementReferenceRate(value: string) {
   const text = value.trim();
   if (!text) return true;
@@ -243,7 +250,7 @@ export function CompletionBreakdown({
           <dd>{cny(data.totalCostAmount)}</dd>
         </div>
         <div>
-          <dt>{t('order.profit', '利润')}</dt>
+          <dt>{t('order.preCommissionProfit', '提成前利润')}</dt>
           <dd>{cny(data.profitAmount)}</dd>
         </div>
         <div>
@@ -252,15 +259,15 @@ export function CompletionBreakdown({
         </div>
         <div>
           <dt>{t('order.grossCommission', '原始销售提成 S')}</dt>
-          <dd>{cny6(data.grossCommission)}</dd>
+          <dd>{cnyTrimmed(data.grossCommission)}</dd>
         </div>
         <div>
           <dt>{t('order.agentCommissionShare', '代理销售分配 A1')}</dt>
-          <dd>{cny6(data.agentCommissionShare)}</dd>
+          <dd>{cnyTrimmed(data.agentCommissionShare)}</dd>
         </div>
         <div>
           <dt>{t('order.agentProfitShare', '代理公司分配 A2')}</dt>
-          <dd>{cny6(data.agentProfitShare)}</dd>
+          <dd>{cnyTrimmed(data.agentProfitShare)}</dd>
         </div>
         <div>
           <dt>{t('order.salesNetCommission', '销售净提成')}</dt>
@@ -336,14 +343,18 @@ export type SettlementFieldValues = {
 };
 
 export function SettlementFields({
+  showHints,
   orderCurrency,
+  orderTotalAmount,
   values,
   onChange,
   accounts,
   accountsPending,
   disabled,
 }: {
+  showHints?: boolean;
   orderCurrency: Sales.Currency;
+  orderTotalAmount?: number | null;
   values: SettlementFieldValues;
   onChange: (patch: Partial<SettlementFieldValues>) => void;
   accounts: Finance.CompanyAccount[];
@@ -352,6 +363,8 @@ export function SettlementFields({
 }) {
   const t = useI18n();
   const { styles } = useOrderStyles();
+  const zeroTotalSale =
+    orderTotalAmount != null && Number(orderTotalAmount) === 0;
   const {
     settlementAmount,
     accountId,
@@ -367,16 +380,28 @@ export function SettlementFields({
         required
       >
         {(id) => (
-          <Input
-            id={id}
-            inputMode="decimal"
-            prefix="¥"
-            disabled={disabled}
-            value={settlementAmount}
-            onChange={(event) =>
-              onChange({ settlementAmount: event.target.value })
+          <>
+            {
+              <Input
+                id={id}
+                inputMode="decimal"
+                prefix="¥"
+                disabled={disabled}
+                value={settlementAmount}
+                onChange={(event) =>
+                  onChange({ settlementAmount: event.target.value })
+                }
+              />
             }
-          />
+            {showHints && (
+              <small className={styles.muted}>
+                {t(
+                  'order.settlementAmountHint',
+                  '固定 CNY，允许 0，最多两位小数；同一金额用于内部收入与后续入账。',
+                )}
+              </small>
+            )}
+          </>
         )}
       </Field>
       <Field
@@ -419,19 +444,43 @@ export function SettlementFields({
         )}
       >
         {(id) => (
-          <Input
-            id={id}
-            inputMode="decimal"
-            disabled={disabled}
-            value={referenceRate}
-            placeholder={t(
-              'order.ratePlaceholder',
-              '留空按结算额 ÷ 总售价推导',
+          <>
+            {zeroTotalSale ? (
+              <Input
+                id={id}
+                readOnly
+                disabled
+                value={t('order.rateNotApplicable', '不适用')}
+              />
+            ) : (
+              <Input
+                id={id}
+                inputMode="decimal"
+                disabled={disabled}
+                value={referenceRate}
+                placeholder={t(
+                  'order.ratePlaceholder',
+                  '留空按结算额 ÷ 总售价推导',
+                )}
+                onChange={(event) =>
+                  onChange({ referenceRate: event.target.value })
+                }
+              />
             )}
-            onChange={(event) =>
-              onChange({ referenceRate: event.target.value })
-            }
-          />
+            {showHints && (
+              <small className={styles.muted}>
+                {zeroTotalSale
+                  ? t(
+                      'order.zeroSaleReferenceRateHint',
+                      '总售价为 0 时参考汇率不适用，不改写结算金额。',
+                    )
+                  : t(
+                      'order.referenceRateHint',
+                      '仅用于核对溯源，不自动改写结算金额。',
+                    )}
+              </small>
+            )}
+          </>
         )}
       </Field>
       <div className="col-span-2">
@@ -580,9 +629,16 @@ export function CompletionCostsTable({
   costs: (Finance.SalesOrderCost | Finance.CompletionCostSnapshot)[];
 }) {
   const t = useI18n();
-  const columns: ProColumns<
-    Finance.SalesOrderCost | Finance.CompletionCostSnapshot
-  >[] = [
+  type CostRow = (Finance.SalesOrderCost | Finance.CompletionCostSnapshot) & {
+    _rowKey: string;
+  };
+  const rows: CostRow[] = costs.map((cost, idx) => ({
+    ...cost,
+    _rowKey: String(
+      cost.id ?? `${cost.costItemId ?? cost.costItemName ?? 'cost'}-${idx}`,
+    ),
+  }));
+  const columns: ProColumns<CostRow>[] = [
     {
       title: t('order.costItem', '成本项'),
       key: 'costItemName',
@@ -592,15 +648,20 @@ export function CompletionCostsTable({
       title: t('order.costAmountCny', '金额 · CNY'),
       key: 'amount',
       align: 'right',
-      render: (_, cost) => cny(cost.amount),
+      render: (_, cost) => (
+        <span className="whitespace-nowrap">{cny(cost.amount)}</span>
+      ),
     },
     {
       title: t('order.costSource', '来源'),
       key: 'source',
-      render: (_, cost) =>
-        cost.source === 'PURCHASE'
-          ? t('order.costSourcePurchase', '采购归集')
-          : t('order.costSourceManual', '人工录入'),
+      render: (_, cost) => (
+        <span className="whitespace-nowrap">
+          {cost.source === 'PURCHASE'
+            ? t('order.costSourcePurchase', '采购归集')
+            : t('order.costSourceManual', '人工录入')}
+        </span>
+      ),
     },
     {
       title: t('order.occurredAt', '发生时间'),
@@ -622,14 +683,10 @@ export function CompletionCostsTable({
     },
   ];
   return (
-    <ProTable<Finance.SalesOrderCost | Finance.CompletionCostSnapshot>
-      rowKey={(cost, index) =>
-        String(
-          cost.id ?? `${cost.costItemId ?? cost.costItemName}-${index ?? 0}`,
-        )
-      }
+    <ProTable<CostRow>
+      rowKey="_rowKey"
       columns={columns}
-      dataSource={costs}
+      dataSource={rows}
       search={false}
       options={false}
       dateFormatter="string"
@@ -680,7 +737,7 @@ export function CompletionDiff({
       ),
     },
     {
-      title: t('order.state', '订单状态'),
+      title: t('order.revisionChangeStatus', '变更状态'),
       key: 'changed',
       render: (_, row) => (
         <Tag color={row.changed ? 'blue' : 'default'}>

@@ -25,10 +25,15 @@ export function useUnsavedChanges(
         return;
       }
       modal.confirm({
+        centered: true,
+        width: 416,
+        maskClosable: false,
+        autoFocusButton: 'cancel',
         title: t('component.discardTitle', '放弃未保存的修改？'),
         content: t('component.discardDescription', '当前填写的内容尚未保存。'),
-        okText: t('component.confirm', '确认'),
-        cancelText: t('component.cancel', '取消'),
+        okText: t('component.discardConfirm', '放弃并离开'),
+        cancelText: t('component.continueEditing', '继续填写'),
+        okButtonProps: { danger: true },
         onOk: proceed,
       });
     });

@@ -1,11 +1,118 @@
-import { Button, Input } from 'antd';
+import { Button, Input, Select, Space } from 'antd';
 import { useRef } from 'react';
 import { useI18n } from '@/hooks/useI18n';
 import { currencySymbol, money } from '../../shared/ui';
-import { lineAmount, lineError, type OrderRow } from '../model';
+import {
+  type DiscountError,
+  type DiscountInput,
+  lineCalc,
+  lineError,
+  type OrderRow,
+} from '../model';
 import SkuSelect from '../SkuSelect';
 import { Thumbnail } from '../shared';
 import { useOrderStyles } from '../style';
+
+export function formatDiscountError(
+  error: DiscountError | undefined,
+  maxAmount: string | undefined,
+  currency: Sales.Currency,
+  t: ReturnType<typeof useI18n>,
+) {
+  if (error === 'foldInvalid') {
+    return t('order.discountFoldInvalid', '折扣须为 0～10 折，最多三位小数。');
+  }
+  if (error === 'fixedInvalid') {
+    if (maxAmount !== undefined) {
+      return t(
+        'order.discountAmountRangeInvalid',
+        '金额须为 {min}～{max}，最多两位小数。',
+        {
+          min: money('0.00', currency),
+          max: money(maxAmount, currency),
+        },
+      );
+    }
+    return t('order.discountAmountInvalid', '优惠后金额须非负，最多两位小数。');
+  }
+  return undefined;
+}
+
+export function CompactDiscountControl({
+  id,
+  value,
+  currency,
+  modeLabel,
+  valueLabel,
+  error,
+  onChange,
+}: {
+  id?: string;
+  value: DiscountInput;
+  currency: Sales.Currency;
+  modeLabel?: string;
+  valueLabel: string;
+  error?: string;
+  onChange: (next: DiscountInput) => void;
+}) {
+  const t = useI18n();
+  const { styles } = useOrderStyles();
+  const symbol = currencySymbol(currency) ?? currency;
+  const isNone = value.mode === 'none';
+  return (
+    <Space.Compact block className={styles.compactControl}>
+      <Select
+        id={id}
+        aria-label={modeLabel}
+        style={
+          isNone
+            ? { width: '100%', flex: 1 }
+            : { width: 116, flex: '0 0 116px' }
+        }
+        popupMatchSelectWidth={false}
+        value={value.mode}
+        options={[
+          { value: 'none', label: t('order.discountNone', '无优惠') },
+          { value: 'fold', label: t('order.discountFold', '优惠折扣') },
+          { value: 'fixed', label: t('order.discountFixed', '优惠后金额') },
+        ]}
+        onChange={(mode: DiscountInput['mode']) =>
+          onChange({ mode, value: '' })
+        }
+      />
+      {value.mode === 'fold' && (
+        <Input
+          aria-label={valueLabel}
+          style={{ flex: 1, minWidth: 0 }}
+          inputMode="decimal"
+          maxLength={6}
+          status={error ? 'error' : undefined}
+          value={value.value}
+          suffix={t('order.foldUnit', '折')}
+          placeholder={t('order.foldPlaceholder', '如 9.5')}
+          onChange={(event) =>
+            onChange({ ...value, value: event.target.value })
+          }
+        />
+      )}
+      {value.mode === 'fixed' && (
+        <Input
+          aria-label={valueLabel}
+          style={{ flex: 1, minWidth: 0 }}
+          inputMode="decimal"
+          maxLength={17}
+          status={error ? 'error' : undefined}
+          value={value.value}
+          prefix={symbol}
+          placeholder={t('order.fixedAmountPlaceholder', '请输入金额')}
+          onChange={(event) =>
+            onChange({ ...value, value: event.target.value })
+          }
+        />
+      )}
+    </Space.Compact>
+  );
+}
 
 export function GoodsEditor({
   rows,
@@ -14,6 +121,7 @@ export function GoodsEditor({
   onRemove,
   readOnly = false,
   amounts,
+  originals,
 }: {
   rows: OrderRow[];
   currency: Sales.Currency;
@@ -21,6 +129,7 @@ export function GoodsEditor({
   onRemove?: (index: number) => void;
   readOnly?: boolean;
   amounts?: number[];
+  originals?: number[];
 }) {
   const t = useI18n();
   const { styles } = useOrderStyles();
@@ -36,19 +145,41 @@ export function GoodsEditor({
         <span>
           {t('order.unitPrice', '成交单价')} ({currency})
         </span>
-        <span>{t('order.subtotal', '小计')}</span>
+        <span>{t('order.discount', '优惠')}</span>
+        <span className="order-subtotal-head">
+          {t('order.subtotal', '小计')}
+        </span>
         <span>{t('order.actions', '操作')}</span>
       </div>
       {rows.map((row, index) => {
         const update = (patch: Partial<OrderRow>) => onUpdate?.(index, patch);
         const invalid = lineError(row);
+        const calc = readOnly ? undefined : lineCalc(row);
+        const discountError = readOnly
+          ? undefined
+          : formatDiscountError(calc?.error, calc?.original, currency, t);
+        const dealValue = readOnly
+          ? amounts?.[index]
+          : invalid === 'quantity'
+            ? undefined
+            : calc?.amount;
+        const originalValue = readOnly ? originals?.[index] : calc?.original;
+        const showOriginal = readOnly
+          ? originalValue != null &&
+            dealValue != null &&
+            Number(originalValue) > Number(dealValue)
+          : Boolean(
+              calc?.saved &&
+                calc.saved !== '0.00' &&
+                calc.original !== undefined,
+            );
         return (
           <div className="order-row" key={row.key}>
             <div className="order-image">
               <Thumbnail
                 images={row.source === 'SKU' ? row.images : undefined}
                 label={row.productName || t('order.noImage', '暂无图片')}
-                size={120}
+                size={108}
               />
             </div>
             <div className="order-product">
@@ -180,18 +311,46 @@ export function GoodsEditor({
                 </small>
               )}
             </div>
+            <div className="order-discount">
+              <span className="order-label">{t('order.discount', '优惠')}</span>
+              {readOnly ? (
+                <span className="order-discount-readonly">
+                  {row.discountText || '—'}
+                </span>
+              ) : (
+                <>
+                  <CompactDiscountControl
+                    value={row.discount}
+                    currency={currency}
+                    modeLabel={t(
+                      'order.lineDiscountMode',
+                      '第 {line} 行优惠方式',
+                      { line: index + 1 },
+                    )}
+                    valueLabel={t(
+                      'order.lineDiscountValue',
+                      '第 {line} 行优惠值',
+                      { line: index + 1 },
+                    )}
+                    error={discountError}
+                    onChange={(discount) => update({ discount })}
+                  />
+                  {discountError && (
+                    <small role="alert" className="order-error">
+                      {discountError}
+                    </small>
+                  )}
+                </>
+              )}
+            </div>
             <div className="order-subtotal">
               <span className="order-label">{t('order.subtotal', '小计')}</span>
-              <strong>
-                {money(
-                  amounts?.[index] ??
-                    (invalid === 'quantity' ? undefined : lineAmount(row)),
-                  currency,
-                )}
-              </strong>
-              {row.discountText && (
-                <small>
-                  {t('order.lineDiscountLabel', '行优惠')} {row.discountText}
+              <strong>{money(dealValue, currency)}</strong>
+              {showOriginal && (
+                <small className="order-orig">
+                  {t('order.originalShort', '原价 {amount}', {
+                    amount: money(originalValue, currency),
+                  })}
                 </small>
               )}
             </div>

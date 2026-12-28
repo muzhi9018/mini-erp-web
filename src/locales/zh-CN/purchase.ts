@@ -266,6 +266,7 @@ export default {
   selectOrderAction: '选择关联订单',
   addFirstItem: '添加第一项采购',
   overwriteItemsTitle: '确认覆盖当前采购明细？',
+  confirmOverwrite: '确认覆盖',
   overwriteItemsHint:
     '重新带入订单商品将覆盖当前已编辑的采购明细，采购单价需重新填写；原销售订单资料不受影响。',
   advanceModeLabel: '员工垫付方式',

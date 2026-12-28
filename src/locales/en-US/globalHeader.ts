@@ -35,7 +35,7 @@ export default {
   'component.globalHeader.switchRole': 'Switch role',
   'component.globalHeader.switchRole.confirm':
     'Switching to “{roleName}” requires signing out and signing in again to take effect. Continue?',
-  'component.globalHeader.switchRole.ok': 'Confirm',
+  'component.globalHeader.switchRole.ok': 'Switch Role',
   'component.globalHeader.switchRole.cancel': 'Cancel',
   'component.globalHeader.switchRole.failed':
     'Failed to switch roles. Please try again.',

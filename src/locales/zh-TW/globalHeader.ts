@@ -30,7 +30,7 @@ export default {
   'component.globalHeader.switchRole': '切換角色',
   'component.globalHeader.switchRole.confirm':
     '切換為「{roleName}」需要登出並重新登入後才會生效，是否確定？',
-  'component.globalHeader.switchRole.ok': '確定',
+  'component.globalHeader.switchRole.ok': '確認切換',
   'component.globalHeader.switchRole.cancel': '取消',
   'component.globalHeader.switchRole.failed': '切換角色失敗，請重試',
   'component.noticeIcon.clear': '清空',

@@ -362,6 +362,8 @@ declare namespace Finance {
     gmtCreate: string;
     beforeData?: CompletionSnapshot | null;
     afterData?: CompletionSnapshot | null;
+    beforeAccountTitle?: string | null;
+    afterAccountTitle?: string | null;
     beforeAttachments?: Attachment[] | null;
     afterAttachments?: Attachment[] | null;
   };

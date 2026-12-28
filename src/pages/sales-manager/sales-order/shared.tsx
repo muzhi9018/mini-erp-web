@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useI18n } from '@/hooks/useI18n';
 import type zh from '@/locales/zh-CN/order';
 import orderZh from '@/locales/zh-CN/order';
+import { money } from '@/utils/money';
 
 export const orderPath = '/sales-manager/sales-order';
 export const orderDetailPath = (id: Sales.Id) =>
@@ -11,6 +12,17 @@ export const orderPermission = (action: string) =>
   `sales-manager:sales-order:${action}`;
 export const financePermission = (action: string) =>
   `finance-manager:${action}`;
+
+/** 订单模块统一以 ISO 币种代码前缀展示金额（如 CNY 1,000.00 / TWD 1,000.00），避免与财务区域混用 ¥ / CNY。 */
+export function orderMoney(value?: string | number | null, currency?: string) {
+  if (value == null || value === '') return '—';
+  const formatted = money(value);
+  if (formatted === '—') return '—';
+  const signed = formatted.startsWith('-')
+    ? `−${formatted.slice(1)}`
+    : formatted;
+  return currency ? `${currency} ${signed}` : signed;
+}
 
 export type TextKey = keyof typeof zh;
 

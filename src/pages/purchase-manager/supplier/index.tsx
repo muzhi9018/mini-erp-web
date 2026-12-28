@@ -1,4 +1,4 @@
-import { PlusOutlined } from '@ant-design/icons';
+import { InfoCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
@@ -120,6 +120,12 @@ function SuppliersContent({ scopeKey }: { scopeKey: string }) {
           '启用后可供后续新采购选择，历史采购和付款资料不发生变化。',
         );
     modal.confirm({
+      centered: true,
+      width: 416,
+      maskClosable: false,
+      className: isDisabling ? undefined : 'erp-alert-info',
+      icon: isDisabling ? undefined : <InfoCircleOutlined />,
+      autoFocusButton: isDisabling ? 'cancel' : 'ok',
       title: isDisabling
         ? t(
             'purchase.supplierStatusConfirmDisable',

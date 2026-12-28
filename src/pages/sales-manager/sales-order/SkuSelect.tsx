@@ -42,12 +42,16 @@ export default function SkuSelect({
     const apply = () => onChange(switchSku(row, sku, currency));
     if (row.priceEdited) {
       modal.confirm({
+        centered: true,
+        width: 416,
+        maskClosable: false,
+        autoFocusButton: 'cancel',
         title: t('order.skuChangeConfirm', '切换规格并重新核价？'),
         content: t(
           'order.skuChangeHint',
-          '本行成交价已手动修改。确认后使用新规格的同币种参考价，缺价或异币种时留空；数量与备注保留。',
+          '本行成交价已手动修改。确认后使用新规格的同币种参考价，缺价或异币种时留空；数量、行优惠与备注保留。',
         ),
-        okText: t('order.confirm', '确认'),
+        okText: t('order.confirmSwitchSku', '确认切换'),
         cancelText: t('order.cancel', '取消'),
         onOk: apply,
       });

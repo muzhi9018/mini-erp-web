@@ -30,10 +30,19 @@ export function useDirtyClose(
       };
       if (dirty)
         modal.confirm({
+          centered: true,
+          width: 416,
+          maskClosable: false,
+          autoFocusButton: 'cancel',
           title: text('discardTitle'),
           content: text('discardDescription'),
-          okText: text('confirm'),
-          cancelText: text('cancel'),
+          okText:
+            labels?.confirm ??
+            t('component.discardConfirm', zh['component.discardConfirm']),
+          cancelText:
+            labels?.cancel ??
+            t('component.continueEditing', zh['component.continueEditing']),
+          okButtonProps: { danger: true },
           onOk: leave,
         });
       else leave();

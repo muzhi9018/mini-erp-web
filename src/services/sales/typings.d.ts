@@ -158,7 +158,7 @@ declare namespace Sales {
   type PaymentMethod = 'DEPOSIT_BALANCE' | 'FULL' | 'CASH_ON_DELIVERY';
   type InvoiceType = 'NONE' | 'TAX_RATE' | 'TAX_AMOUNT';
 
-  type OrderLineInput = {
+  type OrderLineInput = Discount & {
     skuId?: Id;
     productVersion?: Version;
     skuVersion?: Version;
@@ -170,7 +170,7 @@ declare namespace Sales {
     remark?: string | null;
   };
 
-  type OrderForm = {
+  type OrderForm = Discount & {
     requestId: string;
     quotationId?: Id;
     quotationVersion?: Version;
@@ -250,6 +250,10 @@ declare namespace Sales {
     remark?: string | null;
     paymentMethod: PaymentMethod;
     currency: Currency;
+    originalAmount?: number | null;
+    subtotalAmount?: number | null;
+    discountRate?: number | null;
+    discountedAmount?: number | null;
     totalAmount: number;
     invoiceType: InvoiceType;
     taxRate?: number | null;
@@ -306,6 +310,7 @@ declare namespace Sales {
       | 'UPDATE_REMARK'
       | 'REVISE';
     createUser: Id;
+    creatorName?: string | null;
     operatorRoleCode: string;
     gmtCreate: string;
     beforeRemark?: string | null;
@@ -316,12 +321,24 @@ declare namespace Sales {
     afterPayment?: Finance.SalesOrderPayment | null;
   };
 
+  type OrderPostingFilter = 'PENDING_POSTING' | 'FAILED' | 'POSTED';
+
+  type OrderStat = {
+    totalCount: number;
+    cancelledCount: number;
+    receivingCount: number;
+    pendingCompletionCount: number;
+    pendingPostingCount: number;
+    postedCount: number;
+  };
+
   type OrderQuery = {
     pageNum: number;
     pageSize: number;
     orderNumber?: string;
     customerName?: string;
     status?: OrderStatus;
+    postingStatus?: OrderPostingFilter;
     currency?: Currency;
     paymentMethod?: PaymentMethod;
     salespersonId?: Id;

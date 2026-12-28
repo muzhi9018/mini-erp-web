@@ -1,4 +1,4 @@
-import { PlusOutlined } from '@ant-design/icons';
+import { InfoCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useAccess } from '@umijs/max';
@@ -218,16 +218,22 @@ function CompanyAccounts() {
       }, 0);
     };
     const target = account.status === 'ENABLED' ? 'DISABLED' : 'ENABLED';
+    const isDisabling = target === 'DISABLED';
     modal.confirm({
-      title:
-        target === 'DISABLED'
-          ? t('finance.disableAccountTitle', '停用公司账户？')
-          : t('finance.enableAccountTitle', '启用公司账户？'),
+      centered: true,
+      width: 416,
+      maskClosable: false,
+      className: isDisabling ? undefined : 'erp-alert-info',
+      icon: isDisabling ? undefined : <InfoCircleOutlined />,
+      autoFocusButton: isDisabling ? 'cancel' : 'ok',
+      title: isDisabling
+        ? t('finance.disableAccountTitle', '停用公司账户？')
+        : t('finance.enableAccountTitle', '启用公司账户？'),
       content: (
         <div className="space-y-1">
           <div className="font-medium">{account.title}</div>
           <div>
-            {target === 'DISABLED'
+            {isDisabling
               ? t(
                   'finance.accountStatusHint',
                   '停用后不可用于新的入账或付款选择；历史流水、凭证及原账户归属保持不变。',
@@ -239,9 +245,11 @@ function CompanyAccounts() {
           </div>
         </div>
       ),
-      okText: t('finance.confirm', '确认'),
+      okText: isDisabling
+        ? t('finance.confirmDisable', '确认停用')
+        : t('finance.confirmEnable', '确认启用'),
       cancelText: t('finance.cancel', '取消'),
-      okButtonProps: target === 'DISABLED' ? { danger: true } : undefined,
+      okButtonProps: isDisabling ? { danger: true } : undefined,
       afterClose: restore,
       onOk: async () => {
         try {

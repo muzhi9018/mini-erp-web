@@ -71,6 +71,8 @@ export default {
   statusUpdated: '配置状态已更新。',
   disableTitle: '停用这项配置？',
   enableTitle: '启用这项配置？',
+  confirmDisable: '确认停用',
+  confirmEnable: '确认启用',
   confirm: '确认',
   cancel: '取消',
   accountsEmpty: '暂无收款账户，新增并启用后可在订单收款中选择。',

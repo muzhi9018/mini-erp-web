@@ -71,6 +71,8 @@ export default {
   statusUpdated: '設定狀態已更新。',
   disableTitle: '停用這項設定？',
   enableTitle: '啟用這項設定？',
+  confirmDisable: '確認停用',
+  confirmEnable: '確認啟用',
   confirm: '確認',
   cancel: '取消',
   accountsEmpty: '暫無收款帳戶，新增並啟用後可在訂單收款中選擇。',

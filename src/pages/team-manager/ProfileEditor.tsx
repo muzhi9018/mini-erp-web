@@ -141,6 +141,10 @@ export default function ProfileEditor({
   };
   const reload = (latest: Profile) =>
     modal.confirm({
+      centered: true,
+      width: 416,
+      maskClosable: false,
+      autoFocusButton: 'cancel',
       title: t('team.leave', '放弃尚未保存的修改？'),
       content: t(
         'team.conflict',
@@ -148,8 +152,7 @@ export default function ProfileEditor({
       ),
       okText: t('team.reload', '重新读取'),
       cancelText: t('team.cancel', '取消'),
-      width: 520,
-      className: styles.modal,
+      okButtonProps: { danger: true },
       onOk: () => {
         setBase(latest);
         const next = toDraft(latest);

@@ -1,4 +1,4 @@
-import { PictureOutlined } from '@ant-design/icons';
+import { ExclamationCircleOutlined, PictureOutlined } from '@ant-design/icons';
 import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQueryClient } from '@tanstack/react-query';
 import { history, useAccess } from '@umijs/max';
@@ -120,6 +120,7 @@ export default function QuotationEditor({
     dirty && !saved,
     back,
     Boolean(busy) || savingTemplate,
+    'quotation',
   );
   const editing = mode === 'edit';
   const applying = busy === 'apply';
@@ -158,8 +159,10 @@ export default function QuotationEditor({
       ).records[0];
       if (!current || current.referenceSaleCurrency !== currency) {
         modal.warning({
+          centered: true,
+          width: 416,
+          maskClosable: false,
           title: t('quotation.refreshLine', '刷新此行'),
-          width: 520,
           content: current
             ? t(
                 'quotation.skuCurrencyChanged',
@@ -224,8 +227,10 @@ export default function QuotationEditor({
         },
       ];
       modal.confirm({
+        centered: true,
+        width: 416,
+        maskClosable: false,
         title: t('quotation.refreshTitle', '确认使用最新商品资料'),
-        width: 520,
         okText: t('quotation.refreshConfirm', '确认刷新'),
         cancelText: t('quotation.cancel', '取消'),
         content: (
@@ -1038,14 +1043,22 @@ function TemplateReplaceModal({
   onConfirm: () => void;
 }) {
   const t = useI18n();
-  const { styles } = useStyles();
   useRestoreFocus(undefined, trigger);
   return (
     <Modal
       open
-      width={520}
-      className={styles.templateConfirm}
-      title={t('quotation.applyConfirm', '替换报价内容')}
+      centered
+      width={416}
+      className="erp-alert-modal"
+      title={
+        <span className="erp-alert-modal-heading">
+          <ExclamationCircleOutlined
+            className="erp-alert-modal-icon"
+            aria-hidden="true"
+          />
+          <span>{t('quotation.applyConfirm', '替换报价内容')}</span>
+        </span>
+      }
       cancelText={t('quotation.cancel', '取消')}
       okText={t('quotation.applyConfirmAction', '确认套用')}
       closable={{ disabled: applying }}

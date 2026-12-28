@@ -19,15 +19,16 @@ import {
   rememberOrderListScroll,
 } from '@/models/orderFilters';
 import { listQuotations } from '@/services/sales/quotation';
-import { listOrders } from '@/services/sales/salesOrder';
+import { getOrderStat, listOrders } from '@/services/sales/salesOrder';
 import { useStyles } from '../shared/style';
-import { dateText, money, QueryStatus } from '../shared/ui';
+import { dateText, QueryStatus } from '../shared/ui';
 import { PostingStatusTag } from './completionShared';
 import ProfileFilter from './ProfileFilter';
 import SalesOrderActions from './SalesOrderActions';
 import {
   OrderStatusTag,
   orderDetailPath,
+  orderMoney,
   orderPath,
   paymentMethodKey,
 } from './shared';
@@ -37,6 +38,7 @@ type OrderFilterForm = {
   orderNumber?: string;
   customerName?: string;
   status?: Sales.OrderStatus;
+  postingStatus?: Sales.OrderPostingFilter;
   currency?: Sales.Currency;
   paymentMethod?: Sales.PaymentMethod;
   salespersonId?: string;
@@ -63,6 +65,7 @@ export default function OrderList() {
     orderNumber: remembered.orderNumber ?? '',
     customerName: remembered.customerName ?? '',
     status: remembered.status,
+    postingStatus: remembered.postingStatus,
     currency: remembered.currency,
     paymentMethod: remembered.paymentMethod,
     salespersonId: remembered.salespersonId,
@@ -97,6 +100,7 @@ export default function OrderList() {
     applied.orderNumber ||
       applied.customerName ||
       applied.status ||
+      applied.postingStatus ||
       applied.currency ||
       applied.paymentMethod ||
       applied.createdFrom ||
@@ -112,6 +116,7 @@ export default function OrderList() {
       orderNumber: values.orderNumber?.trim() || undefined,
       customerName: values.customerName?.trim() || undefined,
       status: values.status,
+      postingStatus: values.postingStatus,
       currency: values.currency,
       paymentMethod: values.paymentMethod,
       salespersonId: canSalespeople ? values.salespersonId : undefined,
@@ -128,6 +133,12 @@ export default function OrderList() {
     queryFn: () => listOrders(params),
     retry: false,
   });
+  const statQuery = useQuery({
+    queryKey: ['order-stat'],
+    queryFn: () => getOrderStat({}),
+    retry: false,
+  });
+  const stat = statQuery.data;
   // 列表在内容区滚动，滚动时按账号记录位置，返回时在数据渲染后恢复。
   const ready = useRef(false);
   const restoredFor = useRef('');
@@ -170,6 +181,7 @@ export default function OrderList() {
       orderNumber: undefined,
       customerName: undefined,
       status: undefined,
+      postingStatus: undefined,
       currency: undefined,
       paymentMethod: undefined,
       salespersonId: undefined,
@@ -185,7 +197,7 @@ export default function OrderList() {
       title: t('order.orderNumber', '订单号 / 来源'),
       key: 'orderNumber',
       render: (_, row) => (
-        <div className={styles.listTitle}>
+        <div className={orderStyles.orderListTitle}>
           <Link
             className="whitespace-nowrap font-mono"
             to={orderDetailPath(row.id)}
@@ -232,9 +244,9 @@ export default function OrderList() {
       align: 'right',
       render: (_, row) => (
         <div className="whitespace-nowrap">
-          <strong>{money(row.totalAmount, row.currency)}</strong>
+          <strong>{orderMoney(row.totalAmount, row.currency)}</strong>
           <div className={styles.amountCaption}>
-            {t('order.tax', '税金')} {money(row.taxAmount, row.currency)}
+            {t('order.tax', '税金')} {orderMoney(row.taxAmount, row.currency)}
           </div>
         </div>
       ),
@@ -242,14 +254,15 @@ export default function OrderList() {
     {
       title: t('order.progress', '生效收款 / 含税应收'),
       key: 'progress',
-      align: 'right',
-      width: 190,
+      width: 200,
       render: (_, row) => {
         const receivable =
           row.receivableAmount ?? row.totalAmount + row.taxAmount;
         const effective = row.effectivePaymentAmount ?? 0;
-        const percent =
-          receivable > 0 ? Math.min(100, (effective / receivable) * 100) : 100;
+        const zeroReceivable = receivable <= 0;
+        const percent = zeroReceivable
+          ? 0
+          : Math.min(100, (effective / receivable) * 100);
         return row.status === 'CANCELLED' ? (
           <div className="min-w-[170px] text-left">
             <span>
@@ -257,28 +270,34 @@ export default function OrderList() {
             </span>
             <div className={styles.muted}>
               {t('order.confirmedBeforeCancel', '取消前已确认收款')}{' '}
-              {money(row.confirmedBeforeCancel ?? 0, row.currency)}
+              {orderMoney(row.confirmedBeforeCancel ?? 0, row.currency)}
             </div>
           </div>
         ) : (
           <div className="min-w-[170px] text-left">
             <div className={styles.money}>
-              {money(effective, row.currency)} /{' '}
-              {money(receivable, row.currency)}
+              {orderMoney(effective, row.currency)} /{' '}
+              {orderMoney(receivable, row.currency)}
             </div>
-            <span
-              className={styles.progress}
-              role="progressbar"
-              aria-label={t('order.progress', '生效收款 / 含税应收')}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={Math.round(percent)}
-            >
-              <i style={{ width: `${percent}%` }} />
-            </span>
+            {zeroReceivable ? (
+              <div className={styles.muted}>
+                {t('order.list.zeroReceivable', '零应收')}
+              </div>
+            ) : (
+              <span
+                className={styles.progress}
+                role="progressbar"
+                aria-label={t('order.progress', '生效收款 / 含税应收')}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(percent)}
+              >
+                <i style={{ width: `${percent}%` }} />
+              </span>
+            )}
             <div className={styles.muted}>
               {t('order.pendingPaid', '待审核')}{' '}
-              {money(row.pendingPaymentAmount ?? 0, row.currency)}
+              {orderMoney(row.pendingPaymentAmount ?? 0, row.currency)}
             </div>
           </div>
         );
@@ -287,9 +306,9 @@ export default function OrderList() {
     {
       title: t('order.list.statusPosting', '状态 / 入账'),
       key: 'statusPosting',
-      width: 220,
+      width: 240,
       render: (_, row) => (
-        <div className="min-w-[210px] whitespace-normal">
+        <div className="min-w-[220px] whitespace-normal">
           <div className="flex flex-wrap items-center gap-1">
             <OrderStatusTag status={row.status} />
             {row.postingStatus && (
@@ -311,20 +330,19 @@ export default function OrderList() {
                   </span>
                 )}
               {row.postingStatus === 'PENDING_POSTING' && row.autoPostAt && (
-                <span className={styles.muted}>
-                  {t('order.postingPlanAt', '计划自动入账时间')}:{' '}
+                <span className={`${styles.muted} whitespace-nowrap`}>
+                  {t('order.postingPlanShort', '计划')}{' '}
                   {dateText(row.autoPostAt)}
                 </span>
               )}
               {row.postedAt && (
-                <span className={styles.muted}>
-                  {t('order.postingActualAt', '实际入账时间')}:{' '}
-                  {dateText(row.postedAt)}
+                <span className={`${styles.muted} whitespace-nowrap`}>
                   {row.postingSource === 'AUTO'
-                    ? ` · ${t('order.postingSourceAuto', '自动入账')}`
+                    ? `${t('order.postingSourceAutoShort', '自动')} · `
                     : row.postingSource === 'MANUAL'
-                      ? ` · ${t('order.postingSourceManual', '手动入账')}`
+                      ? `${t('order.postingSourceManualShort', '手动')} · `
                       : ''}
+                  {dateText(row.postedAt)}
                 </span>
               )}
             </div>
@@ -347,7 +365,7 @@ export default function OrderList() {
       key: 'actions',
       valueType: 'option',
       render: (_, row) => (
-        <div className={styles.rowActions}>
+        <div className={styles.listRowActions}>
           <SalesOrderActions order={row} />
         </div>
       ),
@@ -398,41 +416,50 @@ export default function OrderList() {
           </div>
         )}
       <section
-        className={styles.stats}
+        className={orderStyles.detailStats}
         aria-label={t('order.management', '订单列表')}
       >
         {[
           {
             key: 'all',
             label: t('order.list.statAllOrders', '全部订单'),
-            value: hasFilters ? '—' : (query.data?.total ?? '—'),
-            hint: hasFilters
-              ? t('order.list.statUnavailable', '全量统计暂不可用')
+            value: stat ? stat.totalCount : '—',
+            hint: stat
+              ? t(
+                  'order.list.statAllOrdersCountHint',
+                  '含已取消 {count} 单 · 按当前身份可见',
+                  { count: stat.cancelledCount },
+                )
               : t(
                   'order.list.statAllOrdersHint',
-                  '含已取消订单 · 按当前身份可见范围统计',
+                  '含已取消订单 · 按当前身份可见',
                 ),
           },
           {
             key: 'progress',
             label: t('order.list.statProgress', '收款中 / 待完结'),
-            value: '—',
-            hint: t('order.list.statUnavailable', '全量统计暂不可用'),
+            value: stat
+              ? `${stat.receivingCount} / ${stat.pendingCompletionCount}`
+              : '—',
+            hint: t('order.list.statProgressHint', '仅生效收款计入收齐进度'),
           },
           {
             key: 'pending',
             label: t('order.list.statPendingPosting', '已完结 · 待入账'),
-            value: '—',
-            hint: t('order.list.statUnavailable', '全量统计暂不可用'),
+            value: stat ? stat.pendingPostingCount : '—',
+            hint: t(
+              'order.list.statPendingPostingHint',
+              '满 10 个自然日自动入账或手动入账',
+            ),
           },
           {
             key: 'posted',
             label: t('order.list.statPosted', '已完结 · 已入账'),
-            value: '—',
-            hint: t('order.list.statUnavailable', '全量统计暂不可用'),
+            value: stat ? stat.postedCount : '—',
+            hint: t('order.list.statPostedHint', '财务结果、流水与提成已锁定'),
           },
         ].map((item) => (
-          <div key={item.key} className={styles.stat}>
+          <div key={item.key} className={orderStyles.detailStat}>
             <span>{item.label}</span>
             <strong>{item.value}</strong>
             <small>{item.hint}</small>
@@ -497,13 +524,10 @@ export default function OrderList() {
             }}
           />
           <ProFormSelect
-            name="postingStatusFilter"
-            label={t(
-              'order.list.postingStatusUnavailable',
-              '入账状态（暂不可用）',
-            )}
+            name="postingStatus"
+            label={t('order.list.postingStatus', '入账状态')}
             fieldProps={{
-              disabled: true,
+              'aria-label': t('order.list.postingStatus', '入账状态'),
               placeholder: t('order.list.postingPlaceholder', '全部入账状态'),
               allowClear: true,
               options: [
@@ -778,7 +802,7 @@ function QuotePicker({
       title: t('order.amount', '金额'),
       key: 'amount',
       align: 'right',
-      render: (_, quote) => money(quote.totalAmount, quote.currency),
+      render: (_, quote) => orderMoney(quote.totalAmount, quote.currency),
     },
     {
       title: t('order.actions', '操作'),

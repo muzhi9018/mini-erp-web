@@ -266,6 +266,7 @@ export default {
   selectOrderAction: '選擇關聯訂單',
   addFirstItem: '新增第一項採購',
   overwriteItemsTitle: '確認覆蓋目前採購明細？',
+  confirmOverwrite: '確認覆蓋',
   overwriteItemsHint:
     '重新帶入訂單商品將覆蓋目前已編輯的採購明細，採購單價需重新填寫；原銷售訂單資料不受影響。',
   advanceModeLabel: '員工墊付方式',

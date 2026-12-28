@@ -1,4 +1,103 @@
 export default {
+  noSnapshot: 'Completion snapshot unavailable',
+  pendingPreview: 'Order completion and posting preview',
+  providerSettlement: 'Provider settlement in CNY',
+  recordVersion: 'Version',
+  lockedProfit: 'Final company profit · CNY (posted and locked)',
+  previewVersionProfit: 'Final company profit preview (pending · V{version})',
+  profitFormula:
+    'Provider settlement in CNY − All order costs − Salesperson earnings − Agent earnings',
+  previewOnly:
+    ' · Preview only. Balances and commissions remain unchanged until posting.',
+  allCosts: 'All order costs',
+  salesDue: 'Salesperson earnings',
+  agentDue: 'Agent earnings',
+  closeState: 'Completion status',
+  bookedLocked: 'Posted (financial results locked)',
+  bookSource: 'Posting source',
+  closeActor: 'Completed by / Role',
+  closeTime: 'Completed at',
+  bookActor: 'Posted by',
+  closePayout: 'Completion and payout',
+  planPayout:
+    'Completed in {month} · Scheduled for the 15th of the next month ({date})',
+  plannedAccount: 'Planned company account',
+  arrivalTime: 'Settlement received at',
+  laterChanges: 'Subsequent corrections',
+  checkLedger: 'View ledger corrections',
+  incomeRecord: 'Income transaction',
+  incomePending: 'Created once upon posting',
+  proofs: 'Vouchers',
+  costFrozen: 'Final costs and commissions (posted and locked)',
+  costPreview: 'Costs and commissions preview (pending posting)',
+  rateForCheck: 'Reference rate',
+  snapshotSeller: 'Salesperson',
+  frozenAgent: 'Agent at order creation (locked)',
+  salesRatio: 'Sales rate',
+  agentSalesRatio: 'Agent share of sales commission',
+  agentCompanyRatio: 'Agent share of company profit',
+  sixS: 'Original sales commission S (6 decimals)',
+  sixA1: 'Agent sales share A1 (6 decimals)',
+  sixA2: 'Agent profit share A2 (6 decimals)',
+  ratioBasis: 'Rate confirmation basis',
+  cnyValue: 'Amount in CNY',
+  costDay: 'Date incurred',
+  recordNote: 'Notes',
+  editHistory: 'Financial changes before posting',
+  editTime: 'Changed at',
+  editActor: 'Operator / Role',
+  editReason: 'Reason',
+  editChanges: 'Changes (before and after)',
+  fullRevision: 'Full snapshots and vouchers',
+  noEdits: 'No changes before posting',
+  noEditsHint:
+    'Changes to settlement, account, supporting documents or manual costs retain the reason, previous and new values, operator, role, time and version.',
+  attempts: 'Posting attempts and retries',
+  runTime: 'Executed at',
+  runActor: 'Operator / Role',
+  runResult: 'Result',
+  ledgerInfo: 'Transaction number / Notes',
+  runSuccess: 'Success',
+  runFailure: 'Failed',
+  noAttempts: 'Posting has not started',
+  lockNotice:
+    'Posted results cannot be overwritten or unlocked. Handle complaints, losses and compensation separately in Sales › Problem orders.',
+  pendingNotice:
+    'Authorized users may revise settlement, account, supporting documents and manual costs before posting. Change purchase costs at the source. Revisions preserve the completion time and 10-day posting schedule.',
+  fundLookup: 'View transactions',
+  salesLookup: 'View sales commissions',
+  agentLookup: 'View agent commissions',
+  payLookup: 'View my payroll',
+  receiptCheck: 'Customer payment reconciliation',
+  receiptCheckNote:
+    'For provider reconciliation only. No internal transaction is created.',
+  providerAccount: 'Provider account',
+  customerPaid: 'Customer payment',
+  reviewResult: 'Review result',
+  problemLoss: 'Loss in CNY',
+  problemPaid: 'Compensation progress',
+  problemDeduct: 'Exceptional deduction',
+  awaitPosting: 'Confirmed after posting',
+  problemNote:
+    'The company bears losses by default. Losses do not change the original sales commission, agent commission or wages.',
+  originalProfit: 'Original company profit',
+  keepProfit: 'Original posting preserved',
+  problemTotal: 'Related problem orders',
+  problemSheets: '{count} orders',
+  confirmedSheets: 'Valid and confirmed: {count}',
+  lossOnce: 'Counted once, excluding currency conversion',
+  resultFormula: 'Original profit − Valid additional losses',
+  noProblems: 'No related problem orders',
+  noProblemsHint:
+    'Create separate records in Sales › Problem orders for complaints, losses or compensation. This is a read-only summary.',
+  problemUnavailable: 'Problem order details unavailable',
+  bookedNotice:
+    'Completed · Posted ({source} · {time} · V{version}). Financial results and product fields are locked. Authorized users may append notes.',
+  closedReason:
+    'This order is completed or cancelled. New records are disabled.',
+  splitLoading: 'Loading…',
+  splitFailed: 'Loading failed. Retry',
+
   productImage: 'Product image',
   referenceStock: 'Reference / stock',
 
@@ -9,7 +108,7 @@ export default {
   skuSpecification: 'Specification / SKU',
   skuChangeConfirm: 'Switch SKU and review the price?',
   skuChangeHint:
-    'You edited this price. The new SKU uses its reference price only in the order currency; otherwise the price is cleared. Quantity and notes are preserved.',
+    'You edited this price. The new SKU uses its reference price only in the order currency; otherwise the price is cleared. Quantity, line discount and notes are preserved.',
   onlySku: 'No other enabled SKU',
   moreSkus: 'Load more SKUs',
   retrySkus: 'Failed to load SKUs. Retry',
@@ -36,7 +135,7 @@ export default {
     'Follow every order from deal to receipts, costs, completion and independent posting.',
   newOrder: 'New order',
   newOrderIntro:
-    'Choose stocked products, enter custom lines, or combine both in one order.',
+    'Choose stocked products, enter custom lines, or combine both in one order; line and order discounts are supported.',
   noCreatePermission: 'This account cannot create sales orders',
   noCreatePermissionHint:
     'Only salespeople bound to an enabled salesperson profile can create orders. Ask an administrator to check your account and profile.',
@@ -112,7 +211,10 @@ export default {
   recipientPhone: 'Recipient phone',
   address: 'Shipping address',
   orderGoods: 'Order products',
-  goodsHint: 'All products and payments use the order currency',
+  goodsHint:
+    'All products and payments use the order currency with no automatic conversion; each line supports percentage or fixed discounts.',
+  quotationGoodsHint:
+    'Currency comes from the quotation; products and both discount levels are read-only.',
   selectProducts: 'Select products',
   addManual: 'Add manual item',
   emptyGoods: 'No products yet',
@@ -120,6 +222,7 @@ export default {
     'Select from the catalog or enter custom product information for this order.',
   itemCount: '{count} items',
   goodsTotal: 'Products total',
+  goodsTotalAfterDiscount: 'Products total · after discount',
   quoteTotal: 'Products total · after order discount',
   productName: 'Product name',
   source: 'Source',
@@ -145,13 +248,56 @@ export default {
   priceMissingCount: '{count} need a price',
   noImage: 'No image',
   paymentInvoice: 'Payment and invoice',
-  invoiceType: 'Invoice',
+  paymentDiscountInvoice: 'Payment, discount and invoice',
+  invoiceType: 'Invoice method',
   orderNote: 'Order remark',
+  orderNotePlaceholder:
+    'Add delivery, invoicing, or payment notes for this order (optional)',
   taxRate: 'Tax rate',
   taxAmount: 'Tax amount',
+  taxRatePlaceholder: 'e.g. 5 (means 5%)',
+  taxAmountPlaceholder: 'Enter tax amount',
+  taxRateInvalid: 'Tax rate must be between 0 and 100 with up to 2 decimals.',
+  taxAmountInvalid: 'Tax amount must be non-negative with up to 2 decimals.',
+  discount: 'Discount',
+  discountNone: 'No discount',
+  discountFold: 'Discount rate',
+  discountFixed: 'Final amount',
+  foldUnit: '× 10%',
+  foldPlaceholder: 'e.g. 9.5',
+  fixedAmountPlaceholder: 'Enter amount',
+  lineDiscountMode: 'Line {line} discount type',
+  lineDiscountValue: 'Line {line} discount value',
+  orderDiscount: 'Order discount',
+  orderDiscountValue: 'Order discount value',
+  discountFoldInvalid:
+    'Discount rate must be between 0 and 10 with up to 3 decimals.',
+  discountAmountRangeInvalid:
+    'Amount must be between {min} and {max} with up to 2 decimals.',
+  discountAmountInvalid:
+    'Discounted amount must be non-negative with up to 2 decimals.',
+  lineDiscountInvalid: 'Line {line}: discount is invalid or out of range.',
+  orderDiscountInvalid: 'Order discount is invalid or out of range.',
+  amountSummary: 'Amount summary',
+  originalAmount: 'Original amount',
+  originalShort: 'Original {amount}',
+  lineDiscountTotal: 'Line discounts',
+  subtotalBeforeOrderDiscount: 'Subtotal before order discount',
+  totalSaleAfterDiscount: 'Total price · after discount',
+  quoteDiscountNotice:
+    'Quotation order discount: {discount}; original total {original}, after line discounts {subtotal}, final total {total}.',
+  directDiscountSummary:
+    'Order discount: {discount}; discounted total price {total} (locked).',
+  zeroSaleConfirm: 'Confirm zero-price order',
+  zeroSaleConfirmHint:
+    'The order total price is 0. Zero receivable enters pending completion directly. Continue creating?',
+  confirmCreateOrder: 'Confirm create',
   createOrder: 'Create order',
   cancel: 'Cancel',
   confirm: 'Confirm',
+  confirmSwitchSku: 'Confirm Switch',
+  confirmChangeCurrency: 'Confirm Change',
+  confirmClearTax: 'Confirm Clear',
   back: 'Back to list',
   saveFailed: 'Save failed. Please retry.',
   orderCreated: 'Order created.',
@@ -169,7 +315,7 @@ export default {
   quotationLockedHint: 'Saving locks quotation {number} and creates one order.',
   currencyConfirm: 'Change the order currency?',
   currencyConfirmHint:
-    'Amounts are not converted automatically. Review each deal price before submitting.',
+    'Line unit prices and fixed discounted amounts are not converted automatically. Review each deal price and discount before submitting.',
   pickTitle: 'Select SKUs',
   pickHint:
     'Browse products by category. Lines whose reference currency differs from the order currency, or that have no reference price, need a manual deal price. Order currency: {currency}.',
@@ -215,7 +361,8 @@ export default {
   profit: 'Profit',
   profitHint: 'Confirmed on completion',
   addCost: 'Add cost',
-  costsEmptyHint: 'No costs yet. Choose from enabled cost items.',
+  costsEmptyHint:
+    'Choose from enabled cost items. Purchase costs are aggregated automatically upon purchase completion.',
   costItem: 'Cost item',
   costAmountCny: 'Amount · CNY',
   costSource: 'Source',
@@ -226,7 +373,7 @@ export default {
   purchaseNotice:
     'Purchase links arrive with the purchasing module. This release only reserves the display and does not create purchases or write back costs.',
   paymentSummary:
-    'Receivable {receivable} · effective {effective} · pending {pending}. Pending and rejected payments do not count as received.',
+    'Receivable {receivable} · effective {effective} · pending {pending} · uncollected {diff}. Pending and rejected payments do not count as received; pending receipts can be edited with history before approval and are locked once approved.',
   paymentsEmptyHint:
     'No payments yet. Every payment needs an account and at least one voucher.',
   recordPayment: 'Record payment',
@@ -254,9 +401,9 @@ export default {
   paymentCategory: 'Payment type',
   paymentAmountWithCurrency: 'Amount ({currency})',
   accountLabel: 'Payment account',
-  selectAccount: 'Select an enabled account',
+  selectAccount: 'Select account',
   accountHint:
-    'Holder: {name} · Bank: {bank} {branch} · Account: {no}. Confirm the account supports this order currency.',
+    'Holder {name} · Bank {bank} {branch} · Code {code} · Account {no}{retained}. Check that the account supports the order currency.',
   paymentRemark: 'Payment remark',
   voucher: 'Payment voucher',
   chooseFile: 'Choose voucher files',
@@ -276,7 +423,7 @@ export default {
   paymentAmountExceedsApprove:
     "This payment now exceeds the order's remaining collectible amount and cannot be approved. Reject it or ask sales to correct it.",
   paymentFormHint:
-    'Order {number} · fixed {currency}. The server determines the source and result from your permissions.',
+    'Order {number} · fixed {currency}. Saved directly as effective or submitted for review based on your role.',
   fixPayment: 'Correct and resubmit',
   correctHint:
     'The rejected record is kept. A correction is reviewed again under the same rules.',
@@ -307,7 +454,7 @@ export default {
   ratePlaceholder: 'Leave empty to derive settlement ÷ total price',
   rateInvalid: 'Reference rate must be positive with at most six decimals.',
   previewProfit: 'Preview profit',
-  confirmComplete: 'Confirm completion',
+  confirmComplete: 'Confirm completion (enter pending posting)',
   previewFailed: 'Preview failed. Please retry.',
   completeFailed: 'Completion failed. Please retry.',
   completedSuccess: 'Completion result saved.',
@@ -360,7 +507,7 @@ export default {
   cancelReasonRequired: 'Enter a cancellation reason.',
   cancelReason: 'Cancellation reason',
   confirmCancelOrder: 'Permanently cancel order',
-  saveRemarks: 'Save remarks',
+  saveRemarks: 'Save remark changes',
   orderCancelled:
     'Order cancelled. Receipts are voided and history is retained.',
   remarksSaved: 'Remarks saved.',
@@ -391,7 +538,7 @@ export default {
   completionPhaseNotice:
     'This phase checks receipts and cost previews. Purchase conditions are not integrated; the complete closure workflow requires validation in a later phase.',
   cancelledReceiptSummary:
-    'Cancelled; all receipts are voided. Confirmed receipts before cancellation: {confirmed}. This does not record a refund.',
+    'Order cancelled; all {count} sales receipts are voided (confirmed before cancellation: {confirmed}). Original amounts, prior statuses, vouchers, and review history remain read-only; no refund, reversal, or commission is generated.',
   secureRandomUnavailable:
     'Secure random generation is unavailable, so the submission ID cannot be created. Use HTTPS or a browser with secure random support and retry.',
 
@@ -453,7 +600,7 @@ export default {
   postingFailedStillPending:
     'A failed posting remains pending and is not shown as posted.',
   postingFlowNotice:
-    'Posting is executed by a backend manual action or a due automatic task. The page shows real state and sends formal requests only; local timers never decide automatic posting.',
+    'Automatically posts 10 calendar days after completion; finance or administrators can post manually earlier.',
   postingNoAccountPermission:
     'The current account lacks permission to query company account options, so posting accounts cannot be loaded.',
   postingNoAccountOptions:
@@ -480,7 +627,7 @@ export default {
   settlementCosts: 'Source cost reconciliation',
   settlementCostsEmpty: 'No order costs.',
   completionImpactNotice:
-    'Completion enters pending posting: no balance, income transaction, or formal accrual is created. It posts automatically 10 calendar days after the original completion time, or finance may post manually earlier.',
+    'Completion saves a preview of settlement, costs, and profit and enters pending posting without crediting balances, creating income ledger entries, or accruing commissions. It posts automatically after 10 calendar days, or finance/administrators can post manually earlier.',
   completionPreviewRequired:
     'Request and review the backend preview result first.',
   completeBlocked:
@@ -668,4 +815,222 @@ export default {
   orderCompletedReadonly: 'Order completed · read-only',
   cancelledEffective: 'Current effective receipts',
   allReceiptsVoidedNote: 'All voided after order cancellation',
+  'list.statAllOrdersCountHint':
+    'Includes {count} cancelled · within your scope',
+  'list.statProgressHint': 'Only effective receipts count toward progress',
+  'list.statPendingPostingHint':
+    'Auto-posts after 10 calendar days or manually',
+  'list.statPostedHint': 'Financial results, ledger and commissions locked',
+  'list.zeroReceivable': 'Zero receivable',
+  postingPlanShort: 'Planned',
+  postingSourceManualShort: 'Manual',
+  postingSourceAutoShort: 'Auto',
+  goodsListTitle: 'Line items',
+  afterQuoteDiscount: 'After quotation discount',
+  quotationDiscountSummary:
+    'Quotation order discount {discount}; total price follows the original final quote {total}.',
+  remarkHistoryTitle: 'Remark edit history',
+  remarkHistoryEmpty:
+    'No remark edits yet. Authorized users can update order and line remarks with audit history.',
+  remarkLogTime: 'Edited at',
+  remarkLogOperator: 'Operator / Role',
+  remarkLogTarget: 'Target',
+  remarkLogContent: 'Changes (before → after)',
+  cancelledRefundBoundary:
+    'Voiding receipts on cancellation does not constitute a refund and creates no CNY ledger entry or balance change.',
+  providerRefundEmptyHint:
+    'No provider-side original-currency refund records yet. Authorized finance users can record them from an effective receipt.',
+  revisionChangeStatus: 'Change status',
+  noneValue: 'None',
+  postingPendingShort: 'Pending posting',
+  quoteLockedSuffix: ' (source quotation stays locked)',
+  saleDiscountSummary: 'Original {original} · Saved {saved}',
+  taxFreeUninvoiced: 'Tax-exclusive · Not invoiced',
+  withTaxRate: 'Incl. tax {tax} ({rate}% rate)',
+  withTaxAmount: 'Incl. tax {tax} (direct tax)',
+  allReceiptsVoidedCount: 'All {count} receipts voided',
+  agentDetailReadonlyNotice:
+    'Agent read-only view (frozen at creation: {agent}). You can inspect order details, costs, profit, and linked problem records, but cannot edit, cancel, record receipts, review, post, or pay.',
+  cancelledBannerTitle: 'Order cancelled · permanently irreversible',
+  cancelledBannerMeta:
+    'Operator: {actor} · Cancelled at: {time} · Status before cancellation: {beforeStatus} · Confirmed receipts before cancellation: {confirmed} · All sales receipts are voided (no refund or company fund reversal), source quotation stays locked, and linked purchases continue independently.',
+  goodsLockedDescription:
+    'Products, SKUs, snapshots, specs, quantities, unit prices, currency, discounts, and totals are locked; remark edits do not change business status or financial results.',
+  dealDiscountExplanation: 'Deal & discount notes',
+  dealSummaryLine:
+    '{count} item(s) · Source: {source} · Order discount: {discount}.',
+  sourceQuotationWithNo: 'From quotation ({number})',
+  dealLockedExplanation:
+    'Snapshots, specs, quantities, unit prices, currency, two-level discounts, and tax are locked on formal orders; only order and line remarks can be maintained with audit history.',
+  invoiceRateWithPercent: 'Invoiced · By tax rate ({rate}%)',
+  remarkCol: 'Remark',
+  maintainOrderAndLineRemarks: 'Edit order & line remarks',
+  remarkHistoryEmptyTitle: 'No remark edits yet',
+  remarkHistoryEmptyDesc:
+    'Products, quantities, unit prices, currency, discounts, tax, and status are locked; authorized users can update order and line remarks with audit history.',
+  paymentsListTitle: 'Receipt records',
+  paymentStatusVersion: 'Status / Version',
+  voidedBeforeShort: 'Before cancellation: {status}',
+  auditAction: 'Review',
+  paymentSummaryOverpaid:
+    'Receivable {receivable} · effective {effective} · pending {pending} · overpaid {diff}. Pending and rejected payments do not count as received; pending receipts can be edited with history before approval and are locked once approved.',
+  cancelledReceiptSummaryFull:
+    'Order cancelled; all {count} sales receipts are voided (confirmed before cancellation: {confirmed}, pending before cancellation: {pending}). Original amounts, prior statuses, vouchers, and review history remain read-only; no refund, reversal, or commission is generated.',
+  paymentsEmptyTitle: 'No receipts yet',
+  paymentsEmptyDesc:
+    'Every receipt must select an account and upload at least one voucher.',
+  cancelledPaymentsEmptyTitle: 'Order cancelled · no receipts',
+  cancelledPaymentsEmptyDesc:
+    'This order is permanently cancelled and cannot accept new receipts or reviews; historical and voided records stay read-only here.',
+  customerRefundPanelTitle:
+    'Customer refund reconciliation (provider currency · off company CNY books)',
+  recordCustomerRefund: 'Record customer refund check',
+  cancelledRefundEmptyTitle: 'Voided receipts on cancellation are not refunds',
+  customerRefundNotice:
+    'Customer refund reconciliation uses the order currency ({currency}) and preserves original receipt history without creating CNY ledger entries, converting currency, or changing company balances. Record actual company CNY refunds in Fund transactions.',
+  providerRefundEmptyTitle: 'No provider customer refund records',
+  providerRefundEmptyHasEffective:
+    'Authorized finance or admin users can link an effective receipt to record a provider original-currency refund check without changing CNY funds or original receipts.',
+  providerRefundEmptyNoEffective:
+    'An effective customer receipt is required before recording a customer refund check.',
+  refundCheckNo: 'Check ID',
+  refundOriginalPayment: 'Linked receipt',
+  originalReceiptAmount: 'Original {amount}',
+  refundOriginalCurrencyAmount: 'Refund amount',
+  noCompanyCnyLedger: 'No CNY ledger entry',
+  refundActorReason: 'Recorded by / reason',
+  selectRefundPaymentTitle: 'Select original receipt · {number}',
+  selectRefundPaymentHint:
+    'Select the effective customer receipt to reconcile a provider original-currency refund against.',
+  continueRecordRefund: 'Next: record check',
+  remainingRefundable: 'Remaining {amount}',
+  noCostPermissionTitle: 'No cost viewing permission',
+  preCommissionProfit: 'Pre-commission profit',
+  profitCancelledValue: 'Cancelled · not accrued',
+  profitPendingPostingHint:
+    'Pending posting preview (manual costs can be adjusted in pre-posting revision)',
+  profitPostedLockedHint: 'Locked after posting',
+  costDetailTitle: 'Cost details',
+  costPanelHint:
+    'Costs do not represent company payments; purchase and other costs are summarized separately.',
+  costPendingReviseHint:
+    'While pending posting, revise manual costs in the Completion & posting tab via Pre-posting revision.',
+  costsEmptyTitle: 'No costs yet',
+  costsCancelledEmptyDesc:
+    'This order is cancelled and will not accrue new costs or commissions.',
+  addCostWithOrder: 'Add order cost · {number}',
+  purchaseColOrder: 'Purchase order',
+  purchaseColStatus: 'Link & fulfillment status',
+  purchaseColPaidEmployee: 'Paid to employee',
+  purchaseColPaidSupplier: 'Paid to supplier',
+  purchaseColUnpaid: 'Remaining unpaid',
+  thirdPartyNumberPrefix: 'External: ',
+  purchaseCancelledIndependent:
+    'Source order cancelled · purchase continues independently',
+  cancelledPurchasesEmptyTitle: 'Order cancelled · no linked purchases',
+  cancelledPurchasesEmptyDesc:
+    'Cancelled orders cannot start new purchases; any historical links or unlinking records remain read-only here.',
+  purchasesEmptyTitle: 'No linked purchases yet',
+  purchasesEmptyDesc:
+    'Create purchases from order items to manage independently; if no purchase is needed, proceed to completion once payment and cost conditions are met.',
+  completionRecordTitle: 'Completion & posting records',
+  cancelledCompletionEmptyTitle:
+    'Order cancelled · cannot be completed or posted',
+  cancelledCompletionEmptyDesc:
+    'Cancelled at {time} by {actor}. Permanent and irreversible; generates no completion revenue, company account posting, or commissions.',
+  completeDisabledUncollected:
+    'Available after same-currency effective receipts cover the tax-inclusive receivable.',
+  paymentFormHintFinance:
+    'Order {number} · Fixed currency {currency}. Effective immediately when saved by finance.',
+  paymentFormHintSales:
+    'Order {number} · Fixed currency {currency}. Not counted until finance approves the payment.',
+  paymentFormHintPendingEdit:
+    'The payment stays pending and retains its original source ({source}) and recorder ({actor}). Only the latest reviewed version can count toward collections.',
+  cancelPermanentTitle: 'Permanent and irreversible after cancellation',
+  cancelBannerDescWithCount:
+    'Current status: {status}. Cancelling voids all {count} sales receipts (effective before cancel: {effective}, pending: {pending}) while keeping history read-only, with no refund, reversal, or commission.',
+  cancelBannerDesc:
+    'Current status: {status}. Cancelling voids all sales receipts (effective before cancel: {effective}, pending: {pending}) while keeping history read-only, with no refund, reversal, or commission.',
+  cancelQuoteAndPurchaseHint:
+    'Source quotation {quote} remains locked; create a new quotation from the Quotations page if needed. Linked purchases continue independently without pausing or voiding.',
+  cancelPurchaseHint:
+    'Linked purchases continue independently without pausing or voiding, and can be unlinked explicitly in purchase details.',
+  cancelReasonPlaceholder:
+    'Explain the business reason for cancellation (required; cannot be blank spaces only)',
+  remarksModalNotice:
+    'Current status: {status}. Formal product, SKU, snapshot, spec, quantity, price, currency, discount, amount, payment, and tax fields are locked; remark edits keep before/after history only.',
+  orderNoteModalPlaceholder: 'Add order-level note (optional, max 1024 chars)',
+  lineNoteRowTitle: 'Line {index} · {name}',
+  noSpec: 'No specification',
+  lineNotePlaceholder: 'Add line note (optional)',
+  completionOrderAmountsBanner:
+    'Effective receipts {paid} · Receivable {receivable} · Currency {currency}',
+  zeroSaleReferenceRateHint:
+    'Reference rate is not applicable when total sale price is 0 and does not alter the settlement amount.',
+  receiptReview: 'Verify and review payment',
+  receiptCancelled:
+    'The order was cancelled. This voided payment is retained for reference.',
+  receiptLocked: 'The order is complete and locked. This payment is read-only.',
+  receiptCheckVersion:
+    'Verify the payment and bank receipt with the provider for V{version}. Approval updates the order without affecting company CNY balances or transactions.',
+  receiptEffective:
+    'This payment is included in the order total and is read-only.',
+  receiptRejected:
+    'Payment rejected. The original submission, reason and snapshots are retained.',
+  receiptReadonly: 'Your role can only view the payment and vouchers.',
+  receiptOrder: 'Order',
+  receiptAmount: 'Payment amount ({currency})',
+  receiptBoundary:
+    'Provider payment in original currency · No company CNY balance or ledger entry',
+  receiptOriginalDue: 'Original amount due',
+  receiptBeforeVoid: 'Effective before cancellation',
+  receiptEffectiveNow: 'Effective payments',
+  receiptIfApproved: 'After approval',
+  receiptProgress: 'Collection progress',
+  receiptSettled: 'Paid in full',
+  receiptWillSettle: 'Paid in full · Ready to close',
+  receiptDue: '{amount} outstanding',
+  receiptInfo: 'Payment account and entry',
+  receiptAccount: 'Provider account snapshot',
+  receiptHolder: 'Account holder',
+  receiptNumber: 'Account number',
+  receiptBank: 'Bank / branch',
+  receiptActor: 'Recorded by',
+  receiptPaidAt: 'Customer payment time',
+  receiptCreated: 'Recorded at',
+  receiptMethod: 'Order payment method',
+  receiptNoRemark: 'No remarks',
+  receiptProofHint:
+    'Check that the bank receipt amount and account match this entry before approval',
+  receiptFiles: 'Current V{version} · {count} file(s)',
+  receiptHistory: 'Activity and reviews',
+  receiptEvents: '{count} event(s)',
+  receiptEdits: 'Edits before review',
+  receiptEditCount: 'Edited {count} time(s)',
+  receiptFilesHistory: 'Previous vouchers ({count} replacements · read-only)',
+  receiptEditTime: 'Edited at',
+  receiptEditor: 'Editor / role',
+  receiptChanges: 'Before → After',
+  receiptRefunds: 'Related customer refunds',
+  receiptDecision: 'Review decision',
+  receiptDecisionHint: 'Approve if correct. Rejection requires a reason.',
+  receiptReasonHint:
+    'Describe any discrepancy in the amount, account or bank receipt…',
+  receiptApprove: 'Approve (V{version})',
+  receiptReviewing: 'Reviewing V{version}',
+  receiptSummary: 'Payment summary',
+  receiptEditHint: 'Values and versions before and after each edit',
+  receiptRefundHint:
+    'Provider refunds in the original currency · No company CNY ledger entry',
+  paymentEditTitle: 'Edit pending payment · {number} (current V{version})',
+  paymentCategoryReadonly: 'Payment category (read-only)',
+  paymentLimitSummary: 'Maximum {amount}',
+  savePendingPayment: 'Save pending changes',
+  accountPlaceholder: 'Select an account to see its details.',
+  paymentRetainedAccount: ' (original account retained)',
+  paymentEditVoucherHint:
+    'Keep the original vouchers, add more or replace them. At least one successfully uploaded voucher is required.',
+  paymentProofReady: 'Uploaded',
+  paymentProofUploading: 'Uploading…',
+  paymentProofError: 'Upload failed. Remove the file and try again.',
 };

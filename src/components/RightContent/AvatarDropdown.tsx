@@ -122,6 +122,10 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
       }
       const roleCode = role.roleCode;
       await modal.confirm({
+        centered: true,
+        width: 416,
+        maskClosable: false,
+        autoFocusButton: 'cancel',
         title: t('component.globalHeader.switchRole', '切换角色'),
         content: t(
           hasUnsavedDraft()
@@ -130,8 +134,9 @@ export const AvatarDropdown: React.FC<GlobalHeaderRightProps> = ({
           '切换为“{roleName}”将放弃未保存内容，并需要重新登录，是否确定？',
           { roleName: role.roleName || roleCode },
         ),
-        okText: t('component.globalHeader.switchRole.ok', '确定'),
+        okText: t('component.globalHeader.switchRole.ok', '确认切换'),
         cancelText: t('component.globalHeader.switchRole.cancel', '取消'),
+        okButtonProps: hasUnsavedDraft() ? { danger: true } : undefined,
         onOk: async () => {
           if (switching.current) return;
           switching.current = true;

@@ -685,7 +685,7 @@ export default function SalesOrderRevisionModal({
         },
         {
           key: 'profit',
-          label: t('order.profit', '利润'),
+          label: t('order.preCommissionProfit', '提成前利润'),
           before: cny(base.profitAmount),
           after: cny(preview.profitAmount),
           changed: cny(base.profitAmount) !== cny(preview.profitAmount),
@@ -940,6 +940,7 @@ export default function SalesOrderRevisionModal({
         />
         <SettlementFields
           orderCurrency={order.currency}
+          orderTotalAmount={order.totalAmount}
           values={{
             settlementAmount,
             accountId,

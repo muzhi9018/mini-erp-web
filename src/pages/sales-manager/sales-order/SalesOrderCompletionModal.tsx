@@ -4,6 +4,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useRef, useState } from 'react';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { useI18n } from '@/hooks/useI18n';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import orderZh from '@/locales/zh-CN/order';
 import { isUncertainError } from '@/pages/finance-manager/shared';
 import { useCompanyAccountOptions } from '@/pages/finance-manager/useCompanyAccountOptions';
@@ -14,7 +15,7 @@ import {
   previewCompletion,
 } from '@/services/finance/salesOrderFinance';
 import { useStyles } from '../shared/style';
-import { errorMessage, money } from '../shared/ui';
+import { errorMessage } from '../shared/ui';
 import {
   buildSettlementBase,
   CompletionBlockers,
@@ -24,6 +25,8 @@ import {
   type SettlementFieldValues,
 } from './completionShared';
 import { SalesOrderCompletionPreview } from './SalesOrderCompletionPreview';
+import { orderMoney } from './shared';
+import { orderModalStyles, useOrderStyles } from './style';
 
 export default function SalesOrderCompletionModal({
   order,
@@ -34,8 +37,10 @@ export default function SalesOrderCompletionModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  useRestoreFocus();
   const t = useI18n();
   const { styles } = useStyles();
+  const { styles: orderStyles } = useOrderStyles();
   const { message } = App.useApp();
   const [settlementAmount, setSettlementAmount] = useState('');
   const [accountId, setAccountId] = useState('');
@@ -269,14 +274,24 @@ export default function SalesOrderCompletionModal({
         ? t('order.rateDerived', '推导')
         : t('order.rateNotApplicable', '不适用');
 
+  const receivable =
+    order.receivableAmount ?? order.totalAmount + order.taxAmount;
+
   return (
     <Modal
       open
-      width={760}
-      title={t('order.completeOrder', '完结订单')}
+      className={orderStyles.orderModal}
+      styles={orderModalStyles}
+      closeIcon={<span>{t('order.close', '关闭')}</span>}
+      width="min(880px, calc(100vw - 32px))"
+      title={
+        order.orderNumber
+          ? `${t('order.completeOrder', '完结订单')} · ${order.orderNumber}`
+          : t('order.completeOrder', '完结订单')
+      }
       onCancel={close}
       footer={
-        <div className="flex flex-wrap justify-end gap-2">
+        <>
           <Button onClick={close}>{t('order.cancel', '取消')}</Button>
           <Button
             disabled={busy || eligibilityBlocked}
@@ -297,37 +312,32 @@ export default function SalesOrderCompletionModal({
             loading={submitting}
             onClick={() => void submit()}
           >
-            {t('order.confirmComplete', '确认完结')}
+            {t('order.confirmComplete', '确认完结（进入待入账）')}
           </Button>
-        </div>
+        </>
       }
     >
       <div className={styles.stack} inert={busy}>
         <Alert
           showIcon
-          type="info"
+          type={pendingPayments ? 'warning' : 'info'}
           title={t(
+            'order.completionOrderAmountsBanner',
+            '客户有效收款 {paid} · 订单应收 {receivable} · 原币 {currency}',
+            {
+              paid: orderMoney(
+                order.effectivePaymentAmount ?? 0,
+                order.currency,
+              ),
+              receivable: orderMoney(receivable, order.currency),
+              currency: order.currency,
+            },
+          )}
+          description={t(
             'order.completionImpactNotice',
-            '完结成功后进入待入账：不增加账户余额、不生成收入流水或正式计提；原完结时间满 10 个自然日后自动入账，也可由财务提前手动入账。',
+            '完结仅保存结算、成本和利润预览并进入「待入账」，尚未增加公司余额、生成收入流水或正式提成；满 10 个自然日自动入账，财务或管理员可提前手动入账。',
           )}
         />
-        {pendingPayments && (
-          <Alert
-            showIcon
-            type="warning"
-            title={t(
-              'order.completionHint',
-              '订单应收 {receivable}，生效收款 {paid}。填写服务商实际 CNY 结算金额；税金仅作溯源，不另加减或自动换汇。',
-              {
-                receivable: money(
-                  order.receivableAmount ?? order.totalAmount + order.taxAmount,
-                  order.currency,
-                ),
-                paid: money(order.effectivePaymentAmount ?? 0, order.currency),
-              },
-            )}
-          />
-        )}
         <CompletionBlockers
           orderId={order.id}
           eligibility={eligibilityQuery.data}
@@ -342,7 +352,9 @@ export default function SalesOrderCompletionModal({
           retry={() => void accountsQuery.refetch()}
         />
         <SettlementFields
+          showHints
           orderCurrency={order.currency}
+          orderTotalAmount={order.totalAmount}
           values={{
             settlementAmount,
             accountId,
@@ -363,15 +375,6 @@ export default function SalesOrderCompletionModal({
             title={`${selectedAccount.title} · ${selectedAccount.accountName} · ${selectedAccount.accountNo}${selectedAccount.bankName ? ` · ${[selectedAccount.bankName, selectedAccount.branchName].filter(Boolean).join(' / ')}` : ''}`}
           />
         )}
-        <p className={styles.muted}>
-          {t(
-            'order.settlementAmountHint',
-            '固定 CNY，允许 0，最多两位小数；同一金额用于内部收入与后续入账。',
-          )}
-        </p>
-        <p className={styles.muted}>
-          {t('order.referenceRateHint', '仅用于核对溯源，不自动改写结算金额。')}
-        </p>
         {stalePreview && !preview && !previewing && (
           <Alert
             showIcon

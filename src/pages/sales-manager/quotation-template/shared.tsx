@@ -114,13 +114,18 @@ export function useTemplateDelete(
         icon={!compact && <DeleteOutlined aria-hidden="true" />}
         onClick={() =>
           modal.confirm({
+            centered: true,
+            width: 416,
+            maskClosable: false,
+            className: 'erp-alert-danger',
+            autoFocusButton: 'cancel',
             title: t('quotation.deleteTemplate', '删除模板？'),
             content: t('quotation.deleteHint', '将删除「{name}」。', {
               name: row.name,
             }),
-            okText: t('quotation.delete', '删除'),
+            okText: t('quotation.confirmDelete', '确认删除'),
+            cancelText: t('quotation.cancel', '取消'),
             okButtonProps: { danger: true },
-            width: 520,
             onOk: async () => {
               try {
                 await deleteTemplate(scope, {

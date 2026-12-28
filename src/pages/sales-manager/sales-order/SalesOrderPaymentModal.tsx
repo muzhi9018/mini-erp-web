@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useFieldStyles } from '@/components/Field/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { useI18n } from '@/hooks/useI18n';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import orderZh from '@/locales/zh-CN/order';
 import { centsText, toCents } from '@/pages/finance-manager/shared';
 import {
@@ -36,6 +37,7 @@ import {
   PaymentStatusTag,
   paymentCategoryKey,
 } from './shared';
+import { orderModalStyles, useOrderStyles } from './style';
 
 const categories: Record<
   Sales.PaymentMethod,
@@ -50,17 +52,21 @@ export default function SalesOrderPaymentModal({
   order,
   accounts,
   correct,
+  isFinance,
   onCancel,
   onSaved,
 }: {
   order: Sales.Order;
   accounts: Finance.PaymentAccount[];
   correct?: Finance.SalesOrderPayment;
+  isFinance?: boolean;
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  useRestoreFocus();
   const t = useI18n();
   const { styles } = useStyles();
+  const { styles: orderStyles } = useOrderStyles();
   const { styles: fieldStyles } = useFieldStyles();
   const { message } = App.useApp();
   const [base, setBase] = useState(correct);
@@ -327,13 +333,22 @@ export default function SalesOrderPaymentModal({
   return (
     <Modal
       open
-      width={640}
+      className={orderStyles.orderModal}
+      styles={orderModalStyles}
+      closeIcon={<span>{t('order.close', '关闭')}</span>}
+      width="min(680px, calc(100vw - 32px))"
       title={
         editing
-          ? t('order.editPendingPayment', '修改待审收款')
+          ? order.orderNumber
+            ? `${t('order.editPendingPayment', '修改待审收款')} · ${order.orderNumber}`
+            : t('order.editPendingPayment', '修改待审收款')
           : correct
-            ? t('order.fixPayment', '补正并重新提交')
-            : t('order.recordPayment', '录入收款')
+            ? order.orderNumber
+              ? `${t('order.fixPayment', '补正并重新提交')} · ${order.orderNumber}`
+              : t('order.fixPayment', '补正并重新提交')
+            : order.orderNumber
+              ? `${t('order.recordPayment', '录入收款')} · ${order.orderNumber}`
+              : t('order.recordPayment', '录入收款')
       }
       onCancel={close}
       onOk={submit}
@@ -385,14 +400,43 @@ export default function SalesOrderPaymentModal({
         <Alert
           showIcon
           type="info"
-          title={t(
-            'order.paymentFormHint',
-            '订单 {number} · 固定 {currency}。录入来源与保存结果由服务端按当前账号权限判断。',
-            {
-              number: order.orderNumber,
-              currency: order.currency,
-            },
-          )}
+          title={
+            editing
+              ? t(
+                  'order.paymentFormHintPendingEdit',
+                  '订单 {number} · 固定 {currency}。保存后仍为待审核状态，审核通过后计入生效收款。',
+                  {
+                    number: order.orderNumber,
+                    currency: order.currency,
+                  },
+                )
+              : isFinance === true
+                ? t(
+                    'order.paymentFormHintFinance',
+                    '订单 {number} · 固定 {currency}。保存后直接生效，并立即更新订单收款进度。',
+                    {
+                      number: order.orderNumber,
+                      currency: order.currency,
+                    },
+                  )
+                : isFinance === false
+                  ? t(
+                      'order.paymentFormHintSales',
+                      '订单 {number} · 固定 {currency}。提交后待审核，审核通过后计入生效收款。',
+                      {
+                        number: order.orderNumber,
+                        currency: order.currency,
+                      },
+                    )
+                  : t(
+                      'order.paymentFormHint',
+                      '订单 {number} · 固定 {currency}。按当前账号角色生效或提交审核。',
+                      {
+                        number: order.orderNumber,
+                        currency: order.currency,
+                      },
+                    )
+          }
         />
         {receivableCents != null && (
           <Alert

@@ -16,6 +16,7 @@ import {
 import { FooterToolbar, ProFormSelect } from '@ant-design/pro-components';
 import { useIntl } from '@umijs/max';
 import {
+  App,
   Button,
   Card,
   Collapse,
@@ -23,7 +24,6 @@ import {
   Image,
   Input,
   InputNumber,
-  Modal,
   message,
   Select,
   Spin,
@@ -256,7 +256,7 @@ const ProductForm = ({
   const { styles } = useStyles();
   const [form] = Form.useForm<ProductFormValues>();
   const selectedLocale = Form.useWatch('locale', form);
-  const [modal, modalContext] = Modal.useModal();
+  const { modal } = App.useApp();
   const [messageApi, messageContext] = message.useMessage();
   const [submitting, setSubmitting] = useState(false);
   const [uploadingImages, setUploadingImages] = useState(0);
@@ -381,6 +381,10 @@ const ProductForm = ({
     if (pending.current || uploadingImages > 0) return;
     if (!form.isFieldsTouched()) return onClose();
     modal.confirm({
+      centered: true,
+      width: 416,
+      maskClosable: false,
+      autoFocusButton: 'cancel',
       title: t('productManager.discardTitle', '放弃尚未保存的内容？'),
       content: t(
         'productManager.discardDescription',
@@ -388,6 +392,7 @@ const ProductForm = ({
       ),
       okText: t('productManager.discard', '放弃并返回'),
       cancelText: t('productManager.continue', '继续填写'),
+      okButtonProps: { danger: true },
       onOk: onClose,
     });
   };
@@ -1074,7 +1079,6 @@ const ProductForm = ({
         />
       }
     >
-      {modalContext}
       {messageContext}
       <Form<ProductFormValues>
         className={styles.editorForm}

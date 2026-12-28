@@ -374,12 +374,16 @@ export default function PurchaseOrderFormModal({
       return;
     }
     modal.confirm({
+      centered: true,
+      width: 416,
+      maskClosable: false,
+      autoFocusButton: 'cancel',
       title: t('purchase.overwriteItemsTitle', '确认覆盖当前采购明细？'),
       content: t(
         'purchase.overwriteItemsHint',
         '重新带入订单商品将覆盖当前已编辑的采购明细，采购单价需重新填写；原销售订单资料不受影响。',
       ),
-      okText: t('purchase.confirm', '确认'),
+      okText: t('purchase.confirmOverwrite', '确认覆盖'),
       cancelText: t('purchase.cancel', '取消'),
       onOk: () => runImportFromOrder(orderId, label),
     });

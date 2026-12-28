@@ -277,6 +277,7 @@ export default {
   selectOrderAction: 'Select sales order',
   addFirstItem: 'Add first item',
   overwriteItemsTitle: 'Overwrite current purchase items?',
+  confirmOverwrite: 'Confirm Overwrite',
   overwriteItemsHint:
     'Importing items from the selected sales order will replace current items and clear unit prices. The sales order itself will not change.',
   advanceModeLabel: 'Employee advance mode',

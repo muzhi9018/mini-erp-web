@@ -11,9 +11,11 @@ import dayjs, { type Dayjs } from 'dayjs';
 import { useMemo, useState } from 'react';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { useI18n } from '@/hooks/useI18n';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { createOrderCost } from '@/services/finance/salesOrderFinance';
 import { useStyles } from '../shared/style';
 import { errorMessage } from '../shared/ui';
+import { orderModalStyles, useOrderStyles } from './style';
 
 type CostFormValues = {
   costItemId?: string;
@@ -33,8 +35,10 @@ export default function SalesOrderCostModal({
   onCancel: () => void;
   onSaved: () => void;
 }) {
+  useRestoreFocus();
   const t = useI18n();
   const { styles } = useStyles();
+  const { styles: orderStyles } = useOrderStyles();
   const { message } = App.useApp();
   const [form] = Form.useForm<CostFormValues>();
   const initialValues = useMemo(() => ({ occurredAt: dayjs() }), []);
@@ -91,14 +95,23 @@ export default function SalesOrderCostModal({
     <ModalForm<CostFormValues>
       form={form}
       open
-      width={520}
-      title={t('order.addCost', '录入成本')}
+      width="min(680px, calc(100vw - 32px))"
+      title={
+        order.orderNumber
+          ? t('order.addCostWithOrder', '录入订单成本 · {number}', {
+              number: order.orderNumber,
+            })
+          : t('order.addCost', '录入成本')
+      }
       initialValues={initialValues}
       dateFormatter={false}
       disabled={mutation.isPending}
       autoFocusFirstInput={false}
       onFinish={submit}
       modalProps={{
+        className: orderStyles.orderModal,
+        styles: orderModalStyles,
+        closeIcon: <span>{t('order.close', '关闭')}</span>,
         onCancel: close,
         okText: t('order.saveCost', '保存成本'),
         cancelText: t('order.cancel', '取消'),

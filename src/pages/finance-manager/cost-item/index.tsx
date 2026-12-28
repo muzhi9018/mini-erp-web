@@ -1,4 +1,4 @@
-import { PlusOutlined } from '@ant-design/icons';
+import { InfoCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import {
   type ProColumns,
   ProFormText,
@@ -166,29 +166,41 @@ export default function CostItems() {
                         type="link"
                         size="small"
                         danger={item.status === 'ENABLED'}
-                        onClick={() =>
+                        onClick={() => {
+                          const isDisabling = item.status === 'ENABLED';
                           modal.confirm({
-                            title:
-                              item.status === 'ENABLED'
-                                ? t('finance.disableTitle', '停用这项配置？')
-                                : t('finance.enableTitle', '启用这项配置？'),
+                            centered: true,
+                            width: 416,
+                            maskClosable: false,
+                            className: isDisabling
+                              ? undefined
+                              : 'erp-alert-info',
+                            icon: isDisabling ? undefined : (
+                              <InfoCircleOutlined />
+                            ),
+                            autoFocusButton: isDisabling ? 'cancel' : 'ok',
+                            title: isDisabling
+                              ? t('finance.disableTitle', '停用这项配置？')
+                              : t('finance.enableTitle', '启用这项配置？'),
                             content: t(
                               'finance.statusHint',
                               '新增记录只可选择启用配置；历史资料继续保留。',
                             ),
-                            okText: t('finance.confirm', '确认'),
+                            okText: isDisabling
+                              ? t('finance.confirmDisable', '确认停用')
+                              : t('finance.confirmEnable', '确认启用'),
                             cancelText: t('finance.cancel', '取消'),
+                            okButtonProps: isDisabling
+                              ? { danger: true }
+                              : undefined,
                             onOk: () =>
                               toggleMutation.mutate({
                                 id: item.id,
                                 version: item.version,
-                                status:
-                                  item.status === 'ENABLED'
-                                    ? 'DISABLED'
-                                    : 'ENABLED',
+                                status: isDisabling ? 'DISABLED' : 'ENABLED',
                               }),
-                          })
-                        }
+                          });
+                        }}
                       >
                         {item.status === 'ENABLED'
                           ? t('finance.disable', '停用')

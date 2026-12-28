@@ -231,11 +231,17 @@ export function useQuotationActions(
             icon={fromDetailPage && <DeleteOutlined aria-hidden="true" />}
             onClick={() =>
               modal.confirm({
+                centered: true,
+                width: 416,
+                maskClosable: false,
+                className: 'erp-alert-danger',
+                autoFocusButton: 'cancel',
                 title: t('quotation.deleteQuote', '删除报价单？'),
                 content: t('quotation.deleteHint', '将删除「{name}」。', {
                   name: row.title,
                 }),
-                okText: t('quotation.delete', '删除'),
+                okText: t('quotation.confirmDelete', '确认删除'),
+                cancelText: t('quotation.cancel', '取消'),
                 okButtonProps: { danger: true },
                 onOk: async () => {
                   try {

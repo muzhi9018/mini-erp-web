@@ -1,24 +1,29 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { history, useAccess, useModel } from '@umijs/max';
-import { Alert, App, Button, Dropdown, Input, Modal } from 'antd';
+import { Alert, App, Button, Dropdown, Input, Modal, Tooltip } from 'antd';
 import { useRef, useState } from 'react';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { useI18n } from '@/hooks/useI18n';
+import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import orderZh from '@/locales/zh-CN/order';
 import { ReviewModal } from '@/pages/finance-manager/sales-order-payment';
 import { listCostItemOptions } from '@/services/finance/costItem';
 import { listPaymentAccountOptions } from '@/services/finance/paymentAccount';
 import { getCompletion } from '@/services/finance/salesOrderFinance';
-import { listPendingOrderPayments } from '@/services/finance/salesOrderPayment';
+import {
+  listOrderPayments,
+  listPendingOrderPayments,
+} from '@/services/finance/salesOrderPayment';
 import {
   cancelOrder,
   getOrder,
   updateOrderRemarks,
 } from '@/services/sales/salesOrder';
+import { money } from '@/utils/money';
+import { rateToFold } from '../shared/model';
 import {
   errorMessage,
   Field,
-  money,
   QueryStatus,
   splitRowActions,
 } from '../shared/ui';
@@ -27,7 +32,16 @@ import SalesOrderCostModal from './SalesOrderCostModal';
 import SalesOrderPaymentModal from './SalesOrderPaymentModal';
 import SalesOrderPostingModal from './SalesOrderPostingModal';
 import SalesOrderRevisionModal from './SalesOrderRevisionModal';
-import { lineName, orderDetailPath, statusKey, type TextKey } from './shared';
+import {
+  lineName,
+  lineSpec,
+  lineUnit,
+  orderDetailPath,
+  orderMoney,
+  statusKey,
+  type TextKey,
+} from './shared';
+import { orderModalStyles, useOrderStyles } from './style';
 
 type Operation =
   | 'payment'
@@ -48,6 +62,7 @@ export function useOrderPermissions() {
   return {
     receipt: role !== 'AGENT',
     sales: role === 'SALES',
+    finance,
     userId: initialState?.currentUser?.id,
     costRead:
       has('finance-manager:sales-order-cost:query') ||
@@ -76,15 +91,18 @@ export function useOrderPermissions() {
 export default function SalesOrderActions({
   order,
   detail = false,
+  paymentCount,
   onSaved,
   onShowPayments,
 }: {
   order: Sales.Order;
   detail?: boolean;
+  paymentCount?: number;
   onSaved?: () => void;
   onShowPayments?: () => void;
 }) {
   const t = useI18n();
+  const { styles: orderStyles } = useOrderStyles();
   const permissions = useOrderPermissions();
   const client = useQueryClient();
   const [operation, setOperation] = useState<Operation>();
@@ -116,6 +134,9 @@ export default function SalesOrderActions({
     key: Operation | 'detail' | 'review';
     label: string;
     danger?: boolean;
+    primary?: boolean;
+    disabled?: boolean;
+    disabledReason?: string;
     run: () => void;
   }[] = [];
   if (!detail)
@@ -124,73 +145,166 @@ export default function SalesOrderActions({
       label: t('order.view', '查看详情'),
       run: () => history.push(orderDetailPath(order.id)),
     });
-  const add = (key: Operation, label: TextKey, danger = false) =>
+  const add = (
+    key: Operation,
+    label: TextKey,
+    options: {
+      danger?: boolean;
+      primary?: boolean;
+      disabled?: boolean;
+      disabledReason?: string;
+    } = {},
+  ) =>
     actions.push({
       key,
       label: t(`order.${label}`, (orderZh as Record<string, string>)[label]),
-      danger,
+      ...options,
       run: () => setOperation(key),
     });
-  // 优先核对待审收款；1 笔直接核对最新版，多笔进入该订单收款区，0 笔隐藏。
-  if (
-    needsPendingCheck &&
-    (pendingQuery.isError || (pendingPayments && pendingPayments.length > 0))
-  ) {
-    const count = pendingPayments?.length;
-    actions.push({
-      key: 'review',
-      label: pendingQuery.isError
-        ? t('order.reviewQueryFailed', '待审收款查询失败，请重试。')
-        : count && count > 1
-          ? `${t('order.reviewPayments', '审核收款')} (${count})`
-          : t('order.reviewPayments', '审核收款'),
-      run: () => {
-        if (pendingQuery.isError) {
-          setPendingErrorOpen(true);
-          return;
-        }
-        if (count === 1 && pendingPayments?.[0]) {
-          setReviewId(pendingPayments[0].id);
-          return;
-        }
-        setOperation(undefined);
-        if (onShowPayments) onShowPayments();
-        else history.push(`${orderDetailPath(order.id)}?tab=payments`);
-      },
-    });
+
+  if (detail) {
+    // 详情页头对齐原型直列布局（不折进“更多”）：保留既有收款与审核入口，按角色与状态裁剪。
+    if (
+      needsPendingCheck &&
+      (pendingQuery.isError || (pendingPayments && pendingPayments.length > 0))
+    ) {
+      const count = pendingPayments?.length;
+      actions.push({
+        key: 'review',
+        label: pendingQuery.isError
+          ? t('order.reviewQueryFailed', '待审收款查询失败，请重试。')
+          : count && count > 1
+            ? `${t('order.reviewPayments', '审核收款')} (${count})`
+            : t('order.reviewPayments', '审核收款'),
+        run: () => {
+          if (pendingQuery.isError) {
+            setPendingErrorOpen(true);
+            return;
+          }
+          if (count === 1 && pendingPayments?.[0]) {
+            setReviewId(pendingPayments[0].id);
+            return;
+          }
+          setOperation(undefined);
+          if (onShowPayments) onShowPayments();
+          else history.push(`${orderDetailPath(order.id)}?tab=payments`);
+        },
+      });
+    }
+    if (
+      open &&
+      permissions.pay &&
+      (order.status === 'PENDING_COMPLETION' || !permissions.receipt)
+    )
+      add('payment', 'recordPayment');
+    if (permissions.remark) add('remark', 'maintainRemarks');
+    if (open && permissions.cancel)
+      add('cancel', 'cancelOrder', { danger: true });
+    if (open && permissions.complete) {
+      const hasPendingPay = (order.pendingPaymentAmount ?? 0) > 0;
+      const canCompleteNow =
+        order.status === 'PENDING_COMPLETION' && !hasPendingPay;
+      add('complete', 'completeOrder', {
+        primary: true,
+        disabled: !canCompleteNow,
+        disabledReason: canCompleteNow
+          ? undefined
+          : hasPendingPay
+            ? t(
+                'order.pendingReviewBlocksCompletion',
+                '仍有待审核收款，核对完成后才能完结。',
+              )
+            : t(
+                'order.completeDisabledUncollected',
+                '同币种生效收款达到含税订单应收后，方可进入财务完结。',
+              ),
+      });
+    }
+    if (order.status === 'COMPLETED') {
+      const pendingPosting = order.postingStatus === 'PENDING_POSTING';
+      const retry =
+        Boolean(order.canRetryPosting) || Boolean(order.hasPostingFailure);
+      if (pendingPosting && permissions.post && order.canPost)
+        add('post', retry ? 'retryPosting' : 'manualPost', { primary: true });
+      if (
+        !pendingPosting &&
+        order.postingStatus &&
+        (permissions.costRead || permissions.postingQuery)
+      )
+        add(
+          'result',
+          order.postingStatus === 'LEGACY'
+            ? 'viewCompletionResult'
+            : 'postingResult',
+        );
+    }
+  } else {
+    // 列表行操作保留既有两项直列 + 更多规则。
+    // 优先核对待审收款；1 笔直接核对最新版，多笔进入该订单收款区，0 笔隐藏。
+    if (
+      needsPendingCheck &&
+      (pendingQuery.isError || (pendingPayments && pendingPayments.length > 0))
+    ) {
+      const count = pendingPayments?.length;
+      actions.push({
+        key: 'review',
+        label: pendingQuery.isError
+          ? t('order.reviewQueryFailed', '待审收款查询失败，请重试。')
+          : count && count > 1
+            ? `${t('order.reviewPayments', '审核收款')} (${count})`
+            : t('order.reviewPayments', '审核收款'),
+        run: () => {
+          if (pendingQuery.isError) {
+            setPendingErrorOpen(true);
+            return;
+          }
+          if (count === 1 && pendingPayments?.[0]) {
+            setReviewId(pendingPayments[0].id);
+            return;
+          }
+          setOperation(undefined);
+          if (onShowPayments) onShowPayments();
+          else history.push(`${orderDetailPath(order.id)}?tab=payments`);
+        },
+      });
+    }
+    if (
+      order.status === 'PENDING_COMPLETION' &&
+      permissions.complete &&
+      !(order.pendingPaymentAmount ?? 0)
+    )
+      add('complete', 'completeOrder');
+    if (open && permissions.pay) add('payment', 'recordPayment');
+    if (open && permissions.cost) add('cost', 'addCost');
+    if (order.status === 'COMPLETED') {
+      const pendingPosting = order.postingStatus === 'PENDING_POSTING';
+      const retry =
+        Boolean(order.canRetryPosting) || Boolean(order.hasPostingFailure);
+      if (pendingPosting && permissions.post && order.canPost)
+        add('post', retry ? 'retryPosting' : 'manualPost');
+      if (pendingPosting && permissions.revise && order.canRevise)
+        add('revise', 'reviseBeforePosting');
+      if (order.postingStatus)
+        add(
+          'result',
+          order.postingStatus === 'LEGACY'
+            ? 'viewCompletionResult'
+            : 'postingResult',
+        );
+    }
+    if (permissions.remark) add('remark', 'maintainRemarks');
+    if (open && permissions.cancel)
+      add('cancel', 'cancelOrder', { danger: true });
   }
-  if (
-    order.status === 'PENDING_COMPLETION' &&
-    permissions.complete &&
-    !(order.pendingPaymentAmount ?? 0)
-  )
-    add('complete', 'completeOrder');
-  if (open && permissions.pay) add('payment', 'recordPayment');
-  if (open && permissions.cost) add('cost', 'addCost');
-  if (order.status === 'COMPLETED') {
-    const pendingPosting = order.postingStatus === 'PENDING_POSTING';
-    const retry =
-      Boolean(order.canRetryPosting) || Boolean(order.hasPostingFailure);
-    if (pendingPosting && permissions.post && order.canPost)
-      add('post', retry ? 'retryPosting' : 'manualPost');
-    if (pendingPosting && permissions.revise && order.canRevise)
-      add('revise', 'reviseBeforePosting');
-    if (order.postingStatus)
-      add(
-        'result',
-        order.postingStatus === 'LEGACY'
-          ? 'viewCompletionResult'
-          : 'postingResult',
-      );
-  }
-  if (permissions.remark) add('remark', 'maintainRemarks');
-  if (open && permissions.cancel) add('cancel', 'cancelOrder', true);
-  const { visible, more } = splitRowActions(actions, detail ? 1 : 2);
+  const { visible, more } = detail
+    ? { visible: actions, more: [] }
+    : splitRowActions(actions, 2);
   const saved = async () => {
     setOperation(undefined);
     await Promise.all(
       [
         'orders',
+        'order-stat',
         'order',
         'order-payments',
         'order-costs',
@@ -214,24 +328,36 @@ export default function SalesOrderActions({
   return (
     <span
       ref={container}
-      className={`inline-flex items-center gap-1 ${
-        detail ? 'flex-wrap' : 'flex-nowrap'
+      className={`inline-flex items-center ${
+        detail
+          ? `flex-wrap gap-2 ${orderStyles.detailActions}`
+          : 'flex-nowrap gap-1'
       }`}
     >
-      {visible.map((action) => (
-        <Button
-          key={action.key}
-          type={detail && action === actions[0] ? 'primary' : 'link'}
-          size={detail ? 'middle' : 'small'}
-          danger={action.danger}
-          onClick={(event) => {
-            returnFocus.current = event.currentTarget;
-            action.run();
-          }}
-        >
-          {action.label}
-        </Button>
-      ))}
+      {visible.map((action) => {
+        const button = (
+          <Button
+            key={action.key}
+            type={detail ? (action.primary ? 'primary' : 'default') : 'link'}
+            size={detail ? 'middle' : 'small'}
+            danger={action.danger}
+            disabled={action.disabled}
+            onClick={(event) => {
+              returnFocus.current = event.currentTarget;
+              action.run();
+            }}
+          >
+            {action.label}
+          </Button>
+        );
+        return action.disabled && action.disabledReason ? (
+          <Tooltip key={action.key} title={action.disabledReason}>
+            <span className="inline-flex">{button}</span>
+          </Tooltip>
+        ) : (
+          button
+        );
+      })}
       {more.length > 0 && (
         <Dropdown
           trigger={['click']}
@@ -249,7 +375,7 @@ export default function SalesOrderActions({
         >
           <Button
             ref={moreTrigger}
-            type="link"
+            type={detail ? 'default' : 'link'}
             size={detail ? 'middle' : 'small'}
           >
             {t('order.more', '更多')}
@@ -261,6 +387,8 @@ export default function SalesOrderActions({
           key={`${order.id}-${operation}`}
           id={order.id}
           operation={operation}
+          isFinance={permissions.finance}
+          paymentCount={paymentCount}
           onClose={() => {
             setOperation(undefined);
             restoreFocus();
@@ -314,15 +442,20 @@ export default function SalesOrderActions({
 function OrderOperation({
   id,
   operation,
+  isFinance,
+  paymentCount,
   onClose,
   onSaved,
 }: {
   id: Sales.Id;
   operation: Operation;
+  isFinance?: boolean;
+  paymentCount?: number;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const t = useI18n();
+  const { styles: orderStyles } = useOrderStyles();
   const query = useQuery({
     queryKey: ['order-operation', id],
     queryFn: () => getOrder(id),
@@ -372,6 +505,10 @@ function OrderOperation({
     return (
       <Modal
         open
+        className={orderStyles.orderModal}
+        styles={orderModalStyles}
+        closeIcon={<span>{t('order.close', '关闭')}</span>}
+        width={operation === 'complete' ? 880 : 680}
         title={t('order.orderDetail', '订单详情')}
         onCancel={onClose}
         footer={<Button onClick={onClose}>{t('order.close', '关闭')}</Button>}
@@ -385,6 +522,7 @@ function OrderOperation({
       <MaintenanceModal
         order={order}
         operation={operation}
+        paymentCount={paymentCount}
         onClose={onClose}
         onSaved={onSaved}
       />
@@ -468,6 +606,7 @@ function OrderOperation({
       <SalesOrderPaymentModal
         order={order}
         accounts={accounts.data ?? []}
+        isFinance={isFinance}
         onCancel={onClose}
         onSaved={onSaved}
       />
@@ -490,18 +629,22 @@ function OrderOperation({
   );
 }
 
-function MaintenanceModal({
+export function MaintenanceModal({
   order,
   operation,
+  paymentCount,
   onClose,
   onSaved,
 }: {
   order: Sales.Order;
   operation: 'cancel' | 'remark';
+  paymentCount?: number;
   onClose: () => void;
   onSaved: () => void;
 }) {
+  useRestoreFocus();
   const t = useI18n();
+  const { styles: orderStyles } = useOrderStyles();
   const { message } = App.useApp();
   const [base, setBase] = useState(order);
   const [reason, setReason] = useState('');
@@ -509,7 +652,19 @@ function MaintenanceModal({
   const [lines, setLines] = useState(
     (order.items ?? []).flatMap((line) =>
       line.id
-        ? [{ id: line.id, remark: line.remark ?? '', name: lineName(line) }]
+        ? [
+            {
+              id: line.id,
+              remark: line.remark ?? '',
+              name: lineName(line),
+              spec: lineSpec(line),
+              quantity: line.quantity,
+              unit: lineUnit(line),
+              discountRate: line.discountRate,
+              discountedAmount: line.discountedAmount,
+              dealAmount: line.lineAmount ?? line.originalAmount,
+            },
+          ]
         : [],
     ),
   );
@@ -518,6 +673,16 @@ function MaintenanceModal({
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const cancelling = operation === 'cancel';
+  const paymentsCountQuery = useQuery({
+    queryKey: ['order-cancel-payment-count', base.id],
+    queryFn: () => listOrderPayments(base.id, 1, 1),
+    enabled:
+      cancelling &&
+      paymentCount === undefined &&
+      typeof listOrderPayments === 'function',
+    retry: false,
+  });
+  const resolvedPaymentCount = paymentCount ?? paymentsCountQuery.data?.total;
   const dirty = cancelling
     ? Boolean(reason)
     : remark !== (base.remark ?? '') ||
@@ -579,21 +744,31 @@ function MaintenanceModal({
       setBusy(false);
     }
   };
+  const currentStatusText = t(
+    `order.${statusKey(base.status)}`,
+    (orderZh as Record<string, string>)[statusKey(base.status)],
+  );
+  const modalTitle = cancelling
+    ? base.orderNumber
+      ? `${t('order.cancelOrder', '取消订单')} · ${base.orderNumber}`
+      : t('order.cancelOrder', '取消订单')
+    : base.orderNumber
+      ? `${t('order.maintainOrderAndLineRemarks', '维护订单与行备注')} · ${base.orderNumber}`
+      : t('order.maintainOrderAndLineRemarks', '维护订单与行备注');
   return (
     <Modal
       open
-      width={680}
-      title={
-        cancelling
-          ? t('order.cancelOrder', '取消订单')
-          : t('order.maintainRemarks', '维护备注')
-      }
+      className={orderStyles.orderModal}
+      styles={orderModalStyles}
+      closeIcon={<span>{t('order.close', '关闭')}</span>}
+      width="min(680px, calc(100vw - 32px))"
+      title={modalTitle}
       onCancel={close}
       onOk={() => void save()}
       okText={
         cancelling
           ? t('order.confirmCancelOrder', '确认永久取消订单')
-          : t('order.saveRemarks', '保存备注')
+          : t('order.saveRemarks', '保存备注修改')
       }
       cancelText={t('order.cancel', '取消')}
       confirmLoading={busy}
@@ -606,39 +781,67 @@ function MaintenanceModal({
       }}
     >
       <div className="grid gap-4" inert={busy}>
-        <Alert
-          showIcon
-          type={cancelling ? 'warning' : 'info'}
-          title={
-            cancelling
-              ? t(
-                  'order.cancelNotice',
-                  '取消后永久不可恢复。全部收款作废留痕，不自动退款；原报价仍锁定，关联采购独立处理。',
-                )
-              : t(
-                  'order.remarksNotice',
-                  '仅维护订单和商品行备注；正式商品、成交金额、归属及收款保持锁定。',
-                )
-          }
-          description={
-            cancelling
-              ? t(
-                  'order.cancelSummary',
-                  '取消前已确认收款 {effective}，待审核 {pending}。',
-                  {
-                    effective: money(
-                      base.effectivePaymentAmount ?? 0,
-                      base.currency,
-                    ),
-                    pending: money(
-                      base.pendingPaymentAmount ?? 0,
-                      base.currency,
-                    ),
-                  },
-                )
-              : undefined
-          }
-        />
+        {cancelling ? (
+          <div className={orderStyles.cancelBanner} role="alert">
+            <strong>
+              {t('order.cancelPermanentTitle', '取消后永久不可恢复')}
+            </strong>
+            <p>
+              {resolvedPaymentCount != null
+                ? t(
+                    'order.cancelBannerDescWithCount',
+                    '本单当前状态：{status}。取消后将同步作废本单全部 {count} 笔销售收款（取消前有效 {effective}，待审 {pending}），保留取消前金额、状态、凭证及审核历史，不生成退款、公司资金冲销或提成。',
+                    {
+                      status: currentStatusText,
+                      count: resolvedPaymentCount,
+                      effective: orderMoney(
+                        base.effectivePaymentAmount ?? 0,
+                        base.currency,
+                      ),
+                      pending: orderMoney(
+                        base.pendingPaymentAmount ?? 0,
+                        base.currency,
+                      ),
+                    },
+                  )
+                : t(
+                    'order.cancelBannerDesc',
+                    '本单当前状态：{status}。取消后将同步作废本单全部销售收款（取消前有效 {effective}，待审 {pending}），保留取消前金额、状态、凭证及审核历史，不生成退款、公司资金冲销或提成。',
+                    {
+                      status: currentStatusText,
+                      effective: orderMoney(
+                        base.effectivePaymentAmount ?? 0,
+                        base.currency,
+                      ),
+                      pending: orderMoney(
+                        base.pendingPaymentAmount ?? 0,
+                        base.currency,
+                      ),
+                    },
+                  )}
+            </p>
+            <small>
+              {base.quotationNumber
+                ? t(
+                    'order.cancelQuoteAndPurchaseHint',
+                    '原报价 {quote} 将保持锁定；如需重新交易请在报价页点击「生成新报价」。关联采购单将保持独立继续执行，不自动暂停或作废。',
+                    { quote: base.quotationNumber },
+                  )
+                : t(
+                    'order.cancelPurchaseHint',
+                    '关联采购单将保持独立继续执行，不自动暂停或作废，后续可在采购详情显式解除关联。',
+                  )}
+            </small>
+          </div>
+        ) : (
+          <div className={orderStyles.detailNotice} role="note">
+            {t(
+              'order.remarksModalNotice',
+              '当前订单状态：{status}。正式商品、SKU、快照、规格、数量、单价、币种、优惠、金额、付款及税金条件均已锁定；备注修改仅留痕记录前后值，不改变业务状态或财务结果。',
+              { status: currentStatusText },
+            )}
+          </div>
+        )}
         {cancelling ? (
           <Field label={t('order.cancelReason', '取消原因')} required>
             {(id) => (
@@ -647,6 +850,10 @@ function MaintenanceModal({
                 autoFocus
                 rows={3}
                 maxLength={1024}
+                placeholder={t(
+                  'order.cancelReasonPlaceholder',
+                  '请说明订单取消的具体业务原因（必填，不能仅填空格）',
+                )}
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
               />
@@ -660,35 +867,81 @@ function MaintenanceModal({
                   id={id}
                   rows={3}
                   maxLength={1024}
+                  placeholder={t(
+                    'order.orderNoteModalPlaceholder',
+                    '补充整单说明（选填，最多 1024 字）',
+                  )}
                   value={remark}
                   onChange={(event) => setRemark(event.target.value)}
                 />
               )}
             </Field>
-            {lines.map((line, index) => (
-              <Field
-                key={line.id}
-                label={`${index + 1}. ${line.name} · ${t('order.lineRemark', '行备注')}`}
-              >
-                {(id) => (
-                  <Input.TextArea
-                    id={id}
-                    rows={2}
-                    maxLength={1024}
-                    value={line.remark}
-                    onChange={(event) =>
-                      setLines((current) =>
-                        current.map((item) =>
-                          item.id === line.id
-                            ? { ...item, remark: event.target.value }
-                            : item,
-                        ),
-                      )
-                    }
-                  />
-                )}
-              </Field>
-            ))}
+            {lines.length > 0 && (
+              <div className={orderStyles.noteRows}>
+                {lines.map((line, index) => {
+                  const rowDiscount =
+                    line.discountRate != null
+                      ? t('order.foldShort', '{value} 折', {
+                          value: rateToFold(String(line.discountRate)),
+                        })
+                      : line.discountedAmount != null
+                        ? money(line.discountedAmount, base.currency)
+                        : undefined;
+                  return (
+                    <div key={line.id} className={orderStyles.noteRow}>
+                      <div className={orderStyles.noteRowMeta}>
+                        <strong>
+                          {t(
+                            'order.lineNoteRowTitle',
+                            '第 {index} 行 · {name}',
+                            {
+                              index: index + 1,
+                              name: line.name || '—',
+                            },
+                          )}
+                        </strong>
+                        <small>
+                          {line.spec || t('order.noSpec', '无规格')} ·{' '}
+                          {t('order.quantity', '数量')} {line.quantity}{' '}
+                          {line.unit || ''}
+                          {rowDiscount
+                            ? ` · ${t('order.lineDiscountLabel', '行优惠')} ${rowDiscount}`
+                            : ''}
+                          {line.dealAmount != null
+                            ? ` · ${t('order.dealAmount', '成交金额')} ${money(line.dealAmount, base.currency)}`
+                            : ''}
+                        </small>
+                      </div>
+                      <Field
+                        label={`${index + 1}. ${line.name} · ${t('order.lineRemark', '行备注')}`}
+                      >
+                        {(id) => (
+                          <Input.TextArea
+                            id={id}
+                            rows={2}
+                            maxLength={1024}
+                            placeholder={t(
+                              'order.lineNotePlaceholder',
+                              '补充本行说明（选填）',
+                            )}
+                            value={line.remark}
+                            onChange={(event) =>
+                              setLines((current) =>
+                                current.map((item) =>
+                                  item.id === line.id
+                                    ? { ...item, remark: event.target.value }
+                                    : item,
+                                ),
+                              )
+                            }
+                          />
+                        )}
+                      </Field>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </>
         )}
         {error && <Alert showIcon type="error" title={error} />}
@@ -717,11 +970,11 @@ function MaintenanceModal({
                     'order.cancelSummary',
                     '取消前已确认收款 {effective}，待审核 {pending}。',
                     {
-                      effective: money(
+                      effective: orderMoney(
                         latest.effectivePaymentAmount ?? 0,
                         latest.currency,
                       ),
-                      pending: money(
+                      pending: orderMoney(
                         latest.pendingPaymentAmount ?? 0,
                         latest.currency,
                       ),

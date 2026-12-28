@@ -77,6 +77,8 @@ export default {
   statusUpdated: 'Configuration status updated.',
   disableTitle: 'Disable this configuration?',
   enableTitle: 'Enable this configuration?',
+  confirmDisable: 'Confirm Disable',
+  confirmEnable: 'Confirm Enable',
   confirm: 'Confirm',
   cancel: 'Cancel',
   accountsEmpty:

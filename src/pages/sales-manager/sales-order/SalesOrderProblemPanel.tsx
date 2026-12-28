@@ -1,9 +1,9 @@
 import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { history, Link, useAccess, useModel } from '@umijs/max';
-import { Alert, Button } from 'antd';
-import { Panel } from '@/components/Panel';
+import { Button } from 'antd';
 import { useI18n } from '@/hooks/useI18n';
 import problemZh from '@/locales/zh-CN/problem';
+import { rememberOrderDetailReturn } from '@/models/orderFilters';
 import { cny } from '@/pages/finance-manager/shared';
 import {
   CompensationProgressTag,
@@ -16,7 +16,9 @@ import {
   problemTypeKey,
 } from '@/pages/sales-manager/problem-order/shared';
 import { useStyles } from '@/pages/sales-manager/shared/style';
-import { money } from '@/utils/money';
+import { DetailEmpty, DetailPanel } from './detail/DetailPanel';
+import { orderMoney } from './shared';
+import { useOrderStyles } from './style';
 
 export default function SalesOrderProblemPanel({
   order,
@@ -33,7 +35,12 @@ export default function SalesOrderProblemPanel({
   const canQuery = hasPermission('sales-manager:sales-order-problem:query');
   const canCreate =
     !isAgentRole && hasPermission('sales-manager:sales-order-problem:create');
+  const cancelled = order.status === 'CANCELLED';
   const posted = order.postingStatus === 'POSTED';
+  const { styles: ui } = useOrderStyles();
+  const remember = () =>
+    rememberOrderDetailReturn({ orderId: String(order.id), tab: 'closing' });
+  if (!canQuery && !canCreate) return null;
   const problems = order.problems ?? [];
   const columns: ProColumns<(typeof problems)[number]>[] = [
     {
@@ -43,12 +50,16 @@ export default function SalesOrderProblemPanel({
         <>
           <div className="font-mono text-xs font-semibold">
             {canQuery ? (
-              <Link to={problemDetailPath(item.id)}>{item.problemNumber}</Link>
+              <Link onClick={remember} to={problemDetailPath(item.id)}>
+                {item.problemNumber}
+              </Link>
             ) : (
               item.problemNumber
             )}
           </div>
-          <div className="text-xs">{item.title}</div>
+          <small>
+            {item.title} · {item.discoveredDate?.slice(0, 10)}
+          </small>
           {item.problemType && (
             <div className={styles.muted}>
               {t(
@@ -63,19 +74,10 @@ export default function SalesOrderProblemPanel({
       ),
     },
     {
-      title: t('problem.colDiscoveredDate', '发现日期'),
-      key: 'discoveredDate',
-      render: (_, item) => (
-        <span className="whitespace-nowrap text-xs tabular-nums">
-          {item.discoveredDate || '—'}
-        </span>
-      ),
-    },
-    {
       title: t('problem.colProcessConfirm', '处理 / 确认'),
       key: 'processConfirm',
       render: (_, item) => (
-        <div className="flex flex-wrap gap-1">
+        <div className="grid gap-0.5 justify-items-start">
           <ProblemStatusTag status={item.status} />
           <FinanceConfirmStatusTag status={item.financeConfirmStatus} />
         </div>
@@ -88,24 +90,26 @@ export default function SalesOrderProblemPanel({
       render: (_, item) => (
         <span className="tabular-nums">
           {item.originalLossAmount != null
-            ? money(item.originalLossAmount, order.currency)
+            ? orderMoney(item.originalLossAmount, order.currency)
             : `${order.currency} · ${t('problem.notRecorded', '未记录')}`}
         </span>
       ),
     },
     {
-      title: t('problem.colCnyLoss', '人民币损失（CNY）'),
+      title: t('order.problemLoss', '人民币损失'),
       key: 'cnyLoss',
       align: 'right',
       render: (_, item) => (
         <div className="tabular-nums">
-          {item.confirmedLossAmount != null ? (
+          {item.confirmedLossAmount != null &&
+          item.financeConfirmStatus !== 'UNCONFIRMED' ? (
             <>
               <strong>{cny(item.confirmedLossAmount)}</strong>
               <div className={styles.muted}>
-                {t('problem.newLossInline', '新增计损 {amount}', {
-                  amount: cny(item.newLossAmount ?? 0),
-                })}
+                {item.status !== 'VOIDED' &&
+                  t('problem.newLossInline', '新增计损 {amount}', {
+                    amount: cny(item.newLossAmount),
+                  })}
               </div>
             </>
           ) : (
@@ -117,7 +121,7 @@ export default function SalesOrderProblemPanel({
       ),
     },
     {
-      title: t('problem.colCompensation', '赔付总额 / 进度'),
+      title: t('order.problemPaid', '赔付进度'),
       key: 'compensation',
       align: 'right',
       render: (_, item) => (
@@ -132,8 +136,8 @@ export default function SalesOrderProblemPanel({
                 'problem.compPaidUnpaidInline',
                 '已付 {paid} · 待付 {remaining}',
                 {
-                  paid: cny(item.paidCompensationAmount ?? 0),
-                  remaining: cny(item.remainingCompensationAmount ?? 0),
+                  paid: cny(item.paidCompensationAmount),
+                  remaining: cny(item.remainingCompensationAmount),
                 },
               )}
             </span>
@@ -142,7 +146,7 @@ export default function SalesOrderProblemPanel({
       ),
     },
     {
-      title: t('problem.colDeduction', '例外扣提成'),
+      title: t('order.problemDeduct', '例外扣成'),
       key: 'deduction',
       render: (_, item) => (
         <>
@@ -160,106 +164,118 @@ export default function SalesOrderProblemPanel({
     },
   ];
 
+  const confirmed = problems.filter(
+    (item) =>
+      // 变更待审仍有生效中的上一版确认记录。
+      item.status !== 'VOIDED' &&
+      (item.financeConfirmStatus === 'CONFIRMED' ||
+        item.financeConfirmStatus === 'CHANGE_PENDING'),
+  ).length;
+  const pending = cancelled
+    ? t('order.notApplicable', '不适用')
+    : t('order.awaitPosting', '待入账后确认');
   return (
-    <Panel
+    <DetailPanel
+      padded
+      description={t(
+        'order.problemNote',
+        '默认公司承担，不因问题损失重算原销售提成、代理佣金或工资。',
+      )}
       title={t(
         'problem.orderPanelTitle',
         '关联问题订单与处理后经营结果（只读）',
       )}
       action={
-        <div className="flex flex-wrap gap-2">
-          {canCreate && (
-            <Button
-              type="primary"
-              size="small"
-              onClick={() =>
-                history.push(
-                  `${problemCreatePath}?orderId=${encodeURIComponent(String(order.id))}`,
-                )
-              }
-            >
-              {t('problem.registerProblem', '登记问题单')}
-            </Button>
-          )}
-          {canQuery && (
-            <Button size="small" onClick={() => history.push(problemPath)}>
-              {t('problem.goProblemList', '前往问题订单')}
-            </Button>
-          )}
-        </div>
+        canQuery || canCreate ? (
+          <Button
+            onClick={() => {
+              remember();
+              history.push(
+                canQuery
+                  ? problemPath
+                  : `${problemCreatePath}?orderId=${encodeURIComponent(String(order.id))}`,
+              );
+            }}
+          >
+            {t('problem.goProblemList', '前往问题订单')}
+          </Button>
+        ) : undefined
       }
     >
-      <div className="mt-3 grid gap-3">
-        <Alert
-          showIcon
-          type="info"
-          title={t(
-            'problem.orderPanelHint',
-            '问题单新增人民币损失单独扣减处理后经营结果，不改写原订单利润快照、销售提成、代理佣金及已发金额。',
-          )}
-        />
-
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-lg border border-[var(--ant-color-border-secondary)] p-3">
-            <div className={styles.muted}>
-              {t('problem.orderPanelOriginalProfit', '原订单公司最终利润')}
+      {canQuery && (
+        <div className="grid min-w-0 gap-[18px] [&>*]:min-w-0">
+          <div className={ui.problemMetrics}>
+            <div>
+              <span>{t('order.originalProfit', '原完结公司利润')}</span>
+              <strong>{posted ? cny(order.finalProfitAmount) : pending}</strong>
+              <small>{t('order.keepProfit', '原入账快照保留不变')}</small>
             </div>
-            <div className="mt-1 text-base font-semibold tabular-nums">
-              {posted && order.finalProfitAmount != null
-                ? cny(order.finalProfitAmount)
-                : t('problem.pendingPostingCalc', '待入账后计算')}
+            <div>
+              <span>{t('order.problemTotal', '关联问题单')}</span>
+              <strong>
+                {t('order.problemSheets', '{count} 张', {
+                  count: order.problemCount ?? order.problems?.length ?? '—',
+                })}
+              </strong>
+              <small>
+                {t('order.confirmedSheets', '有效已确认 {count} 张', {
+                  count: order.problems ? confirmed : '—',
+                })}
+              </small>
+            </div>
+            <div data-loss={Number(order.effectiveProblemNewLossAmount) > 0}>
+              <span>
+                {t(
+                  'problem.orderPanelEffectiveNewLoss',
+                  '累计有效新增人民币损失',
+                )}
+              </span>
+              <strong>{cny(order.effectiveProblemNewLossAmount)}</strong>
+              <small>{t('order.lossOnce', '仅计入一次，不含原币折算')}</small>
+            </div>
+            <div>
+              <span>
+                {t('problem.orderPanelAdjustedResult', '问题处理后经营结果')}
+              </span>
+              <strong>
+                {posted ? cny(order.adjustedOperatingResult) : pending}
+              </strong>
+              <small>
+                {t('order.resultFormula', '原入账利润 − 累计有效新增损失')}
+              </small>
             </div>
           </div>
-          <div className="rounded-lg border border-[var(--ant-color-border-secondary)] p-3">
-            <div className={styles.muted}>
-              {t('problem.orderPanelProblemCount', '关联问题单数')}
+          {problems.length > 0 ? (
+            <div className={ui.recordTable}>
+              <ProTable<(typeof problems)[number]>
+                rowKey={(item) => String(item.id)}
+                columns={columns}
+                dataSource={problems}
+                search={false}
+                options={false}
+                dateFormatter="string"
+                pagination={false}
+                toolBarRender={false}
+                cardProps={false}
+                scroll={{ x: 960 }}
+              />
             </div>
-            <div className="mt-1 text-base font-semibold tabular-nums">
-              {order.problemCount ?? 0}
-            </div>
-          </div>
-          <div className="rounded-lg border border-[var(--ant-color-border-secondary)] p-3">
-            <div className={styles.muted}>
-              {t(
-                'problem.orderPanelEffectiveNewLoss',
-                '累计有效新增人民币损失',
+          ) : order.problemCount === 0 ||
+            (order.problems && order.problemCount == null) ? (
+            <DetailEmpty
+              title={t('order.noProblems', '暂无关联问题单')}
+              description={t(
+                'order.noProblemsHint',
+                '订单如发生客诉、损失或赔付，请在“销售管理 › 问题订单”中独立建单处理；本页仅只读汇总结果。',
               )}
-            </div>
-            <div className="mt-1 text-base font-semibold tabular-nums text-[var(--ant-color-warning-text-active)]">
-              {cny(order.effectiveProblemNewLossAmount ?? 0)}
-            </div>
-          </div>
-          <div className="rounded-lg border border-[var(--ant-color-border-secondary)] p-3">
-            <div className={styles.muted}>
-              {t('problem.orderPanelAdjustedResult', '问题处理后经营结果')}
-            </div>
-            <div className="mt-1 text-base font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
-              {posted && order.adjustedOperatingResult != null
-                ? cny(order.adjustedOperatingResult)
-                : t('problem.pendingPostingCalc', '待入账后计算')}
-            </div>
-          </div>
+            />
+          ) : (
+            <DetailEmpty
+              title={t('order.problemUnavailable', '关联问题单明细暂不可用')}
+            />
+          )}
         </div>
-
-        {problems.length > 0 ? (
-          <ProTable<(typeof problems)[number]>
-            rowKey={(item) => String(item.id)}
-            columns={columns}
-            dataSource={problems}
-            search={false}
-            options={false}
-            dateFormatter="string"
-            pagination={false}
-            toolBarRender={false}
-            cardProps={false}
-            scroll={{ x: 960 }}
-          />
-        ) : (
-          <p className={styles.muted}>
-            {t('problem.orderPanelEmpty', '当前订单暂无关联问题单')}
-          </p>
-        )}
-      </div>
-    </Panel>
+      )}
+    </DetailPanel>
   );
 }

@@ -5,10 +5,12 @@ import { loadAttachmentFile } from '@/services/httpClient';
 
 export default function Voucher({
   file,
+  receipt = false,
   onStatus,
   onRetry,
 }: {
   file: Finance.Attachment;
+  receipt?: boolean;
   onStatus: (ready: boolean) => void;
   onRetry: () => void;
 }) {
@@ -60,10 +62,13 @@ export default function Voucher({
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [isPdf, url, validUrl]);
-  return (
-    <div className="grid min-w-0 gap-2 rounded border border-current/10 p-3">
-      <strong>{file.originalName}</strong>
-      <div role="status" aria-live="polite">
+  const content = (
+    <>
+      <div
+        className={receipt && status === 'ready' ? 'sr-only' : undefined}
+        role="status"
+        aria-live="polite"
+      >
         {status === 'ready'
           ? t('finance.voucherReady', '凭证已加载')
           : status === 'error'
@@ -92,11 +97,6 @@ export default function Voucher({
           className="h-[300px] w-full border-0"
         />
       )}
-      {status === 'ready' && (
-        <a href={pdf ?? url} target="_blank" rel="noreferrer">
-          {t('finance.openVoucher', '打开凭证')}
-        </a>
-      )}
       {status === 'error' && (
         <Alert
           showIcon
@@ -112,6 +112,54 @@ export default function Voucher({
           }
         />
       )}
+    </>
+  );
+  const open = status === 'ready' && (
+    <a href={pdf ?? url} target="_blank" rel="noreferrer">
+      {t('finance.openVoucher', '打开凭证')}
+    </a>
+  );
+  if (receipt)
+    return (
+      <div className="proof-item">
+        <div className="proof-meta">
+          <span className="proof-name">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M4 1.75h5.5L13 5.25v9H4z" />
+              <path d="M9.5 1.75v3.5H13" />
+            </svg>
+            {status === 'ready' ? (
+              <a
+                href={pdf ?? url}
+                target="_blank"
+                rel="noreferrer"
+                title={t('finance.openVoucher', '打开凭证')}
+              >
+                {file.originalName}
+              </a>
+            ) : (
+              file.originalName
+            )}
+          </span>
+        </div>
+        <div className="proof-stage">{content}</div>
+      </div>
+    );
+  return (
+    <div className="grid min-w-0 gap-2 rounded border border-current/10 p-3">
+      <strong>{file.originalName}</strong>
+      {content}
+      {open}
     </div>
   );
 }

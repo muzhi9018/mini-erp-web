@@ -1,0 +1,349 @@
+/* 统一确认与警告弹窗（Alert Dialog）公共样式 —— 对齐设计中心 DESIGN.md 3.7
+ * 作用于 Ant Design v6 Modal.confirm / warning / info / error（.ant-modal-confirm）
+ * 及需受控加载态的确认弹窗（.erp-alert-modal），融入项目蓝灰克制调性并兼容深浅主题。
+ */
+
+/* 遮罩层：同源干净半透明暗幕，不叠加背景模糊 */
+.ant-modal-root:has(:is(.ant-modal-confirm, .erp-alert-modal)) .ant-modal-mask {
+  background: light-dark(rgb(16 32 57 / 42%), rgb(4 10 20 / 60%));
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* 弹窗外框尺寸与窄屏约束（配合 width: 416 自动实现 min(416px, calc(100vw - 32px))） */
+.ant-modal-root .ant-modal:is(.ant-modal-confirm, .erp-alert-modal) {
+  max-width: calc(100vw - 32px);
+}
+
+/* 弹窗本体：仅对 erpTheme.modal.styles.container 注入的内联 padding/border/borderRadius 使用 !important */
+.ant-modal-root .ant-modal:is(.ant-modal-confirm, .erp-alert-modal)
+  .ant-modal-container {
+  padding: 22px 24px 20px !important;
+  border: 1px solid var(--erp-border, var(--ant-color-border-secondary)) !important;
+  border-radius: 12px !important;
+  background: var(--erp-surface, var(--ant-color-bg-elevated));
+  color: var(--erp-text, var(--ant-color-text));
+  box-shadow: 0 12px 36px light-dark(rgb(16 32 57 / 14%), rgb(0 0 0 / 42%));
+  font-family: var(--erp-font-sans, inherit);
+}
+
+/* Modal.confirm 隐藏外层 ant-modal-header（避免受 erpTheme.modal.styles.header 影响） */
+.ant-modal-root .ant-modal.ant-modal-confirm .ant-modal-header {
+  display: none;
+}
+
+/* 受控确认弹窗（.erp-alert-modal）覆盖 erpTheme.modal.styles 注入的内联头/体/尾间距与分割线 */
+.ant-modal-root .ant-modal.erp-alert-modal .ant-modal-header {
+  padding: 0 36px 0 0 !important;
+  border-bottom: 0 !important;
+  background: transparent;
+}
+
+.ant-modal-root .ant-modal.erp-alert-modal .ant-modal-body {
+  padding: 8px 0 0 !important;
+  overflow-y: visible !important;
+  font-size: var(--erp-text-body, 13px);
+  line-height: 20px;
+  font-weight: var(--erp-font-weight-regular, 400);
+  color: var(--erp-text-secondary, var(--ant-color-text-secondary));
+  overflow-wrap: anywhere;
+}
+
+.ant-modal-root .ant-modal.erp-alert-modal .ant-modal-footer {
+  margin-top: 20px !important;
+  padding: 0 !important;
+  border-top: 0 !important;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ant-modal-root .ant-modal.erp-alert-modal .ant-modal-close {
+  top: 19px;
+  inset-inline-end: 18px;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  color: var(--erp-text-secondary, var(--ant-color-text-secondary));
+}
+
+.ant-modal-root .ant-modal.erp-alert-modal .ant-modal-close:hover {
+  background: var(--erp-surface-muted, var(--ant-color-fill-alter));
+  color: var(--erp-text, var(--ant-color-text));
+}
+
+.ant-modal-root .ant-modal.erp-alert-modal .erp-alert-modal-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--erp-text-title-md, 16px);
+  line-height: 24px;
+  font-weight: var(--erp-font-weight-semibold, 600);
+  letter-spacing: -0.01em;
+  color: var(--erp-text, var(--ant-color-text));
+}
+
+.ant-modal-root .ant-modal.erp-alert-modal .erp-alert-modal-icon {
+  flex-shrink: 0;
+  font-size: 18px;
+  color: var(--erp-warning, var(--ant-color-warning));
+}
+
+/* Modal.confirm 主体布局：标题行左侧 18px 无底色线性语义图标 + 单栏对齐正文（正文与图标左缘齐平） */
+.ant-modal-root .ant-modal.ant-modal-confirm .ant-modal-confirm-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 0;
+  align-items: center;
+}
+
+.ant-modal-root .ant-modal.ant-modal-confirm .ant-modal-confirm-body-no-icon {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ant-modal-root .ant-modal.ant-modal-confirm .ant-modal-confirm-paragraph {
+  display: contents;
+}
+
+/* 标题行左侧 18px 无底色线性语义图标（默认警告色） */
+.ant-modal-root .ant-modal.ant-modal-confirm
+  .ant-modal-confirm-body
+  > .anticon {
+  grid-column: 1;
+  grid-row: 1;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border-radius: 0;
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  color: var(--erp-warning, var(--ant-color-warning));
+}
+
+/* 危险语义（error / erp-alert-danger） */
+.ant-modal-root .ant-modal.ant-modal-confirm-error
+  .ant-modal-confirm-body
+  > .anticon,
+.ant-modal-root
+  .ant-modal.ant-modal-confirm.erp-alert-danger
+  .ant-modal-confirm-body
+  > .anticon {
+  color: var(--erp-danger, var(--ant-color-error));
+}
+
+/* 提示语义（info / erp-alert-info） */
+.ant-modal-root .ant-modal.ant-modal-confirm-info
+  .ant-modal-confirm-body
+  > .anticon,
+.ant-modal-root
+  .ant-modal.ant-modal-confirm.erp-alert-info
+  .ant-modal-confirm-body
+  > .anticon {
+  color: var(--erp-action, var(--ant-color-primary));
+}
+
+/* 成功语义（success） */
+.ant-modal-root .ant-modal.ant-modal-confirm-success
+  .ant-modal-confirm-body
+  > .anticon {
+  color: var(--erp-success, var(--ant-color-success));
+}
+
+/* 标题：16px / 24px、字重 600、字距 -0.01em */
+.ant-modal-root .ant-modal.ant-modal-confirm .ant-modal-confirm-title {
+  grid-column: 2;
+  grid-row: 1;
+  display: block;
+  margin: 0;
+  min-width: 0;
+  font-size: var(--erp-text-title-md, 16px);
+  line-height: 24px;
+  font-weight: var(--erp-font-weight-semibold, 600);
+  letter-spacing: -0.01em;
+  color: var(--erp-text, var(--ant-color-text));
+}
+
+.ant-modal-root
+  .ant-modal.ant-modal-confirm
+  .ant-modal-confirm-body-no-icon
+  .ant-modal-confirm-title {
+  grid-column: 1;
+}
+
+/* 正文：距标题 8px，左缘与图标齐平；仅对 erpTheme.modal.styles.body 注入的内联 padding/overflowY 使用 !important */
+.ant-modal-root .ant-modal.ant-modal-confirm .ant-modal-confirm-content {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin-top: 8px;
+  margin-inline-start: 0;
+  padding: 0 !important;
+  overflow-y: visible !important;
+  max-width: 100%;
+  font-size: var(--erp-text-body, 13px);
+  line-height: 20px;
+  font-weight: var(--erp-font-weight-regular, 400);
+  color: var(--erp-text-secondary, var(--ant-color-text-secondary));
+  overflow-wrap: anywhere;
+}
+
+.ant-modal-root
+  .ant-modal.ant-modal-confirm
+  .ant-modal-confirm-body:not(.ant-modal-confirm-body-has-title)
+  .ant-modal-confirm-content {
+  grid-column: 2;
+  grid-row: 1;
+  margin-top: 0;
+}
+
+.ant-modal-root
+  .ant-modal.ant-modal-confirm
+  .ant-modal-confirm-body-no-icon:not(.ant-modal-confirm-body-has-title)
+  .ant-modal-confirm-content {
+  grid-column: 1;
+}
+
+.ant-modal-root .ant-modal.ant-modal-confirm .ant-modal-confirm-content:empty {
+  display: none;
+}
+
+.ant-modal-root .ant-modal.ant-modal-confirm .ant-modal-confirm-content p {
+  margin: 0;
+}
+
+.ant-modal-root .ant-modal.ant-modal-confirm .ant-modal-confirm-content p + p {
+  margin-top: 8px;
+}
+
+.ant-modal-root .ant-modal.ant-modal-confirm .ant-modal-confirm-content strong {
+  font-weight: var(--erp-font-weight-medium, 500);
+  color: var(--erp-text, var(--ant-color-text));
+}
+
+/* 操作按钮栏：正文下方 20px，右对齐，按钮间距 8px */
+.ant-modal-root .ant-modal.ant-modal-confirm .ant-modal-confirm-btns {
+  margin-top: 20px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ant-modal-root
+  .ant-modal:is(.ant-modal-confirm, .erp-alert-modal)
+  :is(.ant-modal-confirm-btns, .ant-modal-footer)
+  .ant-btn {
+  min-height: 36px;
+  height: auto;
+  border-radius: 8px;
+  padding: 7px 14px;
+  font-size: var(--erp-text-body, 13px);
+  line-height: 20px;
+  font-weight: var(--erp-font-weight-medium, 500);
+  transition:
+    background-color 120ms ease-out,
+    border-color 120ms ease-out,
+    filter 120ms ease-out,
+    transform 80ms ease-out;
+}
+
+.ant-modal-root
+  .ant-modal:is(.ant-modal-confirm, .erp-alert-modal)
+  :is(.ant-modal-confirm-btns, .ant-modal-footer)
+  .ant-btn
+  + .ant-btn {
+  margin-inline-start: 0;
+}
+
+.ant-modal-root
+  .ant-modal:is(.ant-modal-confirm, .erp-alert-modal)
+  :is(.ant-modal-confirm-btns, .ant-modal-footer)
+  .ant-btn:active {
+  transform: scale(0.98);
+}
+
+.ant-modal-root
+  .ant-modal:is(.ant-modal-confirm, .erp-alert-modal)
+  :is(.ant-modal-confirm-btns, .ant-modal-footer)
+  .ant-btn-primary {
+  font-weight: var(--erp-font-weight-semibold, 600);
+}
+
+/* 危险确认按钮：克制柔红方案（10% 柔底 + 危险色文字 + 28% 柔和红描边，hover 加深至 16% / 42%） */
+.ant-modal-root .ant-modal:is(.ant-modal-confirm, .erp-alert-modal)
+  :is(.ant-modal-confirm-btns, .ant-modal-footer)
+  .ant-btn-primary.ant-btn-dangerous {
+  background: color-mix(
+    in srgb,
+    var(--erp-danger, var(--ant-color-error)) 10%,
+    var(--erp-surface, var(--ant-color-bg-elevated))
+  );
+  border-color: color-mix(
+    in srgb,
+    var(--erp-danger, var(--ant-color-error)) 28%,
+    var(--erp-border, var(--ant-color-border-secondary))
+  );
+  color: var(--erp-danger, var(--ant-color-error));
+  font-weight: var(--erp-font-weight-semibold, 600);
+  box-shadow: none;
+}
+
+.ant-modal-root
+  .ant-modal:is(.ant-modal-confirm, .erp-alert-modal)
+  :is(.ant-modal-confirm-btns, .ant-modal-footer)
+  .ant-btn-primary.ant-btn-dangerous:not(:disabled):hover,
+.ant-modal-root
+  .ant-modal:is(.ant-modal-confirm, .erp-alert-modal)
+  :is(.ant-modal-confirm-btns, .ant-modal-footer)
+  .ant-btn-primary.ant-btn-dangerous:not(:disabled):active {
+  background: color-mix(
+    in srgb,
+    var(--erp-danger, var(--ant-color-error)) 16%,
+    var(--erp-surface, var(--ant-color-bg-elevated))
+  );
+  border-color: color-mix(
+    in srgb,
+    var(--erp-danger, var(--ant-color-error)) 42%,
+    var(--erp-border, var(--ant-color-border-secondary))
+  );
+  color: var(--erp-danger, var(--ant-color-error));
+}
+
+/* 窄屏适配（<= 800px） */
+@media (max-width: 800px) {
+  .ant-modal-root
+    .ant-modal:is(.ant-modal-confirm, .erp-alert-modal)
+    .ant-modal-container {
+    padding: 20px 18px 18px !important;
+  }
+}
+
+/* 减少动态效果偏好：关闭按压缩放与过渡动画 */
+@media (prefers-reduced-motion: reduce) {
+  .ant-modal-root .ant-modal:is(.ant-modal-confirm, .erp-alert-modal),
+  .ant-modal-root:has(:is(.ant-modal-confirm, .erp-alert-modal))
+    .ant-modal-mask {
+    animation: none;
+    transition: none;
+  }
+
+  .ant-modal-root
+    .ant-modal:is(.ant-modal-confirm, .erp-alert-modal)
+    :is(.ant-modal-confirm-btns, .ant-modal-footer)
+    .ant-btn {
+    transition: none;
+  }
+
+  .ant-modal-root
+    .ant-modal:is(.ant-modal-confirm, .erp-alert-modal)
+    :is(.ant-modal-confirm-btns, .ant-modal-footer)
+    .ant-btn:active {
+    transform: none;
+  }
+}

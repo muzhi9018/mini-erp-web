@@ -16,6 +16,14 @@ import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import orderZh from '@/locales/zh-CN/order';
+import ReceiptDetail, {
+  ReceiptFooter,
+  ReceiptTitle,
+} from '@/pages/sales-manager/sales-order/detail/ReceiptDetail';
+import {
+  receiptModalStyles,
+  useReceiptStyles,
+} from '@/pages/sales-manager/sales-order/detail/receipt.style';
 import {
   isPaymentOverpayError,
   orderDetailPath,
@@ -420,11 +428,15 @@ export default function PaymentReview() {
 }
 
 export function ReviewModal({
+  order,
+  onEdit,
   id,
   canReview,
   onClose,
   onSaved,
 }: {
+  order?: Sales.Order;
+  onEdit?: (payment: Finance.SalesOrderPayment) => void;
   id: Finance.Id;
   canReview: boolean;
   onClose: () => void;
@@ -567,56 +579,280 @@ export function ReviewModal({
   const canRecordProviderRefund =
     canReview && payment?.status === 'EFFECTIVE' && providerRemainingCents > 0n;
   const providerRefunds = payment?.providerRefunds ?? [];
+  const { styles: receiptStyles } = useReceiptStyles();
+  const proofs =
+    payment &&
+    (payment.attachments?.length ? (
+      <div className={order ? 'proof-list' : 'mt-2 grid gap-2'}>
+        {payment.attachments.map((file) => {
+          const key = voucherKey(file);
+          return (
+            <Voucher
+              key={key}
+              file={file}
+              receipt={!!order}
+              onStatus={(ready) =>
+                setReadyVouchers((current) =>
+                  current[key] === ready
+                    ? current
+                    : { ...current, [key]: ready },
+                )
+              }
+              onRetry={() => {
+                setReadyVouchers({});
+                setVoucherAttempt((current) => current + 1);
+                void query.refetch();
+              }}
+            />
+          );
+        })}
+      </div>
+    ) : (
+      <Alert
+        showIcon
+        type="warning"
+        title={t('finance.noVoucher', '缺少凭证，不能审核通过。')}
+      />
+    ));
+  const refund = payment?.status === 'EFFECTIVE' && (
+    <section className="grid gap-3 rounded-lg border border-[var(--ant-color-border-secondary)] p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h3 className="m-0 text-sm font-semibold">
+            {t('finance.providerRefundSectionTitle', '服务商侧原币退款核对')}
+          </h3>
+          <Tag
+            color={
+              providerRefundedCents === 0n
+                ? 'default'
+                : providerRemainingCents === 0n
+                  ? 'orange'
+                  : 'gold'
+            }
+          >
+            {providerRefundedCents === 0n
+              ? t('finance.providerRefundStatusNone', '无服务商退款')
+              : providerRemainingCents === 0n
+                ? t('finance.providerRefundStatusFull', '已全额原币退款')
+                : t('finance.providerRefundStatusPartial', '部分原币退款')}
+          </Tag>
+        </div>
+        {canRecordProviderRefund && (
+          <Button
+            size="small"
+            type="primary"
+            onClick={() => setRecordingProviderRefund(true)}
+          >
+            {t('finance.providerRefundRecordBtn', '登记服务商侧原币退款')}
+          </Button>
+        )}
+      </div>
+      <div className={`${styles.groupHint} !mb-0`} role="note">
+        {t(
+          'finance.providerRefundBoundaryNotice',
+          '本记录仅用于核对服务商侧原币（{currency}）客户退款，保留原已生效收款历史只读，不生成公司人民币资金流水、不增减公司余额、不按参考汇率自动折算；若公司实际退人民币，请在「资金流水」单独登记。',
+          {
+            currency: payment.orderCurrency,
+          },
+        )}
+      </div>
+      <dl className="grid gap-2 text-xs tabular-nums sm:grid-cols-3">
+        <div>
+          <dt className={styles.muted}>
+            {t('finance.providerRefundOriginalAmt', '原已生效收款金额')}
+          </dt>
+          <dd className="m-0 font-semibold">
+            {money(payment.amount, payment.orderCurrency)}
+          </dd>
+        </div>
+        <div>
+          <dt className={styles.muted}>
+            {t('finance.providerRefundRecordedAmt', '已核对服务商退款')}
+          </dt>
+          <dd className="m-0 font-semibold text-[var(--ant-color-warning-text-active)]">
+            {money(payment.providerRefundedAmount ?? 0, payment.orderCurrency)}
+          </dd>
+        </div>
+        <div>
+          <dt className={styles.muted}>
+            {t('finance.providerRefundRemainingAmt', '剩余可核对退款')}
+          </dt>
+          <dd className="m-0 font-semibold text-[var(--ant-color-primary-text)]">
+            {money(
+              payment.providerRemainingRefundableAmount ??
+                Math.max(
+                  0,
+                  payment.amount - (payment.providerRefundedAmount ?? 0),
+                ),
+              payment.orderCurrency,
+            )}
+          </dd>
+        </div>
+      </dl>
+      {providerRefunds.length > 0 ? (
+        <div className="grid gap-2">
+          {providerRefunds.map((ref) => (
+            <div
+              key={String(ref.id)}
+              className="grid gap-2 rounded border border-[var(--ant-color-border-secondary)] p-2.5 text-xs"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Tag color="blue">{ref.currency}</Tag>
+                  <strong className="tabular-nums">
+                    {money(ref.amount, ref.currency)}
+                  </strong>
+                  <span className={styles.muted}>
+                    {dateText(ref.refundedAt)}
+                  </span>
+                </div>
+                <span className={styles.muted}>
+                  {ref.operatorName || '—'}
+                  {ref.operatorRoleCode
+                    ? ` (${payoutRoleLabel(t, ref.operatorRoleCode)})`
+                    : ''}
+                  {ref.gmtCreate ? ` · ${dateText(ref.gmtCreate)}` : ''}
+                </span>
+              </div>
+              <div>
+                <span className={styles.muted}>
+                  {t('finance.providerRefundReasonLabel', '退款原因及核对依据')}
+                  ：
+                </span>
+                {ref.reason}
+                {ref.remark ? `（${ref.remark}）` : ''}
+              </div>
+              {ref.accountTitle && (
+                <div className={styles.muted}>
+                  {ref.accountTitle} · {ref.accountName || '—'} ·{' '}
+                  <span className="font-mono">{ref.accountNo || '—'}</span>
+                </div>
+              )}
+              {ref.attachments && ref.attachments.length > 0 && (
+                <div className="grid gap-1.5">
+                  {ref.attachments.map((file) => (
+                    <Voucher
+                      key={`pr-${ref.id}-${file.id}`}
+                      file={file}
+                      onStatus={() => {}}
+                      onRetry={() => void query.refetch()}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className={styles.muted}>
+          {t(
+            'finance.providerRefundEmpty',
+            '当前收款暂无服务商侧原币退款核对记录',
+          )}
+        </div>
+      )}
+    </section>
+  );
+  const decision = actionable && (
+    <Field label={t('finance.rejectReason', '驳回原因（驳回时必填）')}>
+      {(id) => (
+        <Input.TextArea
+          id={id}
+          rows={2}
+          placeholder={
+            order
+              ? t('order.receiptReasonHint', orderZh.receiptReasonHint)
+              : undefined
+          }
+          maxLength={512}
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+        />
+      )}
+    </Field>
+  );
+  const footer = (
+    <>
+      {order && payment && (
+        <ReceiptFooter payment={payment} actionable={actionable} />
+      )}
+      <Button disabled={submitting} onClick={close}>
+        {order && actionable
+          ? t('order.cancel', '取消')
+          : t('finance.close', '关闭')}
+      </Button>
+      {onEdit &&
+        payment?.status === 'PENDING' &&
+        payment.orderStatus !== 'CANCELLED' &&
+        payment.orderStatus !== 'COMPLETED' && (
+          <Button disabled={busy || !!reason} onClick={() => onEdit(payment)}>
+            {t('order.editPendingPayment', '修改待审收款')}
+          </Button>
+        )}
+      {actionable && (
+        <>
+          <Button
+            className={order ? 'reject-btn' : undefined}
+            danger
+            loading={reject.isPending}
+            disabled={busy}
+            onClick={() => {
+              if (busy) return;
+              if (!reason.trim()) {
+                setError(t('finance.reasonRequired', '请填写驳回原因。'));
+                return;
+              }
+              if (inFlight.current) return;
+              inFlight.current = true;
+              reject.mutate();
+            }}
+          >
+            {t('finance.reject', '驳回')}
+          </Button>
+          <Button
+            type="primary"
+            loading={approve.isPending}
+            disabled={!vouchersReady || busy}
+            onClick={() => {
+              if (!vouchersReady || busy || inFlight.current) return;
+              inFlight.current = true;
+              approve.mutate();
+            }}
+          >
+            {order && payment
+              ? t('order.receiptApprove', orderZh.receiptApprove, {
+                  version: payment.version,
+                })
+              : t('finance.approve', '审核通过')}
+          </Button>
+        </>
+      )}
+    </>
+  );
   return (
     <>
       <Modal
         open
-        width={680}
+        width={order ? 860 : 680}
+        className={order ? receiptStyles.modal : undefined}
+        styles={order ? receiptModalStyles : undefined}
+        closeIcon={order ? <span aria-hidden="true">×</span> : undefined}
         title={
-          actionable
-            ? t('finance.reviewTitle', '收款审核')
-            : t('finance.viewTitle', '收款记录')
+          order ? (
+            <ReceiptTitle payment={payment} actionable={actionable} />
+          ) : actionable ? (
+            t('finance.reviewTitle', '收款审核')
+          ) : (
+            t('finance.viewTitle', '收款记录')
+          )
         }
         onCancel={close}
         footer={
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button disabled={submitting} onClick={close}>
-              {t('finance.close', '关闭')}
-            </Button>
-            {actionable && (
-              <>
-                <Button
-                  danger
-                  loading={reject.isPending}
-                  disabled={busy}
-                  onClick={() => {
-                    if (busy) return;
-                    if (!reason.trim()) {
-                      setError(t('finance.reasonRequired', '请填写驳回原因。'));
-                      return;
-                    }
-                    if (inFlight.current) return;
-                    inFlight.current = true;
-                    reject.mutate();
-                  }}
-                >
-                  {t('finance.reject', '驳回')}
-                </Button>
-                <Button
-                  type="primary"
-                  loading={approve.isPending}
-                  disabled={!vouchersReady || busy}
-                  onClick={() => {
-                    if (!vouchersReady || busy || inFlight.current) return;
-                    inFlight.current = true;
-                    approve.mutate();
-                  }}
-                >
-                  {t('finance.approve', '审核通过')}
-                </Button>
-              </>
-            )}
-          </div>
+          order ? (
+            footer
+          ) : (
+            <div className="flex flex-wrap justify-end gap-2">{footer}</div>
+          )
         }
       >
         {!payment ? (
@@ -626,21 +862,23 @@ export function ReviewModal({
             retry={() => query.refetch()}
           />
         ) : (
-          <div className={styles.stack}>
-            <div className={`${styles.groupHint} !mb-0`} role="note">
-              {t('order.paymentVersion', '当前收款版本 V{version}', {
-                version: payment.version,
-              })}{' '}
-              ·{' '}
-              {t(
-                'finance.reviewSummary',
-                '订单 {number} · 客户 {customer}。核对原录入内容与凭证后处理。',
-                {
-                  number: payment.orderNumber,
-                  customer: payment.customerName ?? '—',
-                },
-              )}
-            </div>
+          <div className={order ? 'layout' : styles.stack}>
+            {!order && (
+              <div className={`${styles.groupHint} !mb-0`} role="note">
+                {t('order.paymentVersion', '当前收款版本 V{version}', {
+                  version: payment.version,
+                })}{' '}
+                ·{' '}
+                {t(
+                  'finance.reviewSummary',
+                  '订单 {number} · 客户 {customer}。核对原录入内容与凭证后处理。',
+                  {
+                    number: payment.orderNumber,
+                    customer: payment.customerName ?? '—',
+                  },
+                )}
+              </div>
+            )}
             {(needsReview || versionChanged) && (
               <Alert
                 showIcon
@@ -693,291 +931,97 @@ export function ReviewModal({
                   )}
                 />
               )}
-            <dl className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <dt className={styles.muted}>
-                  {t('finance.category', '收款分类')}
-                </dt>
-                <dd>
-                  {t(
-                    `order.${paymentCategoryKey(payment.category)}`,
-                    (orderZh as Record<string, string>)[
-                      paymentCategoryKey(payment.category)
-                    ],
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt className={styles.muted}>{t('finance.amount', '金额')}</dt>
-                <dd>{money(payment.amount, payment.orderCurrency)}</dd>
-              </div>
-              <div>
-                <dt className={styles.muted}>
-                  {t('finance.account', '收款账户')}
-                </dt>
-                <dd>
-                  {payment.accountTitle}
-                  <div className={styles.muted}>
-                    {payment.accountName} · {payment.accountNo}
-                  </div>
-                  <div className={styles.muted}>
-                    {[payment.bankName, payment.branchName]
-                      .filter(Boolean)
-                      .join(' / ') || '—'}
-                  </div>
-                  {payment.bankCode && (
-                    <div className={`${styles.muted} font-mono`}>
-                      {t('finance.bankCode', '银行代码')}: {payment.bankCode}
-                    </div>
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt className={styles.muted}>
-                  {t('finance.recorder', '录入人')}
-                </dt>
-                <dd>
-                  {payment.recorderName || '—'} · {dateText(payment.gmtCreate)}
-                </dd>
-              </div>
-              <div>
-                <dt className={styles.muted}>
-                  {t('finance.paidAt', '收款时间')}
-                </dt>
-                <dd>{dateText(payment.paidAt)}</dd>
-              </div>
-              <div>
-                <dt className={styles.muted}>{t('finance.status', '状态')}</dt>
-                <dd>
-                  <PaymentStatusTag status={payment.status} />
-                </dd>
-              </div>
-            </dl>
-            {payment.remark && <p className={styles.prose}>{payment.remark}</p>}
             {payment.rejectReason && (
               <Alert showIcon type="error" title={payment.rejectReason} />
             )}
-            <div>
-              <h3 className="font-semibold">
-                {t('finance.vouchers', '凭证附件')}
-              </h3>
-              {payment.attachments?.length ? (
-                <div className="mt-2 grid gap-2">
-                  {payment.attachments.map((file) => {
-                    const key = voucherKey(file);
-                    return (
-                      <Voucher
-                        key={key}
-                        file={file}
-                        onStatus={(ready) =>
-                          setReadyVouchers((current) =>
-                            current[key] === ready
-                              ? current
-                              : { ...current, [key]: ready },
-                          )
-                        }
-                        onRetry={() => {
-                          setReadyVouchers({});
-                          setVoucherAttempt((current) => current + 1);
-                          void query.refetch();
-                        }}
-                      />
-                    );
-                  })}
-                </div>
-              ) : (
-                <Alert
-                  showIcon
-                  type="warning"
-                  title={t('finance.noVoucher', '缺少凭证，不能审核通过。')}
-                />
-              )}
-            </div>
-            {payment.status === 'EFFECTIVE' && (
-              <section className="grid gap-3 rounded-lg border border-[var(--ant-color-border-secondary)] p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="m-0 text-sm font-semibold">
-                      {t(
-                        'finance.providerRefundSectionTitle',
-                        '服务商侧原币退款核对',
-                      )}
-                    </h3>
-                    <Tag
-                      color={
-                        providerRefundedCents === 0n
-                          ? 'default'
-                          : providerRemainingCents === 0n
-                            ? 'orange'
-                            : 'gold'
-                      }
-                    >
-                      {providerRefundedCents === 0n
-                        ? t('finance.providerRefundStatusNone', '无服务商退款')
-                        : providerRemainingCents === 0n
-                          ? t(
-                              'finance.providerRefundStatusFull',
-                              '已全额原币退款',
-                            )
-                          : t(
-                              'finance.providerRefundStatusPartial',
-                              '部分原币退款',
-                            )}
-                    </Tag>
-                  </div>
-                  {canRecordProviderRefund && (
-                    <Button
-                      size="small"
-                      type="primary"
-                      onClick={() => setRecordingProviderRefund(true)}
-                    >
-                      {t(
-                        'finance.providerRefundRecordBtn',
-                        '登记服务商侧原币退款',
-                      )}
-                    </Button>
-                  )}
-                </div>
-                <div className={`${styles.groupHint} !mb-0`} role="note">
-                  {t(
-                    'finance.providerRefundBoundaryNotice',
-                    '本记录仅用于核对服务商侧原币（{currency}）客户退款，保留原已生效收款历史只读，不生成公司人民币资金流水、不增减公司余额、不按参考汇率自动折算；若公司实际退人民币，请在「资金流水」单独登记。',
-                    {
-                      currency: payment.orderCurrency,
-                    },
-                  )}
-                </div>
-                <dl className="grid gap-2 text-xs tabular-nums sm:grid-cols-3">
+            {order ? (
+              <ReceiptDetail
+                order={order}
+                payment={payment}
+                proofs={proofs}
+                refund={refund}
+                decision={decision}
+              />
+            ) : (
+              <>
+                <dl className="grid gap-3 sm:grid-cols-2">
                   <div>
                     <dt className={styles.muted}>
-                      {t(
-                        'finance.providerRefundOriginalAmt',
-                        '原已生效收款金额',
-                      )}
+                      {t('finance.category', '收款分类')}
                     </dt>
-                    <dd className="m-0 font-semibold">
-                      {money(payment.amount, payment.orderCurrency)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className={styles.muted}>
+                    <dd>
                       {t(
-                        'finance.providerRefundRecordedAmt',
-                        '已核对服务商退款',
-                      )}
-                    </dt>
-                    <dd className="m-0 font-semibold text-[var(--ant-color-warning-text-active)]">
-                      {money(
-                        payment.providerRefundedAmount ?? 0,
-                        payment.orderCurrency,
+                        `order.${paymentCategoryKey(payment.category)}`,
+                        (orderZh as Record<string, string>)[
+                          paymentCategoryKey(payment.category)
+                        ],
                       )}
                     </dd>
                   </div>
                   <div>
                     <dt className={styles.muted}>
-                      {t(
-                        'finance.providerRefundRemainingAmt',
-                        '剩余可核对退款',
-                      )}
+                      {t('finance.amount', '金额')}
                     </dt>
-                    <dd className="m-0 font-semibold text-[var(--ant-color-primary-text)]">
-                      {money(
-                        payment.providerRemainingRefundableAmount ??
-                          Math.max(
-                            0,
-                            payment.amount -
-                              (payment.providerRefundedAmount ?? 0),
-                          ),
-                        payment.orderCurrency,
+                    <dd>{money(payment.amount, payment.orderCurrency)}</dd>
+                  </div>
+                  <div>
+                    <dt className={styles.muted}>
+                      {t('finance.account', '收款账户')}
+                    </dt>
+                    <dd>
+                      {payment.accountTitle}
+                      <div className={styles.muted}>
+                        {payment.accountName} · {payment.accountNo}
+                      </div>
+                      <div className={styles.muted}>
+                        {[payment.bankName, payment.branchName]
+                          .filter(Boolean)
+                          .join(' / ') || '—'}
+                      </div>
+                      {payment.bankCode && (
+                        <div className={`${styles.muted} font-mono`}>
+                          {t('finance.bankCode', '银行代码')}:{' '}
+                          {payment.bankCode}
+                        </div>
                       )}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className={styles.muted}>
+                      {t('finance.recorder', '录入人')}
+                    </dt>
+                    <dd>
+                      {payment.recorderName || '—'} ·{' '}
+                      {dateText(payment.gmtCreate)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className={styles.muted}>
+                      {t('finance.paidAt', '收款时间')}
+                    </dt>
+                    <dd>{dateText(payment.paidAt)}</dd>
+                  </div>
+                  <div>
+                    <dt className={styles.muted}>
+                      {t('finance.status', '状态')}
+                    </dt>
+                    <dd>
+                      <PaymentStatusTag status={payment.status} />
                     </dd>
                   </div>
                 </dl>
-                {providerRefunds.length > 0 ? (
-                  <div className="grid gap-2">
-                    {providerRefunds.map((ref) => (
-                      <div
-                        key={String(ref.id)}
-                        className="grid gap-2 rounded border border-[var(--ant-color-border-secondary)] p-2.5 text-xs"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Tag color="blue">{ref.currency}</Tag>
-                            <strong className="tabular-nums">
-                              {money(ref.amount, ref.currency)}
-                            </strong>
-                            <span className={styles.muted}>
-                              {dateText(ref.refundedAt)}
-                            </span>
-                          </div>
-                          <span className={styles.muted}>
-                            {ref.operatorName || '—'}
-                            {ref.operatorRoleCode
-                              ? ` (${payoutRoleLabel(t, ref.operatorRoleCode)})`
-                              : ''}
-                            {ref.gmtCreate
-                              ? ` · ${dateText(ref.gmtCreate)}`
-                              : ''}
-                          </span>
-                        </div>
-                        <div>
-                          <span className={styles.muted}>
-                            {t(
-                              'finance.providerRefundReasonLabel',
-                              '退款原因及核对依据',
-                            )}
-                            ：
-                          </span>
-                          {ref.reason}
-                          {ref.remark ? `（${ref.remark}）` : ''}
-                        </div>
-                        {ref.accountTitle && (
-                          <div className={styles.muted}>
-                            {ref.accountTitle} · {ref.accountName || '—'} ·{' '}
-                            <span className="font-mono">
-                              {ref.accountNo || '—'}
-                            </span>
-                          </div>
-                        )}
-                        {ref.attachments && ref.attachments.length > 0 && (
-                          <div className="grid gap-1.5">
-                            {ref.attachments.map((file) => (
-                              <Voucher
-                                key={`pr-${ref.id}-${file.id}`}
-                                file={file}
-                                onStatus={() => {}}
-                                onRetry={() => void query.refetch()}
-                              />
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className={styles.muted}>
-                    {t(
-                      'finance.providerRefundEmpty',
-                      '当前收款暂无服务商侧原币退款核对记录',
-                    )}
-                  </div>
+                {payment.remark && (
+                  <p className={styles.prose}>{payment.remark}</p>
                 )}
-              </section>
-            )}
-            {actionable && (
-              <Field
-                label={t('finance.rejectReason', '驳回原因（驳回时必填）')}
-              >
-                {(id) => (
-                  <Input.TextArea
-                    id={id}
-                    rows={2}
-                    maxLength={512}
-                    value={reason}
-                    onChange={(event) => setReason(event.target.value)}
-                  />
-                )}
-              </Field>
+                <div>
+                  <h3 className="font-semibold">
+                    {t('finance.vouchers', '凭证附件')}
+                  </h3>
+                  {proofs}
+                </div>
+                {refund}
+                {decision}
+              </>
             )}
             {query.isError && (
               <QueryStatus error={query.error} retry={() => query.refetch()} />

@@ -308,6 +308,11 @@ export default function EditModal({
                   disabled={saving || stale}
                   onClick={() =>
                     modal.confirm({
+                      centered: true,
+                      width: 416,
+                      maskClosable: false,
+                      className: 'erp-alert-danger',
+                      autoFocusButton: 'cancel',
                       title: removableSpec
                         ? t(
                             'product.removeSpecConfirm',
@@ -324,6 +329,8 @@ export default function EditModal({
                               ),
                             },
                           ),
+                      okText: t('product.confirmDelete', '确认删除'),
+                      cancelText: t('product.cancel', '取消'),
                       okButtonProps: { danger: true },
                       onOk: async () => {
                         const payload = {

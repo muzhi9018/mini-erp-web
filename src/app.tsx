@@ -1,4 +1,10 @@
 import type { RequestOptions } from '@@/plugin-request/request';
+import {
+  CheckCircleOutlined,
+  CloseCircleOutlined,
+  ExclamationCircleOutlined,
+  InfoCircleOutlined,
+} from '@ant-design/icons';
 import type {
   Settings as LayoutSettings,
   HeaderProps as ProLayoutHeaderProps,
@@ -120,6 +126,13 @@ export const layout: RunTimeLayoutConfig = ({
     systemFontFamily,
     actionPrimary,
   );
+  const modalConfig = {
+    ...erpTheme.modal,
+    warningIcon: <ExclamationCircleOutlined />,
+    infoIcon: <InfoCircleOutlined />,
+    errorIcon: <CloseCircleOutlined />,
+    successIcon: <CheckCircleOutlined />,
+  };
 
   return {
     menuItemRender: (item, dom) => {
@@ -152,7 +165,7 @@ export const layout: RunTimeLayoutConfig = ({
         initialState?.currentUser?.realName ||
         initialState?.currentUser?.username,
       render: (_, avatarChildren) => (
-        <ConfigProvider theme={themeConfig}>
+        <ConfigProvider theme={themeConfig} modal={modalConfig}>
           <App>
             <AvatarDropdown>{avatarChildren}</AvatarDropdown>
           </App>
@@ -188,7 +201,7 @@ export const layout: RunTimeLayoutConfig = ({
         theme={themeConfig}
         variant="outlined"
         button={erpTheme.button}
-        modal={erpTheme.modal}
+        modal={modalConfig}
         select={{ styles: { root: { fontSize: 13 } } }}
         textArea={{
           styles: {

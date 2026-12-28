@@ -4,8 +4,8 @@ import {
   SearchOutlined,
 } from '@ant-design/icons';
 import { history } from '@umijs/max';
-import { Input, Tag } from 'antd';
-import { useEffect, useRef, useState } from 'react';
+import { App, Input, Tag } from 'antd';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFieldStyles } from '@/components/Field/index.style';
 import { useI18n } from '@/hooks/useI18n';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
@@ -410,7 +410,40 @@ export function Totals({
   );
 }
 
-export function useLeave(dirty: boolean, to: string, busy = false) {
-  const allowNavigation = useUnsavedChanges(dirty || busy, undefined, busy);
+export function useLeave(
+  dirty: boolean,
+  to: string,
+  busy = false,
+  kind: 'quotation' | 'template' = 'quotation',
+) {
+  const t = useI18n();
+  const { modal } = App.useApp();
+  const confirmLeave = useCallback(
+    (proceed: () => void) => {
+      modal.confirm({
+        centered: true,
+        width: 416,
+        maskClosable: false,
+        autoFocusButton: 'cancel',
+        title:
+          kind === 'template'
+            ? t('quotation.templateDirtyTitle', '放弃模板修改？')
+            : t('quotation.dirtyTitle', '放弃本次编辑？'),
+        content:
+          kind === 'template'
+            ? t('quotation.templateDirtyHint', '本次修改尚未保存。')
+            : t(
+                'quotation.dirtyHint',
+                '本次修改尚未保存。离开后将丢弃当前草稿。',
+              ),
+        okText: t('quotation.discard', '放弃编辑'),
+        cancelText: t('quotation.continueEditing', '继续编辑'),
+        okButtonProps: { danger: true },
+        onOk: proceed,
+      });
+    },
+    [kind, modal, t],
+  );
+  const allowNavigation = useUnsavedChanges(dirty || busy, confirmLeave, busy);
   return { cancel: () => history.push(to), allowNavigation };
 }

@@ -8,7 +8,6 @@ import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { getQuotation } from '@/services/sales/quotation';
 import { createOrder, getOrderOwnership } from '@/services/sales/salesOrder';
 import { createUuidV4 } from '@/utils/uuid';
-import { rateToFold } from '../../shared/model';
 import { useStyles } from '../../shared/style';
 import {
   currencySymbol,
@@ -19,18 +18,28 @@ import {
   QueryStatus,
 } from '../../shared/ui';
 import {
+  type DiscountInput,
+  foldToRate,
+  fromDiscount,
   invoiceTotals,
-  lineAmount,
   lineError,
+  noDiscount,
   type OrderRow,
   orderTotals,
+  rateToFold,
+  summarizeOrderAmounts,
   switchSku,
+  toDiscountPayload,
   toOrderForm,
 } from '../model';
 import SkuPicker from '../SkuPicker';
 import { orderDetailPath, orderPath } from '../shared';
 import { useOrderStyles } from '../style';
-import { GoodsEditor } from './GoodsEditor';
+import {
+  CompactDiscountControl,
+  formatDiscountError,
+  GoodsEditor,
+} from './GoodsEditor';
 
 type Draft = {
   customerName: string;
@@ -45,6 +54,7 @@ type Draft = {
   invoiceType: Sales.InvoiceType;
   taxRate: string;
   taxAmount: string;
+  discount: DiscountInput;
   rows: OrderRow[];
 };
 
@@ -56,11 +66,12 @@ const emptyDraft: Draft = {
   shippingPhone: '',
   shippingAddress: '',
   remark: '',
-  currency: 'CNY',
+  currency: 'TWD',
   paymentMethod: 'DEPOSIT_BALANCE',
   invoiceType: 'NONE',
   taxRate: '',
   taxAmount: '',
+  discount: noDiscount,
   rows: [],
 };
 
@@ -77,6 +88,7 @@ function skuRow(
       quantityScale: 0,
       quantity: '1',
       unitPrice: '',
+      discount: noDiscount,
       remark: '',
     },
     product,
@@ -94,6 +106,7 @@ function manualRow(): OrderRow {
     quantityScale: 6,
     quantity: '1',
     unitPrice: '',
+    discount: noDiscount,
     remark: '',
   };
 }
@@ -112,6 +125,7 @@ export default function CreateOrder() {
   const quotationId = searchParams.get('quotationId') ?? undefined;
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [dirty, setDirty] = useState(false);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
   const [picking, setPicking] = useState(false);
   const pickerTrigger = useRef<HTMLElement>(null);
   const pickerHeader = useRef<HTMLButtonElement>(null);
@@ -203,22 +217,95 @@ export default function CreateOrder() {
     draft.invoiceType,
     draft.taxRate,
     draft.taxAmount,
+    draft.discount,
   );
-  const quoteTotals = quote
-    ? invoiceTotals(
-        String(quote.totalAmount),
-        draft.invoiceType,
-        draft.taxRate,
-        draft.taxAmount,
-      )
-    : undefined;
+  const quoteBreakdown = quote ? summarizeOrderAmounts(quote) : undefined;
+  const quoteTotals =
+    quote && quoteBreakdown
+      ? invoiceTotals(
+          quoteBreakdown.sale,
+          draft.invoiceType,
+          draft.taxRate,
+          draft.taxAmount,
+        )
+      : undefined;
   const totals = quote ? quoteTotals : directTotals;
   const saleReady = quote
     ? true
-    : draft.rows.length > 0 &&
-      draft.rows.every((row) => lineAmount(row) !== undefined);
+    : draft.rows.length > 0 && directTotals.sale !== undefined;
   const amount = (value?: string) =>
     saleReady ? money(value, draft.currency) : '—';
+  const orderDiscountErrorText = quote
+    ? undefined
+    : formatDiscountError(
+        directTotals.orderDiscountError,
+        directTotals.subtotal,
+        draft.currency,
+        t,
+      );
+  const taxErrorText =
+    draft.invoiceType === 'TAX_RATE' &&
+    (submitAttempted || draft.taxRate !== '') &&
+    !totals?.taxValid
+      ? t('order.taxRateInvalid', '税点须为 0～100，最多两位小数。')
+      : draft.invoiceType === 'TAX_AMOUNT' &&
+          (submitAttempted || draft.taxAmount !== '') &&
+          !totals?.taxValid
+        ? t('order.taxAmountInvalid', '税额须非负，最多两位小数。')
+        : undefined;
+  const directOrderDiscountTag = (() => {
+    if (draft.discount.mode === 'fold') {
+      const rate = foldToRate(draft.discount.value.trim());
+      return rate !== undefined
+        ? t('order.foldShort', '{value} 折', { value: rateToFold(rate) })
+        : undefined;
+    }
+    if (
+      draft.discount.mode === 'fixed' &&
+      !directTotals.orderDiscountError &&
+      draft.discount.value.trim()
+    ) {
+      return money(draft.discount.value.trim(), draft.currency);
+    }
+    return undefined;
+  })();
+  const quoteOrderDiscountTag = quoteBreakdown
+    ? quoteBreakdown.discountRate != null
+      ? t('order.foldShort', '{value} 折', {
+          value: rateToFold(String(quoteBreakdown.discountRate)),
+        })
+      : quoteBreakdown.discountedAmount != null
+        ? money(quoteBreakdown.discountedAmount, draft.currency)
+        : undefined
+    : undefined;
+  const summaryHasDiscount = quote
+    ? Boolean(quoteBreakdown?.hasDiscount)
+    : directTotals.hasDiscount;
+  const summaryOriginal = quote
+    ? quoteBreakdown?.original
+    : directTotals.original;
+  const summaryLineDiscount = quote
+    ? quoteBreakdown?.lineDiscount
+    : directTotals.lineDiscount;
+  const summaryHasLineDiscount = quote
+    ? Boolean(quoteBreakdown?.hasLineDiscount)
+    : Boolean(
+        directTotals.lineDiscount && directTotals.lineDiscount !== '0.00',
+      );
+  const summarySubtotal = quote
+    ? quoteBreakdown?.subtotal
+    : directTotals.subtotal;
+  const summaryOrderDiscount = quote
+    ? quoteBreakdown?.orderDiscount
+    : directTotals.orderDiscount;
+  const summaryHasOrderDiscount = quote
+    ? Boolean(quoteBreakdown?.hasOrderDiscount)
+    : Boolean(
+        directTotals.orderDiscount && directTotals.orderDiscount !== '0.00',
+      );
+  const summaryOrderDiscountTag = quote
+    ? quoteOrderDiscountTag
+    : directOrderDiscountTag;
   const changeCurrency = (next: Sales.Currency) => {
     if (next === draft.currency) return;
     if (!draft.rows.length) {
@@ -226,12 +313,16 @@ export default function CreateOrder() {
       return;
     }
     modal.confirm({
+      centered: true,
+      width: 416,
+      maskClosable: false,
+      autoFocusButton: 'cancel',
       title: t('order.currencyConfirm', '变更整单币种？'),
       content: t(
         'order.currencyConfirmHint',
-        '所有行金额不会自动换汇，请逐项核对成交单价后再提交。',
+        '所有行单价及固定优惠后金额均不会自动换汇，请逐项核对成交单价与优惠后再提交。',
       ),
-      okText: t('order.confirm', '确认'),
+      okText: t('order.confirmChangeCurrency', '确认变更'),
       cancelText: t('order.cancel', '取消'),
       onOk: () =>
         update({
@@ -246,16 +337,22 @@ export default function CreateOrder() {
   };
   const changeInvoice = (next: Sales.InvoiceType) => {
     if (next === draft.invoiceType) return;
-    const apply = () =>
+    const apply = () => {
+      setSubmitAttempted(false);
       update({ invoiceType: next, taxRate: '', taxAmount: '' });
+    };
     if (draft.taxRate !== '' || draft.taxAmount !== '') {
       modal.confirm({
+        centered: true,
+        width: 416,
+        maskClosable: false,
+        autoFocusButton: 'cancel',
         title: t('order.invoiceChangeConfirm', '清除原计税输入？'),
         content: t(
           'order.invoiceChangeHint',
           '切换计税方式或关闭开票将清除税金点与税额，取消则保留。',
         ),
-        okText: t('order.confirm', '确认'),
+        okText: t('order.confirmClearTax', '确认清除'),
         cancelText: t('order.cancel', '取消'),
         onOk: apply,
       });
@@ -269,6 +366,7 @@ export default function CreateOrder() {
       return;
     }
     if (!ownership.data || ownership.isError) return;
+    setSubmitAttempted(true);
     const customerName = draft.customerName.trim();
     if (!quote) {
       if (!draft.rows.length) {
@@ -301,6 +399,22 @@ export default function CreateOrder() {
           );
           return;
         }
+        if (directTotals.lines[index]?.error) {
+          setError(
+            t(
+              'order.lineDiscountInvalid',
+              '第 {line} 行优惠无效或超出范围，请核对。',
+              { line: index + 1 },
+            ),
+          );
+          return;
+        }
+      }
+      if (directTotals.orderDiscountError) {
+        setError(
+          t('order.orderDiscountInvalid', '整单优惠无效或超出范围，请核对。'),
+        );
+        return;
       }
       if (!directTotals.valid) {
         setError(
@@ -336,7 +450,11 @@ export default function CreateOrder() {
       requestId,
       ...(quote
         ? { quotationId: quote.id, quotationVersion: quote.version }
-        : { currency: draft.currency, items: toOrderForm(draft.rows) }),
+        : {
+            currency: draft.currency,
+            ...toDiscountPayload(draft.discount),
+            items: toOrderForm(draft.rows),
+          }),
       paymentMethod: draft.paymentMethod,
       invoiceType: draft.invoiceType,
       ...(draft.invoiceType === 'TAX_RATE'
@@ -352,9 +470,30 @@ export default function CreateOrder() {
       shippingAddress: draft.shippingAddress.trim(),
       remark: draft.remark.trim(),
     };
-    submitting.current = true;
-    submitted.current = form;
-    mutation.mutate(form);
+    const commit = () => {
+      if (submitting.current || mutation.isPending) return;
+      submitting.current = true;
+      submitted.current = form;
+      mutation.mutate(form);
+    };
+    if (totals?.sale === '0.00') {
+      modal.confirm({
+        centered: true,
+        width: 416,
+        maskClosable: false,
+        autoFocusButton: 'cancel',
+        title: t('order.zeroSaleConfirm', '核对零价订单'),
+        content: t(
+          'order.zeroSaleConfirmHint',
+          '当前订单总售价为 0，零应收将直接进入待完结；确认继续创建？',
+        ),
+        okText: t('order.confirmCreateOrder', '确认创建'),
+        cancelText: t('order.cancel', '取消'),
+        onOk: commit,
+      });
+      return;
+    }
+    commit();
   };
   const quotePending = Boolean(quotationId) && quoteQuery.isPending;
   const blocked =
@@ -365,7 +504,7 @@ export default function CreateOrder() {
         title={t('order.newOrder', '新建订单')}
         subtitle={t(
           'order.newOrderIntro',
-          '选择已有商品，或手动填写商品信息，也可以搭配使用。',
+          '选择已有商品，或手动填写商品信息，也可以搭配使用；支持商品行优惠与整单优惠。',
         )}
         actions={
           <Button onClick={() => history.push(orderPath)}>
@@ -396,7 +535,7 @@ export default function CreateOrder() {
             )
           : t(
               'order.newOrderIntro',
-              '选择已有商品，或手动填写商品信息，也可以搭配使用。',
+              '选择已有商品，或手动填写商品信息，也可以搭配使用；支持商品行优惠与整单优惠。',
             )
       }
       actions={
@@ -655,7 +794,17 @@ export default function CreateOrder() {
           </section>
           <Panel
             title={t('order.orderGoods', '订单商品')}
-            hint={t('order.goodsHint', '所有商品与收款沿用整单币种')}
+            hint={
+              quote
+                ? t(
+                    'order.quotationGoodsHint',
+                    '币种沿用原报价，商品与两级优惠只读。',
+                  )
+                : t(
+                    'order.goodsHint',
+                    '所有商品与收款沿用整单币种，不自动换汇；每行支持优惠折扣或优惠后金额。',
+                  )
+            }
             action={
               <div className="flex flex-wrap items-center gap-2">
                 <span className={styles.muted}>
@@ -746,125 +895,264 @@ export default function CreateOrder() {
               <strong>
                 {quote
                   ? t('order.quoteTotal', '商品合计 · 整单优惠后')
-                  : t('order.goodsTotal', '订单商品合计')}{' '}
+                  : directTotals.hasDiscount
+                    ? t(
+                        'order.goodsTotalAfterDiscount',
+                        '订单商品合计 · 优惠后',
+                      )
+                    : t('order.goodsTotal', '订单商品合计')}{' '}
                 <span className={styles.money}>{amount(totals?.sale)}</span>
               </strong>
             </div>
           </Panel>
-          <Panel title={t('order.paymentInvoice', '付款与开票')}>
-            <div className={orderStyles.orderFields}>
-              <Field label={t('order.paymentMethodLabel', '付款方式')}>
-                {(id) => (
-                  <Select
-                    id={id}
-                    value={draft.paymentMethod}
-                    options={(
-                      ['DEPOSIT_BALANCE', 'FULL', 'CASH_ON_DELIVERY'] as const
-                    ).map((value) => ({
-                      value,
-                      label:
-                        value === 'FULL'
-                          ? t('order.fullPayment', '全款')
-                          : value === 'CASH_ON_DELIVERY'
-                            ? t('order.cashOnDelivery', '货到付款')
-                            : t('order.depositBalance', '订金加尾款'),
-                    }))}
-                    onChange={(value) => update({ paymentMethod: value })}
-                  />
-                )}
-              </Field>
-              <Field label={t('order.invoiceType', '开票选择')}>
-                {(id) => (
-                  <Space.Compact block>
+          <Panel title={t('order.paymentDiscountInvoice', '付款、优惠与开票')}>
+            <div className={orderStyles.settlementLayout}>
+              <div
+                className={
+                  quote
+                    ? orderStyles.settlementFields
+                    : orderStyles.settlementFieldsThreeTop
+                }
+              >
+                <Field label={t('order.paymentMethodLabel', '付款方式')}>
+                  {(id) => (
                     <Select
                       id={id}
-                      style={{
-                        width: draft.invoiceType === 'NONE' ? '100%' : 166,
-                        flex: draft.invoiceType === 'NONE' ? 1 : '0 0 166px',
-                      }}
-                      value={draft.invoiceType}
+                      value={draft.paymentMethod}
                       options={(
-                        ['NONE', 'TAX_RATE', 'TAX_AMOUNT'] as const
+                        ['DEPOSIT_BALANCE', 'FULL', 'CASH_ON_DELIVERY'] as const
                       ).map((value) => ({
                         value,
                         label:
-                          value === 'TAX_RATE'
-                            ? t('order.invoiceRate', '开票 · 按税金点')
-                            : value === 'TAX_AMOUNT'
-                              ? t('order.invoiceAmount', '开票 · 直接税额')
-                              : t('order.invoiceNone', '不开票'),
+                          value === 'FULL'
+                            ? t('order.fullPayment', '全款')
+                            : value === 'CASH_ON_DELIVERY'
+                              ? t('order.cashOnDelivery', '货到付款')
+                              : t('order.depositBalance', '订金加尾款'),
                       }))}
-                      onChange={changeInvoice}
-                    />
-                    {draft.invoiceType === 'TAX_RATE' && (
-                      <Input
-                        aria-label={t('order.taxRate', '税金点')}
-                        style={{ flex: 1, minWidth: 0 }}
-                        value={draft.taxRate}
-                        suffix="%"
-                        placeholder="5"
-                        onChange={(event) =>
-                          update({ taxRate: event.target.value })
-                        }
-                      />
-                    )}
-                    {draft.invoiceType === 'TAX_AMOUNT' && (
-                      <Input
-                        aria-label={t('order.taxAmount', '税额')}
-                        style={{ flex: 1, minWidth: 0 }}
-                        value={draft.taxAmount}
-                        suffix={currencySymbol(draft.currency)}
-                        onChange={(event) =>
-                          update({ taxAmount: event.target.value })
-                        }
-                      />
-                    )}
-                  </Space.Compact>
-                )}
-              </Field>
-              <div className={orderStyles.orderWide}>
-                <Field label={t('order.orderNote', '订单备注')}>
-                  {(id) => (
-                    <Input.TextArea
-                      id={id}
-                      rows={2}
-                      maxLength={1024}
-                      value={draft.remark}
-                      onChange={(event) =>
-                        update({ remark: event.target.value })
-                      }
+                      onChange={(value) => update({ paymentMethod: value })}
                     />
                   )}
                 </Field>
-              </div>
-            </div>
-            <dl className={styles.total}>
-              <div>
-                <dt>{t('order.totalSale', '总售价')}</dt>
-                <dd>{amount(totals?.sale)}</dd>
-              </div>
-              <div>
-                <dt>{t('order.tax', '税金')}</dt>
-                <dd>
-                  {saleReady && totals?.valid
-                    ? money(totals.tax, draft.currency)
-                    : '—'}
-                </dd>
-              </div>
-              <div>
-                <dt>{t('order.receivable', '订单应收')}</dt>
-                <dd>
-                  <strong className={styles.longTotal}>
-                    {money(
-                      saleReady && totals?.valid
-                        ? totals.receivable
-                        : undefined,
-                      draft.currency,
+                <Field
+                  label={t('order.invoiceType', '开票方式')}
+                  error={taxErrorText}
+                >
+                  {(id) => (
+                    <Space.Compact block className={orderStyles.compactControl}>
+                      <Select
+                        id={id}
+                        style={{
+                          width: draft.invoiceType === 'NONE' ? '100%' : 138,
+                          flex: draft.invoiceType === 'NONE' ? 1 : '0 0 138px',
+                        }}
+                        popupMatchSelectWidth={false}
+                        value={draft.invoiceType}
+                        options={(
+                          ['NONE', 'TAX_RATE', 'TAX_AMOUNT'] as const
+                        ).map((value) => ({
+                          value,
+                          label:
+                            value === 'TAX_RATE'
+                              ? t('order.invoiceRate', '开票 · 按税金点')
+                              : value === 'TAX_AMOUNT'
+                                ? t('order.invoiceAmount', '开票 · 直接税额')
+                                : t('order.invoiceNone', '不开票'),
+                        }))}
+                        onChange={changeInvoice}
+                      />
+                      {draft.invoiceType === 'TAX_RATE' && (
+                        <Input
+                          aria-label={t('order.taxRate', '税金点')}
+                          style={{ flex: 1, minWidth: 0 }}
+                          inputMode="decimal"
+                          value={draft.taxRate}
+                          status={taxErrorText ? 'error' : undefined}
+                          suffix="%"
+                          placeholder={t(
+                            'order.taxRatePlaceholder',
+                            '如 5（表示 5%）',
+                          )}
+                          onChange={(event) =>
+                            update({ taxRate: event.target.value })
+                          }
+                        />
+                      )}
+                      {draft.invoiceType === 'TAX_AMOUNT' && (
+                        <Input
+                          aria-label={t('order.taxAmount', '税额')}
+                          style={{ flex: 1, minWidth: 0 }}
+                          inputMode="decimal"
+                          value={draft.taxAmount}
+                          status={taxErrorText ? 'error' : undefined}
+                          suffix={currencySymbol(draft.currency)}
+                          placeholder={t(
+                            'order.taxAmountPlaceholder',
+                            '请输入税额',
+                          )}
+                          onChange={(event) =>
+                            update({ taxAmount: event.target.value })
+                          }
+                        />
+                      )}
+                    </Space.Compact>
+                  )}
+                </Field>
+                {quote && quoteBreakdown ? (
+                  <div className={orderStyles.orderWide}>
+                    <Alert
+                      showIcon
+                      type="info"
+                      title={t(
+                        'order.quoteDiscountNotice',
+                        '原报价整单优惠：{discount}；原总价 {original}，行优惠后 {subtotal}，最终成交 {total}。',
+                        {
+                          discount:
+                            quoteOrderDiscountTag ??
+                            t('order.discountNone', '无优惠'),
+                          original: money(
+                            quoteBreakdown.original,
+                            draft.currency,
+                          ),
+                          subtotal: money(
+                            quoteBreakdown.subtotal,
+                            draft.currency,
+                          ),
+                          total: money(quoteBreakdown.sale, draft.currency),
+                        },
+                      )}
+                    />
+                  </div>
+                ) : (
+                  <Field
+                    label={t('order.orderDiscount', '整单优惠')}
+                    error={orderDiscountErrorText}
+                  >
+                    {(id) => (
+                      <CompactDiscountControl
+                        id={id}
+                        value={draft.discount}
+                        currency={draft.currency}
+                        valueLabel={t('order.orderDiscountValue', '整单优惠值')}
+                        error={orderDiscountErrorText}
+                        onChange={(discount) => update({ discount })}
+                      />
                     )}
-                  </strong>
-                </dd>
+                  </Field>
+                )}
+                <div className={orderStyles.orderWide}>
+                  <Field label={t('order.orderNote', '订单备注')}>
+                    {(id) => (
+                      <Input.TextArea
+                        id={id}
+                        rows={quote ? 4 : 5}
+                        maxLength={1024}
+                        placeholder={t(
+                          'order.orderNotePlaceholder',
+                          '补充本单交付、开票或收款说明（选填）',
+                        )}
+                        value={draft.remark}
+                        onChange={(event) =>
+                          update({ remark: event.target.value })
+                        }
+                      />
+                    )}
+                  </Field>
+                </div>
               </div>
-            </dl>
+              <aside className={orderStyles.summaryCard}>
+                <header className={orderStyles.summaryHead}>
+                  <strong>{t('order.amountSummary', '金额汇总')}</strong>
+                  <span className={orderStyles.summaryCurrency}>
+                    {draft.currency}
+                  </span>
+                </header>
+                <dl className={orderStyles.summaryList} aria-live="polite">
+                  {summaryHasDiscount && (
+                    <>
+                      <div>
+                        <dt>{t('order.originalAmount', '商品原价')}</dt>
+                        <dd>
+                          {summaryOriginal !== undefined
+                            ? money(summaryOriginal, draft.currency)
+                            : '—'}
+                        </dd>
+                      </div>
+                      {summaryHasLineDiscount && (
+                        <div>
+                          <dt>{t('order.lineDiscountTotal', '商品行优惠')}</dt>
+                          <dd className={orderStyles.summaryDiscountMinus}>
+                            − {money(summaryLineDiscount, draft.currency)}
+                          </dd>
+                        </div>
+                      )}
+                      {summaryHasOrderDiscount && (
+                        <>
+                          <div>
+                            <dt>
+                              {t(
+                                'order.subtotalBeforeOrderDiscount',
+                                '整单优惠前',
+                              )}
+                            </dt>
+                            <dd>
+                              {summarySubtotal !== undefined
+                                ? money(summarySubtotal, draft.currency)
+                                : '—'}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>
+                              {t('order.orderDiscount', '整单优惠')}
+                              {summaryOrderDiscountTag
+                                ? ` · ${summaryOrderDiscountTag}`
+                                : ''}
+                            </dt>
+                            <dd className={orderStyles.summaryDiscountMinus}>
+                              − {money(summaryOrderDiscount, draft.currency)}
+                            </dd>
+                          </div>
+                        </>
+                      )}
+                    </>
+                  )}
+                  <div>
+                    <dt>
+                      {quote
+                        ? `${t('order.totalSale', '总售价')} · ${t('order.afterQuoteDiscount', '原报价优惠后')}`
+                        : summaryHasDiscount
+                          ? t('order.totalSaleAfterDiscount', '总售价 · 优惠后')
+                          : t('order.totalSale', '总售价')}
+                    </dt>
+                    <dd>{amount(totals?.sale)}</dd>
+                  </div>
+                  <div>
+                    <dt>
+                      {t('order.tax', '税金')}
+                      {draft.invoiceType === 'TAX_RATE'
+                        ? ` · ${draft.taxRate || '—'}%`
+                        : ''}
+                    </dt>
+                    <dd>
+                      {saleReady && totals?.taxValid
+                        ? money(totals.tax, draft.currency)
+                        : '—'}
+                    </dd>
+                  </div>
+                  <div className={orderStyles.summaryTotalRow}>
+                    <dt>{t('order.receivable', '订单应收')}</dt>
+                    <dd>
+                      {money(
+                        saleReady && totals?.valid
+                          ? totals.receivable
+                          : undefined,
+                        draft.currency,
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+              </aside>
+            </div>
           </Panel>
           {quote && (
             <Alert
@@ -945,6 +1233,7 @@ function QuoteLines({ quote }: { quote: Sales.Detail }) {
       readOnly
       currency={quote.currency}
       amounts={quote.items.map((line) => line.lineAmount)}
+      originals={quote.items.map((line) => line.originalAmount)}
       rows={quote.items.map((line, index) => ({
         key: String(line.id ?? index),
         source: 'SKU',
@@ -958,6 +1247,7 @@ function QuoteLines({ quote }: { quote: Sales.Detail }) {
         productVersion: line.productVersion,
         skuVersion: line.skuVersion,
         images: line.images,
+        discount: fromDiscount(line),
         remark: line.remark ?? '',
         discountText:
           line.discountRate != null

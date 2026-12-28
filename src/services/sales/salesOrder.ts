@@ -6,6 +6,10 @@ export const listOrders = (
   query: Sales.OrderQuery,
 ): Promise<Common.Page<Sales.Order>> => doGet('/salesOrder/list', query);
 
+export const getOrderStat = (
+  query?: Omit<Sales.OrderQuery, 'pageNum' | 'pageSize'>,
+): Promise<Sales.OrderStat> => doGet('/salesOrder/stat', query);
+
 export const getOrder = async (id: Sales.Id): Promise<Sales.Order> => {
   const detail: Sales.Order = await doGet('/salesOrder/detail', { id });
   return {

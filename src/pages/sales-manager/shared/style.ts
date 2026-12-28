@@ -56,19 +56,6 @@ const useSalesStyles = createStyles(({ css, token }) => ({
     white-space: pre-wrap; overflow-wrap: anywhere;
   `,
   templateRate: css`max-width: 128px;`,
-  templateConfirm: css`
-    && .ant-modal-header {
-      display: flex; align-items: center; min-height: 59px; padding-inline-end: 57px;
-    }
-    && .ant-modal-close {
-      top: 13px; inset-inline-end: 17px; width: 32px; height: 32px;
-      display: grid; place-items: center;
-      border: 1px solid ${token.colorBorderSecondary}; border-radius: 8px;
-      color: ${token.colorText};
-    }
-    && .ant-modal-close-x { line-height: 1; }
-    && .ant-modal-footer > .ant-btn + .ant-btn { margin-inline-start: 9px; }
-  `,
   index: css`font-variant-numeric: tabular-nums; font-size: 12px; color: ${token.colorTextSecondary};`,
   detailFacts: css`
     column-gap: 20px;

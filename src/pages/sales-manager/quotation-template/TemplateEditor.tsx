@@ -69,6 +69,7 @@ export default function TemplateEditor({
     dirty,
     back,
     status === 'loading',
+    'template',
   );
   const markChanged = () => {
     setDirty(true);
@@ -104,6 +105,10 @@ export default function TemplateEditor({
   const reload = () => {
     if (!base?.id) return;
     modal.confirm({
+      centered: true,
+      width: 416,
+      maskClosable: false,
+      autoFocusButton: 'cancel',
       title: t('quotation.reloadTemplateConfirm', '重新读取模板？'),
       content: t(
         'quotation.reloadTemplateHint',
@@ -111,6 +116,7 @@ export default function TemplateEditor({
       ),
       okText: t('quotation.reload', '重新读取'),
       cancelText: t('quotation.cancel', '取消'),
+      okButtonProps: { danger: true },
       onOk: async () => {
         try {
           const latest = await getTemplate(scope, String(base.id), {
