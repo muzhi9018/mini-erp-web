@@ -219,7 +219,7 @@ export default function ReimbursementOrderReviewModal({
           </div>
           <div>
             <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-              {t('purchase.reimbColAmount', '报销金额')}
+              {t('purchase.reimbColAmount', '报销金额（CNY）')}
             </dt>
             <dd className="m-0 font-semibold text-[var(--ant-color-success)]">
               {cny(reimbursement.amount)}

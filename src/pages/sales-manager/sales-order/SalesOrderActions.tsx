@@ -795,11 +795,11 @@ export function MaintenanceModal({
                       status: currentStatusText,
                       count: resolvedPaymentCount,
                       effective: orderMoney(
-                        base.effectivePaymentAmount ?? 0,
+                        base.effectivePaymentAmount,
                         base.currency,
                       ),
                       pending: orderMoney(
-                        base.pendingPaymentAmount ?? 0,
+                        base.pendingPaymentAmount,
                         base.currency,
                       ),
                     },
@@ -810,11 +810,11 @@ export function MaintenanceModal({
                     {
                       status: currentStatusText,
                       effective: orderMoney(
-                        base.effectivePaymentAmount ?? 0,
+                        base.effectivePaymentAmount,
                         base.currency,
                       ),
                       pending: orderMoney(
-                        base.pendingPaymentAmount ?? 0,
+                        base.pendingPaymentAmount,
                         base.currency,
                       ),
                     },
@@ -971,11 +971,11 @@ export function MaintenanceModal({
                     '取消前已确认收款 {effective}，待审核 {pending}。',
                     {
                       effective: orderMoney(
-                        latest.effectivePaymentAmount ?? 0,
+                        latest.effectivePaymentAmount,
                         latest.currency,
                       ),
                       pending: orderMoney(
-                        latest.pendingPaymentAmount ?? 0,
+                        latest.pendingPaymentAmount,
                         latest.currency,
                       ),
                     },

@@ -651,7 +651,7 @@ export function EmployeePayoutTable({
       render: (_, txn) => (txn.occurredAt ? dateText(txn.occurredAt) : '—'),
     },
     {
-      title: t('purchase.colEmployeePayoutAmount', '实付金额'),
+      title: t('purchase.colEmployeePayoutAmount', '实付金额（CNY）'),
       dataIndex: 'amount',
       key: 'amount',
       align: 'right',
@@ -663,7 +663,7 @@ export function EmployeePayoutTable({
             className={isRefund ? 'text-[var(--ant-color-error)]' : undefined}
           >
             {isRefund
-              ? `−${cny(absAmount(txn.amount))}`
+              ? `− ${cny(absAmount(txn.amount))}`
               : cny(absAmount(txn.amount))}
           </span>
         );
@@ -751,7 +751,7 @@ export function PayoutTransactionsTable({
           : accountFallback),
     },
     {
-      title: t('purchase.colTxnAmount', '实付 / 退回金额'),
+      title: t('purchase.colTxnAmount', '实付 / 退回金额（CNY）'),
       dataIndex: 'amount',
       key: 'amount',
       align: 'right',
@@ -761,7 +761,7 @@ export function PayoutTransactionsTable({
     ...(canBalance
       ? [
           {
-            title: t('purchase.colBalanceAfter', '入账后余额'),
+            title: t('purchase.colBalanceAfter', '入账后余额（CNY）'),
             dataIndex: 'balanceAfter',
             key: 'balanceAfter',
             align: 'right' as const,

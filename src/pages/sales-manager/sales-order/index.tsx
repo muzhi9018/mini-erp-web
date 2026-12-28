@@ -270,13 +270,13 @@ export default function OrderList() {
             </span>
             <div className={styles.muted}>
               {t('order.confirmedBeforeCancel', '取消前已确认收款')}{' '}
-              {orderMoney(row.confirmedBeforeCancel ?? 0, row.currency)}
+              {orderMoney(row.confirmedBeforeCancel, row.currency)}
             </div>
           </div>
         ) : (
           <div className="min-w-[170px] text-left">
             <div className={styles.money}>
-              {orderMoney(effective, row.currency)} /{' '}
+              {orderMoney(row.effectivePaymentAmount, row.currency)} /{' '}
               {orderMoney(receivable, row.currency)}
             </div>
             {zeroReceivable ? (
@@ -297,7 +297,7 @@ export default function OrderList() {
             )}
             <div className={styles.muted}>
               {t('order.pendingPaid', '待审核')}{' '}
-              {orderMoney(row.pendingPaymentAmount ?? 0, row.currency)}
+              {orderMoney(row.pendingPaymentAmount, row.currency)}
             </div>
           </div>
         );

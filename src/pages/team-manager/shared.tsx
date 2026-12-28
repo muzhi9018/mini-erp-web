@@ -17,6 +17,7 @@ import * as agents from '@/services/team/agent';
 import * as salespeople from '@/services/team/salesperson';
 import { dateText } from '@/utils/date';
 import { errorMessage } from '@/utils/error';
+import { money } from '@/utils/money';
 import { useStyles } from './index.style';
 import { responseCode, validRate } from './model';
 
@@ -283,9 +284,7 @@ export function formatSalary(value?: Team.Rate | null) {
   const text = String(value ?? '').trim();
   if (!text) return null;
   if (!/^\d{1,14}(\.\d{1,2})?$/.test(text)) return undefined;
-  const [whole, fraction = ''] = text.split('.');
-  const cents = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
-  return `CNY ${(cents / 100n).toLocaleString('en-US')}.${String(cents % 100n).padStart(2, '0')}`;
+  return money(text, 'CNY');
 }
 export function Salary({
   value,

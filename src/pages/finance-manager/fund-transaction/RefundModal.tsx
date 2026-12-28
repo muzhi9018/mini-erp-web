@@ -22,6 +22,7 @@ import {
 } from '@/services/finance/fundTransaction';
 import { dateText } from '@/utils/date';
 import { errorMessage } from '@/utils/error';
+import { currencySymbol } from '@/utils/money';
 import { useFinanceRefresh } from '../refresh';
 import {
   absAmount,
@@ -238,19 +239,19 @@ export function RefundModal({
             <div className="grid gap-2 sm:grid-cols-3">
               <div>
                 <div className={styles.muted}>
-                  {t('finance.originalAmount', '原实际收付')}
+                  {t('finance.originalAmount', '原实际收付（CNY）')}
                 </div>
                 <strong>{cny(refundState.originalAmount)}</strong>
               </div>
               <div>
                 <div className={styles.muted}>
-                  {t('finance.refundedAmount', '累计真实已退')}
+                  {t('finance.refundedAmount', '累计真实已退（CNY）')}
                 </div>
                 <strong>{cny(refundState.refundedAmount)}</strong>
               </div>
               <div>
                 <div className={styles.muted}>
-                  {t('finance.remainingAmount', '剩余可退金额')}
+                  {t('finance.remainingAmount', '剩余可退金额（CNY）')}
                 </div>
                 <strong>{cny(refundState.remainingAmount)}</strong>
               </div>
@@ -300,7 +301,7 @@ export function RefundModal({
           onValuesChange={() => setDirty(true)}
         >
           <Form.Item
-            label={t('finance.refundAmount', '本次退款金额')}
+            label={t('finance.refundAmount', '本次退款金额（CNY）')}
             name="amount"
             rules={[
               {
@@ -348,7 +349,7 @@ export function RefundModal({
               },
             ]}
           >
-            <Input inputMode="decimal" prefix="¥" />
+            <Input inputMode="decimal" prefix={currencySymbol('CNY')} />
           </Form.Item>
           <Form.Item
             label={t('finance.occurredAt', '实际发生时间')}

@@ -665,6 +665,62 @@ export const useOrderStyles = createStyles(({ css, token }) => ({
     }
     && .ant-btn-dangerous:not(:disabled) {color:${token.colorError};}
   `,
+  paymentForm: css`
+    --order-body-padding:22px;
+    @media(max-width:800px){--order-body-padding:16px;}
+    && {padding:0;margin:auto;}
+    && .ant-modal-title {width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;}
+    .ant-modal-title h2 {margin:0;font:inherit;letter-spacing:inherit;overflow-wrap:anywhere;}
+    .ant-modal-title button {
+      cursor:pointer;border-radius:8px;border:1px solid ${token.colorBorderSecondary};background:${token.colorBgContainer};
+      padding:7px 14px;font-size:13px;line-height:20px;font-weight:500;letter-spacing:normal;
+      &:hover {background:${token.colorFillAlter};}
+    }
+    && .ant-modal-footer {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;}
+    && .ant-modal-footer .ant-btn {margin:0;height:36px;padding:7px 14px;line-height:20px;}
+    && .ant-modal-footer .ant-btn-primary:disabled {
+      background:${token.colorPrimary};border-color:${token.colorPrimary};color:${token.colorTextLightSolid};opacity:.48;
+    }
+    .payment-content {font-size:13px;line-height:20px;}
+    .payment-notice {
+      padding:12px 16px; margin-bottom:16px; border:1px solid ${token.colorBorderSecondary};
+      border-radius:8px; background:${token.colorFillAlter}; line-height:1.7; overflow-wrap:anywhere;
+      details:not([open]) {display:inline-block;}
+      summary {cursor:pointer;color:${token.colorPrimaryText};}
+    }
+    .ant-alert {margin:12px 0;}
+    .payment-fields {
+      display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 24px;
+      > div { grid-template-columns:minmax(0,1fr); min-width:0; }
+      label [aria-hidden=true] {color:inherit;}
+      .ant-select, input.ant-input {height:36px;}
+      .ant-picker {height:38px;}
+      .ant-select {min-width:0;max-width:100%;padding:7px 11px;}
+      .ant-select-placeholder, .ant-select-suffix, .ant-picker-suffix {color:${token.colorText};}
+      input.ant-input[readonly] {background:${token.colorFillAlter};color:${token.colorTextSecondary};}
+      .account-detail {font-size:12px;line-height:20px;color:${token.colorTextSecondary};overflow-wrap:anywhere;}
+      @media (max-width:800px) {grid-template-columns:minmax(0,1fr);gap:16px;}
+    }
+    .payment-upload {
+      border:1px dashed ${token.colorBorderSecondary};border-radius:8px;padding:16px;margin-top:12px;
+      small {display:block;font-size:12px;line-height:20px;margin-top:4px;color:${token.colorTextSecondary};}
+      > label {display:block;margin:12px 0 5px;font-size:12px;font-weight:500;line-height:18px;letter-spacing:.01em;}
+      .ant-upload-wrapper,.ant-upload {display:block;min-width:0;line-height:20px;}
+      /* 使用 Upload 的原生选择器，保留组件的上传、重试和移除流程。 */
+      input[type=file] {
+        display:block !important; width:100%;height:40px;padding:7px 11px;background:${token.colorBgContainer};
+        border:1px solid ${token.colorBorderSecondary};border-radius:8px;color:${token.colorText};font:inherit;
+      }
+      input[type=file]::file-selector-button {all:revert;cursor:pointer;}
+      .payment-types {margin:0;display:flex;align-items:center;min-height:36px;}
+      .ant-upload-list {margin-top:12px;}
+      .payment-file {padding:10px 0;border-bottom:1px solid ${token.colorBorderSecondary};overflow-wrap:anywhere;}
+      .payment-file > div {display:flex;align-items:center;justify-content:space-between;gap:10px;}
+      .payment-file a {color:inherit;}
+      .payment-file a:hover {text-decoration:underline;}
+      .payment-file .ant-btn {padding:0;height:36px;flex:none;}
+    }
+  `,
   orderModal: css`
     max-width: calc(100vw - 32px);
     --order-body-padding:22px;

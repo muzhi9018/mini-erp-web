@@ -415,7 +415,7 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
       render: (_, row) => row.employeeName || '—',
     },
     {
-      title: t('purchase.reimbColAmount', '报销金额'),
+      title: t('purchase.reimbColAmount', '报销金额（CNY）'),
       dataIndex: 'amount',
       key: 'amount',
       align: 'right',
@@ -423,7 +423,7 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
       render: (_, row) => <strong>{cny(row.amount)}</strong>,
     },
     {
-      title: t('purchase.reimbColPaid', '已付'),
+      title: t('purchase.reimbColPaid', '已付（CNY）'),
       dataIndex: 'paidAmount',
       key: 'paidAmount',
       align: 'right',
@@ -431,7 +431,7 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
       render: (_, row) => cny(row.paidAmount),
     },
     {
-      title: t('purchase.reimbColUnpaid', '未付'),
+      title: t('purchase.reimbColUnpaid', '未付（CNY）'),
       dataIndex: 'unpaidAmount',
       key: 'unpaidAmount',
       align: 'right',
@@ -478,8 +478,8 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
             {
               key: 'total',
               label: financeWriter
-                ? t('purchase.reimbStatTotal', '报销金额')
-                : t('purchase.reimbStatTotalSelf', '本人报销金额'),
+                ? t('purchase.reimbStatTotal', '报销金额（CNY）')
+                : t('purchase.reimbStatTotalSelf', '本人报销金额（CNY）'),
               value: cny(statQuery.data?.totalAmount),
               hint: t(
                 'purchase.reimbStatTotalHint',
@@ -488,7 +488,7 @@ function ReimbursementsContent({ scopeKey }: { scopeKey: string }) {
             },
             {
               key: 'paid',
-              label: t('purchase.reimbStatPaid', '已实际报销'),
+              label: t('purchase.reimbStatPaid', '已实际报销（CNY）'),
               value: cny(statQuery.data?.reimbursedAmount),
               hint: t('purchase.reimbStatPaidHint', '按员工付款单实付回写'),
             },

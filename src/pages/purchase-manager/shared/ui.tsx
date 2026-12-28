@@ -355,9 +355,13 @@ export function ActionCell({ actions }: { actions: RowActionItem[] }) {
 export function VoucherPreviewTrigger({
   attachments,
   label,
+  emptyLabel,
+  previewTitle,
 }: {
   attachments?: Purchase.Attachment[] | null;
   label?: string;
+  emptyLabel?: string;
+  previewTitle?: string;
 }) {
   const t = useI18n();
   const [open, setOpen] = useState(false);
@@ -366,7 +370,7 @@ export function VoucherPreviewTrigger({
   if (!files.length) {
     return (
       <span className="text-[var(--ant-color-text-tertiary)]">
-        {t('purchase.noVouchers', '暂无凭证')}
+        {emptyLabel ?? t('purchase.noVouchers', '暂无凭证')}
       </span>
     );
   }
@@ -387,7 +391,7 @@ export function VoucherPreviewTrigger({
         open={open}
         destroyOnHidden
         width={680}
-        title={t('purchase.viewVouchers', '查看凭证')}
+        title={previewTitle ?? t('purchase.viewVouchers', '查看凭证')}
         onCancel={() => setOpen(false)}
         footer={
           <Button onClick={() => setOpen(false)}>

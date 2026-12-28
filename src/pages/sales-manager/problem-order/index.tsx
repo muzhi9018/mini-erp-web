@@ -628,7 +628,7 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
               <strong>{cny(row.confirmedLossAmount)}</strong>
               <div className={styles.muted}>
                 {t('problem.newLossInline', '新增计损 {amount}', {
-                  amount: cny(row.confirmedNewLossAmount ?? 0),
+                  amount: cny(row.confirmedNewLossAmount),
                 })}
               </div>
             </>
@@ -641,7 +641,7 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
       ),
     },
     {
-      title: t('problem.colCompensation', '赔付总额 / 进度'),
+      title: t('problem.colCompensation', '赔付总额 / 进度（CNY）'),
       key: 'compensation',
       align: 'right',
       render: (_, row) => {
@@ -656,8 +656,8 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
                     'problem.compPaidUnpaidInline',
                     '已付 {paid} · 待付 {remaining}',
                     {
-                      paid: cny(row.paidCompensationAmount ?? 0),
-                      remaining: cny(row.remainingCompensationAmount ?? 0),
+                      paid: cny(row.paidCompensationAmount),
+                      remaining: cny(row.remainingCompensationAmount),
                     },
                   )}
                 </div>
@@ -691,7 +691,7 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
       ),
     },
     {
-      title: t('problem.colDeduction', '例外扣提成'),
+      title: t('problem.colDeduction', '例外扣提成（CNY）'),
       key: 'deduction',
       render: (_, row) => (
         <>
@@ -747,7 +747,7 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
             },
             {
               key: 'loss',
-              label: t('problem.statConfirmedLossCny', '确认人民币损失'),
+              label: t('problem.statConfirmedLossCny', '确认人民币损失（CNY）'),
               value: stat ? cny(stat.confirmedLossAmount) : '—',
               note: `${t('problem.statEffectiveNewLoss', '有效新增计损')} ${stat ? cny(stat.newLossAmount) : '—'} · ${t('problem.statOriginalOnlyNote', '不含原币折算')}`,
             },
@@ -798,7 +798,7 @@ function ProblemOrderListContent({ scopeKey }: { scopeKey: string }) {
                   color="blue"
                   className="!m-0 tabular-nums"
                 >
-                  {item.currency} {money(item.amount, item.currency)} ·{' '}
+                  {money(item.amount, item.currency)} ·{' '}
                   {t('problem.statOriginalLossCount', '{count} 单', {
                     count: item.count,
                   })}

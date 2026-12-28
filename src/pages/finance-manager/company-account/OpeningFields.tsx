@@ -2,6 +2,7 @@ import { DatePicker, Form, Input } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useI18n } from '@/hooks/useI18n';
 import financeZh from '@/locales/zh-CN/finance';
+import { currencySymbol } from '@/utils/money';
 import { amountErrorKey, parseAmountResult } from '../shared';
 
 export function OpeningFormItems({
@@ -13,7 +14,7 @@ export function OpeningFormItems({
   return (
     <>
       <Form.Item
-        label={t('finance.openingBalance', '期初余额')}
+        label={t('finance.openingBalance', '期初余额（CNY）')}
         name="openingBalance"
         rules={[
           {
@@ -41,7 +42,7 @@ export function OpeningFormItems({
           },
         ]}
       >
-        <Input inputMode="decimal" prefix="¥" />
+        <Input inputMode="decimal" prefix={currencySymbol('CNY')} />
       </Form.Item>
       <Form.Item
         label={t('finance.cutoffAt', '启账截止时点')}

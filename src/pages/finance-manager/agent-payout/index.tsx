@@ -175,7 +175,7 @@ function AgentPayoutList({ scopeKey }: { scopeKey: string }) {
         row.plannedPaymentDate ? businessDateText(row.plannedPaymentDate) : '—',
     },
     {
-      title: t('finance.payoutColTotal', '整单应发'),
+      title: t('finance.payoutColTotal', '整单应发（CNY）'),
       dataIndex: 'amount',
       key: 'amount',
       align: 'right',

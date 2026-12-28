@@ -50,7 +50,7 @@ export function ProblemLossSection({
       ),
     },
     {
-      title: t('problem.lossItemSourceId', '引用来源记录'),
+      title: t('problem.detailExistingSource', '已体现来源引用'),
       key: 'sourceId',
       render: (_, li) => (
         <span className="font-mono text-xs">
@@ -59,7 +59,7 @@ export function ProblemLossSection({
       ),
     },
     {
-      title: t('problem.lossItemRefUsageCol', '他单引用情况'),
+      title: t('problem.lossItemRefUsageCol', '他单引用情况（CNY）'),
       key: 'refUsage',
       render: (_, li) => {
         const prot =
@@ -98,28 +98,25 @@ export function ProblemLossSection({
   ];
 
   return (
-    <Panel title={t('problem.detailSectionLoss', '双币种损失与计损组成')}>
+    <Panel title={t('problem.detailSectionLoss', '双币种损失与计损口径')}>
       <div className="mt-3 grid gap-4">
         <div className="grid gap-3 lg:grid-cols-2">
           <div className="rounded-lg border border-[var(--ant-color-border-secondary)] p-3">
             <div className="flex items-center justify-between">
               <strong className="text-sm">
-                {t(
-                  'problem.detailOriginalCardTitle',
-                  '原销售币种损失（仅溯源）',
-                )}
+                {t('problem.detailOriginalCardTitle', '销售币种损失（仅溯源）')}
               </strong>
               <Tag>{currency}</Tag>
             </div>
             <div className="mt-2 text-lg font-semibold tabular-nums">
               {problem.originalLossAmount != null
                 ? money(problem.originalLossAmount, currency)
-                : t('problem.notRecorded', '未记录')}
+                : `${currency} · ${t('problem.notRecorded', '未记录')}`}
             </div>
             <div className={`mt-1 ${styles.muted}`}>
               {t(
-                'problem.fieldOriginalLossHint',
-                '币种由原订单带入，仅用于业务记录与溯源。留空表示「未记录」，填写 0 表示「0.00」。严禁按汇率自动折算人民币损失。',
+                'problem.detailOriginalLossHint',
+                '币种沿用原订单，仅用于溯源。该金额不折算为人民币，不与人民币损失相加，也不生成外币流水。',
               )}
             </div>
           </div>
@@ -146,7 +143,7 @@ export function ProblemLossSection({
               </div>
               <div>
                 <dt className={styles.muted}>
-                  {t('problem.statNewLoss', '本次新增计损')}
+                  {t('problem.detailNewLoss', '本次新增计损额（CNY）')}
                 </dt>
                 <dd className="m-0 font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
                   {problem.confirmedNewLossAmount != null
@@ -158,7 +155,7 @@ export function ProblemLossSection({
               </div>
               <div>
                 <dt className={styles.muted}>
-                  {t('problem.fieldPlannedCompanyBear', '计划公司承担金额')}
+                  {t('problem.detailCompanyShare', '计划公司承担（CNY）')}
                 </dt>
                 <dd className="m-0 font-semibold tabular-nums">
                   {problem.plannedCompanyBearAmount != null
@@ -169,7 +166,9 @@ export function ProblemLossSection({
             </dl>
             {activeRevision?.lossRemark && (
               <div className={`mt-2 ${styles.muted}`}>
-                {activeRevision.lossRemark}
+                {t('problem.detailLossRemark', '损失组成说明：{remark}', {
+                  remark: activeRevision.lossRemark,
+                })}
               </div>
             )}
           </div>

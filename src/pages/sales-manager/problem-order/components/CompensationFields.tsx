@@ -1,6 +1,8 @@
 import { Alert, Input, Radio } from 'antd';
 import { Field } from '@/components/Field';
 import { useI18n } from '@/hooks/useI18n';
+import { cny } from '@/pages/finance-manager/shared';
+import { currencySymbol } from '@/utils/money';
 
 export function CompensationFields({
   lossCents,
@@ -35,7 +37,8 @@ export function CompensationFields({
             type="warning"
             title={t(
               'problem.compZeroCompensableNotice',
-              '当前损失明细均为已赔付、已结算或不可重复赔付的同源费用，本次实际可赔付上限为 CNY 0.00，不能再次发起赔付。',
+              '当前损失明细均为已赔付、已结算或不可重复赔付的同源费用，本次实际可赔付上限为 {amount}，不能再次发起赔付。',
+              { amount: cny(0) },
             )}
           />
         )}
@@ -78,7 +81,7 @@ export function CompensationFields({
             {(id) => (
               <Input
                 id={id}
-                prefix="¥"
+                prefix={currencySymbol('CNY')}
                 inputMode="decimal"
                 value={compensationAmountRaw}
                 onChange={(event) =>

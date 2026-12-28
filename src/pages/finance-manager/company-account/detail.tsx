@@ -514,14 +514,14 @@ function CompanyAccountDetail() {
                     ? [
                         {
                           key: 'openingBalance',
-                          label: t('finance.openingBalance', '期初余额'),
+                          label: t('finance.openingBalance', '期初余额（CNY）'),
                           children: account.opened
                             ? cny(account.openingBalance)
                             : t('finance.notOpened', '尚未启账'),
                         },
                         {
                           key: 'bookBalance',
-                          label: t('finance.bookBalance', '账面余额'),
+                          label: t('finance.bookBalance', '账面余额（CNY）'),
                           children: account.opened
                             ? cny(account.bookBalance)
                             : t('finance.notOpened', '尚未启账'),

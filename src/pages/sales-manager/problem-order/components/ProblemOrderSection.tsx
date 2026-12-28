@@ -116,7 +116,10 @@ export function ProblemOrderSection({
           </div>
           <div>
             <dt className={styles.muted}>
-              {t('problem.fieldOrderOriginalProfit', '原订单公司最终利润')}
+              {t(
+                'problem.fieldOrderOriginalProfit',
+                '原订单公司最终利润（CNY）',
+              )}
             </dt>
             <dd className="m-0 font-semibold tabular-nums">
               {orderCtx.orderPosted && orderCtx.finalProfitAmount != null
@@ -128,16 +131,19 @@ export function ProblemOrderSection({
             <dt className={styles.muted}>
               {t(
                 'problem.fieldOrderCumulativeNewLoss',
-                '累计有效新增人民币损失',
+                '累计有效新增人民币损失（CNY）',
               )}
             </dt>
             <dd className="m-0 tabular-nums">
-              {cny(orderCtx.effectiveNewLossAmount ?? 0)}
+              {cny(orderCtx.effectiveNewLossAmount)}
             </dd>
           </div>
           <div>
             <dt className={styles.muted}>
-              {t('problem.fieldOrderAdjustedResult', '问题处理后经营结果')}
+              {t(
+                'problem.fieldOrderAdjustedResult',
+                '问题处理后经营结果（CNY）',
+              )}
             </dt>
             <dd className="m-0 font-semibold tabular-nums">
               {orderCtx.orderPosted && orderCtx.adjustedOperatingResult != null
@@ -147,7 +153,10 @@ export function ProblemOrderSection({
           </div>
           <div>
             <dt className={styles.muted}>
-              {t('problem.fieldCommissionDeductible', '原订单剩余可扣销售提成')}
+              {t(
+                'problem.fieldCommissionDeductible',
+                '原订单剩余可扣销售提成（CNY）',
+              )}
             </dt>
             <dd className="m-0 tabular-nums">
               {orderCtx.salesCommissionDeductible

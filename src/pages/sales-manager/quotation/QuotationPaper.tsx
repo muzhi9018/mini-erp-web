@@ -5,14 +5,9 @@ import { createPortal } from 'react-dom';
 import { useI18n } from '@/hooks/useI18n';
 import quotationZh from '@/locales/zh-CN/quotation';
 import { normalizeDecimal } from '@/utils/decimal';
+import { moneyParts } from '@/utils/money';
 import { discountAmounts } from '../shared/model';
-import {
-  currencySymbol,
-  customerFields,
-  DiscountText,
-  dateText,
-  money,
-} from '../shared/ui';
+import { customerFields, DiscountText, dateText, money } from '../shared/ui';
 import styles from './QuotationPaper.module.css';
 
 const columns = [
@@ -243,7 +238,7 @@ function PaperSummary({
   const discounts = discountAmounts(values);
   const hasLineDiscount = Number(discounts.lineDiscountAmount) > 0;
   const hasOrderDiscount = Number(discounts.orderDiscountAmount) > 0;
-  const total = money(values.totalAmount);
+  const { prefix, amount: total } = moneyParts(values.totalAmount, currency);
   return (
     <div className={`${styles.section} ${styles.bottom}`}>
       <div>
@@ -265,7 +260,7 @@ function PaperSummary({
         {hasLineDiscount && (
           <div>
             <dt>{t('quotation.lineDiscount', '商品优惠')}</dt>
-            <dd>−{money(discounts.lineDiscountAmount, currency)}</dd>
+            <dd>− {money(discounts.lineDiscountAmount, currency)}</dd>
           </div>
         )}
         <div>
@@ -284,7 +279,7 @@ function PaperSummary({
               )}
             </dt>
             <dd>
-              {hasOrderDiscount && '−'}
+              {hasOrderDiscount && '− '}
               {money(discounts.orderDiscountAmount, currency)}
             </dd>
           </div>
@@ -292,7 +287,7 @@ function PaperSummary({
         <div className={styles.final}>
           <dt>{t('quotation.total', '报价总额')}</dt>
           <dd>
-            {total !== '—' && <small>{currencySymbol(currency)} </small>}
+            {prefix && <small>{prefix} </small>}
             {total}
           </dd>
         </div>

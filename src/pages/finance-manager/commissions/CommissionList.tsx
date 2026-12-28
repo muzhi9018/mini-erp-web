@@ -277,8 +277,14 @@ function CommissionContent({
               <Stat
                 label={
                   isSales
-                    ? t('finance.commissionStatTotalSales', '销售提成合计')
-                    : t('finance.commissionStatTotalAgent', '代理佣金合计')
+                    ? t(
+                        'finance.commissionStatTotalSales',
+                        '销售提成合计（CNY）',
+                      )
+                    : t(
+                        'finance.commissionStatTotalAgent',
+                        '代理佣金合计（CNY）',
+                      )
                 }
                 value={cny(totalAmount)}
                 hint={t(
@@ -289,8 +295,11 @@ function CommissionContent({
               <Stat
                 label={
                   isSales
-                    ? t('finance.commissionStatPaidSales', '已随工资发放')
-                    : t('finance.commissionStatPaidAgent', '已发佣金')
+                    ? t(
+                        'finance.commissionStatPaidSales',
+                        '已随工资发放（CNY）',
+                      )
+                    : t('finance.commissionStatPaidAgent', '已发佣金（CNY）')
                 }
                 value="—"
                 hint={t(
@@ -301,8 +310,11 @@ function CommissionContent({
               <Stat
                 label={
                   isSales
-                    ? t('finance.commissionStatPendingSales', '待随工资发放')
-                    : t('finance.commissionStatPendingAgent', '待发佣金')
+                    ? t(
+                        'finance.commissionStatPendingSales',
+                        '待随工资发放（CNY）',
+                      )
+                    : t('finance.commissionStatPendingAgent', '待发佣金（CNY）')
                 }
                 value="—"
                 hint={t(
@@ -315,9 +327,12 @@ function CommissionContent({
                   isSales
                     ? t(
                         'finance.commissionStatExceptionSales',
-                        '关联例外扣成（待处理）',
+                        '关联例外扣成（待处理）（CNY）',
                       )
-                    : t('finance.commissionStatRecoveryAgent', '历史追回余额')
+                    : t(
+                        'finance.commissionStatRecoveryAgent',
+                        '历史追回余额（CNY）',
+                      )
                 }
                 value="—"
                 hint={
@@ -785,7 +800,7 @@ function SalesTable({
     shared.completionMonth,
     shared.payoutDate,
     {
-      title: t('finance.commissionSalesAmount', '销售提成金额'),
+      title: t('finance.commissionSalesAmount', '销售提成金额（CNY）'),
       dataIndex: 'salespersonAmount',
       key: 'salespersonAmount',
       align: 'right',
@@ -870,7 +885,7 @@ function AgentTable({
     shared.completionMonth,
     shared.payoutDate,
     {
-      title: t('finance.commissionA1', '销售提成转分 A1（六位）'),
+      title: t('finance.commissionA1', '销售提成转分 A1（六位）（CNY）'),
       dataIndex: 'agentCommissionShare',
       key: 'agentCommissionShare',
       align: 'right',
@@ -881,7 +896,7 @@ function AgentTable({
       ),
     },
     {
-      title: t('finance.commissionA2', '公司分配 A2（六位）'),
+      title: t('finance.commissionA2', '公司分配 A2（六位）（CNY）'),
       dataIndex: 'agentProfitShare',
       key: 'agentProfitShare',
       align: 'right',
@@ -890,7 +905,7 @@ function AgentTable({
       ),
     },
     {
-      title: t('finance.commissionAgentAmount', '代理佣金合计'),
+      title: t('finance.commissionAgentAmount', '代理佣金合计（CNY）'),
       dataIndex: 'agentAmount',
       key: 'agentAmount',
       align: 'right',

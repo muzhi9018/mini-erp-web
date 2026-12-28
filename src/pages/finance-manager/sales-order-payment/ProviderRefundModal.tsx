@@ -260,10 +260,7 @@ export default function ProviderRefundModal({
               {t('finance.providerRefundRecordedAmt', '已核对服务商退款')}
             </dt>
             <dd className="m-0 font-semibold tabular-nums">
-              {money(
-                payment.providerRefundedAmount ?? 0,
-                payment.orderCurrency,
-              )}
+              {money(payment.providerRefundedAmount, payment.orderCurrency)}
             </dd>
           </div>
           <div>

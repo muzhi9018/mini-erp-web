@@ -114,7 +114,7 @@ export function PaymentExecutionSummary({
       <div className="grid gap-2.5 sm:grid-cols-3">
         <div className="grid content-start gap-0.5 rounded-[9px] border border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-3 py-2.5">
           <span className={`${styles.muted} text-xs`}>
-            {t('purchase.payColLocked', '锁定金额')}
+            {t('purchase.payColLocked', '锁定金额（CNY）')}
           </span>
           <strong className="text-lg tabular-nums">
             {cny(payment.amount)}
@@ -127,7 +127,7 @@ export function PaymentExecutionSummary({
         </div>
         <div className="grid content-start gap-0.5 rounded-[9px] border border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-3 py-2.5">
           <span className={`${styles.muted} text-xs`}>
-            {t('purchase.payCardPaidTitle', '已执行净额')}
+            {t('purchase.payCardPaidTitle', '已执行净额（CNY）')}
           </span>
           <strong className="text-lg tabular-nums text-[var(--ant-color-success)]">
             {cny(payment.netPaidAmount)}
@@ -142,7 +142,7 @@ export function PaymentExecutionSummary({
         </div>
         <div className="grid content-start gap-0.5 rounded-[9px] border border-[color-mix(in_srgb,var(--ant-color-primary)_30%,var(--ant-color-border-secondary))] bg-[var(--ant-color-primary-bg)] px-3 py-2.5">
           <span className="text-xs text-[var(--ant-color-primary-text)]">
-            {t('purchase.payExecutionRemainingLabel', '当前剩余可付')}
+            {t('purchase.payExecutionRemainingLabel', '当前剩余可付（CNY）')}
           </span>
           <strong className="text-lg tabular-nums text-[var(--ant-color-primary-text)]">
             {cny(
@@ -159,7 +159,10 @@ export function PaymentExecutionSummary({
                   'purchase.payPayoutReceiptLocked',
                   '整单应发金额由来源发放单锁定',
                 )
-              : t('purchase.payExecutionRemainingMax', '本次最多可付额度')}
+              : t(
+                  'purchase.payExecutionRemainingMax',
+                  '本次最多可付额度（CNY）',
+                )}
           </small>
         </div>
       </div>

@@ -652,7 +652,7 @@ export function ProblemDiffTable({
         ),
     },
     {
-      title: t('problem.detailDiffBefore', '当前生效值'),
+      title: t('problem.detailDiffBefore', '当前生效值（CNY）'),
       key: 'before',
       align: 'right',
       render: (_, row) => (
@@ -660,7 +660,7 @@ export function ProblemDiffTable({
       ),
     },
     {
-      title: t('problem.detailDiffAfter', '待确认新值'),
+      title: t('problem.detailDiffAfter', '待确认新值（CNY）'),
       key: 'after',
       align: 'right',
       render: (_, row) => (
@@ -668,7 +668,7 @@ export function ProblemDiffTable({
       ),
     },
     {
-      title: t('problem.detailDiffDelta', '差额'),
+      title: t('problem.detailDiffDelta', '差额（CNY）'),
       key: 'delta',
       align: 'right',
       render: (_, row) => (

@@ -275,7 +275,7 @@ function ProblemDetailContent({
 
   const paymentColumns: ProColumns<(typeof payments)[number]>[] = [
     {
-      title: t('problem.detailPayColDoc', '付款单号'),
+      title: t('problem.detailPaymentDoc', '付款单'),
       key: 'paymentNumber',
       render: (_, pay) => (
         <span className="font-mono text-xs">
@@ -290,7 +290,7 @@ function ProblemDetailContent({
       ),
     },
     {
-      title: t('problem.detailPayColPayee', '收款资料快照（保留前导零）'),
+      title: t('problem.detailPayeeSnapshot', '收款对象 / 银行 / 账号快照'),
       key: 'payee',
       render: (_, pay) => {
         const hasBankInfo = Boolean(
@@ -309,7 +309,7 @@ function ProblemDetailContent({
       },
     },
     {
-      title: t('problem.detailPayColLocked', '锁定金额'),
+      title: t('problem.detailPayColLocked', '锁定金额（CNY）'),
       key: 'amount',
       align: 'right',
       render: (_, pay) => (
@@ -317,7 +317,7 @@ function ProblemDetailContent({
       ),
     },
     {
-      title: t('problem.detailPayColPaid', '已付净额'),
+      title: t('problem.detailPayColPaid', '已付净额（CNY）'),
       key: 'netPaidAmount',
       align: 'right',
       render: (_, pay) => (
@@ -327,7 +327,7 @@ function ProblemDetailContent({
       ),
     },
     {
-      title: t('problem.detailPayColRemaining', '剩余可付'),
+      title: t('problem.detailUnpaid', '未付（CNY）'),
       key: 'remainingAmount',
       align: 'right',
       render: (_, pay) => (
@@ -383,7 +383,7 @@ function ProblemDetailContent({
                 size="small"
                 onClick={() => setExecPaymentId(pay.id)}
               >
-                {t('problem.actionExecutePay', '执行赔付')}
+                {t('problem.detailExecutePayment', '执行支付')}
               </Button>
             )}
         </div>
@@ -449,7 +449,7 @@ function ProblemDetailContent({
       ),
     },
     {
-      title: t('problem.detailTxnColAccount', '公司账户'),
+      title: t('problem.detailPayingAccount', '公司付款账户'),
       key: 'account',
       render: (_, txn) => (
         <span className="text-xs">
@@ -471,7 +471,7 @@ function ProblemDetailContent({
     ...(canBalance
       ? [
           {
-            title: t('problem.detailTxnColBalance', '入账后余额'),
+            title: t('problem.detailTxnColBalance', '入账后余额（CNY）'),
             key: 'balanceAfter',
             align: 'right' as const,
             render: (_: unknown, txn: (typeof transactions)[number]) => (
@@ -555,7 +555,7 @@ function ProblemDetailContent({
           )}
           {problem.canConfirm && (
             <Button type="primary" onClick={() => setConfirmMode('confirm')}>
-              {t('problem.actionConfirm', '财务确认方案')}
+              {t('problem.detailConfirmLoss', '财务确认损失')}
             </Button>
           )}
           {problem.canSubmitChange && (
@@ -579,7 +579,7 @@ function ProblemDetailContent({
           )}
           {canExecutePay && problem.canArrangePayment && (
             <Button type="primary" onClick={() => setArranging(true)}>
-              {t('problem.actionArrangePay', '安排 / 补记赔付')}
+              {t('problem.detailPay', '赔付')}
             </Button>
           )}
           {canExecutePay && !unknownPayment && executablePayment && (
@@ -587,7 +587,7 @@ function ProblemDetailContent({
               type={problem.canArrangePayment ? 'default' : 'primary'}
               onClick={() => setExecPaymentId(executablePayment.id)}
             >
-              {t('problem.actionExecutePay', '执行赔付')}
+              {t('problem.detailContinuePay', '继续执行赔付')}
             </Button>
           )}
           {problem.status !== 'CLOSED' &&
@@ -620,7 +620,7 @@ function ProblemDetailContent({
             type="error"
             title={t(
               'problem.detailVoidedBanner',
-              '该问题单已作废，已退出有效计损统计，且关联未执行赔付付款单已联动释放。',
+              '问题单已作废，原记录保留，不计入经营结果。关联付款单中尚未执行的额度已释放。',
             )}
             description={
               problem.voidReason
@@ -644,7 +644,7 @@ function ProblemDetailContent({
                   )
                 : t(
                     'problem.detailClosedBanner',
-                    '该问题单已关闭，记录永久留存只读。',
+                    '问题单已关闭。处理说明、财务确认记录、原订单快照及实际支出流水均已保留，仅供查看。',
                   )
             }
           />
@@ -702,7 +702,7 @@ function ProblemDetailContent({
             type="warning"
             title={t(
               'problem.detailUnknownBanner',
-              '当前存在结果待核对的赔付交易，核实完成前禁止重复付款、财务变更、关闭或作废。',
+              '赔付结果待核对。请先核实原交易，在此之前不能重复付款、变更财务方案、关闭或作废问题单。',
             )}
           />
         )}
@@ -712,7 +712,7 @@ function ProblemDetailContent({
             type="warning"
             title={t(
               'problem.detailPendingChangeTitle',
-              '存在待确认财务变更（原生效版本仍有效，待确认变更尚未生效）',
+              '变更待确认，财务重新确认前仍以原方案为准',
             )}
             description={
               problem.draftRevision?.changeReason
@@ -738,7 +738,7 @@ function ProblemDetailContent({
             type="info"
             title={t(
               'problem.detailDeductionBanner',
-              '当前包含待处理的例外扣销售提成决定（仅登记责任，未执行扣薪），处理完成前无法关闭问题单。',
+              '例外扣除销售提成待处理。当前仅登记责任归属，尚未扣薪或收回款项，处理完成前不能关闭问题单。',
             )}
           />
         )}
@@ -749,7 +749,7 @@ function ProblemDetailContent({
               type="info"
               title={t(
                 'problem.detailUnconfirmedBanner',
-                '当前尚未完成财务确认，填写的金额仅为草稿参考，尚未计入经营结果且不可安排赔付。',
+                '待财务确认。当前损失尚未计入经营结果，暂不能安排赔付。请由财务确认人民币损失与赔付决定。',
               )}
             />
           )}
@@ -760,11 +760,13 @@ function ProblemDetailContent({
           aria-label={t('problem.detailTitle', '问题单详情')}
         >
           <div className={styles.stat}>
-            <span>{t('problem.statConfirmedLoss', '人民币确认损失')}</span>
+            <span>
+              {t('problem.statConfirmedLoss', '人民币确认损失（CNY）')}
+            </span>
             <strong>
               {problem.confirmedLossAmount != null
                 ? cny(problem.confirmedLossAmount)
-                : t('problem.unconfirmedLossInline', '待财务确认')}
+                : t('problem.compUnconfirmed', '待确认')}
             </strong>
             <small>
               {problem.confirmedNewLossAmount != null
@@ -776,38 +778,58 @@ function ProblemDetailContent({
           </div>
           <div className={styles.stat}>
             <span>
-              {t('problem.statConfirmedCompensation', '确认赔付总额')}
+              {t('problem.statConfirmedCompCny', '确认赔付总额（CNY）')}
             </span>
-            <strong>{cny(problem.confirmedCompensationAmount ?? 0)}</strong>
+            <strong>{cny(problem.confirmedCompensationAmount)}</strong>
             {compTotalCents > 0n ? (
               <div className="mt-1">
                 <Progress percent={compPercent} size="small" />
               </div>
             ) : (
-              <small>{t('problem.compNoCompensation', '无需赔付')}</small>
+              <small>
+                {problem.financeConfirmStatus === 'UNCONFIRMED'
+                  ? t('problem.compUnconfirmed', '待确认')
+                  : t('problem.compNoCompensation', '无需赔付')}
+              </small>
             )}
           </div>
           <div className={styles.stat}>
-            <span>{t('problem.detailCompSixPaid', '有效已付净额')}</span>
+            <span>{t('problem.detailCompSixPaid', '有效已付净额（CNY）')}</span>
             <strong className="text-[var(--ant-color-success)]">
-              {cny(problem.paidCompensationAmount ?? 0)}
+              {cny(problem.paidCompensationAmount)}
             </strong>
             <small>
               {transactions.length > 0
-                ? t('problem.recordCount', '共 {count} 条', {
-                    count: transactions.length,
-                  })
-                : t('problem.detailNoTransactions', '暂无已登记的赔付资金流水')}
+                ? t(
+                    'problem.detailTransactionCount',
+                    '共 {count} 笔 CNY 流水',
+                    {
+                      count: transactions.length,
+                    },
+                  )
+                : canFundQuery &&
+                    problem.paidCompensationAmount === 0 &&
+                    !problem.hasUnknownTransaction
+                  ? t('problem.detailNoOutflow', '尚未实际出账')
+                  : t(
+                      'problem.detailNoVisibleTransactions',
+                      '暂无可显示的赔付流水',
+                    )}
             </small>
           </div>
           <div className={styles.stat}>
-            <span>{t('problem.detailCompSixRemaining', '剩余待付金额')}</span>
+            <span>
+              {t('problem.detailRemainingDue', '剩余待付赔付（CNY）')}
+            </span>
             <strong className="text-[var(--ant-color-primary-text)]">
-              {cny(problem.remainingCompensationAmount ?? 0)}
+              {cny(problem.remainingCompensationAmount)}
             </strong>
             <small>
-              {t('problem.detailCompSixSchedulable', '尚可新安排额度')}{' '}
-              {cny(problem.schedulableCompensationAmount ?? 0)}
+              {problem.remainingCompensationAmount === 0 &&
+              problem.schedulableCompensationAmount === 0 &&
+              problem.financeConfirmStatus === 'CONFIRMED'
+                ? t('problem.detailNoBalance', '无待付余额')
+                : `${t('problem.detailCompSixSchedulable', '尚可新安排额度（CNY）')} ${cny(problem.schedulableCompensationAmount)}`}
             </small>
           </div>
         </section>
@@ -817,7 +839,7 @@ function ProblemDetailContent({
           <Panel
             title={t(
               'problem.detailPendingChangeTitle',
-              '存在待确认财务变更（原生效版本仍有效，待确认变更尚未生效）',
+              '变更待确认，财务重新确认前仍以原方案为准',
             )}
           >
             <div className="mt-3 grid gap-3">
@@ -851,11 +873,11 @@ function ProblemDetailContent({
 
         {/* 四、赔付进度、关联付款单与实际流水 */}
         <Panel
-          title={t('problem.detailSectionCompensation', '赔付进度与关联付款单')}
+          title={t('problem.detailSectionCompensation', '赔付付款与实付记录')}
           action={
             canExecutePay && problem.canArrangePayment ? (
               <Button type="primary" onClick={() => setArranging(true)}>
-                {t('problem.actionArrangePay', '安排 / 补记赔付')}
+                {t('problem.detailArrange', '安排／登记赔付')}
               </Button>
             ) : undefined
           }
@@ -864,50 +886,56 @@ function ProblemDetailContent({
             <dl className="grid gap-3 rounded-lg bg-[var(--ant-color-fill-quaternary)] p-3 sm:grid-cols-3 lg:grid-cols-6">
               <div>
                 <dt className={styles.muted}>
-                  {t('problem.detailCompSixConfirmed', '确认赔付总额')}
+                  {t('problem.detailCompSixConfirmed', '确认赔付总额（CNY）')}
                 </dt>
                 <dd className="m-0 font-semibold tabular-nums">
-                  {cny(problem.confirmedCompensationAmount ?? 0)}
+                  {cny(problem.confirmedCompensationAmount)}
                 </dd>
               </div>
               <div>
                 <dt className={styles.muted}>
-                  {t('problem.detailCompSixScheduled', '已安排付款总额')}
+                  {t('problem.detailCompSixScheduled', '已安排付款总额（CNY）')}
                 </dt>
                 <dd className="m-0 font-semibold tabular-nums">
-                  {cny(problem.scheduledCompensationAmount ?? 0)}
+                  {cny(problem.scheduledCompensationAmount)}
                 </dd>
               </div>
               <div>
                 <dt className={styles.muted}>
-                  {t('problem.detailCompSixUnexecuted', '已安排未执行占用')}
+                  {t(
+                    'problem.detailCompSixUnexecuted',
+                    '已安排未执行占用（CNY）',
+                  )}
                 </dt>
                 <dd className="m-0 font-semibold tabular-nums">
-                  {cny(problem.unexecutedScheduledAmount ?? 0)}
+                  {cny(problem.unexecutedScheduledAmount)}
                 </dd>
               </div>
               <div>
                 <dt className={styles.muted}>
-                  {t('problem.detailCompSixPaid', '有效已付净额')}
+                  {t('problem.detailCompSixPaid', '有效已付净额（CNY）')}
                 </dt>
                 <dd className="m-0 font-semibold tabular-nums text-[var(--ant-color-success)]">
-                  {cny(problem.paidCompensationAmount ?? 0)}
+                  {cny(problem.paidCompensationAmount)}
                 </dd>
               </div>
               <div>
                 <dt className={styles.muted}>
-                  {t('problem.detailCompSixRemaining', '剩余待付金额')}
+                  {t('problem.detailCompSixRemaining', '剩余待付金额（CNY）')}
                 </dt>
                 <dd className="m-0 font-semibold tabular-nums">
-                  {cny(problem.remainingCompensationAmount ?? 0)}
+                  {cny(problem.remainingCompensationAmount)}
                 </dd>
               </div>
               <div>
                 <dt className={styles.muted}>
-                  {t('problem.detailCompSixSchedulable', '尚可新安排额度')}
+                  {t(
+                    'problem.detailCompSixSchedulable',
+                    '尚可新安排额度（CNY）',
+                  )}
                 </dt>
                 <dd className="m-0 font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
-                  {cny(problem.schedulableCompensationAmount ?? 0)}
+                  {cny(problem.schedulableCompensationAmount)}
                 </dd>
               </div>
             </dl>
@@ -928,7 +956,13 @@ function ProblemDetailContent({
               />
             ) : (
               <p className={styles.muted}>
-                {t('problem.detailNoPayments', '尚未安排赔付付款单')}
+                {problem.status === 'VOIDED'
+                  ? t('problem.detailNoPayments', '尚未安排赔付付款单')
+                  : problem.financeConfirmStatus === 'UNCONFIRMED'
+                    ? t('problem.detailWaitingDecision', '待财务确认赔付方案')
+                    : problem.compensationProgress === 'NO_COMPENSATION'
+                      ? t('problem.detailNoCompensation', '本问题单无需赔付')
+                      : t('problem.detailNoPayments', '尚未安排赔付付款单')}
               </p>
             )}
 
@@ -937,7 +971,10 @@ function ProblemDetailContent({
               <dl className="grid gap-3 rounded-lg border border-[var(--ant-color-warning-border)] bg-[var(--ant-color-warning-bg)] p-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
                 <div>
                   <dt className={styles.muted}>
-                    {t('problem.detailRefundGrossPaid', '原始有效实付支出')}
+                    {t(
+                      'problem.detailRefundGrossPaid',
+                      '原始有效实付支出（CNY）',
+                    )}
                   </dt>
                   <dd className="m-0 font-semibold tabular-nums">
                     {cny(centsText(grossOutflowCents))}
@@ -945,7 +982,7 @@ function ProblemDetailContent({
                 </div>
                 <div>
                   <dt className={styles.muted}>
-                    {t('problem.detailRefundTotal', '累计真实退款')}
+                    {t('problem.detailRefundTotal', '累计真实退款（CNY）')}
                   </dt>
                   <dd className="m-0 font-semibold tabular-nums text-[var(--ant-color-warning-text-active)]">
                     {cny(centsText(totalRefundCents))}
@@ -953,21 +990,21 @@ function ProblemDetailContent({
                 </div>
                 <div>
                   <dt className={styles.muted}>
-                    {t('problem.detailCompSixPaid', '有效已付净额')}
+                    {t('problem.detailCompSixPaid', '有效已付净额（CNY）')}
                   </dt>
                   <dd className="m-0 font-semibold tabular-nums text-[var(--ant-color-success)]">
-                    {cny(problem.paidCompensationAmount ?? 0)}
+                    {cny(problem.paidCompensationAmount)}
                   </dd>
                 </div>
                 <div>
                   <dt className={styles.muted}>
                     {t(
                       'problem.detailRefundRemainingLiability',
-                      '剩余赔付责任',
+                      '剩余赔付责任（CNY）',
                     )}
                   </dt>
                   <dd className="m-0 font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
-                    {cny(problem.remainingCompensationAmount ?? 0)}
+                    {cny(problem.remainingCompensationAmount)}
                   </dd>
                 </div>
               </dl>
@@ -1067,7 +1104,10 @@ function ProblemDetailContent({
                         </div>
                         <div>
                           <dt className={styles.muted}>
-                            {t('problem.statNewLoss', '本次新增计损')}
+                            {t(
+                              'problem.detailNewLoss',
+                              '本次新增计损额（CNY）',
+                            )}
                           </dt>
                           <dd className="m-0 font-semibold">
                             {cny(rev.newLossAmount)}
@@ -1081,7 +1121,7 @@ function ProblemDetailContent({
                             )}
                           </dt>
                           <dd className="m-0 font-semibold">
-                            {cny(rev.compensationAmount ?? 0)}
+                            {cny(rev.compensationAmount)}
                           </dd>
                         </div>
                         <div>
@@ -1092,7 +1132,7 @@ function ProblemDetailContent({
                             )}
                           </dt>
                           <dd className="m-0 font-semibold">
-                            {cny(rev.deductionAmount ?? 0)}
+                            {cny(rev.deductionAmount)}
                           </dd>
                         </div>
                       </dl>
@@ -1143,7 +1183,7 @@ function ProblemDetailContent({
             </div>
           </Panel>
 
-          <Panel title={t('problem.detailSectionHistory', '操作历史')}>
+          <Panel title={t('problem.detailSectionHistory', '操作留痕')}>
             <div className="mt-3">
               {changesQuery.isPending ? (
                 <QueryStatus pending />

@@ -43,6 +43,7 @@ import { listSupplierOptions } from '@/services/purchase/supplier';
 import { PURCHASE_VOUCHER_MODEL } from '@/services/system/attachment';
 import { findUsersByPage } from '@/services/user/user';
 import { errorMessage } from '@/utils/error';
+import { currencySymbol } from '@/utils/money';
 import { cleanInput } from '@/utils/string';
 import {
   type AdvanceMode,
@@ -737,16 +738,16 @@ export default function PurchaseOrderFormModal({
 
   const summaryFooterText = useMemo(() => {
     const parts = [
-      `${t('purchase.colTotalAmount', '采购总额')}: ${cny(centsText(totalCents))}`,
+      `${t('purchase.colTotalAmount', '采购总额（CNY）')}: ${cny(centsText(totalCents))}`,
     ];
     if (split.advanceCents != null) {
       parts.push(
-        `${t('purchase.splitSummaryEmployee', '员工垫付')}: ${cny(centsText(split.advanceCents))}`,
+        `${t('purchase.splitSummaryEmployee', '员工垫付（CNY）')}: ${cny(centsText(split.advanceCents))}`,
       );
     }
     if (split.directCents != null) {
       parts.push(
-        `${t('purchase.splitSummaryDirect', '公司直付')}: ${cny(centsText(split.directCents))}`,
+        `${t('purchase.splitSummaryDirect', '公司直付（CNY）')}: ${cny(centsText(split.directCents))}`,
       );
     }
     if (
@@ -1053,7 +1054,7 @@ export default function PurchaseOrderFormModal({
                       <div>
                         <Input
                           id={id}
-                          prefix="¥"
+                          prefix={currencySymbol('CNY')}
                           inputMode="decimal"
                           readOnly={advanceMode === 'FULL'}
                           value={
@@ -1158,7 +1159,7 @@ export default function PurchaseOrderFormModal({
                   <span className="text-sm font-semibold text-[var(--ant-color-primary-text)]">
                     {t(
                       'purchase.companyDirectAmountLabelAuto',
-                      '公司直付金额 · 自动计算',
+                      '公司直付金额 · 自动计算（CNY）',
                     )}
                     ：
                     {split.directCents != null
@@ -1233,7 +1234,7 @@ export default function PurchaseOrderFormModal({
                         {(id) => (
                           <Input
                             id={id}
-                            prefix="¥"
+                            prefix={currencySymbol('CNY')}
                             inputMode="decimal"
                             value={depositRaw}
                             onChange={(e) => {
@@ -1257,7 +1258,7 @@ export default function PurchaseOrderFormModal({
                       <div className="text-xs text-[var(--ant-color-text-secondary)]">
                         {t(
                           'purchase.balanceAmountAuto',
-                          '尾款金额（验收后生成）',
+                          '尾款金额（验收后生成）（CNY）',
                         )}
                       </div>
                       <div className="font-semibold tabular-nums">
@@ -1271,7 +1272,7 @@ export default function PurchaseOrderFormModal({
                     </span>
                     <div className="rounded border border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-bg-container)] px-3 py-2">
                       <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                        {t('purchase.directTotalLabel', '公司直付总额')}
+                        {t('purchase.directTotalLabel', '公司直付总额（CNY）')}
                       </div>
                       <div className="font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
                         {split.directCents != null
@@ -1328,7 +1329,7 @@ export default function PurchaseOrderFormModal({
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
                   <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {t('purchase.splitSummaryTotal', '采购总额')}
+                    {t('purchase.splitSummaryTotal', '采购总额（CNY）')}
                   </div>
                   <div className="font-semibold tabular-nums">
                     {cny(centsText(totalCents))}
@@ -1341,7 +1342,7 @@ export default function PurchaseOrderFormModal({
                 <div>
                   <div className="inline-flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
                     <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
-                    {t('purchase.splitSummaryEmployee', '员工垫付')}
+                    {t('purchase.splitSummaryEmployee', '员工垫付（CNY）')}
                   </div>
                   <div className="font-semibold tabular-nums text-[var(--ant-color-success)]">
                     {split.advanceCents != null
@@ -1358,7 +1359,7 @@ export default function PurchaseOrderFormModal({
                 <div>
                   <div className="inline-flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
                     <span className="inline-block h-2 w-2 rounded-full bg-blue-500" />
-                    {t('purchase.splitSummaryDirect', '公司直付')}
+                    {t('purchase.splitSummaryDirect', '公司直付（CNY）')}
                   </div>
                   <div className="font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
                     {split.directCents != null

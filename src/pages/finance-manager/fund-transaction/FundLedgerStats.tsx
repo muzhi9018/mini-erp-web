@@ -38,19 +38,19 @@ export function FundLedgerStats({
         {[
           {
             key: 'income',
-            label: t('finance.statIncome', '筛选收入'),
+            label: t('finance.statIncome', '筛选收入（CNY）'),
             value: stat ? cny(stat.income) : '—',
             hint: t('finance.statIncomeHint', 'CNY · 含更正，不含期初'),
           },
           {
             key: 'expense',
-            label: t('finance.statExpense', '筛选支出'),
+            label: t('finance.statExpense', '筛选支出（CNY）'),
             value: stat ? cny(stat.expense) : '—',
             hint: t('finance.statExpenseHint', 'CNY · 含退款及记账更正'),
           },
           {
             key: 'net',
-            label: t('finance.statNet', '筛选净额'),
+            label: t('finance.statNet', '筛选净额（CNY）'),
             value: stat ? cny(stat.net) : '—',
             hint: t('finance.statNetHint', '收入 − 支出'),
           },

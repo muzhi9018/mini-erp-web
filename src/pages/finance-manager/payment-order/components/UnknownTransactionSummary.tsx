@@ -35,7 +35,7 @@ export function UnknownTransactionSummary({
       </div>
       <div>
         <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-          {t('purchase.colTxnAmount', '实付 / 退回金额')}
+          {t('purchase.colTxnAmount', '实付 / 退回金额（CNY）')}
         </dt>
         <dd className="m-0 font-semibold">
           {cny(absAmount(transaction.amount))}

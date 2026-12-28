@@ -8,6 +8,7 @@ import financeZh from '@/locales/zh-CN/finance';
 import { adjustCompanyAccountOpening } from '@/services/finance/companyAccountOpening';
 import { listFundTransactions } from '@/services/finance/fundTransaction';
 import { errorMessage } from '@/utils/error';
+import { currencySymbol } from '@/utils/money';
 import {
   amountErrorKey,
   type IdempotentSubmission,
@@ -231,7 +232,10 @@ export function AdjustOpeningModal({
           onValuesChange={() => setDirty(true)}
         >
           <Form.Item
-            label={t('finance.adjustAmount', '调整金额（正数增加、负数减少）')}
+            label={t(
+              'finance.adjustAmount',
+              '调整金额（正数增加、负数减少）（CNY）',
+            )}
             name="amount"
             rules={[
               {
@@ -240,7 +244,7 @@ export function AdjustOpeningModal({
               },
             ]}
           >
-            <Input inputMode="decimal" prefix="¥" />
+            <Input inputMode="decimal" prefix={currencySymbol('CNY')} />
           </Form.Item>
           <Form.Item
             label={t('finance.reason', '原因')}

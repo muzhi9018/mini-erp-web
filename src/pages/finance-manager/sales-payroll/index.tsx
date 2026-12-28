@@ -212,7 +212,7 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
       );
     } else {
       detailParts.push(
-        `${t('finance.payoutBaseSalary', '基本工资（生成时快照）')} ${cny(row.baseSalary)}`,
+        `${t('finance.payoutBaseSalary', '基本工资（生成时快照）（CNY）')} ${cny(row.baseSalary)}`,
       );
       if (Number(row.baseSalary) === 0) {
         detailParts.push(
@@ -300,7 +300,7 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
         row.plannedPaymentDate ? businessDateText(row.plannedPaymentDate) : '—',
     },
     {
-      title: t('finance.payoutSalaryColumn', '基本工资'),
+      title: t('finance.payoutSalaryColumn', '基本工资（CNY）'),
       dataIndex: 'baseSalary',
       key: 'baseSalary',
       align: 'right',
@@ -308,7 +308,7 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
       render: (_, row) => cny(row.baseSalary),
     },
     {
-      title: t('finance.payoutColOrderCommission', '订单销售提成'),
+      title: t('finance.payoutColOrderCommission', '订单销售提成（CNY）'),
       dataIndex: 'commissionAmount',
       key: 'commissionAmount',
       align: 'right',
@@ -316,7 +316,7 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
       render: (_, row) => cny(row.commissionAmount),
     },
     {
-      title: t('finance.payoutColTotal', '整单应发'),
+      title: t('finance.payoutColTotal', '整单应发（CNY）'),
       dataIndex: 'amount',
       key: 'amount',
       align: 'right',
@@ -381,7 +381,7 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
       },
     },
     {
-      title: t('finance.payoutSalaryColumn', '基本工资'),
+      title: t('finance.payoutSalaryColumn', '基本工资（CNY）'),
       dataIndex: 'baseSalary',
       key: 'baseSalary',
       render: (_, row) =>
@@ -680,7 +680,7 @@ function SalesPayrollList({ scopeKey }: { scopeKey: string }) {
                             <span className="tabular-nums">
                               {t(
                                 'finance.payoutGeneratedAmount',
-                                '已生成单据金额',
+                                '已生成单据金额（CNY）',
                               )}{' '}
                               {cny(row.amount)}
                             </span>

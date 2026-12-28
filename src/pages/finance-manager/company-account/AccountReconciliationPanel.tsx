@@ -31,7 +31,7 @@ export function AccountReconciliationPanel({
       render: (_, item) => dateText(item.checkedAt),
     },
     {
-      title: t('finance.bankBalance', '银行余额'),
+      title: t('finance.bankBalance', '银行余额（CNY）'),
       dataIndex: 'bankBalance',
       key: 'bankBalance',
       align: 'right',
@@ -39,7 +39,7 @@ export function AccountReconciliationPanel({
       render: (_, item) => cny(item.bankBalance),
     },
     {
-      title: t('finance.periodBookBalance', '同期账面余额'),
+      title: t('finance.periodBookBalance', '同期账面余额（CNY）'),
       dataIndex: 'bookBalance',
       key: 'bookBalance',
       align: 'right',
@@ -47,7 +47,7 @@ export function AccountReconciliationPanel({
       render: (_, item) => cny(item.bookBalance),
     },
     {
-      title: t('finance.differenceAmount', '差额（银行 − 账面）'),
+      title: t('finance.differenceAmount', '差额（银行 − 账面）（CNY）'),
       dataIndex: 'differenceAmount',
       key: 'differenceAmount',
       align: 'right',

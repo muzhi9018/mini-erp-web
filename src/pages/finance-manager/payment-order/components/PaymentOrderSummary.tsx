@@ -20,13 +20,13 @@ export function PaymentOrderSummary({
   const cards = [
     {
       key: 'payable',
-      label: t('purchase.payStatPayableTotal', '供应商应付账面全额'),
+      label: t('purchase.payStatPayableTotal', '供应商应付账面全额（CNY）'),
       value: canPayableQuery ? cny(payableStat?.totalAmount) : '—',
       hint: t('purchase.payStatPayableHint', '只有供应商应付，不建立员工应付'),
     },
     {
       key: 'writeoff',
-      label: t('purchase.payStatWriteoff', '已实际核销'),
+      label: t('purchase.payStatWriteoff', '已实际核销（CNY）'),
       value: canPayableQuery ? cny(payableStat?.paidAmount) : '—',
       hint: t('purchase.payStatWriteoffHint', '付款执行后才生效'),
     },

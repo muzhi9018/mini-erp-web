@@ -211,7 +211,7 @@ export default function PaymentReview() {
               <div className="mt-1 text-xs tabular-nums text-[var(--ant-color-warning-text-active)]">
                 {t('finance.providerRefundInlineTag', '服务商侧已退 {amount}', {
                   amount: money(
-                    payment.providerRefundedAmount ?? 0,
+                    payment.providerRefundedAmount,
                     payment.orderCurrency,
                   ),
                 })}
@@ -670,7 +670,7 @@ export function ReviewModal({
             {t('finance.providerRefundRecordedAmt', '已核对服务商退款')}
           </dt>
           <dd className="m-0 font-semibold text-[var(--ant-color-warning-text-active)]">
-            {money(payment.providerRefundedAmount ?? 0, payment.orderCurrency)}
+            {money(payment.providerRefundedAmount, payment.orderCurrency)}
           </dd>
         </div>
         <div>

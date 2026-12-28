@@ -4,7 +4,6 @@ import { Button } from 'antd';
 import { useI18n } from '@/hooks/useI18n';
 import problemZh from '@/locales/zh-CN/problem';
 import { rememberOrderDetailReturn } from '@/models/orderFilters';
-import { cny } from '@/pages/finance-manager/shared';
 import {
   CompensationProgressTag,
   DeductionStatusTag,
@@ -17,7 +16,7 @@ import {
 } from '@/pages/sales-manager/problem-order/shared';
 import { useStyles } from '@/pages/sales-manager/shared/style';
 import { DetailEmpty, DetailPanel } from './detail/DetailPanel';
-import { orderMoney } from './shared';
+import { orderCny, orderMoney } from './shared';
 import { useOrderStyles } from './style';
 
 export default function SalesOrderProblemPanel({
@@ -96,7 +95,7 @@ export default function SalesOrderProblemPanel({
       ),
     },
     {
-      title: t('order.problemLoss', '人民币损失'),
+      title: t('order.problemLoss', '人民币损失（CNY）'),
       key: 'cnyLoss',
       align: 'right',
       render: (_, item) => (
@@ -104,11 +103,11 @@ export default function SalesOrderProblemPanel({
           {item.confirmedLossAmount != null &&
           item.financeConfirmStatus !== 'UNCONFIRMED' ? (
             <>
-              <strong>{cny(item.confirmedLossAmount)}</strong>
+              <strong>{orderCny(item.confirmedLossAmount)}</strong>
               <div className={styles.muted}>
                 {item.status !== 'VOIDED' &&
                   t('problem.newLossInline', '新增计损 {amount}', {
-                    amount: cny(item.newLossAmount),
+                    amount: orderCny(item.newLossAmount),
                   })}
               </div>
             </>
@@ -121,7 +120,7 @@ export default function SalesOrderProblemPanel({
       ),
     },
     {
-      title: t('order.problemPaid', '赔付进度'),
+      title: t('order.problemPaid', '赔付进度（CNY）'),
       key: 'compensation',
       align: 'right',
       render: (_, item) => (
@@ -136,8 +135,8 @@ export default function SalesOrderProblemPanel({
                 'problem.compPaidUnpaidInline',
                 '已付 {paid} · 待付 {remaining}',
                 {
-                  paid: cny(item.paidCompensationAmount),
-                  remaining: cny(item.remainingCompensationAmount),
+                  paid: orderCny(item.paidCompensationAmount),
+                  remaining: orderCny(item.remainingCompensationAmount),
                 },
               )}
             </span>
@@ -146,7 +145,7 @@ export default function SalesOrderProblemPanel({
       ),
     },
     {
-      title: t('order.problemDeduct', '例外扣成'),
+      title: t('order.problemDeduct', '例外扣成（CNY）'),
       key: 'deduction',
       render: (_, item) => (
         <>
@@ -155,7 +154,7 @@ export default function SalesOrderProblemPanel({
             item.deductionAmount != null && (
               <div className={`${styles.muted} tabular-nums`}>
                 {t('problem.deductionAmountInline', '拟扣 {amount}', {
-                  amount: cny(item.deductionAmount),
+                  amount: orderCny(item.deductionAmount),
                 })}
               </div>
             )}
@@ -206,8 +205,10 @@ export default function SalesOrderProblemPanel({
         <div className="grid min-w-0 gap-[18px] [&>*]:min-w-0">
           <div className={ui.problemMetrics}>
             <div>
-              <span>{t('order.originalProfit', '原完结公司利润')}</span>
-              <strong>{posted ? cny(order.finalProfitAmount) : pending}</strong>
+              <span>{t('order.originalProfit', '原完结公司利润（CNY）')}</span>
+              <strong>
+                {posted ? orderCny(order.finalProfitAmount) : pending}
+              </strong>
               <small>{t('order.keepProfit', '原入账快照保留不变')}</small>
             </div>
             <div>
@@ -227,18 +228,21 @@ export default function SalesOrderProblemPanel({
               <span>
                 {t(
                   'problem.orderPanelEffectiveNewLoss',
-                  '累计有效新增人民币损失',
+                  '累计有效新增人民币损失（CNY）',
                 )}
               </span>
-              <strong>{cny(order.effectiveProblemNewLossAmount)}</strong>
+              <strong>{orderCny(order.effectiveProblemNewLossAmount)}</strong>
               <small>{t('order.lossOnce', '仅计入一次，不含原币折算')}</small>
             </div>
             <div>
               <span>
-                {t('problem.orderPanelAdjustedResult', '问题处理后经营结果')}
+                {t(
+                  'problem.orderPanelAdjustedResult',
+                  '问题处理后经营结果（CNY）',
+                )}
               </span>
               <strong>
-                {posted ? cny(order.adjustedOperatingResult) : pending}
+                {posted ? orderCny(order.adjustedOperatingResult) : pending}
               </strong>
               <small>
                 {t('order.resultFormula', '原入账利润 − 累计有效新增损失')}

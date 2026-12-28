@@ -307,7 +307,7 @@ function ReimbursementDetailContent({ id }: { id: string }) {
             </div>
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {t('purchase.reimbPurchaseTotal', '采购总额')}
+                {t('purchase.reimbPurchaseTotal', '采购总额（CNY）')}
               </dt>
               <dd className="m-0">
                 {poQuery.data?.currentRevision?.totalAmount != null
@@ -317,7 +317,7 @@ function ReimbursementDetailContent({ id }: { id: string }) {
             </div>
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {t('purchase.reimbColAmount', '报销金额')}
+                {t('purchase.reimbColAmount', '报销金额（CNY）')}
               </dt>
               <dd className="m-0 font-semibold text-[var(--ant-color-success)]">
                 {cny(reimb.amount)}
@@ -347,13 +347,13 @@ function ReimbursementDetailContent({ id }: { id: string }) {
             </div>
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {t('purchase.reimbColPaid', '已付')}
+                {t('purchase.reimbColPaid', '已付（CNY）')}
               </dt>
               <dd className="m-0">{cny(reimb.paidAmount)}</dd>
             </div>
             <div>
               <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                {t('purchase.reimbColUnpaid', '未付')}
+                {t('purchase.reimbColUnpaid', '未付（CNY）')}
               </dt>
               <dd className="m-0">{cny(reimb.unpaidAmount)}</dd>
             </div>

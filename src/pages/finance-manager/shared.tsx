@@ -8,6 +8,7 @@ import { type TranslateFn, useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import type zh from '@/locales/zh-CN/finance';
 import financeZh from '@/locales/zh-CN/finance';
+import { money } from '@/utils/money';
 import { createUuidV4, SecureRandomUnavailableError } from '@/utils/uuid';
 
 export { cleanInput } from '@/utils/string';
@@ -197,10 +198,7 @@ export function cny(value?: string | number | null) {
         : ''
       : value.trim();
   if (!/^-?\d+(?:\.\d+)?$/.test(text)) return '—';
-  const negative = text.startsWith('-');
-  const [whole, fraction = ''] = (negative ? text.slice(1) : text).split('.');
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return `CNY ${negative ? '−' : ''}${grouped}.${fraction.padEnd(2, '0').slice(0, 2)}`;
+  return money(text, 'CNY', 2);
 }
 
 /** 展示后端六位中间值，不参与任何计算；最终金额仍使用 cny 两位展示。 */
@@ -213,10 +211,7 @@ export function cny6(value?: string | number | null) {
         : ''
       : value.trim();
   if (!/^-?\d+(?:\.\d+)?$/.test(text)) return '—';
-  const negative = text.startsWith('-');
-  const [whole, fraction = ''] = (negative ? text.slice(1) : text).split('.');
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return `CNY ${negative ? '−' : ''}${grouped}.${fraction.padEnd(6, '0').slice(0, 6)}`;
+  return money(text, 'CNY', 6);
 }
 
 export function absAmount(value?: string | number | null) {

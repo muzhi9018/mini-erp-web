@@ -290,7 +290,7 @@ export function PersonnelPaymentsTab({
       ),
     },
     {
-      title: t('purchase.payColTotalDue', '整单应发'),
+      title: t('purchase.payColTotalDue', '整单应发（CNY）'),
       dataIndex: 'amount',
       key: 'amount',
       width: isPayroll ? 119 : 99,

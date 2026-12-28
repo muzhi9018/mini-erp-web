@@ -99,7 +99,7 @@ export default function UnlinkOrderModal({
           </div>
           <div>
             <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-              {t('purchase.colTotalAmount', '采购总额')}
+              {t('purchase.colTotalAmount', '采购总额（CNY）')}
             </dt>
             <dd className="m-0 font-semibold">
               {cny(order.currentRevision?.totalAmount)}

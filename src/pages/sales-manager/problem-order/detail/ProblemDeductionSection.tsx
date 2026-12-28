@@ -13,12 +13,17 @@ export function ProblemDeductionSection({
   const t = useI18n();
   const { styles } = useStyles();
   return (
-    <Panel title={t('problem.detailSectionDeduction', '公司承担与例外扣成')}>
+    <Panel
+      title={t(
+        'problem.detailSectionDeduction',
+        '例外扣除销售提成（责任记录）',
+      )}
+    >
       <div className="mt-3 grid gap-3">
         <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <dt className={styles.muted}>
-              {t('problem.fieldDeductionPendingStatus', '当前执行状态')}
+              {t('problem.detailDeductionState', '执行状态')}
             </dt>
             <dd className="m-0">
               <DeductionStatusTag status={problem.deductionStatus} />
@@ -26,7 +31,7 @@ export function ProblemDeductionSection({
           </div>
           <div>
             <dt className={styles.muted}>
-              {t('problem.fieldPlannedCompanyBear', '计划公司承担金额')}
+              {t('problem.detailCompanyShare', '计划公司承担（CNY）')}
             </dt>
             <dd className="m-0 font-semibold tabular-nums">
               {problem.plannedCompanyBearAmount != null
@@ -36,17 +41,17 @@ export function ProblemDeductionSection({
           </div>
           <div>
             <dt className={styles.muted}>
-              {t('problem.fieldDeductionAmount', '本次拟扣人民币金额（CNY）')}
+              {t('problem.detailDeductionAmount', '需扣金额（CNY）')}
             </dt>
             <dd className="m-0 font-semibold tabular-nums">
-              {cny(problem.confirmedDeductionAmount ?? 0)}
+              {cny(problem.confirmedDeductionAmount)}
             </dd>
           </div>
           <div>
             <dt className={styles.muted}>
               {t(
                 'problem.fieldDeductionAvailable',
-                '原订单剩余可扣销售提成额度',
+                '原订单剩余可扣销售提成额度（CNY）',
               )}
             </dt>
             <dd className="m-0 tabular-nums">

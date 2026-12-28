@@ -7,7 +7,7 @@ import { useUserScopeKey } from '@/hooks/useUserScopeKey';
 import { rememberOrderDetailReturn } from '@/models/orderFilters';
 import FundDetailModal from '@/pages/finance-manager/fund-transaction/FundDetailModal';
 import { payoutRoleLabel } from '@/pages/finance-manager/payouts/shared';
-import { cny, cny6, financeRoleAllowed } from '@/pages/finance-manager/shared';
+import { financeRoleAllowed } from '@/pages/finance-manager/shared';
 import { getFundTransaction } from '@/services/finance/fundTransaction';
 import {
   getCompletionEligibility,
@@ -34,7 +34,7 @@ import SalesOrderHistory from './SalesOrderHistory';
 import SalesOrderPostingModal from './SalesOrderPostingModal';
 import SalesOrderProblemPanel from './SalesOrderProblemPanel';
 import SalesOrderRevisionModal from './SalesOrderRevisionModal';
-import { orderMoney, PaymentStatusTag } from './shared';
+import { orderCny, orderCny6, orderMoney, PaymentStatusTag } from './shared';
 import { useOrderStyles as useDetailStyles } from './style';
 
 export default function SalesOrderCompletionPanel({
@@ -155,11 +155,11 @@ export default function SalesOrderCompletionPanel({
       />
       <Fact
         label={t('order.completionEffective', '当前有效收款')}
-        value={orderMoney(order.effectivePaymentAmount ?? 0, order.currency)}
+        value={orderMoney(order.effectivePaymentAmount, order.currency)}
       />
       <Fact
         label={t('order.completionPendingPayments', '待审核收款')}
-        value={orderMoney(order.pendingPaymentAmount ?? 0, order.currency)}
+        value={orderMoney(order.pendingPaymentAmount, order.currency)}
       />
     </dl>
   );
@@ -385,8 +385,8 @@ export default function SalesOrderCompletionPanel({
       diffRow(
         'settlement',
         t('order.settlementAmount', '实际人民币结算金额（CNY）'),
-        cny(before.settlementAmount),
-        cny(after.settlementAmount),
+        orderCny(before.settlementAmount),
+        orderCny(after.settlementAmount),
       ),
       diffRow(
         'account',
@@ -416,9 +416,9 @@ export default function SalesOrderCompletionPanel({
       ),
       diffRow(
         'base',
-        t('order.commissionBase', '提成基数 B'),
-        cny(before.commissionBase),
-        cny(after.commissionBase),
+        t('order.commissionBase', '提成基数 B（CNY）'),
+        orderCny(before.commissionBase),
+        orderCny(after.commissionBase),
       ),
       diffRow(
         'plan',
@@ -444,70 +444,70 @@ export default function SalesOrderCompletionPanel({
       ),
       diffRow(
         'purchaseCost',
-        t('order.purchaseCost', '采购成本'),
-        cny(before.purchaseCostAmount),
-        cny(after.purchaseCostAmount),
+        t('order.purchaseCost', '采购成本（CNY）'),
+        orderCny(before.purchaseCostAmount),
+        orderCny(after.purchaseCostAmount),
       ),
       diffRow(
         'otherCost',
-        t('order.otherCost', '其他成本'),
-        cny(before.otherCostAmount),
-        cny(after.otherCostAmount),
+        t('order.otherCost', '其他成本（CNY）'),
+        orderCny(before.otherCostAmount),
+        orderCny(after.otherCostAmount),
       ),
       diffRow(
         'totalCost',
-        t('order.totalCost', '总成本'),
-        cny(before.totalCostAmount),
-        cny(after.totalCostAmount),
+        t('order.totalCost', '总成本（CNY）'),
+        orderCny(before.totalCostAmount),
+        orderCny(after.totalCostAmount),
       ),
       diffRow(
         'profit',
-        t('order.preCommissionProfit', '提成前利润'),
-        cny(before.profitAmount),
-        cny(after.profitAmount),
+        t('order.preCommissionProfit', '提成前利润（CNY）'),
+        orderCny(before.profitAmount),
+        orderCny(after.profitAmount),
       ),
       diffRow(
         'gross',
-        t('order.grossCommission', '原始销售提成 S'),
+        t('order.grossCommission', '原始销售提成 S（CNY）'),
         cnyTrimmed(before.grossCommission),
         cnyTrimmed(after.grossCommission),
       ),
       diffRow(
         'a1',
-        t('order.agentCommissionShare', '代理销售分配 A1'),
+        t('order.agentCommissionShare', '代理销售分配 A1（CNY）'),
         cnyTrimmed(before.agentCommissionShare),
         cnyTrimmed(after.agentCommissionShare),
       ),
       diffRow(
         'a2',
-        t('order.agentProfitShare', '代理公司分配 A2'),
+        t('order.agentProfitShare', '代理公司分配 A2（CNY）'),
         cnyTrimmed(before.agentProfitShare),
         cnyTrimmed(after.agentProfitShare),
       ),
       diffRow(
         'sales',
-        t('order.salesNetCommission', '销售净提成'),
-        cny(before.salespersonAmount),
-        cny(after.salespersonAmount),
+        t('order.salesNetCommission', '销售净提成（CNY）'),
+        orderCny(before.salespersonAmount),
+        orderCny(after.salespersonAmount),
       ),
       diffRow(
         'agent',
-        t('order.agentCommission', '代理佣金'),
-        cny(before.agentAmount),
-        cny(after.agentAmount),
+        t('order.agentCommission', '代理佣金（CNY）'),
+        orderCny(before.agentAmount),
+        orderCny(after.agentAmount),
       ),
       diffRow(
         'final',
-        t('order.finalProfit', '公司最终利润'),
-        cny(before.finalProfitAmount),
-        cny(after.finalProfitAmount),
+        t('order.finalProfit', '公司最终利润（CNY）'),
+        orderCny(before.finalProfitAmount),
+        orderCny(after.finalProfitAmount),
       ),
     ];
     if (before.costs && after.costs) {
       const describe = (cost: Finance.CompletionCostSnapshot) =>
         [
           cost.costItemName,
-          cny(cost.amount),
+          orderCny(cost.amount),
           cost.occurredAt && revisionTime(cost.occurredAt),
           cost.remark,
         ]
@@ -561,11 +561,14 @@ export default function SalesOrderCompletionPanel({
       <dt>{label}</dt>
       <dd>
         {subtract && amount != null ? '− ' : ''}
-        {cny(amount)}
+        {orderCny(amount)}
       </dd>
     </div>
   );
-  const settlement = t('order.providerSettlement', '服务商人民币结算金额');
+  const settlement = t(
+    'order.providerSettlement',
+    '服务商人民币结算金额（CNY）',
+  );
   const rate = (value?: number | null) => (value == null ? '—' : `${value}%`);
   const na = t('order.notApplicable', '不适用');
   const openLedger = () => setLedgerId(fundId);
@@ -720,7 +723,10 @@ export default function SalesOrderCompletionPanel({
           {receiptSummary}
           {identitySnapshot}
           <dl className={ui.detailMetadata}>
-            <Fact label={settlement} value={cny(completion.settlementAmount)} />
+            <Fact
+              label={settlement}
+              value={orderCny(completion.settlementAmount)}
+            />
             <Fact
               label={t('order.referenceRateLabel', '结算参考汇率')}
               value={rateText}
@@ -799,14 +805,14 @@ export default function SalesOrderCompletionPanel({
           <div>
             <span>
               {isPosted
-                ? t('order.lockedProfit', '公司最终利润 · CNY（已入账锁定）')
+                ? t('order.lockedProfit', '公司最终利润（已入账锁定）（CNY）')
                 : t(
                     'order.previewVersionProfit',
-                    '公司最终利润预览（待入账 · V{version}）',
+                    '公司最终利润预览（待入账 · V{version}）（CNY）',
                     { version: completion.version },
                   )}
             </span>
-            <strong>{cny(completion.finalProfitAmount)}</strong>
+            <strong>{orderCny(completion.finalProfitAmount)}</strong>
             <small>
               {t(
                 'order.profitFormula',
@@ -822,17 +828,17 @@ export default function SalesOrderCompletionPanel({
           <dl>
             {result(settlement, completion.settlementAmount)}
             {result(
-              t('order.allCosts', '全部订单成本'),
+              t('order.allCosts', '全部订单成本（CNY）'),
               completion.totalCostAmount,
               true,
             )}
             {result(
-              t('order.salesDue', '销售实际应得'),
+              t('order.salesDue', '销售实际应得（CNY）'),
               completion.salespersonAmount,
               true,
             )}
             {result(
-              t('order.agentDue', '代理实际应得'),
+              t('order.agentDue', '代理实际应得（CNY）'),
               completion.agentAmount,
               true,
             )}
@@ -945,7 +951,10 @@ export default function SalesOrderCompletionPanel({
                   : completion.completionMonth || '—'
               }
             />
-            <Fact label={settlement} value={cny(completion.settlementAmount)} />
+            <Fact
+              label={settlement}
+              value={orderCny(completion.settlementAmount)}
+            />
             {finance && (
               <Fact
                 label={
@@ -1018,8 +1027,8 @@ export default function SalesOrderCompletionPanel({
           <div className={ui.detailPanelBody}>
             <dl className={ui.detailMetadata}>
               <Fact
-                label={t('order.preCommissionProfit', '提成前利润')}
-                value={cny(completion.profitAmount)}
+                label={t('order.preCommissionProfit', '提成前利润（CNY）')}
+                value={orderCny(completion.profitAmount)}
               />
               <Fact
                 label={t('order.rateForCheck', '参考汇率')}
@@ -1051,21 +1060,21 @@ export default function SalesOrderCompletionPanel({
                 value={order.agentId ? rate(order.agentProfitShareRate) : na}
               />
               <Fact
-                label={t('order.sixS', '原销售提成 S（中间六位）')}
-                value={cny6(completion.grossCommission)}
+                label={t('order.sixS', '原销售提成 S（中间六位）（CNY）')}
+                value={orderCny6(completion.grossCommission)}
               />
               <Fact
-                label={t('order.sixA1', '代理销售分配 A1（中间六位）')}
-                value={cny6(completion.agentCommissionShare)}
+                label={t('order.sixA1', '代理销售分配 A1（中间六位）（CNY）')}
+                value={orderCny6(completion.agentCommissionShare)}
               />
               <Fact
-                label={t('order.sixA2', '代理公司分配 A2（中间六位）')}
-                value={cny6(completion.agentProfitShare)}
+                label={t('order.sixA2', '代理公司分配 A2（中间六位）（CNY）')}
+                value={orderCny6(completion.agentProfitShare)}
               />
               <Fact label={t('order.ratioBasis', '比例确认依据')} value="—" />
               <Fact
-                label={t('order.commissionBase', '提成基数 B')}
-                value={cny(completion.commissionBase)}
+                label={t('order.commissionBase', '提成基数 B（CNY）')}
+                value={orderCny(completion.commissionBase)}
               />
             </dl>
           </div>
@@ -1073,7 +1082,7 @@ export default function SalesOrderCompletionPanel({
             <RecordTable
               labels={[
                 t('order.costItem', '成本项'),
-                t('order.cnyValue', 'CNY 金额'),
+                t('order.cnyValue', '金额（CNY）'),
                 t('order.costSource', '来源'),
                 t('order.costDay', '发生日期'),
                 t('order.recordNote', '备注'),
@@ -1083,7 +1092,7 @@ export default function SalesOrderCompletionPanel({
                 <tr key={cost.id}>
                   <td>{cost.costItemName}</td>
                   <td className="cost-value whitespace-nowrap">
-                    {cny(cost.amount)}
+                    {orderCny(cost.amount)}
                   </td>
                   <td className="whitespace-nowrap">
                     {cost.source === 'MANUAL'
@@ -1140,7 +1149,8 @@ export default function SalesOrderCompletionPanel({
                       <Tag color="success">{t('order.runSuccess', '成功')}</Tag>
                     </td>
                     <td>
-                      {ledgerLink} {fundId ? cny(ledger.data?.amount) : '—'}
+                      {ledgerLink}{' '}
+                      {fundId ? orderCny(ledger.data?.amount) : '—'}
                     </td>
                   </tr>
                 )}

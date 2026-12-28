@@ -8,6 +8,7 @@ import {
   parseAmountResult,
   toCents,
 } from '@/pages/finance-manager/shared';
+import { currencySymbol } from '@/utils/money';
 import {
   computeCompensableLimit,
   type LossSourceAnalysis,
@@ -343,7 +344,7 @@ export default function LossItemsEditor({
                     </div>
                     <Input
                       disabled={disabled}
-                      prefix="¥"
+                      prefix={currencySymbol('CNY')}
                       inputMode="decimal"
                       status={
                         exceedsSourceCap || belowProtectedMin
@@ -478,13 +479,14 @@ export default function LossItemsEditor({
                 {selectedCandidate && (
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded bg-[var(--ant-color-fill-quaternary)] px-2.5 py-1.5 text-xs tabular-nums">
                     <span>
-                      {t('problem.lossSourceQuotaOriginal', '来源原额')}：
+                      {t('problem.lossSourceQuotaOriginal', '来源原额（CNY）')}
+                      ：
                       <strong>
                         {cny(centsText(selectedCandidate.totalCents))}
                       </strong>
                     </span>
                     <span>
-                      {t('problem.lossSourceQuotaUsed', '他单已引用')}：
+                      {t('problem.lossSourceQuotaUsed', '他单已引用（CNY）')}：
                       <strong>
                         {cny(
                           centsText(selectedCandidate.referencedByOthersCents),
@@ -498,7 +500,11 @@ export default function LossItemsEditor({
                           : undefined
                       }
                     >
-                      {t('problem.lossSourceQuotaRemaining', '剩余可引用')}：
+                      {t(
+                        'problem.lossSourceQuotaRemaining',
+                        '剩余可引用（CNY）',
+                      )}
+                      ：
                       <strong>
                         {cny(
                           centsText(
@@ -511,7 +517,7 @@ export default function LossItemsEditor({
                       <span>
                         {t(
                           'problem.lossSourceQuotaOccupied',
-                          '源单已安排/占用',
+                          '源单已安排/占用（CNY）',
                         )}
                         ：
                         <strong>
@@ -521,7 +527,11 @@ export default function LossItemsEditor({
                                 selectedCandidate.paymentOccupiedCents,
                             ),
                           )}{' '}
-                          / {t('problem.detailCompSixPaid', '有效已付净额')}{' '}
+                          /{' '}
+                          {t(
+                            'problem.detailCompSixPaid',
+                            '有效已付净额（CNY）',
+                          )}{' '}
                           {cny(
                             centsText(
                               selectedCandidate.sourceProblemPaidCents ?? 0n,
@@ -537,7 +547,10 @@ export default function LossItemsEditor({
                           : 'text-[var(--ant-color-primary-text)]'
                       }
                     >
-                      {t('problem.lossSourceQuotaCompensable', '同源可赔上限')}
+                      {t(
+                        'problem.lossSourceQuotaCompensable',
+                        '同源可赔上限（CNY）',
+                      )}
                       ：
                       <strong>
                         {cny(
@@ -605,21 +618,24 @@ export default function LossItemsEditor({
       {/* 实时核对汇总条：明确区分确认损失、新增计损、已有来源引用与实际可赔付上限 */}
       <div className="flex flex-wrap items-center gap-4 rounded bg-[var(--ant-color-fill-quaternary)] px-3 py-2 text-xs tabular-nums">
         <span>
-          {t('problem.lossSummaryItemsTotal', '明细合计')}：
+          {t('problem.lossSummaryItemsTotal', '明细合计（CNY）')}：
           <strong>{cny(centsText(summary.totalCents))}</strong>
         </span>
         <span>
-          {t('problem.lossSummaryNewLoss', '本次新增计损')}：
+          {t('problem.lossSummaryNewLoss', '本次新增计损（CNY）')}：
           <strong className="text-[var(--ant-color-primary-text)]">
             {cny(centsText(summary.newLossCents))}
           </strong>
         </span>
         <span>
-          {t('problem.lossSummaryReferenced', '已计损引用（不重复扣减）')}：
-          <strong>{cny(centsText(summary.referencedCents))}</strong>
+          {t(
+            'problem.lossSummaryReferenced',
+            '已计损引用（不重复扣减）（CNY）',
+          )}
+          ：<strong>{cny(centsText(summary.referencedCents))}</strong>
         </span>
         <span>
-          {t('problem.lossSummaryMaxCompensable', '当前可赔付上限')}：
+          {t('problem.lossSummaryMaxCompensable', '当前可赔付上限（CNY）')}：
           <strong
             className={
               compLimit.effectiveMaxCompensableCents === 0n &&
@@ -645,7 +661,7 @@ export default function LossItemsEditor({
                 : 'text-[var(--ant-color-success)]'
             }
           >
-            {t('problem.lossSummaryDiff', '与确认损失差额')}：
+            {t('problem.lossSummaryDiff', '与确认损失差额（CNY）')}：
             {cny(centsText(diffCents))}
           </span>
         )}

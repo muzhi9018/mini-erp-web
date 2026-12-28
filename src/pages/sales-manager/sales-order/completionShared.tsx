@@ -12,19 +12,20 @@ import {
 import dayjs, { type Dayjs } from 'dayjs';
 import type { ReactNode } from 'react';
 import { useI18n } from '@/hooks/useI18n';
-import { cny, cny6, parseAmountResult } from '@/pages/finance-manager/shared';
+import { parseAmountResult } from '@/pages/finance-manager/shared';
 import VoucherUpload, {
   uploadedIds,
 } from '@/pages/finance-manager/VoucherUpload';
 import { purchaseDetailPath } from '@/pages/purchase-manager/shared/ui';
 import { ORDER_SETTLEMENT_VOUCHER_MODEL } from '@/services/system/attachment';
+import { currencySymbol } from '@/utils/money';
 import { useStyles as useOrderStyles } from '../shared/style';
 import { dateText, errorMessage, Field, QueryStatus } from '../shared/ui';
-import { orderDetailPath, type TextKey } from './shared';
+import { orderCny, orderCny6, orderDetailPath, type TextKey } from './shared';
 
 /** 展示提成 6 位中间值时去除多余尾随零，至少保留 2 位小数。 */
 export function cnyTrimmed(value?: string | number | null) {
-  const formatted = cny6(value);
+  const formatted = orderCny6(value);
   if (formatted === '—') return formatted;
   return formatted.replace(/(\.\d{2}\d*?)0+$/, '$1');
 }
@@ -235,51 +236,51 @@ export function CompletionBreakdown({
       <dl className={`${styles.total} !mt-0`}>
         <div>
           <dt>{t('order.settlementAmount', '实际人民币结算金额（CNY）')}</dt>
-          <dd>{cny(data.settlementAmount)}</dd>
+          <dd>{orderCny(data.settlementAmount)}</dd>
         </div>
         <div>
-          <dt>{t('order.purchaseCost', '采购成本')}</dt>
-          <dd>{cny(data.purchaseCostAmount)}</dd>
+          <dt>{t('order.purchaseCost', '采购成本（CNY）')}</dt>
+          <dd>{orderCny(data.purchaseCostAmount)}</dd>
         </div>
         <div>
-          <dt>{t('order.otherCost', '其他成本')}</dt>
-          <dd>{cny(data.otherCostAmount)}</dd>
+          <dt>{t('order.otherCost', '其他成本（CNY）')}</dt>
+          <dd>{orderCny(data.otherCostAmount)}</dd>
         </div>
         <div>
-          <dt>{t('order.totalCost', '总成本')}</dt>
-          <dd>{cny(data.totalCostAmount)}</dd>
+          <dt>{t('order.totalCost', '总成本（CNY）')}</dt>
+          <dd>{orderCny(data.totalCostAmount)}</dd>
         </div>
         <div>
-          <dt>{t('order.preCommissionProfit', '提成前利润')}</dt>
-          <dd>{cny(data.profitAmount)}</dd>
+          <dt>{t('order.preCommissionProfit', '提成前利润（CNY）')}</dt>
+          <dd>{orderCny(data.profitAmount)}</dd>
         </div>
         <div>
-          <dt>{t('order.commissionBase', '提成基数 B')}</dt>
-          <dd>{cny(data.commissionBase)}</dd>
+          <dt>{t('order.commissionBase', '提成基数 B（CNY）')}</dt>
+          <dd>{orderCny(data.commissionBase)}</dd>
         </div>
         <div>
-          <dt>{t('order.grossCommission', '原始销售提成 S')}</dt>
+          <dt>{t('order.grossCommission', '原始销售提成 S（CNY）')}</dt>
           <dd>{cnyTrimmed(data.grossCommission)}</dd>
         </div>
         <div>
-          <dt>{t('order.agentCommissionShare', '代理销售分配 A1')}</dt>
+          <dt>{t('order.agentCommissionShare', '代理销售分配 A1（CNY）')}</dt>
           <dd>{cnyTrimmed(data.agentCommissionShare)}</dd>
         </div>
         <div>
-          <dt>{t('order.agentProfitShare', '代理公司分配 A2')}</dt>
+          <dt>{t('order.agentProfitShare', '代理公司分配 A2（CNY）')}</dt>
           <dd>{cnyTrimmed(data.agentProfitShare)}</dd>
         </div>
         <div>
-          <dt>{t('order.salesNetCommission', '销售净提成')}</dt>
-          <dd>{cny(data.salespersonAmount)}</dd>
+          <dt>{t('order.salesNetCommission', '销售净提成（CNY）')}</dt>
+          <dd>{orderCny(data.salespersonAmount)}</dd>
         </div>
         <div>
-          <dt>{t('order.agentCommission', '代理佣金')}</dt>
-          <dd>{cny(data.agentAmount)}</dd>
+          <dt>{t('order.agentCommission', '代理佣金（CNY）')}</dt>
+          <dd>{orderCny(data.agentAmount)}</dd>
         </div>
         <div>
-          <dt>{t('order.finalProfit', '公司最终利润')}</dt>
-          <dd>{cny(data.finalProfitAmount)}</dd>
+          <dt>{t('order.finalProfit', '公司最终利润（CNY）')}</dt>
+          <dd>{orderCny(data.finalProfitAmount)}</dd>
         </div>
       </dl>
     </div>
@@ -385,7 +386,7 @@ export function SettlementFields({
               <Input
                 id={id}
                 inputMode="decimal"
-                prefix="¥"
+                prefix={currencySymbol('CNY')}
                 disabled={disabled}
                 value={settlementAmount}
                 onChange={(event) =>
@@ -645,11 +646,11 @@ export function CompletionCostsTable({
       render: (_, cost) => cost.costItemName || '—',
     },
     {
-      title: t('order.costAmountCny', '金额 · CNY'),
+      title: t('order.costAmountCny', '金额（CNY）'),
       key: 'amount',
       align: 'right',
       render: (_, cost) => (
-        <span className="whitespace-nowrap">{cny(cost.amount)}</span>
+        <span className="whitespace-nowrap">{orderCny(cost.amount)}</span>
       ),
     },
     {

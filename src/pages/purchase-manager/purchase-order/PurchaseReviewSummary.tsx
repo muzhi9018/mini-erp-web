@@ -58,14 +58,14 @@ export function PurchaseReviewSummary({
           },
           {
             key: 'totalAmount',
-            field: t('purchase.colTotalAmount', '采购总额'),
+            field: t('purchase.colTotalAmount', '采购总额（CNY）'),
             before: cny(prevRev.totalAmount),
             after: cny(targetRev.totalAmount),
             changed: prevRev.totalAmount !== targetRev.totalAmount,
           },
           {
             key: 'advance',
-            field: t('purchase.colEmployeeAdvance', '员工垫付'),
+            field: t('purchase.colEmployeeAdvance', '员工垫付（CNY）'),
             before: (
               <>
                 {cny(prevRev.advanceAmount)}
@@ -98,7 +98,7 @@ export function PurchaseReviewSummary({
           },
           {
             key: 'directAmount',
-            field: t('purchase.colCompanyDirect', '公司直付额'),
+            field: t('purchase.colCompanyDirect', '公司直付额（CNY）'),
             before: cny(prevRev.directAmount),
             after: cny(targetRev.directAmount),
             changed: prevRev.directAmount !== targetRev.directAmount,
@@ -207,13 +207,13 @@ export function PurchaseReviewSummary({
           </div>
           <div>
             <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-              {t('purchase.colTotalAmount', '采购总额')}
+              {t('purchase.colTotalAmount', '采购总额（CNY）')}
             </dt>
             <dd className="m-0 font-semibold">{cny(targetRev.totalAmount)}</dd>
           </div>
           <div>
             <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-              {t('purchase.colEmployeeAdvance', '员工垫付')}
+              {t('purchase.colEmployeeAdvance', '员工垫付（CNY）')}
             </dt>
             <dd className="m-0">
               {cny(targetRev.advanceAmount)}
@@ -231,7 +231,7 @@ export function PurchaseReviewSummary({
             <>
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                  {t('purchase.colCompanyDirect', '公司直付额')}
+                  {t('purchase.colCompanyDirect', '公司直付额（CNY）')}
                 </dt>
                 <dd className="m-0">{cny(targetRev.directAmount)}</dd>
               </div>

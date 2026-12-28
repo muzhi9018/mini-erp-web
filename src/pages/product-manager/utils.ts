@@ -1,5 +1,6 @@
 import { normalizeDecimal } from '@/utils/decimal';
 import { sameId } from '@/utils/id';
+import { money } from '@/utils/money';
 
 export { normalizeDecimal, sameId };
 
@@ -162,11 +163,7 @@ export function formatSkuPrice(
   amount: Product.Decimal | null | undefined,
   currency: Product.Currency | null | undefined,
 ) {
-  const symbol = currency === 'CNY' ? '¥' : currency === 'TWD' ? 'NT$' : '';
-  if (amount == null || amount === '' || !symbol) return '—';
-  // Keep the API's decimal precision when values arrive as strings.
-  const [whole, fraction = ''] = normalizeDecimal(amount).split('.');
-  return `${symbol} ${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${fraction.padEnd(2, '0')}`;
+  return currency ? money(amount, currency) : '—';
 }
 
 export function coverImage(images: Product.Image[]) {

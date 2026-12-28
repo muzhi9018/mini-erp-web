@@ -376,7 +376,7 @@ function PaymentDetailContent({
         <div className="grid gap-3 sm:grid-cols-3">
           <div className={`${styles.panel} p-4`}>
             <div className={styles.muted}>
-              {t('purchase.payCardLockedTitle', '锁定付款金额')}
+              {t('purchase.payCardLockedTitle', '锁定付款金额（CNY）')}
             </div>
             <div className="mt-1 text-xl font-semibold tabular-nums">
               {cny(payment.amount)}
@@ -392,7 +392,7 @@ function PaymentDetailContent({
           </div>
           <div className={`${styles.panel} p-4`}>
             <div className={styles.muted}>
-              {t('purchase.payCardPaidTitle', '已执行净额')}
+              {t('purchase.payCardPaidTitle', '已执行净额（CNY）')}
             </div>
             <div className="mt-1 text-xl font-semibold tabular-nums text-[var(--ant-color-success)]">
               {cny(payment.netPaidAmount)}
@@ -412,7 +412,7 @@ function PaymentDetailContent({
           </div>
           <div className={`${styles.panel} p-4`}>
             <div className={styles.muted}>
-              {t('purchase.payCardRemainingTitle', '当前未执行金额')}
+              {t('purchase.payCardRemainingTitle', '当前未执行金额（CNY）')}
             </div>
             <div className="mt-1 text-xl font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
               {cny(payment.remainingAmount)}
@@ -908,8 +908,8 @@ function PaymentDetailContent({
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
                   {personnel || compensation
-                    ? t('purchase.payColLocked', '锁定金额')
-                    : t('purchase.plannedWriteoff', '计划核销')}
+                    ? t('purchase.payColLocked', '锁定金额（CNY）')
+                    : t('purchase.plannedWriteoff', '计划核销（CNY）')}
                 </dt>
                 <dd className="m-0 font-semibold tabular-nums">
                   {cny(payment.amount)}
@@ -918,8 +918,8 @@ function PaymentDetailContent({
               <div>
                 <dt className="text-xs text-[var(--ant-color-text-secondary)]">
                   {personnel || compensation
-                    ? t('purchase.payColPaid', '已执行')
-                    : t('purchase.actualWriteoff', '实际核销')}
+                    ? t('purchase.payColPaid', '已执行（CNY）')
+                    : t('purchase.actualWriteoff', '实际核销（CNY）')}
                 </dt>
                 <dd className="m-0 font-semibold tabular-nums text-[var(--ant-color-success)]">
                   {cny(payment.netPaidAmount)}
@@ -931,7 +931,7 @@ function PaymentDetailContent({
                     <dt className="text-xs text-[var(--ant-color-text-secondary)]">
                       {t(
                         'purchase.compProblemConfirmedTotal',
-                        '问题单确认赔付总额',
+                        '问题单确认赔付总额（CNY）',
                       )}
                     </dt>
                     <dd className="m-0 font-semibold tabular-nums">
@@ -942,10 +942,14 @@ function PaymentDetailContent({
                   </div>
                   <div>
                     <dt className="text-xs text-[var(--ant-color-text-secondary)]">
-                      {t('purchase.compProblemPaidTotal', '问题单累计已付')} /{' '}
+                      {t(
+                        'purchase.compProblemPaidTotal',
+                        '问题单累计已付（CNY）',
+                      )}{' '}
+                      /{' '}
                       {t(
                         'purchase.compProblemRemainingTotal',
-                        '问题单剩余待付',
+                        '问题单剩余待付（CNY）',
                       )}
                     </dt>
                     <dd className="m-0 font-semibold tabular-nums">

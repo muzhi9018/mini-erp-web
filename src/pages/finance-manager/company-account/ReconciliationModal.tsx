@@ -14,6 +14,7 @@ import {
   saveCompanyAccountReconciliation,
 } from '@/services/finance/companyAccountReconciliation';
 import { errorMessage } from '@/utils/error';
+import { currencySymbol } from '@/utils/money';
 import {
   amountErrorKey,
   cny,
@@ -308,7 +309,7 @@ export function ReconciliationModal({
             <DatePicker showTime className="w-full" />
           </Form.Item>
           <Form.Item
-            label={t('finance.bankBalance', '银行余额')}
+            label={t('finance.bankBalance', '银行余额（CNY）')}
             name="bankBalance"
             rules={[
               {
@@ -336,12 +337,12 @@ export function ReconciliationModal({
               },
             ]}
           >
-            <Input inputMode="decimal" prefix="¥" />
+            <Input inputMode="decimal" prefix={currencySymbol('CNY')} />
           </Form.Item>
           <div className="col-span-2 grid gap-2 rounded border border-current/10 p-3 sm:grid-cols-3">
             <div>
               <div className={styles.muted}>
-                {t('finance.periodBookBalance', '同期账面余额')}
+                {t('finance.periodBookBalance', '同期账面余额（CNY）')}
               </div>
               <strong>{cny(preview.data?.bookBalance)}</strong>
             </div>
@@ -353,7 +354,7 @@ export function ReconciliationModal({
             </div>
             <div>
               <div className={styles.muted}>
-                {t('finance.differenceAmount', '差额（银行 − 账面）')}
+                {t('finance.differenceAmount', '差额（银行 − 账面）（CNY）')}
               </div>
               <strong>{cny(preview.data?.differenceAmount)}</strong>
             </div>

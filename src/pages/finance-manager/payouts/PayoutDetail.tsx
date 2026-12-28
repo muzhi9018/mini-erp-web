@@ -327,7 +327,7 @@ function PayoutDetailContent({
     ...(!isPayroll
       ? ([
           {
-            title: t('finance.payoutAgentA1', '逐单 A1 合计'),
+            title: t('finance.payoutAgentA1', '逐单 A1 合计（CNY）'),
             key: 'agentCommissionShare',
             align: 'right',
             className: 'quote-right whitespace-nowrap',
@@ -335,7 +335,7 @@ function PayoutDetailContent({
               cny6((item as Finance.AgentPayoutItem).agentCommissionShare),
           },
           {
-            title: t('finance.payoutAgentA2', '逐单 A2 合计'),
+            title: t('finance.payoutAgentA2', '逐单 A2 合计（CNY）'),
             key: 'agentProfitShare',
             align: 'right',
             className: 'quote-right whitespace-nowrap',
@@ -345,7 +345,7 @@ function PayoutDetailContent({
         ] as ProColumns<PayoutItem>[])
       : []),
     {
-      title: t('finance.payoutEntitledAmount', '冻结应得'),
+      title: t('finance.payoutEntitledAmount', '冻结应得（CNY）'),
       dataIndex: 'entitledAmount',
       key: 'entitledAmount',
       align: 'right',
@@ -353,7 +353,7 @@ function PayoutDetailContent({
       render: (_, item) => cny(item.entitledAmount),
     },
     {
-      title: t('finance.payoutItemAmount', '本次归集'),
+      title: t('finance.payoutItemAmount', '本次归集（CNY）'),
       dataIndex: 'amount',
       key: 'amount',
       align: 'right',
@@ -362,8 +362,8 @@ function PayoutDetailContent({
     },
     {
       title: isPayroll
-        ? t('finance.payoutItemPaid', '已回写提成')
-        : t('finance.payoutItemPaidAgent', '已回写佣金'),
+        ? t('finance.payoutItemPaid', '已回写提成（CNY）')
+        : t('finance.payoutItemPaidAgent', '已回写佣金（CNY）'),
       dataIndex: 'paidAmount',
       key: 'paidAmount',
       align: 'right',
@@ -611,28 +611,36 @@ function PayoutDetailContent({
                 <Fact
                   label={t(
                     'finance.payoutBaseSalary',
-                    '基本工资（生成时快照）',
+                    '基本工资（生成时快照）（CNY）',
                   )}
                 >
                   {cny((payout as Finance.SalesPayroll).baseSalary)}
                 </Fact>
                 <Fact
-                  label={t('finance.payoutCommissionAmount', '销售提成合计')}
+                  label={t(
+                    'finance.payoutCommissionAmount',
+                    '销售提成合计（CNY）',
+                  )}
                 >
                   {cny((payout as Finance.SalesPayroll).commissionAmount)}
                 </Fact>
-                <Fact label={t('finance.payoutPaidBaseSalary', '已发基本工资')}>
+                <Fact
+                  label={t(
+                    'finance.payoutPaidBaseSalary',
+                    '已发基本工资（CNY）',
+                  )}
+                >
                   {cny((payout as Finance.SalesPayroll).paidBaseSalary)}
                 </Fact>
               </>
             )}
-            <Fact label={t('finance.payoutAmount', '应发合计')}>
+            <Fact label={t('finance.payoutAmount', '应发合计（CNY）')}>
               {cny(payout.amount)}
             </Fact>
-            <Fact label={t('finance.payoutPaidAmount', '已实付')}>
+            <Fact label={t('finance.payoutPaidAmount', '已实付（CNY）')}>
               {cny(payout.paidAmount)}
             </Fact>
-            <Fact label={t('finance.payoutRemainingAmount', '剩余未发')}>
+            <Fact label={t('finance.payoutRemainingAmount', '剩余未发（CNY）')}>
               {cny(payout.remainingAmount)}
             </Fact>
             {!isPayroll && (

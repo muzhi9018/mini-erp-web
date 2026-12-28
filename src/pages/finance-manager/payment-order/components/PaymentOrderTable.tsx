@@ -340,7 +340,7 @@ export function PaymentOrderTable({
           },
         ] as ProColumns<Finance.PaymentOrder>[])),
     {
-      title: t('purchase.payColLocked', '锁定金额'),
+      title: t('purchase.payColLocked', '锁定金额（CNY）'),
       dataIndex: 'amount',
       key: 'amount',
       width: tabKey === 'EMPLOYEE' ? 115 : 128,
@@ -351,8 +351,8 @@ export function PaymentOrderTable({
     {
       title:
         tabKey === 'EMPLOYEE'
-          ? t('purchase.payColPaidShort', '已付')
-          : t('purchase.payColPaid', '已执行'),
+          ? t('purchase.payColPaidShort', '已付（CNY）')
+          : t('purchase.payColPaid', '已执行（CNY）'),
       dataIndex: 'netPaidAmount',
       key: 'netPaidAmount',
       width: tabKey === 'EMPLOYEE' ? 115 : 128,
@@ -363,8 +363,8 @@ export function PaymentOrderTable({
     {
       title:
         tabKey === 'EMPLOYEE'
-          ? t('purchase.payColRemainingShort', '未付')
-          : t('purchase.payColRemaining', '未执行'),
+          ? t('purchase.payColRemainingShort', '未付（CNY）')
+          : t('purchase.payColRemaining', '未执行（CNY）'),
       dataIndex: 'remainingAmount',
       key: 'remainingAmount',
       width: tabKey === 'EMPLOYEE' ? 115 : 128,

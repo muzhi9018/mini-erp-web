@@ -350,7 +350,7 @@ function CompanyAccounts() {
     ...(canBalance
       ? [
           {
-            title: t('finance.openingBalance', '期初余额'),
+            title: t('finance.openingBalance', '期初余额（CNY）'),
             dataIndex: 'openingBalance',
             key: 'openingBalance',
             align: 'right' as const,
@@ -359,7 +359,7 @@ function CompanyAccounts() {
               cny(account.openingBalance),
           },
           {
-            title: t('finance.bookBalance', '账面余额'),
+            title: t('finance.bookBalance', '账面余额（CNY）'),
             dataIndex: 'bookBalance',
             key: 'bookBalance',
             align: 'right' as const,
@@ -508,14 +508,17 @@ function CompanyAccounts() {
                 {summary.isError && (
                   <Button size="small" onClick={() => summary.refetch()}>
                     {t('finance.retryStat', '重试{name}', {
-                      name: t('finance.totalBookBalance', '账面总余额'),
+                      name: t('finance.totalBookBalance', '账面总余额（CNY）'),
                     })}
                   </Button>
                 )}
                 {inflow.isError && (
                   <Button size="small" onClick={() => inflow.refetch()}>
                     {t('finance.retryStat', '重试{name}', {
-                      name: t('finance.statInflow', '登记流入（含更正）'),
+                      name: t(
+                        'finance.statInflow',
+                        '登记流入（含更正）（CNY）',
+                      ),
                     })}
                   </Button>
                 )}
@@ -528,7 +531,9 @@ function CompanyAccounts() {
             {canBalance && (
               <>
                 <div className={styles.stat}>
-                  <span>{t('finance.totalBookBalance', '账面总余额')}</span>
+                  <span>
+                    {t('finance.totalBookBalance', '账面总余额（CNY）')}
+                  </span>
                   <strong>
                     {summary.data ? cny(summary.data.totalBalance) : '—'}
                   </strong>
@@ -547,7 +552,9 @@ function CompanyAccounts() {
             )}
             {canLedgerQuery && (
               <div className={styles.stat}>
-                <span>{t('finance.statInflow', '登记流入（含更正）')}</span>
+                <span>
+                  {t('finance.statInflow', '登记流入（含更正）（CNY）')}
+                </span>
                 <strong>{inflow.data ? cny(inflow.data.income) : '—'}</strong>
                 <small>
                   {t('finance.statInflowHint', '含退款与更正，不含期初')}
@@ -556,7 +563,7 @@ function CompanyAccounts() {
             )}
             {canComputeDifference && (
               <div className={styles.stat}>
-                <span>{t('finance.statDifference', '待核对差异')}</span>
+                <span>{t('finance.statDifference', '待核对差异（CNY）')}</span>
                 <strong>—</strong>
                 <small>
                   {t(

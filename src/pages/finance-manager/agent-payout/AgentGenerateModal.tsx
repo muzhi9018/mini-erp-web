@@ -81,7 +81,7 @@ export default function AgentGenerateModal({
     amount: Number.isFinite(Number(row.amount))
       ? Number(row.amount)
       : undefined,
-    detail: `${t('finance.payoutPreviewOrderCount', '佣金笔数')} ${row.orderCount} · ${t('finance.payoutAmount', '应发合计')} ${cny(row.amount)}`,
+    detail: `${t('finance.payoutPreviewOrderCount', '佣金笔数')} ${row.orderCount} · ${t('finance.payoutAmount', '应发合计（CNY）')} ${cny(row.amount)}`,
     disabledReason:
       row.payoutId != null || !row.canGenerate
         ? t(
@@ -150,7 +150,7 @@ export default function AgentGenerateModal({
       ),
     },
     {
-      title: t('finance.payoutAgentA1', '逐单 A1 合计'),
+      title: t('finance.payoutAgentA1', '逐单 A1 合计（CNY）'),
       dataIndex: 'agentCommissionShare',
       key: 'agentCommissionShare',
       align: 'right',
@@ -158,7 +158,7 @@ export default function AgentGenerateModal({
       render: (_, item) => cny6(item.agentCommissionShare),
     },
     {
-      title: t('finance.payoutAgentA2', '逐单 A2 合计'),
+      title: t('finance.payoutAgentA2', '逐单 A2 合计（CNY）'),
       dataIndex: 'agentProfitShare',
       key: 'agentProfitShare',
       align: 'right',
@@ -166,7 +166,7 @@ export default function AgentGenerateModal({
       render: (_, item) => cny6(item.agentProfitShare),
     },
     {
-      title: t('finance.payoutAgentAmount', '佣金合计'),
+      title: t('finance.payoutAgentAmount', '佣金合计（CNY）'),
       dataIndex: 'amount',
       key: 'amount',
       align: 'right',
@@ -330,7 +330,7 @@ export default function AgentGenerateModal({
                               <span className={`${styles.muted} mr-1 text-xs`}>
                                 {t(
                                   'finance.payoutPreviewCurrentAmount',
-                                  '当前预览合计',
+                                  '当前预览合计（CNY）',
                                 )}
                               </span>
                               {cny(agent.amount)}
@@ -340,7 +340,7 @@ export default function AgentGenerateModal({
                                 <span className={`${styles.muted} mr-1`}>
                                   {t(
                                     'finance.payoutPreviewExistingAmount',
-                                    '已生成单据金额',
+                                    '已生成单据金额（CNY）',
                                   )}
                                 </span>
                                 {existingAmountMissing

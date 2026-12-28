@@ -1,7 +1,7 @@
 import { useI18n } from '@/hooks/useI18n';
-import { cny } from '@/pages/finance-manager/shared';
 import { useStyles } from '../shared/style';
 import { CompletionBreakdown, CompletionCostsTable } from './completionShared';
+import { orderCny } from './shared';
 
 export function SalesOrderCompletionPreview({
   preview,
@@ -32,9 +32,9 @@ export function SalesOrderCompletionPreview({
         {preview.referenceDifferenceAmount != null && (
           <div>
             <dt className={styles.muted}>
-              {t('order.referenceDifference', '手填参考差异')}
+              {t('order.referenceDifference', '手填参考差异（CNY）')}
             </dt>
-            <dd>{cny(preview.referenceDifferenceAmount)}</dd>
+            <dd>{orderCny(preview.referenceDifferenceAmount)}</dd>
           </div>
         )}
       </dl>

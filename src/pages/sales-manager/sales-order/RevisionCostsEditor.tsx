@@ -3,6 +3,7 @@ import type { Dayjs } from 'dayjs';
 import { Field } from '@/components/Field';
 import { useI18n } from '@/hooks/useI18n';
 import { errorMessage } from '@/utils/error';
+import { currencySymbol } from '@/utils/money';
 import { CompletionCostsTable } from './completionShared';
 
 export type RevisionCostRow = {
@@ -53,7 +54,7 @@ export function RevisionCostsEditor({
         type="info"
         title={t(
           'order.revisionPurchaseCost',
-          '采购成本（只读，回采购来源处理）',
+          '采购成本（只读，回采购来源处理）（CNY）',
         )}
       />
       {costs.filter((cost) => cost.source === 'PURCHASE').length > 0 && (
@@ -126,12 +127,12 @@ export function RevisionCostsEditor({
                   />
                 )}
               </Field>
-              <Field label={t('order.costAmountCny', '金额 · CNY')} required>
+              <Field label={t('order.costAmountCny', '金额（CNY）')} required>
                 {(id) => (
                   <Input
                     id={id}
                     inputMode="decimal"
-                    prefix="¥"
+                    prefix={currencySymbol('CNY')}
                     disabled={disabled}
                     value={row.amount}
                     onChange={(event) =>

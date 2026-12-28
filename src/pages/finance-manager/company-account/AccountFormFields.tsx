@@ -160,14 +160,17 @@ export function AccountFormFields({
       {showOpening && <OpeningFormItems remarkName="openingRemark" />}
       {account?.opened && canBalance && (
         <Form.Item
-          label={t('finance.confirmedOpeningBalance', '已确认期初余额（只读）')}
+          label={t(
+            'finance.confirmedOpeningBalance',
+            '已确认期初余额（只读）（CNY）',
+          )}
         >
           <Input
             value={cny(account.openingBalance)}
             readOnly
             aria-label={t(
               'finance.confirmedOpeningBalance',
-              '已确认期初余额（只读）',
+              '已确认期初余额（只读）（CNY）',
             )}
           />
         </Form.Item>

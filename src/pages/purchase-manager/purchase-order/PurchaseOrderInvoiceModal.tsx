@@ -36,6 +36,7 @@ import {
 } from '@/services/purchase/purchaseOrderInvoice';
 import { PURCHASE_VOUCHER_MODEL } from '@/services/system/attachment';
 import { errorMessage } from '@/utils/error';
+import { currencySymbol } from '@/utils/money';
 import {
   calcLineAmountCents,
   checkInvoiceTotalSum,
@@ -289,7 +290,7 @@ export function PurchaseOrderInvoiceModal({
       render: (_, row) => (
         <Input
           className="w-[140px]"
-          prefix="¥"
+          prefix={currencySymbol('CNY')}
           inputMode="decimal"
           value={row.unitPrice}
           onChange={(e) => {
@@ -307,7 +308,7 @@ export function PurchaseOrderInvoiceModal({
       ),
     },
     {
-      title: t('purchase.invoiceLineAmount', '发票小计'),
+      title: t('purchase.invoiceLineAmount', '发票小计（CNY）'),
       key: 'lineAmount',
       align: 'right',
       search: false,
@@ -336,7 +337,7 @@ export function PurchaseOrderInvoiceModal({
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="text-xs text-[var(--ant-color-text-secondary)]">
-            {t('purchase.itemsTotalLabel', '采购项合计')}：
+            {t('purchase.itemsTotalLabel', '采购项合计（CNY）')}：
             <strong
               className={
                 sumCheck.ok
@@ -421,7 +422,7 @@ export function PurchaseOrderInvoiceModal({
             {(id) => (
               <Input
                 id={id}
-                prefix="¥"
+                prefix={currencySymbol('CNY')}
                 inputMode="decimal"
                 value={totalAmount}
                 onChange={(e) => {

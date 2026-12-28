@@ -21,7 +21,7 @@ import {
 import { payoutRoleLabel } from '@/pages/finance-manager/payouts/shared';
 import { ReviewModal } from '@/pages/finance-manager/sales-order-payment';
 import ProviderRefundModal from '@/pages/finance-manager/sales-order-payment/ProviderRefundModal';
-import { centsText, cny, toCents } from '@/pages/finance-manager/shared';
+import { centsText, toCents } from '@/pages/finance-manager/shared';
 import { purchaseDetailPath } from '@/pages/purchase-manager/shared/ui';
 import { listCostItemOptions } from '@/services/finance/costItem';
 import { listPaymentAccountOptions } from '@/services/finance/paymentAccount';
@@ -50,6 +50,7 @@ import SalesOrderHistory from '../SalesOrderHistory';
 import SalesOrderPaymentModal from '../SalesOrderPaymentModal';
 import SalesOrderPurchasePanel from '../SalesOrderPurchasePanel';
 import {
+  orderCny,
   orderMoney,
   orderPath,
   PaymentStatusTag,
@@ -265,7 +266,7 @@ export default function OrderDetail() {
         ? money(breakdown.discountedAmount, order.currency)
         : undefined;
   const effective = order.effectivePaymentAmount ?? 0;
-  const pending = order.pendingPaymentAmount ?? 0;
+  const pending = order.pendingPaymentAmount;
   const receivableCents = toCents(receivable) ?? 0n;
   const effectiveCents = toCents(effective) ?? 0n;
   const closed = order.status === 'COMPLETED' || Boolean(cancelled);
@@ -298,7 +299,7 @@ export default function OrderDetail() {
       ? t('order.overpaid', '超收金额')
       : t('order.uncollected', '未收金额');
   const differenceValue = cancelled
-    ? orderMoney(order.confirmedBeforeCancel ?? 0, order.currency)
+    ? orderMoney(order.confirmedBeforeCancel, order.currency)
     : orderMoney(
         centsText(
           effectiveCents > receivableCents
@@ -471,7 +472,7 @@ export default function OrderDetail() {
               <div className="mt-1 text-xs tabular-nums text-[var(--ant-color-warning-text-active)]">
                 {t('finance.providerRefundInlineTag', '服务商侧已退 {amount}', {
                   amount: orderMoney(
-                    payment.providerRefundedAmount ?? 0,
+                    payment.providerRefundedAmount,
                     order.currency,
                   ),
                 })}
@@ -631,12 +632,12 @@ export default function OrderDetail() {
       key: 'costItemName',
     },
     {
-      title: t('order.costAmountCny', '金额 · CNY'),
+      title: t('order.costAmountCny', '金额（CNY）'),
       key: 'amount',
       align: 'right',
       render: (_, cost) => (
         <span className="font-semibold tabular-nums whitespace-nowrap">
-          {cny(cost.amount)}
+          {orderCny(cost.amount)}
         </span>
       ),
     },
@@ -776,7 +777,7 @@ export default function OrderDetail() {
   const preCommissionProfitValue = cancelled
     ? t('order.profitCancelledValue', '已取消 · 不计提')
     : completion.data
-      ? cny(completion.data.profitAmount)
+      ? orderCny(completion.data.profitAmount)
       : '—';
   const preCommissionProfitNote = cancelled
     ? t('order.profitCancelledHint', '取消订单不再新增成本或提成')
@@ -811,10 +812,7 @@ export default function OrderDetail() {
           '本单已取消，全部销售收款已统一作废（共 {count} 笔；取消前已确认收款 {confirmed}，取消前待审 {pending}）。原金额、取消前状态、凭证及审核历史完整保留，不生成退款、公司资金冲销或提成。',
           {
             count: paymentTotal ?? 0,
-            confirmed: orderMoney(
-              order.confirmedBeforeCancel ?? 0,
-              order.currency,
-            ),
+            confirmed: orderMoney(order.confirmedBeforeCancel, order.currency),
             pending: orderMoney(
               centsText(pendingBeforeCancelCents),
               order.currency,
@@ -826,10 +824,7 @@ export default function OrderDetail() {
           '本单已取消，全部销售收款已统一作废（共 {count} 笔；取消前已确认收款 {confirmed}）。原金额、取消前状态、凭证及审核历史完整保留，不生成退款、公司资金冲销或提成。',
           {
             count: paymentTotal ?? 0,
-            confirmed: orderMoney(
-              order.confirmedBeforeCancel ?? 0,
-              order.currency,
-            ),
+            confirmed: orderMoney(order.confirmedBeforeCancel, order.currency),
           },
         )
     : effectiveCents > receivableCents
@@ -838,7 +833,7 @@ export default function OrderDetail() {
           '含税应收 {receivable} · 生效 {effective} · 待审 {pending} · 超收 {diff}。待审及驳回金额不计入收齐；待审收款审批前可修改留痕，通过后锁定。',
           {
             receivable: orderMoney(receivable, order.currency),
-            effective: orderMoney(effective, order.currency),
+            effective: orderMoney(order.effectivePaymentAmount, order.currency),
             pending: orderMoney(pending, order.currency),
             diff: orderMoney(
               centsText(effectiveCents - receivableCents),
@@ -851,7 +846,7 @@ export default function OrderDetail() {
           '含税应收 {receivable} · 生效 {effective} · 待审 {pending} · 未收 {diff}。待审及驳回金额不计入收齐；待审收款审批前可修改留痕，通过后锁定。',
           {
             receivable: orderMoney(receivable, order.currency),
-            effective: orderMoney(effective, order.currency),
+            effective: orderMoney(order.effectivePaymentAmount, order.currency),
             pending: orderMoney(pending, order.currency),
             diff: orderMoney(
               centsText(receivableCents - effectiveCents),
@@ -967,7 +962,7 @@ export default function OrderDetail() {
                   time: dateText(order.cancelledAt ?? ''),
                   beforeStatus: statusBeforeCancelText,
                   confirmed: orderMoney(
-                    order.confirmedBeforeCancel ?? 0,
+                    order.confirmedBeforeCancel,
                     order.currency,
                   ),
                 },
@@ -991,7 +986,7 @@ export default function OrderDetail() {
               label: cancelled
                 ? t('order.cancelledEffective', '当前有效收款')
                 : t('order.effectivePaid', '生效收款'),
-              value: orderMoney(effective, order.currency),
+              value: orderMoney(order.effectivePaymentAmount, order.currency),
               note: cancelled
                 ? t('order.allReceiptsVoidedNote', '订单取消后全部作废')
                 : `${t('order.pendingPaid', '待审核')} ${orderMoney(pending, order.currency)}`,
@@ -1414,22 +1409,22 @@ export default function OrderDetail() {
               <section className={orderStyles.detailStats}>
                 {[
                   {
-                    label: t('order.purchaseCost', '采购成本'),
-                    value: cny(purchaseCost),
+                    label: t('order.purchaseCost', '采购成本（CNY）'),
+                    value: orderCny(purchaseCost),
                     note: t('order.purchaseCostHint', '按已完成采购来源归集'),
                   },
                   {
-                    label: t('order.otherCost', '其他成本'),
-                    value: cny(otherCost),
+                    label: t('order.otherCost', '其他成本（CNY）'),
+                    value: orderCny(otherCost),
                     note: t('order.otherCostHint', '人工成本项'),
                   },
                   {
-                    label: t('order.totalCost', '总成本'),
-                    value: cny(purchaseCost + otherCost),
+                    label: t('order.totalCost', '总成本（CNY）'),
+                    value: orderCny(purchaseCost + otherCost),
                     note: t('order.totalCostHint', '采购成本仅计入一次'),
                   },
                   {
-                    label: t('order.preCommissionProfit', '提成前利润'),
+                    label: t('order.preCommissionProfit', '提成前利润（CNY）'),
                     value: preCommissionProfitValue,
                     note: preCommissionProfitNote,
                   },

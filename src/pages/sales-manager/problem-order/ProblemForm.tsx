@@ -39,7 +39,7 @@ import {
 } from '@/services/sales/salesOrderProblem';
 import { ORDER_PROBLEM_ATTACHMENT_MODEL } from '@/services/system/attachment';
 import { errorMessage } from '@/utils/error';
-import { currencySymbol } from '@/utils/money';
+import { currencySymbol, money } from '@/utils/money';
 import { CompensationFields } from './components/CompensationFields';
 import {
   DeductionFields,
@@ -712,7 +712,11 @@ export default function ProblemForm({
           <div className={styles.problemFormCardBody}>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field
-                label={`${t('problem.fieldOriginalLossAmount', '原销售币种损失金额（选填）')} (${currency})`}
+                label={t(
+                  'problem.fieldOriginalLossAmount',
+                  '原销售币种损失金额（{currency} · 选填）',
+                  { currency },
+                )}
               >
                 {(id) => (
                   <Input
@@ -737,7 +741,8 @@ export default function ProblemForm({
                   type="info"
                   title={t(
                     'problem.fieldOriginalLossHint',
-                    '币种由原订单带入，仅用于业务记录与溯源。留空表示「未记录」，填写 0 表示「0.00」。严禁按汇率自动折算人民币损失。',
+                    '币种由原订单带入，仅用于业务记录与溯源。留空表示「未记录」，填写 0 表示「{amount}」。严禁按汇率自动折算人民币损失。',
+                    { amount: money(0, currency) },
                   )}
                 />
               </div>
@@ -755,7 +760,7 @@ export default function ProblemForm({
                   </div>
                   <div>
                     <dt className={styles.muted}>
-                      {t('problem.statNewLoss', '本次新增计损')}
+                      {t('problem.statNewLoss', '本次新增计损（CNY）')}
                     </dt>
                     <dd className="m-0 font-semibold tabular-nums">
                       {cny(problem?.confirmedNewLossAmount)}
@@ -841,7 +846,7 @@ export default function ProblemForm({
                       )}
                     </dt>
                     <dd className="m-0 font-semibold tabular-nums">
-                      {cny(problem?.confirmedCompensationAmount ?? 0)}
+                      {cny(problem?.confirmedCompensationAmount)}
                     </dd>
                   </div>
                   <div>
@@ -862,7 +867,8 @@ export default function ProblemForm({
                         ：<strong>{cny(centsText(lossCents))}</strong>
                       </span>
                       <span>
-                        {t('problem.lossSummaryNewLoss', '本次新增计损')}：
+                        {t('problem.lossSummaryNewLoss', '本次新增计损（CNY）')}
+                        ：
                         <strong>
                           {cny(centsText(compLimit.newLossCents))}
                         </strong>
@@ -870,7 +876,7 @@ export default function ProblemForm({
                       <span>
                         {t(
                           'problem.lossSummaryReferenced',
-                          '已计损引用（不重复扣减）',
+                          '已计损引用（不重复扣减）（CNY）',
                         )}
                         ：
                         <strong>
@@ -880,7 +886,7 @@ export default function ProblemForm({
                       <span>
                         {t(
                           'problem.lossSummaryMaxCompensable',
-                          '当前可赔付上限',
+                          '当前可赔付上限（CNY）',
                         )}
                         ：
                         <strong
@@ -943,7 +949,10 @@ export default function ProblemForm({
                 <dl className="grid gap-3 sm:grid-cols-3">
                   <div>
                     <dt className={styles.muted}>
-                      {t('problem.fieldPlannedCompanyBear', '计划公司承担金额')}
+                      {t(
+                        'problem.fieldPlannedCompanyBear',
+                        '计划公司承担金额（CNY）',
+                      )}
                     </dt>
                     <dd className="m-0 font-semibold tabular-nums">
                       {cny(problem?.plannedCompanyBearAmount)}
@@ -957,7 +966,7 @@ export default function ProblemForm({
                       )}
                     </dt>
                     <dd className="m-0 font-semibold tabular-nums">
-                      {cny(problem?.confirmedDeductionAmount ?? 0)}
+                      {cny(problem?.confirmedDeductionAmount)}
                     </dd>
                   </div>
                   <div>
@@ -986,7 +995,7 @@ export default function ProblemForm({
                       <span>
                         {t(
                           'problem.fieldDeductionAvailable',
-                          '原订单剩余可扣销售提成额度',
+                          '原订单剩余可扣销售提成额度（CNY）',
                         )}
                         ：
                         <strong className="tabular-nums">
@@ -1001,7 +1010,7 @@ export default function ProblemForm({
                       <span>
                         {t(
                           'problem.fieldPlannedCompanyBear',
-                          '计划公司承担金额',
+                          '计划公司承担金额（CNY）',
                         )}
                         ：
                         <strong className="tabular-nums">
@@ -1047,7 +1056,7 @@ export default function ProblemForm({
               <>
                 {t('problem.fieldLossAmount', '人民币确认损失（CNY）')}{' '}
                 {cny(centsText(lossCents))} ·{' '}
-                {t('problem.statNewLoss', '本次新增计损')}{' '}
+                {t('problem.statNewLoss', '本次新增计损（CNY）')}{' '}
                 {lossCents === 0n
                   ? cny(0)
                   : cny(centsText(summary.newLossCents))}

@@ -7,8 +7,6 @@ import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { useI18n } from '@/hooks/useI18n';
 import orderZh from '@/locales/zh-CN/order';
 import {
-  cny,
-  cny6,
   isUncertainError,
   parseAmountResult,
 } from '@/pages/finance-manager/shared';
@@ -42,6 +40,7 @@ import {
   RevisionCostsEditor,
 } from './RevisionCostsEditor';
 import { SalesOrderRevisionPreview } from './SalesOrderRevisionPreview';
+import { orderCny, orderCny6 } from './shared';
 
 function sameTime(a?: string | null, b?: string | null) {
   if (!a && !b) return true;
@@ -620,9 +619,11 @@ export default function SalesOrderRevisionModal({
         {
           key: 'settlement',
           label: t('order.settlementAmount', '实际人民币结算金额（CNY）'),
-          before: cny(base.settlementAmount),
-          after: cny(preview.settlementAmount),
-          changed: cny(base.settlementAmount) !== cny(preview.settlementAmount),
+          before: orderCny(base.settlementAmount),
+          after: orderCny(preview.settlementAmount),
+          changed:
+            orderCny(base.settlementAmount) !==
+            orderCny(preview.settlementAmount),
         },
         {
           key: 'account',
@@ -663,79 +664,90 @@ export default function SalesOrderRevisionModal({
         },
         {
           key: 'purchaseCost',
-          label: t('order.purchaseCost', '采购成本'),
-          before: cny(base.purchaseCostAmount),
-          after: cny(preview.purchaseCostAmount),
+          label: t('order.purchaseCost', '采购成本（CNY）'),
+          before: orderCny(base.purchaseCostAmount),
+          after: orderCny(preview.purchaseCostAmount),
           changed:
-            cny(base.purchaseCostAmount) !== cny(preview.purchaseCostAmount),
+            orderCny(base.purchaseCostAmount) !==
+            orderCny(preview.purchaseCostAmount),
         },
         {
           key: 'otherCost',
-          label: t('order.otherCost', '其他成本'),
-          before: cny(base.otherCostAmount),
-          after: cny(preview.otherCostAmount),
-          changed: cny(base.otherCostAmount) !== cny(preview.otherCostAmount),
+          label: t('order.otherCost', '其他成本（CNY）'),
+          before: orderCny(base.otherCostAmount),
+          after: orderCny(preview.otherCostAmount),
+          changed:
+            orderCny(base.otherCostAmount) !==
+            orderCny(preview.otherCostAmount),
         },
         {
           key: 'totalCost',
-          label: t('order.totalCost', '总成本'),
-          before: cny(base.totalCostAmount),
-          after: cny(preview.totalCostAmount),
-          changed: cny(base.totalCostAmount) !== cny(preview.totalCostAmount),
+          label: t('order.totalCost', '总成本（CNY）'),
+          before: orderCny(base.totalCostAmount),
+          after: orderCny(preview.totalCostAmount),
+          changed:
+            orderCny(base.totalCostAmount) !==
+            orderCny(preview.totalCostAmount),
         },
         {
           key: 'profit',
-          label: t('order.preCommissionProfit', '提成前利润'),
-          before: cny(base.profitAmount),
-          after: cny(preview.profitAmount),
-          changed: cny(base.profitAmount) !== cny(preview.profitAmount),
+          label: t('order.preCommissionProfit', '提成前利润（CNY）'),
+          before: orderCny(base.profitAmount),
+          after: orderCny(preview.profitAmount),
+          changed:
+            orderCny(base.profitAmount) !== orderCny(preview.profitAmount),
         },
         {
           key: 'gross',
-          label: t('order.grossCommission', '原始销售提成 S'),
-          before: cny6(base.grossCommission),
-          after: cny6(preview.grossCommission),
-          changed: cny6(base.grossCommission) !== cny6(preview.grossCommission),
+          label: t('order.grossCommission', '原始销售提成 S（CNY）'),
+          before: orderCny6(base.grossCommission),
+          after: orderCny6(preview.grossCommission),
+          changed:
+            orderCny6(base.grossCommission) !==
+            orderCny6(preview.grossCommission),
         },
         {
           key: 'a1',
-          label: t('order.agentCommissionShare', '代理销售分配 A1'),
-          before: cny6(base.agentCommissionShare),
-          after: cny6(preview.agentCommissionShare),
+          label: t('order.agentCommissionShare', '代理销售分配 A1（CNY）'),
+          before: orderCny6(base.agentCommissionShare),
+          after: orderCny6(preview.agentCommissionShare),
           changed:
-            cny6(base.agentCommissionShare) !==
-            cny6(preview.agentCommissionShare),
+            orderCny6(base.agentCommissionShare) !==
+            orderCny6(preview.agentCommissionShare),
         },
         {
           key: 'a2',
-          label: t('order.agentProfitShare', '代理公司分配 A2'),
-          before: cny6(base.agentProfitShare),
-          after: cny6(preview.agentProfitShare),
+          label: t('order.agentProfitShare', '代理公司分配 A2（CNY）'),
+          before: orderCny6(base.agentProfitShare),
+          after: orderCny6(preview.agentProfitShare),
           changed:
-            cny6(base.agentProfitShare) !== cny6(preview.agentProfitShare),
+            orderCny6(base.agentProfitShare) !==
+            orderCny6(preview.agentProfitShare),
         },
         {
           key: 'sales',
-          label: t('order.salesNetCommission', '销售净提成'),
-          before: cny(base.salespersonAmount),
-          after: cny(preview.salespersonAmount),
+          label: t('order.salesNetCommission', '销售净提成（CNY）'),
+          before: orderCny(base.salespersonAmount),
+          after: orderCny(preview.salespersonAmount),
           changed:
-            cny(base.salespersonAmount) !== cny(preview.salespersonAmount),
+            orderCny(base.salespersonAmount) !==
+            orderCny(preview.salespersonAmount),
         },
         {
           key: 'agent',
-          label: t('order.agentCommission', '代理佣金'),
-          before: cny(base.agentAmount),
-          after: cny(preview.agentAmount),
-          changed: cny(base.agentAmount) !== cny(preview.agentAmount),
+          label: t('order.agentCommission', '代理佣金（CNY）'),
+          before: orderCny(base.agentAmount),
+          after: orderCny(preview.agentAmount),
+          changed: orderCny(base.agentAmount) !== orderCny(preview.agentAmount),
         },
         {
           key: 'final',
-          label: t('order.finalProfit', '公司最终利润'),
-          before: cny(base.finalProfitAmount),
-          after: cny(preview.finalProfitAmount),
+          label: t('order.finalProfit', '公司最终利润（CNY）'),
+          before: orderCny(base.finalProfitAmount),
+          after: orderCny(preview.finalProfitAmount),
           changed:
-            cny(base.finalProfitAmount) !== cny(preview.finalProfitAmount),
+            orderCny(base.finalProfitAmount) !==
+            orderCny(preview.finalProfitAmount),
         },
         {
           key: 'voucher',

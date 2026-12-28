@@ -158,7 +158,7 @@ export default function ProblemOrderPickerModal({
           </strong>
           <div className={styles.muted}>
             {item.postingStatus === 'POSTED' && item.finalProfitAmount != null
-              ? `${t('problem.fieldOrderOriginalProfit', '原订单公司最终利润')} ${cny(item.finalProfitAmount)}`
+              ? `${t('problem.fieldOrderOriginalProfit', '原订单公司最终利润（CNY）')} ${cny(item.finalProfitAmount)}`
               : t('problem.pendingPostingCalc', '待入账后计算')}
           </div>
         </>

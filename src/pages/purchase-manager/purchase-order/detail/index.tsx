@@ -473,7 +473,7 @@ function PurchaseDetailContent({
         ),
     },
     {
-      title: t('purchase.scheduleAmount', '阶段金额'),
+      title: t('purchase.scheduleAmount', '阶段金额（CNY）'),
       key: 'amount',
       align: 'right',
       search: false,
@@ -821,7 +821,7 @@ function PurchaseDetailContent({
                 · {t('purchase.itemsLockedFooter', '审批后明细与单价锁定')}
               </span>
               <strong>
-                {t('purchase.itemsTotalLabel', '采购项合计')}：
+                {t('purchase.itemsTotalLabel', '采购项合计（CNY）')}：
                 {cny(rev?.totalAmount)}
               </strong>
             </div>
@@ -964,7 +964,7 @@ function PurchaseDetailContent({
                         ],
                       )}{' '}
                       · {pay.payeeName} · {cny(pay.amount)}（
-                      {t('purchase.payColPaid', '已执行')}{' '}
+                      {t('purchase.payColPaid', '已执行（CNY）')}{' '}
                       {cny(pay.netPaidAmount)}）
                     </div>
                   </div>

@@ -1,3 +1,5 @@
+import { moneyPrefix } from './money';
+
 const numberFormatter = new Intl.NumberFormat('en-US');
 
 /**
@@ -9,8 +11,8 @@ export const formatNumber = (val: number | string): string => {
   return Number.isFinite(parsed) ? numberFormatter.format(parsed) : '';
 };
 
-/**
- * Format a number as yuan currency string.
- * Replaces `¥ ${numeral(val).format('0,0')}`
- */
-export const formatYuan = (val: number | string) => `¥ ${formatNumber(val)}`;
+export const formatYuan = (val: number | string) => {
+  const amount = formatNumber(val);
+  if (!amount || !String(val).trim()) return '—';
+  return `${moneyPrefix('CNY', amount.startsWith('-'))} ${amount.replace(/^-/, '')}`;
+};

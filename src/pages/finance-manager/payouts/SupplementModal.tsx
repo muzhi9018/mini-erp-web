@@ -34,6 +34,7 @@ import {
   supplementSalesPayroll,
 } from '@/services/finance/payouts';
 import { errorMessage } from '@/utils/error';
+import { currencySymbol } from '@/utils/money';
 import type { PayoutKind } from './path';
 
 type PayoutData = Finance.SalesPayroll | Finance.AgentPayout;
@@ -447,7 +448,7 @@ export default function SupplementModal({
           </span>
           <span className="ml-auto text-xs">
             <span className="text-[var(--ant-color-text-secondary)]">
-              {t('finance.payoutEntitledAmount', '冻结应得')}：
+              {t('finance.payoutEntitledAmount', '冻结应得（CNY）')}：
             </span>
             {cny(source.entitledAmount)}
           </span>
@@ -467,19 +468,19 @@ export default function SupplementModal({
         ) : (
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-[var(--ant-color-text-secondary)]">
-              {t('finance.payoutSupplementAllocated', '已补发累计')}：
+              {t('finance.payoutSupplementAllocated', '已补发累计（CNY）')}：
               {cny(source.allocatedAmount)}
               {' · '}
-              {t('finance.payoutSupplementRemaining', '剩余可补')}：
+              {t('finance.payoutSupplementRemaining', '剩余可补（CNY）')}：
               {cny(source.remainingAmount)}
             </span>
             <div className="ml-auto flex items-center gap-1">
               <span className="text-xs">
-                {t('finance.payoutSupplementAmount', '补发金额')}
+                {t('finance.payoutSupplementAmount', '补发金额（CNY）')}
               </span>
               <Input
-                aria-label={`${t('finance.payoutSupplementAmount', '补发金额')}-${source.orderNumber}`}
-                prefix="¥"
+                aria-label={`${t('finance.payoutSupplementAmount', '补发金额（CNY）')}-${source.orderNumber}`}
+                prefix={currencySymbol('CNY')}
                 inputMode="decimal"
                 className="w-[150px]"
                 value={amounts[source.key] ?? ''}

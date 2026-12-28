@@ -298,7 +298,7 @@ export default function SalesOrderCompletionModal({
             loading={previewing}
             onClick={startPreview}
           >
-            {t('order.previewProfit', '预览利润')}
+            {t('order.previewProfit', '预览利润（CNY）')}
           </Button>
           <Button
             type="primary"
@@ -325,10 +325,7 @@ export default function SalesOrderCompletionModal({
             'order.completionOrderAmountsBanner',
             '客户有效收款 {paid} · 订单应收 {receivable} · 原币 {currency}',
             {
-              paid: orderMoney(
-                order.effectivePaymentAmount ?? 0,
-                order.currency,
-              ),
+              paid: orderMoney(order.effectivePaymentAmount, order.currency),
               receivable: orderMoney(receivable, order.currency),
               currency: order.currency,
             },

@@ -46,6 +46,7 @@ import {
 } from '@/services/sales/salesOrderProblem';
 import { FUND_TRANSACTION_VOUCHER_MODEL } from '@/services/system/attachment';
 import { errorMessage } from '@/utils/error';
+import { currencySymbol } from '@/utils/money';
 import { isReloadableProblemError } from '../shared';
 
 export function ArrangeCompensationModal({
@@ -318,7 +319,7 @@ export function ArrangeCompensationModal({
       ),
     },
     {
-      title: t('problem.detailPayColLocked', '锁定金额'),
+      title: t('problem.detailPayColLocked', '锁定金额（CNY）'),
       key: 'amount',
       align: 'right',
       render: (_, pay) => (
@@ -326,7 +327,7 @@ export function ArrangeCompensationModal({
       ),
     },
     {
-      title: t('problem.detailPayColRemaining', '剩余可付'),
+      title: t('problem.detailPayColRemaining', '剩余可付（CNY）'),
       key: 'remainingAmount',
       align: 'right',
       render: (_, pay) => (
@@ -404,7 +405,7 @@ export function ArrangeCompensationModal({
             <div className="grid gap-2 sm:grid-cols-3 lg:grid-cols-6">
               <div>
                 <div className={styles.muted}>
-                  {t('problem.statConfirmedLoss', '人民币确认损失')}
+                  {t('problem.statConfirmedLoss', '人民币确认损失（CNY）')}
                 </div>
                 <div className="font-semibold tabular-nums">
                   {cny(problem.confirmedLossAmount)}
@@ -412,7 +413,7 @@ export function ArrangeCompensationModal({
               </div>
               <div>
                 <div className={styles.muted}>
-                  {t('problem.detailCompSixConfirmed', '确认赔付总额')}
+                  {t('problem.detailCompSixConfirmed', '确认赔付总额（CNY）')}
                 </div>
                 <div className="font-semibold tabular-nums">
                   {cny(
@@ -423,7 +424,10 @@ export function ArrangeCompensationModal({
               </div>
               <div>
                 <div className={styles.muted}>
-                  {t('problem.detailCompSixUnexecuted', '已安排未执行占用')}
+                  {t(
+                    'problem.detailCompSixUnexecuted',
+                    '已安排未执行占用（CNY）',
+                  )}
                 </div>
                 <div className="font-semibold tabular-nums">
                   {cny(
@@ -434,7 +438,7 @@ export function ArrangeCompensationModal({
               </div>
               <div>
                 <div className={styles.muted}>
-                  {t('problem.detailCompSixPaid', '有效已付净额')}
+                  {t('problem.detailCompSixPaid', '有效已付净额（CNY）')}
                 </div>
                 <div className="font-semibold tabular-nums text-[var(--ant-color-success)]">
                   {cny(
@@ -445,7 +449,7 @@ export function ArrangeCompensationModal({
               </div>
               <div>
                 <div className={styles.muted}>
-                  {t('problem.detailCompSixRemaining', '剩余待付金额')}
+                  {t('problem.detailCompSixRemaining', '剩余待付金额（CNY）')}
                 </div>
                 <div className="font-semibold tabular-nums">
                   {cny(
@@ -456,7 +460,10 @@ export function ArrangeCompensationModal({
               </div>
               <div>
                 <div className={styles.muted}>
-                  {t('problem.detailCompSixSchedulable', '尚可新安排额度')}
+                  {t(
+                    'problem.detailCompSixSchedulable',
+                    '尚可新安排额度（CNY）',
+                  )}
                 </div>
                 <div className="font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
                   {cny(schedulableAmount)}
@@ -633,7 +640,7 @@ export function ArrangeCompensationModal({
               {(id) => (
                 <Input
                   id={id}
-                  prefix="¥"
+                  prefix={currencySymbol('CNY')}
                   inputMode="decimal"
                   value={amountRaw}
                   suffix={

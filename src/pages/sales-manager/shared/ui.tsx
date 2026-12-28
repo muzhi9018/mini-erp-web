@@ -11,7 +11,7 @@ import { useI18n } from '@/hooks/useI18n';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import type zh from '@/locales/zh-CN/quotation';
 import quotationZh from '@/locales/zh-CN/quotation';
-import { currencySymbol, money } from '@/utils/money';
+import { money, moneyParts } from '@/utils/money';
 import { type Amounts, discountAmounts, rateToFold } from './model';
 import { useStyles } from './style';
 
@@ -373,8 +373,10 @@ export function Totals({
   const { styles } = useStyles();
   const t = useI18n();
   const discounts = discountAmounts(values);
-  const final = money(values.totalAmount);
-  const symbol = final !== '—' ? currencySymbol(currency) : undefined;
+  const { prefix: symbol, amount: final } = moneyParts(
+    values.totalAmount,
+    currency,
+  );
   return (
     <dl className={styles.total} aria-live="polite">
       <div>

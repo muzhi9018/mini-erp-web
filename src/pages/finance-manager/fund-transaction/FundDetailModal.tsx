@@ -245,7 +245,7 @@ export default function FundDetailModal({
       render: (_, item) => (item.occurredAt ? dateText(item.occurredAt) : '—'),
     },
     {
-      title: t('finance.refundAmount', '本次退款金额'),
+      title: t('finance.refundAmount', '本次退款金额（CNY）'),
       dataIndex: 'amount',
       key: 'amount',
       align: 'right',
@@ -349,11 +349,15 @@ export default function FundDetailModal({
           '',
         ],
         [t('finance.direction', '收支方向'), directionBadge, ''],
-        [t('finance.amount', '金额'), cny(absAmount(record.amount)), 'mono'],
+        [
+          t('finance.fixedAmount', '金额（CNY）'),
+          cny(absAmount(record.amount)),
+          'mono',
+        ],
         ...(canBalance
           ? [
               [
-                t('finance.balanceBefore', '入账前余额'),
+                t('finance.balanceBefore', '入账前余额（CNY）'),
                 cny(record.balanceBefore),
                 'mono',
               ],
@@ -573,7 +577,7 @@ export default function FundDetailModal({
               {canBalance && (
                 <div>
                   <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {t('finance.balanceAfter', '入账后余额')}
+                    {t('finance.balanceAfter', '入账后余额（CNY）')}
                   </div>
                   <strong className="block text-lg leading-tight font-semibold tabular-nums">
                     {cny(record.balanceAfter)}
@@ -734,7 +738,7 @@ export default function FundDetailModal({
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                     <div className="rounded-lg border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-3 py-2.5">
                       <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                        {t('finance.originalAmount', '原实际收付')}
+                        {t('finance.originalAmount', '原实际收付（CNY）')}
                       </div>
                       <strong className="block text-lg leading-tight font-semibold tabular-nums">
                         {cny(refundState.originalAmount)}
@@ -759,7 +763,7 @@ export default function FundDetailModal({
                     </div>
                     <div className="rounded-lg border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-3 py-2.5">
                       <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                        {t('finance.refundedAmount', '累计真实已退')}
+                        {t('finance.refundedAmount', '累计真实已退（CNY）')}
                       </div>
                       <strong className="block text-lg leading-tight font-semibold tabular-nums">
                         {cny(refundState.refundedAmount)}
@@ -782,7 +786,7 @@ export default function FundDetailModal({
                     </div>
                     <div className="col-span-2 rounded-lg border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-3 py-2.5 sm:col-span-1">
                       <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                        {t('finance.remainingAmount', '剩余可退金额')}
+                        {t('finance.remainingAmount', '剩余可退金额（CNY）')}
                       </div>
                       <strong className="block text-lg leading-tight font-semibold tabular-nums text-[var(--ant-color-primary)]">
                         {cny(refundState.remainingAmount)}

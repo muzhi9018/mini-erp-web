@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { useI18n } from '@/hooks/useI18n';
 import { useUnsavedChanges } from '@/hooks/useUnsavedChanges';
 import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
-import { cny, isUncertainError } from '@/pages/finance-manager/shared';
+import { isUncertainError } from '@/pages/finance-manager/shared';
 import {
   getPostingResult,
   postCompletion,
@@ -16,6 +16,7 @@ import {
   errorCode,
   PostingStatusTag,
 } from './completionShared';
+import { orderCny } from './shared';
 
 export default function SalesOrderPostingModal({
   orderId,
@@ -332,7 +333,7 @@ export default function SalesOrderPostingModal({
             <dt className={styles.muted}>
               {t('order.settlementAmount', '实际人民币结算金额（CNY）')}
             </dt>
-            <dd>{cny(current.settlementAmount)}</dd>
+            <dd>{orderCny(current.settlementAmount)}</dd>
           </div>
           {(current.accountId != null ||
             current.accountTitle ||

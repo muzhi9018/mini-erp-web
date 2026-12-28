@@ -139,7 +139,7 @@ export function PurchaseOrderBasicCard({
         <div className="grid gap-3 md:grid-cols-3">
           <div className="rounded border border-[var(--ant-color-success-border)] bg-[var(--ant-color-success-bg)] p-3">
             <div className="text-xs text-[var(--ant-color-text-secondary)]">
-              {t('purchase.colEmployeeAdvance', '员工垫付')}（
+              {t('purchase.colEmployeeAdvance', '员工垫付（CNY）')}（
               {advMode === 'FULL'
                 ? t('purchase.advanceFull', '全额垫付')
                 : advMode === 'PARTIAL'
@@ -165,7 +165,7 @@ export function PurchaseOrderBasicCard({
           </div>
           <div className="rounded border border-[var(--ant-color-primary-border)] bg-[var(--ant-color-primary-bg)] p-3">
             <div className="text-xs text-[var(--ant-color-text-secondary)]">
-              {t('purchase.colCompanyDirect', '公司直付额')}
+              {t('purchase.colCompanyDirect', '公司直付额（CNY）')}
             </div>
             <div className="mt-1 text-base font-semibold text-[var(--ant-color-primary-text)]">
               {cny(rev?.directAmount)}
@@ -201,7 +201,10 @@ export function PurchaseOrderBasicCard({
           </div>
           <div className="rounded border border-[var(--ant-color-border-secondary)] p-3">
             <div className="text-xs text-[var(--ant-color-text-secondary)]">
-              {t('purchase.supplierCumulativeReceived', '供应商累计已收')}
+              {t(
+                'purchase.supplierCumulativeReceived',
+                '供应商累计已收（CNY）',
+              )}
             </div>
             <div className="mt-1 text-base font-semibold">
               {cny(centsText(supplierReceivedCents))}

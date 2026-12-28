@@ -2,6 +2,7 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import { useAccess, useIntl } from '@umijs/max';
 import { useMemo } from 'react';
 import { useUserScopeKey } from '@/hooks/useUserScopeKey';
+import problemZh from '@/locales/zh-CN/problem';
 import {
   centsText,
   cny,
@@ -123,6 +124,7 @@ function sourceKey(type: Sales.ProblemLossSourceType, id: string): string {
  */
 export function buildLossSourceAnalysis(
   input: LossSourceAnalysisInput,
+  intl?: ReturnType<typeof useIntl>,
 ): LossSourceAnalysis {
   const currentId =
     input.currentProblemId != null ? String(input.currentProblemId) : undefined;
@@ -298,6 +300,11 @@ export function buildLossSourceAnalysis(
     );
   }
 
+  const label = (key: keyof typeof problemZh) =>
+    intl?.formatMessage(
+      { id: `problem.${key}`, defaultMessage: problemZh[key] },
+      { amount: cny(0) },
+    ) ?? problemZh[key].replace('{amount}', cny(0));
   const settlementCandidates: SourceCandidate[] = [];
   if (input.completion?.id && centsOf(input.completion.settlementAmount) > 0n) {
     const sid = String(input.completion.id);
@@ -316,7 +323,7 @@ export function buildLossSourceAnalysis(
       remainingCompensableCents: 0n,
       paymentOccupiedCents: totalCents,
       available: remRef > 0n,
-      label: `${code} · 原额 ${cny(centsText(totalCents))} · 可引用 ${cny(centsText(remRef))} · 仅追溯(可赔 CNY 0.00)`,
+      label: `${code} · ${label('candidateOriginal')} ${cny(centsText(totalCents))} · ${label('candidateAvailable')} ${cny(centsText(remRef))} · ${label('candidateTrace')}`,
     });
   }
 
@@ -353,7 +360,7 @@ export function buildLossSourceAnalysis(
       paymentOccupiedCents: paymentOccupied,
       purchaseOrderId: poId,
       available: remRef > 0n,
-      label: `${title} · 原额 ${cny(centsText(totalCents))} · 可引用 ${cny(centsText(remRef))} · 可赔 ${cny(centsText(remComp))}`,
+      label: `${title} · ${label('candidateOriginal')} ${cny(centsText(totalCents))} · ${label('candidateAvailable')} ${cny(centsText(remRef))} · ${label('candidateCap')} ${cny(centsText(remComp))}`,
     });
   }
 
@@ -380,7 +387,7 @@ export function buildLossSourceAnalysis(
       paymentOccupiedCents: paidCents,
       purchaseOrderId: poId,
       available: remRef > 0n,
-      label: `${title} · 原额 ${cny(centsText(totalCents))} · 可引用 ${cny(centsText(remRef))} · 已付 ${cny(centsText(paidCents))} · 可赔 ${cny(centsText(remComp))}`,
+      label: `${title} · ${label('candidateOriginal')} ${cny(centsText(totalCents))} · ${label('candidateAvailable')} ${cny(centsText(remRef))} · ${label('candidatePaid')} ${cny(centsText(paidCents))} · ${label('candidateCap')} ${cny(centsText(remComp))}`,
     });
   }
 
@@ -419,7 +426,7 @@ export function buildLossSourceAnalysis(
         sourceProblemArrangedCents: srcArranged,
         sourceProblemProgress: prob.compensationProgress,
         available: remRef > 0n,
-        label: `${prob.problemNumber} · ${li.description} · 原额 ${cny(centsText(totalCents))} · 可引用 ${cny(centsText(remRef))} · 已占用/已付 ${cny(centsText(srcOccupied))}/${cny(centsText(srcPaid))} · 同源可赔 ${cny(centsText(remComp))}`,
+        label: `${prob.problemNumber} · ${li.description} · ${label('candidateOriginal')} ${cny(centsText(totalCents))} · ${label('candidateAvailable')} ${cny(centsText(remRef))} · ${label('candidateOccupied')} ${cny(centsText(srcOccupied))}/${cny(centsText(srcPaid))} · ${label('candidateSharedCap')} ${cny(centsText(remComp))}`,
       });
     }
   }
@@ -786,18 +793,22 @@ export function useOrderLossSources({
         revMap.set(String(prob.id), revs);
       }
     });
-    return buildLossSourceAnalysis({
-      currentProblemId,
-      confirmedRevision,
-      completion: completionQuery.data,
-      costs: costsQuery.data,
-      purchases: purchasesQuery.data,
-      siblingProblems: siblingProblemsQuery.data?.records,
-      siblingRevisionsByProblemId: revMap,
-      statusByType,
-      referencesStatus: siblingStatus,
-    });
+    return buildLossSourceAnalysis(
+      {
+        currentProblemId,
+        confirmedRevision,
+        completion: completionQuery.data,
+        costs: costsQuery.data,
+        purchases: purchasesQuery.data,
+        siblingProblems: siblingProblemsQuery.data?.records,
+        siblingRevisionsByProblemId: revMap,
+        statusByType,
+        referencesStatus: siblingStatus,
+      },
+      intl,
+    );
   }, [
+    intl,
     completionQuery.data,
     confirmedRevision,
     confirmedSiblings,

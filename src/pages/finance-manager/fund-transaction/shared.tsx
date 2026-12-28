@@ -128,7 +128,7 @@ export function LedgerTable({
       render: (_, record) => record.accountTitle ?? '—',
     },
     {
-      title: t('finance.income', '收入'),
+      title: t('finance.income', '收入（CNY）'),
       dataIndex: 'amount',
       key: 'income',
       align: 'right',
@@ -137,7 +137,7 @@ export function LedgerTable({
         record.amount != null && record.amount >= 0 ? cny(record.amount) : '—',
     },
     {
-      title: t('finance.expense', '支出'),
+      title: t('finance.expense', '支出（CNY）'),
       dataIndex: 'amount',
       key: 'expense',
       align: 'right',
@@ -150,7 +150,7 @@ export function LedgerTable({
     ...(canBalance
       ? [
           {
-            title: t('finance.balanceAfter', '入账后余额'),
+            title: t('finance.balanceAfter', '入账后余额（CNY）'),
             dataIndex: 'balanceAfter',
             key: 'balanceAfter',
             align: 'right' as const,

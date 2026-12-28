@@ -300,7 +300,7 @@ export default function SupplierFormModal({
         ),
     },
     {
-      title: t('purchase.payColLocked', '锁定金额'),
+      title: t('purchase.payColLocked', '锁定金额（CNY）'),
       key: 'amount',
       align: 'right',
       search: false,

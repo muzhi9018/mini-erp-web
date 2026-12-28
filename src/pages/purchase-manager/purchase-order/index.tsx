@@ -617,7 +617,7 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
       render: (_, row) => <PurchaseBusinessTag order={row} />,
     },
     {
-      title: t('purchase.colTotalAmount', '采购总额'),
+      title: t('purchase.colTotalAmount', '采购总额（CNY）'),
       key: 'totalAmount',
       align: 'right',
       search: false,
@@ -644,7 +644,7 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
       },
     },
     {
-      title: t('purchase.colEmployeeAdvance', '员工垫付'),
+      title: t('purchase.colEmployeeAdvance', '员工垫付（CNY）'),
       key: 'advanceAmount',
       align: 'right',
       search: false,
@@ -652,7 +652,7 @@ function PurchaseListContent({ scopeKey }: { scopeKey: string }) {
       render: (_, row) => cny(row.currentRevision?.advanceAmount),
     },
     {
-      title: t('purchase.colCompanyDirect', '公司直付额'),
+      title: t('purchase.colCompanyDirect', '公司直付额（CNY）'),
       key: 'directAmount',
       align: 'right',
       search: false,

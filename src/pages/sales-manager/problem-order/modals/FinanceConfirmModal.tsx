@@ -312,7 +312,7 @@ export function FinanceConfirmModal({
           </div>
           <div>
             <div className={styles.muted}>
-              {t('problem.statNewLoss', '本次新增计损')}
+              {t('problem.statNewLoss', '本次新增计损（CNY）')}
             </div>
             <div className="font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
               {lossCents === 0n ? cny(0) : cny(centsText(summary.newLossCents))}
@@ -320,7 +320,7 @@ export function FinanceConfirmModal({
           </div>
           <div>
             <div className={styles.muted}>
-              {t('problem.lossSummaryMaxCompensable', '当前可赔付上限')}
+              {t('problem.lossSummaryMaxCompensable', '当前可赔付上限（CNY）')}
             </div>
             <div className="font-semibold tabular-nums text-[var(--ant-color-success)]">
               {lossCents === 0n
@@ -352,7 +352,7 @@ export function FinanceConfirmModal({
           </div>
           <div>
             <div className={styles.muted}>
-              {t('problem.fieldPlannedCompanyBear', '计划公司承担金额')}
+              {t('problem.fieldPlannedCompanyBear', '计划公司承担金额（CNY）')}
             </div>
             <div className="font-semibold tabular-nums">
               {plannedBearCents != null
@@ -473,7 +473,7 @@ export function FinanceConfirmModal({
                 <span>
                   {t(
                     'problem.fieldDeductionAvailable',
-                    '原订单剩余可扣销售提成额度',
+                    '原订单剩余可扣销售提成额度（CNY）',
                   )}
                   ：
                   <strong className="tabular-nums">

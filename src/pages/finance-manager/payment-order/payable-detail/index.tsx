@@ -167,7 +167,7 @@ function PayableDetailContent({ id }: { id: string }) {
       ),
     },
     {
-      title: t('purchase.plannedWriteoff', '计划核销'),
+      title: t('purchase.plannedWriteoff', '计划核销（CNY）'),
       dataIndex: 'amount',
       key: 'amount',
       align: 'right',
@@ -175,7 +175,7 @@ function PayableDetailContent({ id }: { id: string }) {
       render: (_, pay) => cny(pay.amount),
     },
     {
-      title: t('purchase.actualWriteoff', '实际核销'),
+      title: t('purchase.actualWriteoff', '实际核销（CNY）'),
       dataIndex: 'netPaidAmount',
       key: 'netPaidAmount',
       align: 'right',
@@ -183,7 +183,7 @@ function PayableDetailContent({ id }: { id: string }) {
       render: (_, pay) => cny(pay.netPaidAmount),
     },
     {
-      title: t('purchase.payColRemaining', '未执行'),
+      title: t('purchase.payColRemaining', '未执行（CNY）'),
       dataIndex: 'remainingAmount',
       key: 'remainingAmount',
       align: 'right',
@@ -311,7 +311,7 @@ function PayableDetailContent({ id }: { id: string }) {
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div className={`${styles.panel} p-4`}>
             <div className={styles.muted}>
-              {t('purchase.payableColTotal', '账面全额')}
+              {t('purchase.payableColTotal', '账面全额（CNY）')}
             </div>
             <div className="mt-1 text-xl font-semibold tabular-nums">
               {cny(payable.totalAmount)}
@@ -329,7 +329,7 @@ function PayableDetailContent({ id }: { id: string }) {
           </div>
           <div className={`${styles.panel} p-4`}>
             <div className={styles.muted}>
-              {t('purchase.payableColPaid', '已核销')}
+              {t('purchase.payableColPaid', '已核销（CNY）')}
             </div>
             <div className="mt-1 text-xl font-semibold tabular-nums text-[var(--ant-color-success)]">
               {cny(payable.paidAmount)}
@@ -340,7 +340,7 @@ function PayableDetailContent({ id }: { id: string }) {
           </div>
           <div className={`${styles.panel} p-4`}>
             <div className={styles.muted}>
-              {t('purchase.payableColUnpaid', '未核销')}
+              {t('purchase.payableColUnpaid', '未核销（CNY）')}
             </div>
             <div className="mt-1 text-xl font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
               {cny(payable.unpaidAmount)}
@@ -353,7 +353,7 @@ function PayableDetailContent({ id }: { id: string }) {
           </div>
           <div className={`${styles.panel} p-4`}>
             <div className={styles.muted}>
-              {t('purchase.payableColPlanned', '已安排核销')}
+              {t('purchase.payableColPlanned', '已安排核销（CNY）')}
             </div>
             <div className="mt-1 text-xl font-semibold tabular-nums">
               {cny(payable.plannedWriteoffAmount)}
@@ -525,7 +525,10 @@ function PayableDetailContent({ id }: { id: string }) {
                   className={`${styles.muted} inline-flex items-center gap-1.5 text-xs`}
                 >
                   <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
-                  {t('purchase.payableSplitEmpTitle', '员工垫付报销核销')}
+                  {t(
+                    'purchase.payableSplitEmpTitle',
+                    '员工垫付报销核销（CNY）',
+                  )}
                 </span>
                 <strong className="text-lg font-semibold tabular-nums">
                   {cny(payable.advanceAmount)}
@@ -552,7 +555,10 @@ function PayableDetailContent({ id }: { id: string }) {
                   className={`${styles.muted} inline-flex items-center gap-1.5 text-xs`}
                 >
                   <span className="inline-block h-2 w-2 rounded-full bg-blue-500" />
-                  {t('purchase.payableSplitDirectTitle', '公司直付供应商')}
+                  {t(
+                    'purchase.payableSplitDirectTitle',
+                    '公司直付供应商（CNY）',
+                  )}
                 </span>
                 <strong className="text-lg font-semibold tabular-nums">
                   {cny(payable.directAmount)}

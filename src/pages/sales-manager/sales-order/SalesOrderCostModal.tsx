@@ -13,6 +13,7 @@ import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import { createOrderCost } from '@/services/finance/salesOrderFinance';
+import { currencySymbol } from '@/utils/money';
 import { useStyles } from '../shared/style';
 import { errorMessage } from '../shared/ui';
 import { orderModalStyles, useOrderStyles } from './style';
@@ -157,8 +158,8 @@ export default function SalesOrderCostModal({
           />
           <ProFormText
             name="amount"
-            label={t('order.costAmountCny', '金额 · CNY')}
-            fieldProps={{ inputMode: 'decimal', prefix: '¥' }}
+            label={t('order.costAmountCny', '金额（CNY）')}
+            fieldProps={{ inputMode: 'decimal', prefix: currencySymbol('CNY') }}
             rules={[
               {
                 validator: (_, value) => {

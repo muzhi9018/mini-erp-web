@@ -139,7 +139,7 @@ export function CompensationTab({
       ),
     },
     {
-      title: t('purchase.payColLocked', '锁定金额'),
+      title: t('purchase.payColLocked', '锁定金额（CNY）'),
       dataIndex: 'amount',
       key: 'amount',
       width: 115,
@@ -148,7 +148,7 @@ export function CompensationTab({
       render: (_, row) => <strong>{cny(row.amount)}</strong>,
     },
     {
-      title: t('purchase.payColPaidShort', '已付'),
+      title: t('purchase.payColPaidShort', '已付（CNY）'),
       dataIndex: 'netPaidAmount',
       key: 'netPaidAmount',
       width: 97,
@@ -158,7 +158,7 @@ export function CompensationTab({
       render: (_, row) => cny(row.netPaidAmount),
     },
     {
-      title: t('purchase.payColRemainingShort', '未付'),
+      title: t('purchase.payColRemainingShort', '未付（CNY）'),
       dataIndex: 'remainingAmount',
       key: 'remainingAmount',
       width: 115,

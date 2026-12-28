@@ -152,7 +152,7 @@ export default function ReimbursementOrderSupplementModal({
               ),
             },
             {
-              label: t('purchase.reimbColAmount', '报销金额'),
+              label: t('purchase.reimbColAmount', '报销金额（CNY）'),
               children: (
                 <span className="font-semibold">
                   {cny(reimbursement.amount)}（{reimbursement.employeeName}）

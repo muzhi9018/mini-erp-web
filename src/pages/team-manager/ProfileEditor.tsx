@@ -8,6 +8,7 @@ import teamAgentZh from '@/locales/zh-CN/teamAgent';
 import teamMineZh from '@/locales/zh-CN/teamMySalespeople';
 import teamSalesZh from '@/locales/zh-CN/teamSalesperson';
 import { updateCommission } from '@/services/team/salesperson';
+import { currencySymbol } from '@/utils/money';
 import { ProfileDiff } from './ChangeHistory';
 import { teamModalStyles, useStyles } from './index.style';
 import {
@@ -559,7 +560,7 @@ export default function ProfileEditor({
                     >
                       <Input
                         inputMode="decimal"
-                        prefix="CNY"
+                        prefix={currencySymbol('CNY')}
                         autoComplete="off"
                         readOnly={!permissions.salaryWrite}
                         placeholder={t('team.salaryUnconfigured', '未配置')}

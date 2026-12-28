@@ -13,15 +13,31 @@ export const orderPermission = (action: string) =>
 export const financePermission = (action: string) =>
   `finance-manager:${action}`;
 
-/** 订单模块统一以 ISO 币种代码前缀展示金额（如 CNY 1,000.00 / TWD 1,000.00），避免与财务区域混用 ¥ / CNY。 */
-export function orderMoney(value?: string | number | null, currency?: string) {
+export { money as orderMoney };
+
+function formatOrderCny(
+  value: string | number | null | undefined,
+  decimals: 2 | 6,
+) {
   if (value == null || value === '') return '—';
-  const formatted = money(value);
-  if (formatted === '—') return '—';
-  const signed = formatted.startsWith('-')
-    ? `−${formatted.slice(1)}`
-    : formatted;
-  return currency ? `${currency} ${signed}` : signed;
+  const text =
+    typeof value === 'number'
+      ? Number.isFinite(value)
+        ? value.toFixed(decimals)
+        : ''
+      : value.trim();
+  if (!/^-?\d+(?:\.\d+)?$/.test(text)) return '—';
+  return money(text, 'CNY', decimals);
+}
+
+/** 订单模块内 CNY 金额统一以 ¥ 前缀展示（两位小数，负数格式为 − ¥ ...）。 */
+export function orderCny(value?: string | number | null) {
+  return formatOrderCny(value, 2);
+}
+
+/** 订单模块内提成六位中间值统一以 ¥ 前缀展示（不参与计算，最终金额仍用 orderCny）。 */
+export function orderCny6(value?: string | number | null) {
+  return formatOrderCny(value, 6);
 }
 
 export type TextKey = keyof typeof zh;

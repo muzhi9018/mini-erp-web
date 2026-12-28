@@ -2,6 +2,7 @@ import { Alert, Input, Radio, Tag } from 'antd';
 import type { ReactNode } from 'react';
 import { Field } from '@/components/Field';
 import { useI18n } from '@/hooks/useI18n';
+import { currencySymbol } from '@/utils/money';
 
 export type DeductionFieldsValue = {
   needDeduction: boolean;
@@ -62,7 +63,7 @@ export function DeductionFields({
               {(id) => (
                 <Input
                   id={id}
-                  prefix="¥"
+                  prefix={currencySymbol('CNY')}
                   inputMode="decimal"
                   value={value.deductionAmountRaw}
                   onChange={(event) =>

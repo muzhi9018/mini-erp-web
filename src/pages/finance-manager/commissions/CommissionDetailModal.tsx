@@ -11,6 +11,7 @@ import {
   getSalesCommissionDetail,
 } from '@/services/finance/commissions';
 import { dateText } from '@/utils/date';
+import { money } from '@/utils/money';
 import { centsText, cny, cny6, toCents } from '../shared';
 import CommissionPayoutStatusTag from './PayoutStatusTag';
 
@@ -127,7 +128,7 @@ export default function CommissionDetailModal({
       key: 'costItemName',
     },
     {
-      title: t('finance.amount', '金额'),
+      title: t('finance.fixedAmount', '金额（CNY）'),
       dataIndex: 'amount',
       key: 'amount',
       align: 'right',
@@ -170,7 +171,7 @@ export default function CommissionDetailModal({
       key: 'desc',
     },
     {
-      title: t('finance.commissionEntriesAmount', '金额'),
+      title: t('finance.commissionEntriesAmount', '金额（CNY）'),
       dataIndex: 'amount',
       key: 'amount',
       align: 'right',
@@ -197,7 +198,7 @@ export default function CommissionDetailModal({
     ? [
         {
           key: 'profit',
-          name: t('finance.commissionStepProfit', '提成前利润'),
+          name: t('finance.commissionStepProfit', '提成前利润（CNY）'),
           expr:
             profit <= 0
               ? t(
@@ -213,7 +214,7 @@ export default function CommissionDetailModal({
         },
         {
           key: 'gross',
-          name: t('finance.commissionStepGross', '原销售提成 S'),
+          name: t('finance.commissionStepGross', '原销售提成 S（CNY）'),
           expr: t(
             'finance.commissionStepGrossExpr',
             '提成前利润 × 销售比例 {rate}%（保留六位中间值）',
@@ -226,7 +227,7 @@ export default function CommissionDetailModal({
         },
         {
           key: 'a1',
-          name: t('finance.commissionStepA1', '代理转分 A1'),
+          name: t('finance.commissionStepA1', '代理转分 A1（CNY）'),
           expr: noAgent
             ? t('finance.commissionStepNoAgentExpr', '无代理 · 不适用')
             : t(
@@ -242,7 +243,7 @@ export default function CommissionDetailModal({
         },
         {
           key: 'a2',
-          name: t('finance.commissionStepA2', '公司承担 A2'),
+          name: t('finance.commissionStepA2', '公司承担 A2（CNY）'),
           expr: noAgent
             ? t('finance.commissionStepNoAgentExpr', '无代理 · 不适用')
             : t(
@@ -386,8 +387,11 @@ export default function CommissionDetailModal({
               <div className="grid min-w-0 gap-0.5 rounded-[9px] border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-3 py-2.5">
                 <span className="text-xs text-[var(--ant-color-text-secondary)]">
                   {kind === 'sales'
-                    ? t('finance.commissionSalesAmount', '销售提成金额')
-                    : t('finance.commissionDetailAgentAmount', '代理佣金金额')}
+                    ? t('finance.commissionSalesAmount', '销售提成金额（CNY）')
+                    : t(
+                        'finance.commissionDetailAgentAmount',
+                        '代理佣金金额（CNY）',
+                      )}
                 </span>
                 <strong className="text-lg leading-tight tabular-nums">
                   {cny(amount)}
@@ -399,8 +403,14 @@ export default function CommissionDetailModal({
               <div className="grid min-w-0 gap-0.5 rounded-[9px] border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] px-3 py-2.5">
                 <span className="text-xs text-[var(--ant-color-text-secondary)]">
                   {kind === 'sales'
-                    ? t('finance.commissionStatPaidSales', '已随工资发放')
-                    : t('finance.commissionPaidAgentNet', '已发佣金净额')}
+                    ? t(
+                        'finance.commissionStatPaidSales',
+                        '已随工资发放（CNY）',
+                      )
+                    : t(
+                        'finance.commissionPaidAgentNet',
+                        '已发佣金净额（CNY）',
+                      )}
                 </span>
                 <strong className="text-lg leading-tight tabular-nums">
                   {paidValue}
@@ -412,8 +422,14 @@ export default function CommissionDetailModal({
               <div className="grid min-w-0 gap-0.5 rounded-[9px] border border-solid border-[color-mix(in_srgb,var(--ant-color-primary)_30%,var(--ant-color-border-secondary))] bg-[var(--ant-color-primary-bg)] px-3 py-2.5">
                 <span className="text-xs text-[var(--ant-color-text-secondary)]">
                   {kind === 'sales'
-                    ? t('finance.commissionStatPendingSales', '待随工资发放')
-                    : t('finance.commissionStatPendingAgent', '待发佣金')}
+                    ? t(
+                        'finance.commissionStatPendingSales',
+                        '待随工资发放（CNY）',
+                      )
+                    : t(
+                        'finance.commissionStatPendingAgent',
+                        '待发佣金（CNY）',
+                      )}
                 </span>
                 <strong className="text-lg leading-tight text-[var(--ant-color-primary-text)] tabular-nums">
                   {remainingValue}
@@ -485,7 +501,7 @@ export default function CommissionDetailModal({
                   <span className="text-xs text-[var(--ant-color-text-secondary)]">
                     {t(
                       'finance.commissionOutcomeSales',
-                      '销售应得 round2(S − A1)',
+                      '销售应得 round2(S − A1)（CNY）',
                     )}
                   </span>
                   <strong className="text-lg font-semibold tabular-nums">
@@ -519,7 +535,7 @@ export default function CommissionDetailModal({
                   <span className="text-xs text-[var(--ant-color-text-secondary)]">
                     {t(
                       'finance.commissionOutcomeAgent',
-                      '代理应得 round2(A1 + A2)',
+                      '代理应得 round2(A1 + A2)（CNY）',
                     )}
                   </span>
                   <strong className="text-lg font-semibold tabular-nums">
@@ -547,7 +563,10 @@ export default function CommissionDetailModal({
                 </div>
                 <div className="grid gap-0.5 rounded-[10px] border border-solid border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-fill-alter)] p-3">
                   <span className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {t('finance.commissionOutcomeProfit', '公司最终利润')}
+                    {t(
+                      'finance.commissionOutcomeProfit',
+                      '公司最终利润（CNY）',
+                    )}
                   </span>
                   <strong className="text-lg font-semibold tabular-nums">
                     {cny(data.finalProfitAmount)}
@@ -626,28 +645,40 @@ export default function CommissionDetailModal({
             <dl className="m-0 grid grid-cols-2 gap-x-8 gap-y-4 px-5 py-4 md:grid-cols-3">
               <Fact label={t('finance.commissionOrderAmount', '订单金额')}>
                 {data.orderCurrency
-                  ? `${data.orderAmount ?? '—'} ${data.orderCurrency}`
+                  ? money(data.orderAmount, data.orderCurrency)
                   : cny(data.orderAmount)}
               </Fact>
-              <Fact label={t('finance.commissionSettlement', '服务商结算金额')}>
+              <Fact
+                label={t(
+                  'finance.commissionSettlement',
+                  '服务商结算金额（CNY）',
+                )}
+              >
                 {cny(data.settlementAmount)}
               </Fact>
-              <Fact label={t('finance.commissionPurchaseCost', '采购成本')}>
+              <Fact
+                label={t('finance.commissionPurchaseCost', '采购成本（CNY）')}
+              >
                 {cny(data.purchaseCostAmount)}
               </Fact>
-              <Fact label={t('finance.commissionOtherCost', '其他成本')}>
+              <Fact label={t('finance.commissionOtherCost', '其他成本（CNY）')}>
                 {cny(data.otherCostAmount)}
               </Fact>
-              <Fact label={t('finance.commissionTotalCost', '总成本')}>
+              <Fact label={t('finance.commissionTotalCost', '总成本（CNY）')}>
                 {cny(data.totalCostAmount)}
               </Fact>
-              <Fact label={t('finance.commissionProfitBefore', '提成前利润 P')}>
+              <Fact
+                label={t(
+                  'finance.commissionProfitBefore',
+                  '提成前利润 P（CNY）',
+                )}
+              >
                 {cny(data.profitAmount)}
               </Fact>
               <Fact
                 label={t(
                   'finance.commissionBaseLabel',
-                  '提成基数 B = max(P, 0)',
+                  '提成基数 B = max(P, 0)（CNY）',
                 )}
               >
                 {cny(data.commissionBase)}

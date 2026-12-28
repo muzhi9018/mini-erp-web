@@ -108,7 +108,7 @@ export function SupplierPayablesTab({
       ),
     },
     {
-      title: t('purchase.payableColTotal', '账面全额'),
+      title: t('purchase.payableColTotal', '账面全额（CNY）'),
       dataIndex: 'totalAmount',
       key: 'totalAmount',
       width: 128,
@@ -117,7 +117,7 @@ export function SupplierPayablesTab({
       render: (_, row) => <strong>{cny(row.totalAmount)}</strong>,
     },
     {
-      title: t('purchase.payableColPaid', '已核销'),
+      title: t('purchase.payableColPaid', '已核销（CNY）'),
       dataIndex: 'paidAmount',
       key: 'paidAmount',
       width: 128,
@@ -126,7 +126,7 @@ export function SupplierPayablesTab({
       render: (_, row) => cny(row.paidAmount),
     },
     {
-      title: t('purchase.payableColUnpaid', '未核销'),
+      title: t('purchase.payableColUnpaid', '未核销（CNY）'),
       dataIndex: 'unpaidAmount',
       key: 'unpaidAmount',
       width: 128,
@@ -135,7 +135,7 @@ export function SupplierPayablesTab({
       render: (_, row) => cny(row.unpaidAmount),
     },
     {
-      title: t('purchase.payableColPlanned', '已安排核销'),
+      title: t('purchase.payableColPlanned', '已安排核销（CNY）'),
       dataIndex: 'plannedWriteoffAmount',
       key: 'plannedWriteoffAmount',
       width: 128,

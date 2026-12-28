@@ -1,6 +1,7 @@
 import { Input } from 'antd';
 import { Field } from '@/components/Field';
 import { useI18n } from '@/hooks/useI18n';
+import { currencySymbol } from '@/utils/money';
 
 function isZeroLossAmountInput(value: string) {
   const trimmed = value.trim();
@@ -32,7 +33,7 @@ export function LossAmountFields({
         {(id) => (
           <Input
             id={id}
-            prefix="¥"
+            prefix={currencySymbol('CNY')}
             inputMode="decimal"
             placeholder={t(
               'problem.fieldLossAmountPlaceholder',

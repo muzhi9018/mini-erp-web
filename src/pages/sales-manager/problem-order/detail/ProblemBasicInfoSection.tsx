@@ -21,7 +21,7 @@ export function ProblemBasicInfoSection({
   const t = useI18n();
   const { styles } = useStyles();
   return (
-    <Panel title={t('problem.detailSectionInfo', '问题说明与原订单溯源')}>
+    <Panel title={t('problem.detailSectionInfo', '问题详情与原订单溯源')}>
       <div className="mt-3 grid gap-4">
         <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div>
@@ -79,7 +79,7 @@ export function ProblemBasicInfoSection({
           </div>
           <div>
             <dt className={styles.muted}>
-              {t('problem.fieldOrderOriginalProfit', '原订单公司最终利润')}
+              {t('problem.detailOriginalProfit', '原完结公司利润（CNY）')}
             </dt>
             <dd className="m-0 font-semibold tabular-nums">
               {problem.orderPosted && problem.orderOriginalFinalProfit != null
@@ -91,16 +91,19 @@ export function ProblemBasicInfoSection({
             <dt className={styles.muted}>
               {t(
                 'problem.fieldOrderCumulativeNewLoss',
-                '累计有效新增人民币损失',
+                '累计有效新增人民币损失（CNY）',
               )}
             </dt>
             <dd className="m-0 tabular-nums">
-              {cny(problem.orderTotalEffectiveNewLoss ?? 0)}
+              {cny(problem.orderTotalEffectiveNewLoss)}
             </dd>
           </div>
           <div>
             <dt className={styles.muted}>
-              {t('problem.fieldOrderAdjustedResult', '问题处理后经营结果')}
+              {t(
+                'problem.fieldOrderAdjustedResult',
+                '问题处理后经营结果（CNY）',
+              )}
             </dt>
             <dd className="m-0 font-semibold tabular-nums">
               {problem.orderPosted &&
@@ -114,7 +117,7 @@ export function ProblemBasicInfoSection({
         <div className="grid gap-3 border-t border-[var(--ant-color-border-secondary)] pt-3">
           <div>
             <div className={styles.muted}>
-              {t('problem.fieldDescription', '具体情况')}
+              {t('problem.detailDescription', '问题描述')}
             </div>
             <div className="mt-1 whitespace-pre-wrap text-sm">
               {problem.description}
@@ -133,15 +136,23 @@ export function ProblemBasicInfoSection({
               {t('problem.fieldResolution', '处理说明')}
             </div>
             <div className="mt-1 whitespace-pre-wrap text-sm">
-              {problem.resolution || '—'}
+              {problem.resolution ||
+                t('problem.detailNoResolution', '尚未补充处理说明')}
             </div>
           </div>
           <div>
             <div className={styles.muted}>
-              {t('problem.fieldAttachments', '问题证明附件')}
+              {t('problem.detailAttachments', '附件资料')}
             </div>
             <div className="mt-1">
-              <VoucherPreviewTrigger attachments={problem.attachments} />
+              <VoucherPreviewTrigger
+                attachments={problem.attachments}
+                label={t('problem.detailAttachmentCount', '{count} 份附件', {
+                  count: problem.attachments?.length ?? 0,
+                })}
+                emptyLabel={t('problem.detailNoAttachments', '暂无附件')}
+                previewTitle={t('problem.detailViewAttachments', '查看附件')}
+              />
             </div>
           </div>
         </div>

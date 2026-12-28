@@ -8,7 +8,6 @@ import { QueryStatus } from '@/components/QueryStatus';
 import { useI18n } from '@/hooks/useI18n';
 import { rememberOrderDetailReturn } from '@/models/orderFilters';
 import { payoutRoleLabel } from '@/pages/finance-manager/payouts/shared';
-import { cny } from '@/pages/finance-manager/shared';
 import PurchaseOrderFormModal from '@/pages/purchase-manager/purchase-order/PurchaseOrderFormModal';
 import {
   InvoiceStatusTag,
@@ -24,6 +23,7 @@ import {
 import { dateText } from '@/utils/date';
 import { useStyles } from '../shared/style';
 import { DetailEmpty, DetailPanel } from './detail/DetailPanel';
+import { orderCny } from './shared';
 import { useOrderStyles } from './style';
 
 export default function SalesOrderPurchasePanel({
@@ -101,7 +101,7 @@ export default function SalesOrderPurchasePanel({
       );
     return (
       <span className="tabular-nums whitespace-nowrap">
-        {cny(detail.data?.payable?.[field])}
+        {orderCny(detail.data?.payable?.[field])}
       </span>
     );
   }
@@ -198,34 +198,34 @@ export default function SalesOrderPurchasePanel({
       ),
     },
     {
-      title: t('purchase.colTotalAmount', '采购总额'),
+      title: t('purchase.colTotalAmount', '采购总额（CNY）'),
       key: 'totalAmount',
       align: 'right',
       render: (_, item) => (
         <strong className="tabular-nums whitespace-nowrap">
-          {cny(item.totalAmount)}
+          {orderCny(item.totalAmount)}
         </strong>
       ),
     },
     {
-      title: t('order.purchaseColPaidEmployee', '已付员工'),
+      title: t('order.purchaseColPaidEmployee', '已付员工（CNY）'),
       key: 'paidEmployee',
       align: 'right',
       render: (_, item) => paidAmount(item, 'companyReimbursedAmount'),
     },
     {
-      title: t('order.purchaseColPaidSupplier', '已付供应商'),
+      title: t('order.purchaseColPaidSupplier', '已付供应商（CNY）'),
       key: 'paidSupplier',
       align: 'right',
       render: (_, item) => paidAmount(item, 'companyDirectPaidAmount'),
     },
     {
-      title: t('order.purchaseColUnpaid', '剩余未付'),
+      title: t('order.purchaseColUnpaid', '剩余未付（CNY）'),
       key: 'unpaidAmount',
       align: 'right',
       render: (_, item) => (
         <span className="tabular-nums whitespace-nowrap">
-          {cny(item.unpaidAmount)}
+          {orderCny(item.unpaidAmount)}
         </span>
       ),
     },

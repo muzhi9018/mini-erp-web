@@ -115,15 +115,15 @@ export default function SelectSupplierPaymentModal({
                   </span>
                   <span className="grid gap-2 pl-6 text-xs sm:grid-cols-3">
                     <span>
-                      {t('purchase.payColLocked', '锁定金额')}{' '}
+                      {t('purchase.payColLocked', '锁定金额（CNY）')}{' '}
                       <strong>{cny(item.amount)}</strong>
                     </span>
                     <span>
-                      {t('purchase.payColPaid', '已执行')}{' '}
+                      {t('purchase.payColPaid', '已执行（CNY）')}{' '}
                       {cny(item.netPaidAmount)}
                     </span>
                     <span>
-                      {t('purchase.payColRemaining', '未执行')}{' '}
+                      {t('purchase.payColRemaining', '未执行（CNY）')}{' '}
                       <strong className="text-[var(--ant-color-primary-text)]">
                         {cny(item.remainingAmount)}
                       </strong>

@@ -22,6 +22,7 @@ import { correctFundTransaction } from '@/services/finance/fundTransaction';
 import { linkFundTransactionAttachments } from '@/services/finance/fundTransactionAttachment';
 import { dateText } from '@/utils/date';
 import { errorMessage } from '@/utils/error';
+import { currencySymbol } from '@/utils/money';
 import { useFinanceRefresh } from '../refresh';
 import {
   absAmount,
@@ -330,7 +331,7 @@ export function CorrectModal({
             },
             {
               key: 'amount',
-              label: t('finance.amount', '金额'),
+              label: t('finance.fixedAmount', '金额（CNY）'),
               children: cny(record.amount),
             },
             {
@@ -405,7 +406,7 @@ export function CorrectModal({
           </Form.Item>
           {mode === 'general' ? (
             <Form.Item
-              label={t('finance.correctAmount', '重记金额（幅值）')}
+              label={t('finance.correctAmount', '重记金额（幅值）（CNY）')}
               name="amount"
               rules={[
                 {
@@ -439,10 +440,12 @@ export function CorrectModal({
                 },
               ]}
             >
-              <Input inputMode="decimal" prefix="¥" />
+              <Input inputMode="decimal" prefix={currencySymbol('CNY')} />
             </Form.Item>
           ) : (
-            <Form.Item label={t('finance.correctAmount', '重记金额（幅值）')}>
+            <Form.Item
+              label={t('finance.correctAmount', '重记金额（幅值）（CNY）')}
+            >
               <Input value={cny(record.amount)} readOnly />
             </Form.Item>
           )}

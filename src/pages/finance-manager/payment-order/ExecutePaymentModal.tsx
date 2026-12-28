@@ -46,6 +46,7 @@ import {
 import { getProblemPayments } from '@/services/sales/salesOrderProblem';
 import { FUND_TRANSACTION_VOUCHER_MODEL } from '@/services/system/attachment';
 import { errorMessage } from '@/utils/error';
+import { currencySymbol } from '@/utils/money';
 import { PaymentExecutionSummary } from './components/PaymentExecutionSummary';
 import { PendingExecutionAlert } from './components/PendingExecutionAlert';
 import { paymentBusinessTypeKey } from './paymentOrderFilters';
@@ -816,7 +817,8 @@ export default function ExecutePaymentModal({
                     {afterPayRemainingCents === 0n
                       ? t(
                           'purchase.executePayFullHint',
-                          '本次实付后该付款单将付清（余 CNY 0.00）',
+                          '本次实付后该付款单将付清（余 {amount}）',
+                          { amount: cny(0) },
                         )
                       : t(
                           'purchase.executePayPartialHint',
@@ -1005,7 +1007,7 @@ export default function ExecutePaymentModal({
                     personnel
                       ? t(
                           'purchase.payPayoutAmountLabel',
-                          '整单发放金额（只读，CNY）',
+                          '整单发放金额（只读）（CNY）',
                         )
                       : t(
                           'purchase.executePayAmount',
@@ -1042,7 +1044,7 @@ export default function ExecutePaymentModal({
                       <div>
                         <Input
                           id={id}
-                          prefix="¥"
+                          prefix={currencySymbol('CNY')}
                           inputMode="decimal"
                           disabled={Boolean(pending)}
                           value={amountRaw}
@@ -1079,7 +1081,8 @@ export default function ExecutePaymentModal({
                               {afterPayRemainingCents === 0n
                                 ? t(
                                     'purchase.executePayFullHint',
-                                    '本次实付后该付款单将付清（余 CNY 0.00）',
+                                    '本次实付后该付款单将付清（余 {amount}）',
+                                    { amount: cny(0) },
                                   )
                                 : t(
                                     'purchase.executePayPartialHint',

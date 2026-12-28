@@ -9,6 +9,7 @@ import { useEffect, useRef } from 'react';
 import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useI18n } from '@/hooks/useI18n';
 import { centsText, cny } from '@/pages/finance-manager/shared';
+import { currencySymbol } from '@/utils/money';
 import { calcLineAmountCents } from '../shared/model';
 
 export type DraftLine = {
@@ -164,7 +165,7 @@ export function PurchaseOrderItemsEditor({
       render: (_, line) => (
         <Input
           inputMode="decimal"
-          prefix="¥"
+          prefix={currencySymbol('CNY')}
           allowClear
           value={line.unitPrice}
           placeholder={t('purchase.waitingUnitPrice', '待填单价')}
@@ -185,7 +186,7 @@ export function PurchaseOrderItemsEditor({
       render: (_, line) => {
         const lineCents = calcLineAmountCents(line.quantity, line.unitPrice);
         return line.unitPrice.trim() && lineCents != null ? (
-          <strong>¥ {centsText(lineCents)}</strong>
+          <strong>{cny(centsText(lineCents))}</strong>
         ) : (
           <span className={styles.muted}>
             {t('purchase.waitingUnitPrice', '待填单价')}
@@ -306,7 +307,7 @@ export function PurchaseOrderItemsEditor({
               </span>
             </div>
             <div className="text-sm font-semibold">
-              {t('purchase.itemsTotalLabel', '采购项合计')}：
+              {t('purchase.itemsTotalLabel', '采购项合计（CNY）')}：
               <span className="text-base text-[var(--ant-color-primary)]">
                 {cny(centsText(totalCents))}
               </span>
