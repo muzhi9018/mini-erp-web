@@ -1,3 +1,4 @@
+import { CheckOutlined, PaperClipOutlined } from '@ant-design/icons';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useModel } from '@umijs/max';
 import {
@@ -12,9 +13,15 @@ import {
   type UploadFile,
 } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { Field } from '@/components/Field';
-import { useStyles } from '@/components/WorkspacePage/index.style';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
@@ -47,12 +54,11 @@ import { currencySymbol } from '@/utils/money';
 import { cleanInput } from '@/utils/string';
 import {
   type AdvanceMode,
-  calcLineAmountCents,
   calcPurchaseSplit,
   centsToNumber,
   detectAdvanceMode,
+  evaluatePurchaseLine,
   validateChangePaidProtection,
-  validateQuantity,
 } from '../shared/model';
 import { formatPaidProtectionViolation } from '../shared/ui';
 import OrderPickerModal from './OrderPickerModal';
@@ -61,6 +67,7 @@ import {
   type DraftLine,
   PurchaseOrderItemsEditor,
 } from './PurchaseOrderItemsEditor';
+import { usePurchaseFormModalStyles } from './purchaseFormModal.style';
 
 let lineSeq = 1;
 const nextLineKey = () => `po-line-${lineSeq++}`;
@@ -114,11 +121,12 @@ export default function PurchaseOrderFormModal({
   onSaved: (saved: Purchase.PurchaseOrder) => void;
 }) {
   const t = useI18n();
-  const { styles } = useStyles();
+  const { styles, cx } = usePurchaseFormModalStyles();
   const { message, modal } = App.useApp();
   const { initialState } = useModel('@@initialState');
   const currentUser = initialState?.currentUser;
   const scopeKey = useUserScopeKey();
+  const invoiceCheckId = useId();
   useRestoreFocus();
 
   const baseRev =
@@ -283,50 +291,201 @@ export default function PurchaseOrderFormModal({
     return list;
   }, [baseRev?.employeeId, baseRev?.employeeName, usersQuery.data]);
 
-  const totalCents = useMemo(() => {
-    let sum = 0n;
-    for (const line of lines) {
-      const c = calcLineAmountCents(line.quantity, line.unitPrice);
-      if (c != null) sum += c;
+  // 严格对照原型：只有全部采购项名称、数量与单价均填写完整且合法时才汇总采购总额，否则返回 null（不展示部分金额）。
+  const itemsSummary = useMemo(() => {
+    if (!lines.length) {
+      return {
+        totalCents: null as bigint | null,
+        status: 'empty' as const,
+        message: t(
+          'purchase.splitPendingEmptyMsg',
+          '请先选择关联订单或添加采购明细并填写单价。',
+        ),
+      };
     }
-    return sum;
-  }, [lines]);
+    if (lines.some((line) => !line.unitPrice.trim())) {
+      return {
+        totalCents: null,
+        status: 'missing_price' as const,
+        message: t(
+          'purchase.splitPendingMissingPriceMsg',
+          '请填写全部采购项的采购单价（CNY）后自动汇总金额。',
+        ),
+      };
+    }
+    let sum = 0n;
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (!line.productName.trim()) {
+        return {
+          totalCents: null,
+          status: 'missing_name' as const,
+          message: t(
+            'purchase.splitPendingMissingNameMsg',
+            '第 {index} 项须填写采购项名称。',
+            { index: i + 1 },
+          ),
+        };
+      }
+      const lineEval = evaluatePurchaseLine(line);
+      if (!lineEval.ok) {
+        return {
+          totalCents: null,
+          status: 'invalid' as const,
+          message: t(
+            'purchase.splitPendingInvalidItemMsg',
+            '请检查采购明细的数量与单价格式后自动汇总金额。',
+          ),
+        };
+      }
+      sum += lineEval.amountCents;
+    }
+    if (sum <= 0n) {
+      return {
+        totalCents: null,
+        status: 'invalid' as const,
+        message: t('purchase.validationTotalPositive', '采购总额必须大于 0'),
+      };
+    }
+    return {
+      totalCents: sum,
+      status: 'ready' as const,
+      message: '',
+    };
+  }, [lines, t]);
 
-  const split = useMemo(
-    () =>
-      calcPurchaseSplit({
-        totalCents,
-        advanceMode,
-        partialAdvanceRaw,
-        paymentTerm,
-        depositRaw,
-      }),
-    [advanceMode, depositRaw, partialAdvanceRaw, paymentTerm, totalCents],
-  );
+  const totalCents = itemsSummary.totalCents;
+
+  // 实时拆账与行内提示状态（严格对应原型 preview() 的全部状态机分支）
+  const paymentPreview = useMemo(() => {
+    if (totalCents == null) {
+      return {
+        kind: 'pending_items' as const,
+        advanceCents: null as bigint | null,
+        directCents: null as bigint | null,
+        depositCents: null as bigint | null,
+        balanceCents: null as bigint | null,
+        advanceError: '',
+        depositError: '',
+        empPct: 0,
+        compPct: 0,
+      };
+    }
+
+    if (advanceMode === 'PARTIAL' && !partialAdvanceRaw.trim()) {
+      return {
+        kind: 'pending_advance' as const,
+        advanceCents: null as bigint | null,
+        directCents: null as bigint | null,
+        depositCents: null as bigint | null,
+        balanceCents: null as bigint | null,
+        advanceError: '',
+        depositError: '',
+        empPct: 0,
+        compPct: 0,
+      };
+    }
+
+    const baseSplit = calcPurchaseSplit({
+      totalCents,
+      advanceMode,
+      partialAdvanceRaw,
+      paymentTerm,
+      depositRaw,
+    });
+
+    if (advanceMode === 'PARTIAL') {
+      const advRes = parseAmountResult(partialAdvanceRaw, { positive: true });
+      if (
+        advRes.value == null ||
+        baseSplit.advanceCents == null ||
+        baseSplit.advanceCents <= 0n ||
+        baseSplit.advanceCents >= totalCents
+      ) {
+        return {
+          kind: 'error_advance' as const,
+          advanceCents: null as bigint | null,
+          directCents: null as bigint | null,
+          depositCents: null as bigint | null,
+          balanceCents: null as bigint | null,
+          advanceError: t(
+            'purchase.validationAdvanceAmountInvalid',
+            '部分垫付金额须大于 0 且严格小于采购总额',
+          ),
+          depositError: '',
+          empPct: 0,
+          compPct: 0,
+        };
+      }
+    }
+
+    const advanceCents = baseSplit.advanceCents ?? 0n;
+    const directCents = totalCents - advanceCents;
+    let depositError = '';
+    if (
+      advanceMode !== 'FULL' &&
+      paymentTerm === 'SPLIT' &&
+      depositRaw.trim()
+    ) {
+      const depRes = parseAmountResult(depositRaw, { positive: true });
+      if (
+        depRes.value == null ||
+        baseSplit.depositCents == null ||
+        baseSplit.depositCents <= 0n ||
+        baseSplit.depositCents >= directCents
+      ) {
+        depositError = t(
+          'purchase.validationDepositInvalid',
+          '订金金额须大于 0 且严格小于公司直付金额',
+        );
+      }
+    }
+
+    const empPct =
+      totalCents > 0n ? Number((advanceCents * 1000n) / totalCents) / 10 : 0;
+    const compPct = Math.max(0, Number((100 - empPct).toFixed(1)));
+
+    return {
+      kind: depositError ? ('error_deposit' as const) : ('ok' as const),
+      advanceCents,
+      directCents,
+      depositCents: depositError ? null : baseSplit.depositCents,
+      balanceCents: depositError ? null : baseSplit.balanceCents,
+      advanceError: '',
+      depositError,
+      empPct,
+      compPct,
+    };
+  }, [advanceMode, depositRaw, partialAdvanceRaw, paymentTerm, t, totalCents]);
 
   // C4 变更实时检查已实付保护
   const paidViolations = useMemo(() => {
     if (mode !== 'change' || !baseRev || !order) return [];
-    if (split.advanceCents == null || split.directCents == null) return [];
+    if (
+      paymentPreview.advanceCents == null ||
+      paymentPreview.directCents == null
+    ) {
+      return [];
+    }
     return validateChangePaidProtection({
       currentRevision: baseRev,
       payments: order.payments ?? [],
       nextSupplierId: supplierId || baseRev.supplierId,
-      nextAdvanceCents: split.advanceCents,
-      nextDirectCents: split.directCents,
+      nextAdvanceCents: paymentPreview.advanceCents,
+      nextDirectCents: paymentPreview.directCents,
       nextEmployeeId: advanceMode === 'NONE' ? null : employeeId || null,
       nextPaymentTerm: advanceMode === 'FULL' ? null : paymentTerm,
       nextDepositCents:
         advanceMode === 'FULL'
           ? 0n
           : paymentTerm === 'SPLIT'
-            ? split.depositCents
+            ? paymentPreview.depositCents
             : 0n,
       nextBalanceCents:
         advanceMode === 'FULL'
           ? 0n
           : paymentTerm === 'SPLIT'
-            ? split.balanceCents
+            ? paymentPreview.balanceCents
             : 0n,
     });
   }, [
@@ -335,11 +494,11 @@ export default function PurchaseOrderFormModal({
     employeeId,
     mode,
     order,
+    paymentPreview.advanceCents,
+    paymentPreview.balanceCents,
+    paymentPreview.depositCents,
+    paymentPreview.directCents,
     paymentTerm,
-    split.advanceCents,
-    split.balanceCents,
-    split.depositCents,
-    split.directCents,
     supplierId,
   ]);
 
@@ -366,11 +525,7 @@ export default function PurchaseOrderFormModal({
   };
 
   const confirmAndImportOrder = (orderId: Purchase.Id, label?: string) => {
-    const hasContent = lines.some(
-      (line) =>
-        line.productName.trim() || line.unitPrice.trim() || line.remark.trim(),
-    );
-    if (!hasContent) {
+    if (lines.length === 0) {
       void runImportFromOrder(orderId, label);
       return;
     }
@@ -456,51 +611,39 @@ export default function PurchaseOrderFormModal({
         );
         return null;
       }
-      const maxScale =
-        line.orderItemId && line.quantityScale != null ? line.quantityScale : 2;
-      const qtyCheck = validateQuantity(line.quantity, maxScale);
-      if (!qtyCheck.ok) {
-        setError(
-          qtyCheck.reason === 'scale'
-            ? t(
-                'purchase.validationItemQtyScale',
-                '第 {index} 行数量最多允许 {scale} 位小数，禁止自动舍入',
-                {
-                  index: idx,
-                  scale: qtyCheck.maxScale,
-                },
-              )
-            : t(
-                'purchase.validationItemQtyInvalid',
-                '第 {index} 行数量必须大于 0',
-                { index: idx },
-              ),
-        );
+      const lineEval = evaluatePurchaseLine(line);
+      if (!lineEval.ok) {
+        if (lineEval.reason === 'qty_scale') {
+          setError(
+            t(
+              'purchase.validationItemQtyScale',
+              '第 {index} 行数量最多允许 {scale} 位小数，禁止自动舍入',
+              {
+                index: idx,
+                scale: lineEval.maxScale,
+              },
+            ),
+          );
+        } else if (lineEval.reason === 'qty_invalid') {
+          setError(
+            t(
+              'purchase.validationItemQtyInvalid',
+              '第 {index} 行数量必须大于 0',
+              { index: idx },
+            ),
+          );
+        } else {
+          setError(
+            t(
+              'purchase.validationItemPriceInvalid',
+              '第 {index} 行采购单价须为不小于 0 且最多 2 位小数的金额',
+              { index: idx },
+            ),
+          );
+        }
         return null;
       }
-      const priceRes = parseAmountResult(line.unitPrice, { allowZero: true });
-      if (priceRes.value == null) {
-        setError(
-          t(
-            'purchase.validationItemPriceInvalid',
-            '第 {index} 行采购单价须为不小于 0 且最多 2 位小数的金额',
-            { index: idx },
-          ),
-        );
-        return null;
-      }
-      const lineCents = calcLineAmountCents(line.quantity, line.unitPrice);
-      if (lineCents == null) {
-        setError(
-          t(
-            'purchase.validationItemPriceInvalid',
-            '第 {index} 行采购单价须为不小于 0 且最多 2 位小数的金额',
-            { index: idx },
-          ),
-        );
-        return null;
-      }
-      computedTotal += lineCents;
+      computedTotal += lineEval.amountCents;
       builtItems.push({
         orderItemId: line.orderItemId ?? null,
         snapshotId: line.snapshotId ?? null,
@@ -508,8 +651,8 @@ export default function PurchaseOrderFormModal({
         specification: cleanInput(line.specification) ?? null,
         unitName: cleanInput(line.unitName) ?? null,
         quantityScale: line.quantityScale ?? null,
-        quantity: qtyCheck.value,
-        unitPrice: priceRes.value,
+        quantity: lineEval.quantity,
+        unitPrice: lineEval.unitPrice,
         remark: cleanInput(line.remark) ?? null,
         sortOrder: i,
       });
@@ -529,9 +672,9 @@ export default function PurchaseOrderFormModal({
       const advRes = parseAmountResult(partialAdvanceRaw, { positive: true });
       if (
         advRes.value == null ||
-        split.advanceCents == null ||
-        split.advanceCents <= 0n ||
-        split.advanceCents >= computedTotal
+        paymentPreview.advanceCents == null ||
+        paymentPreview.advanceCents <= 0n ||
+        paymentPreview.advanceCents >= computedTotal
       ) {
         setError(
           t(
@@ -541,7 +684,7 @@ export default function PurchaseOrderFormModal({
         );
         return null;
       }
-      advanceCentsVal = split.advanceCents;
+      advanceCentsVal = paymentPreview.advanceCents;
       advanceAmount = advRes.value;
     }
 
@@ -593,9 +736,9 @@ export default function PurchaseOrderFormModal({
         const depRes = parseAmountResult(depositRaw, { positive: true });
         if (
           depRes.value == null ||
-          split.depositCents == null ||
-          split.depositCents <= 0n ||
-          split.depositCents >= directCentsVal
+          paymentPreview.depositCents == null ||
+          paymentPreview.depositCents <= 0n ||
+          paymentPreview.depositCents >= directCentsVal
         ) {
           setError(
             t(
@@ -736,164 +879,342 @@ export default function PurchaseOrderFormModal({
     currentUser?.username ||
     '—';
 
-  const summaryFooterText = useMemo(() => {
-    const parts = [
-      `${t('purchase.colTotalAmount', '采购总额（CNY）')}: ${cny(centsText(totalCents))}`,
-    ];
-    if (split.advanceCents != null) {
-      parts.push(
-        `${t('purchase.splitSummaryEmployee', '员工垫付（CNY）')}: ${cny(centsText(split.advanceCents))}`,
-      );
-    }
-    if (split.directCents != null) {
-      parts.push(
-        `${t('purchase.splitSummaryDirect', '公司直付（CNY）')}: ${cny(centsText(split.directCents))}`,
-      );
-    }
-    if (
-      advanceMode !== 'FULL' &&
-      paymentTerm === 'SPLIT' &&
-      split.depositCents != null &&
-      split.balanceCents != null
-    ) {
-      parts.push(
-        `${t('purchase.stageDeposit', '供应商订金')} ${cny(centsText(split.depositCents))} + ${t('purchase.stageBalance', '供应商尾款')} ${cny(centsText(split.balanceCents))}`,
-      );
-    }
-    return parts.join(' · ');
-  }, [advanceMode, t, paymentTerm, split, totalCents]);
+  const advanceVoucherReady = uploadsReady(advanceFiles);
+
+  const paymentTermLabel =
+    paymentTerm === 'PREPAID'
+      ? t('purchase.termPrepaid', '先付款后收货')
+      : paymentTerm === 'ON_ACCEPTANCE'
+        ? t('purchase.termOnAcceptance', '验收后付款')
+        : t('purchase.termSplit', '订金＋尾款');
+
+  const depositSummaryText =
+    advanceMode !== 'FULL' &&
+    paymentTerm === 'SPLIT' &&
+    paymentPreview.depositCents != null &&
+    paymentPreview.balanceCents != null
+      ? t(
+          'purchase.splitSummaryDirectDepositHint',
+          '含订金 {deposit} + 尾款 {balance}',
+          {
+            deposit: cny(centsText(paymentPreview.depositCents)),
+            balance: cny(centsText(paymentPreview.balanceCents)),
+          },
+        )
+      : '';
+
+  const companyReadout =
+    paymentPreview.kind === 'error_advance'
+      ? {
+          text: t('purchase.directNeedCheck', '待核对'),
+          empty: true,
+        }
+      : paymentPreview.directCents != null
+        ? {
+            text: cny(centsText(paymentPreview.directCents)),
+            empty: false,
+          }
+        : {
+            text: t('purchase.directWaitingCalc', '待计算'),
+            empty: true,
+          };
+
+  const balanceReadout =
+    paymentPreview.kind === 'pending_items' ||
+    paymentPreview.kind === 'pending_advance'
+      ? t('purchase.directWaitingCalc', '待计算')
+      : paymentPreview.kind === 'error_advance'
+        ? t('purchase.directNeedCheck', '待核对')
+        : paymentPreview.depositError
+          ? t('purchase.depositAmountError', '金额有误')
+          : paymentPreview.balanceCents != null
+            ? cny(centsText(paymentPreview.balanceCents))
+            : t('purchase.depositWaitingInput', '待填写订金');
+
+  const depositHintText = paymentPreview.depositError
+    ? paymentPreview.depositError
+    : paymentPreview.depositCents != null && paymentPreview.balanceCents != null
+      ? t(
+          'purchase.depositScheduleHint',
+          '审批后付订金 {deposit}，验收后付尾款 {balance}',
+          {
+            deposit: cny(centsText(paymentPreview.depositCents)),
+            balance: cny(centsText(paymentPreview.balanceCents)),
+          },
+        )
+      : paymentPreview.directCents != null
+        ? t(
+            'purchase.depositRangeHint',
+            '须大于 0 且小于 {amount}，审批通过后生成订金付款单',
+            { amount: cny(centsText(paymentPreview.directCents)) },
+          )
+        : t(
+            'purchase.depositHint',
+            '须大于 0 且小于公司直付额，审批通过后生成',
+          );
+
+  const employeeAmountHint = paymentPreview.advanceError
+    ? paymentPreview.advanceError
+    : advanceMode === 'FULL'
+      ? t(
+          'purchase.advanceFullReadonlyHint',
+          '全额垫付自动等于采购总额，审批后生成全额报销单',
+        )
+      : totalCents == null
+        ? t('purchase.advancePartialHint', '审批通过后按此金额锁定报销')
+        : paymentPreview.kind === 'pending_advance'
+          ? t(
+              'purchase.advancePartialRangeHint',
+              '请输入大于 0 且小于 {total} 的已垫付金额',
+              { total: cny(centsText(totalCents)) },
+            )
+          : paymentPreview.directCents != null
+            ? t(
+                'purchase.advancePartialRemainHint',
+                '剩余 {amount} 将由公司直接支付供应商',
+                { amount: cny(centsText(paymentPreview.directCents)) },
+              )
+            : t('purchase.advancePartialHint', '审批通过后按此金额锁定报销');
+
+  // 底部实时摘要（对齐原型场景 A / B / C）
+  let footerSummaryNode: ReactNode;
+  if (paymentPreview.kind === 'pending_items') {
+    footerSummaryNode = <span>{itemsSummary.message}</span>;
+  } else if (paymentPreview.kind === 'pending_advance' && totalCents != null) {
+    footerSummaryNode = (
+      <>
+        <strong>
+          {t('purchase.footerTotalShort', '总额 {total}', {
+            total: cny(centsText(totalCents)),
+          })}
+        </strong>
+        <span>{t('purchase.footerWaitingAdvance', '待填写员工垫付金额')}</span>
+      </>
+    );
+  } else if (paymentPreview.kind === 'error_advance' && totalCents != null) {
+    footerSummaryNode = (
+      <>
+        <strong>
+          {t('purchase.footerTotalShort', '总额 {total}', {
+            total: cny(centsText(totalCents)),
+          })}
+        </strong>
+        <span className={styles.footerErr}>{paymentPreview.advanceError}</span>
+      </>
+    );
+  } else if (paymentPreview.kind === 'error_deposit' && totalCents != null) {
+    footerSummaryNode = (
+      <>
+        <strong>
+          {t('purchase.footerTotalShort', '总额 {total}', {
+            total: cny(centsText(totalCents)),
+          })}
+        </strong>
+        <span className={styles.footerErr}>{paymentPreview.depositError}</span>
+      </>
+    );
+  } else if (
+    totalCents != null &&
+    paymentPreview.advanceCents != null &&
+    paymentPreview.directCents != null
+  ) {
+    footerSummaryNode = (
+      <>
+        <strong>
+          {t('purchase.footerTotalFull', '采购总额 {total}', {
+            total: cny(centsText(totalCents)),
+          })}
+        </strong>
+        <span className={styles.footerSep} aria-hidden="true">
+          ·
+        </span>
+        <span>
+          {t('purchase.footerEmployeePart', '员工垫付 {amount}', {
+            amount: cny(centsText(paymentPreview.advanceCents)),
+          })}
+        </span>
+        <span className={styles.footerSep} aria-hidden="true">
+          +
+        </span>
+        <span>
+          {t('purchase.footerDirectPart', '公司直付 {amount}', {
+            amount: cny(centsText(paymentPreview.directCents)),
+          })}
+          {depositSummaryText ? `（${depositSummaryText}）` : ''}
+        </span>
+      </>
+    );
+  }
 
   return (
     <>
       <Modal
         open
+        centered
         destroyOnHidden
         keyboard={!pickingOrder}
         width="min(1280px, calc(100vw - 48px))"
-        title={modalTitle}
-        onCancel={close}
-        styles={{
-          body: {
-            background: 'var(--ant-color-bg-layout)',
-            padding: '20px 24px 24px',
-            maxHeight: 'calc(min(900px, 100dvh - 40px) - 128px)',
-            overflowY: 'auto',
-          },
+        classNames={{
+          mask: styles.modalMask,
+          root: styles.modalRoot,
+          container: styles.modalContainer,
+          header: styles.modalHeader,
+          body: styles.modalBody,
+          footer: styles.modalFooter,
+          close: styles.modalClose,
         }}
-        footer={
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="text-left text-xs font-medium text-[var(--ant-color-text)]">
-              {error ? (
-                <span className="text-[var(--ant-color-error)]">{error}</span>
-              ) : (
-                summaryFooterText
-              )}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={close} disabled={busy}>
-                {t('purchase.cancel', '取消')}
-              </Button>
-              {mode !== 'change' && (
-                <Button
-                  loading={
-                    submitMutation.isPending &&
-                    submitMutation.variables === 'draft'
-                  }
-                  disabled={busy}
-                  onClick={() => submitMutation.mutate('draft')}
-                >
-                  {t('purchase.saveDraft', '保存草稿')}
-                </Button>
-              )}
-              <Button
-                type="primary"
-                loading={
-                  submitMutation.isPending &&
-                  submitMutation.variables !== 'draft'
-                }
-                disabled={
-                  busy || (mode === 'change' && paidViolations.length > 0)
-                }
-                onClick={() =>
-                  submitMutation.mutate(mode === 'change' ? 'change' : 'submit')
-                }
-              >
-                {mode === 'change'
-                  ? t('purchase.submitChange', '提交变更审批')
-                  : t('purchase.submitApproval', '提交采购审批')}
-              </Button>
-            </div>
+        title={
+          <div className={styles.modalHeadCopy}>
+            <h2 className={styles.modalTitleText}>{modalTitle}</h2>
+            <p className={styles.modalSubtitleText}>
+              {mode === 'change'
+                ? t(
+                    'purchase.formSubtitleChange',
+                    '调整审批已生效的采购明细、金额或付款约定，提交后需重新审批。',
+                  )
+                : t(
+                    'purchase.formSubtitleCreate',
+                    '业务审批只在采购单完成一次；审批通过后明细与拆分自动锁定。',
+                  )}
+            </p>
           </div>
         }
+        onCancel={close}
+        footer={
+          <>
+            {error && (
+              <div className={styles.modalErrorBar} role="alert">
+                {error}
+              </div>
+            )}
+            <div className={styles.modalFooterRow}>
+              <div className={styles.footerSummary} aria-live="polite">
+                {footerSummaryNode}
+              </div>
+              <div className={styles.footerActions}>
+                <Button onClick={close} disabled={busy}>
+                  {t('purchase.cancel', '取消')}
+                </Button>
+                {mode !== 'change' && (
+                  <Button
+                    loading={
+                      submitMutation.isPending &&
+                      submitMutation.variables === 'draft'
+                    }
+                    disabled={busy}
+                    onClick={() => submitMutation.mutate('draft')}
+                  >
+                    {t('purchase.saveDraft', '保存草稿')}
+                  </Button>
+                )}
+                <Button
+                  type="primary"
+                  loading={
+                    submitMutation.isPending &&
+                    submitMutation.variables !== 'draft'
+                  }
+                  disabled={
+                    busy || (mode === 'change' && paidViolations.length > 0)
+                  }
+                  onClick={() =>
+                    submitMutation.mutate(
+                      mode === 'change' ? 'change' : 'submit',
+                    )
+                  }
+                >
+                  {mode === 'change'
+                    ? t('purchase.submitChange', '提交变更审批')
+                    : t('purchase.submitApproval', '提交采购审批')}
+                </Button>
+              </div>
+            </div>
+          </>
+        }
       >
-        <div className={styles.stack} inert={busy}>
+        <div className={styles.formStack} inert={busy}>
           {/* C4 变更说明卡 */}
           {mode === 'change' && (
-            <section className={`${styles.panel} ${styles.padded}`}>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="m-0 text-base font-semibold">
-                  {t('purchase.changeSectionTitle', '采购变更说明')}
-                </h3>
-                <span className={styles.muted}>
-                  {order?.purchaseNumber} · {cny(baseRev?.totalAmount)}
-                </span>
-              </div>
-              <Alert
-                showIcon
-                type="warning"
-                className="mb-3"
-                title={t(
-                  'purchase.changeSectionHint',
-                  '变更审批期间将暂停下游报销核对、付款执行、收货验收与核票；已发生的实付流水与历史记录完整保留。',
-                )}
-              />
-              {paidViolations.length > 0 && (
-                <Alert
-                  showIcon
-                  type="error"
-                  className="mb-3"
-                  title={t('purchase.paidProtectionTitle', '已实付保护校验')}
-                  description={
-                    <ul className="m-0 pl-4">
-                      {paidViolations.map((v) => (
-                        <li
-                          key={
-                            v.code === 'STAGE_LOWER'
-                              ? `${v.code}-${v.stage}`
-                              : v.code
-                          }
-                        >
-                          {formatPaidProtectionViolation(v, t)}
-                        </li>
-                      ))}
-                    </ul>
-                  }
-                />
-              )}
-              <Field label={t('purchase.changeReason', '变更原因')} required>
-                {(id) => (
-                  <Input.TextArea
-                    id={id}
-                    rows={2}
-                    maxLength={1024}
-                    placeholder={t(
-                      'purchase.changeReasonPlaceholder',
-                      '请说明价格、数量、供应商或付款约定的调整原因',
-                    )}
-                    value={changeReason}
-                    onChange={(e) => {
-                      setChangeReason(e.target.value);
-                      setDirty(true);
-                    }}
+            <section
+              className={cx(styles.card, styles.changeCard)}
+              aria-labelledby="po-change-title"
+            >
+              <header className={styles.cardHead}>
+                <div className={styles.cardTitleWrap}>
+                  <span
+                    className={cx(styles.stepBadge, styles.stepBadgeWarn)}
+                    aria-hidden="true"
+                  >
+                    {t('purchase.changeStepBadge', '变')}
+                  </span>
+                  <div>
+                    <h3 id="po-change-title" className={styles.cardTitle}>
+                      {t('purchase.changeSectionTitle', '采购变更说明')}
+                    </h3>
+                    <p className={styles.cardSubtitle}>
+                      {t(
+                        'purchase.changeSectionSubtitle',
+                        '原采购单 {number}（原总额 {amount}）。变更审批通过前将暂停下游执行，已实付金额与记录保持不变。',
+                        {
+                          number:
+                            order?.purchaseNumber ||
+                            t('purchase.unnumberedDraft', '未编号草稿'),
+                          amount: cny(baseRev?.totalAmount),
+                        },
+                      )}
+                    </p>
+                  </div>
+                </div>
+              </header>
+              <div className={styles.cardBody}>
+                {paidViolations.length > 0 && (
+                  <Alert
+                    showIcon
+                    type="error"
+                    className="mb-3"
+                    title={t('purchase.paidProtectionTitle', '已实付保护校验')}
+                    description={
+                      <ul className="m-0 pl-4">
+                        {paidViolations.map((v) => (
+                          <li
+                            key={
+                              v.code === 'STAGE_LOWER'
+                                ? `${v.code}-${v.stage}`
+                                : v.code
+                            }
+                          >
+                            {formatPaidProtectionViolation(v, t)}
+                          </li>
+                        ))}
+                      </ul>
+                    }
                   />
                 )}
-              </Field>
+                <Field label={t('purchase.changeReason', '变更原因')} required>
+                  {(id) => (
+                    <Input.TextArea
+                      id={id}
+                      rows={2}
+                      maxLength={1024}
+                      placeholder={t(
+                        'purchase.changeReasonPlaceholder',
+                        '请说明价格、数量、供应商或付款约定的调整原因',
+                      )}
+                      value={changeReason}
+                      onChange={(e) => {
+                        setChangeReason(e.target.value);
+                        setDirty(true);
+                      }}
+                    />
+                  )}
+                </Field>
+              </div>
             </section>
           )}
 
           {/* 卡片 1：基本信息 */}
           <PurchaseOrderBasicFields
             mode={mode}
+            orderNumber={order?.purchaseNumber ?? undefined}
             linkedOrderId={linkedOrderId}
             linkedOrderLabel={linkedOrderLabel}
             orderTriggerRef={orderTriggerRef}
@@ -946,187 +1267,297 @@ export default function PurchaseOrderFormModal({
           />
 
           {/* 卡片 3：付款安排 */}
-          <section className={`${styles.panel} ${styles.padded}`}>
-            <div className="mb-3 flex items-start gap-3">
-              <span
-                className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold text-[var(--ant-color-primary)]"
-                style={{ background: 'var(--ant-color-primary-bg)' }}
-                aria-hidden="true"
-              >
-                3
-              </span>
-              <div>
-                <h3 className="m-0 text-base font-semibold">
-                  {t('purchase.paymentPlanCard', '付款安排')}
-                </h3>
-                <div className={`${styles.muted} mt-1`}>
-                  {t(
-                    'purchase.paymentPlanSubtitle',
-                    '先确认员工垫付方式，再安排公司付款条件；审批后自动锁定，下游不重复业务审批',
-                  )}
+          <section className={styles.card} aria-labelledby="po-payment-title">
+            <header className={styles.cardHead}>
+              <div className={styles.cardTitleWrap}>
+                <span className={styles.stepBadge} aria-hidden="true">
+                  3
+                </span>
+                <div>
+                  <h3 id="po-payment-title" className={styles.cardTitle}>
+                    {t('purchase.paymentPlanCard', '付款安排')}
+                  </h3>
+                  <p className={styles.cardSubtitle}>
+                    {t(
+                      'purchase.paymentPlanSubtitle',
+                      '先确认员工垫付方式，再安排公司付款条件；审批后自动锁定，下游不重复业务审批',
+                    )}
+                  </p>
                 </div>
               </div>
-            </div>
+            </header>
 
-            {/* 1. 员工垫付方式三态卡片 */}
-            <div className="mb-2 text-xs font-medium text-[var(--ant-color-text)]">
-              {t('purchase.advanceModeLabel', '员工垫付方式')}
-            </div>
-            <div className="mb-4 grid gap-3 sm:grid-cols-3">
-              {(
-                [
-                  {
-                    value: 'NONE' as const,
-                    title: t('purchase.advanceNone', '不垫付'),
-                    desc: t(
-                      'purchase.advanceNoneDesc',
-                      '全部由公司直接支付给供应商',
-                    ),
-                  },
-                  {
-                    value: 'PARTIAL' as const,
-                    title: t('purchase.advancePartial', '部分垫付'),
-                    desc: t(
-                      'purchase.advancePartialDesc',
-                      '员工垫付一部分，余款由公司直付',
-                    ),
-                  },
-                  {
-                    value: 'FULL' as const,
-                    title: t('purchase.advanceFull', '全额垫付'),
-                    desc: t(
-                      'purchase.advanceFullDesc',
-                      '全部由员工先行垫付，审批后走报销',
-                    ),
-                  },
-                ] as const
-              ).map((opt) => {
-                const active = advanceMode === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    className={`cursor-pointer rounded-lg border p-3 text-left transition ${
-                      active
-                        ? 'border-[var(--ant-color-primary)] bg-[var(--ant-color-primary-bg)]'
-                        : 'border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-bg-container)] hover:border-[var(--ant-color-primary-border-hover)]'
-                    }`}
-                    onClick={() => {
-                      setAdvanceMode(opt.value);
-                      setDirty(true);
-                    }}
-                  >
-                    <div className="font-semibold">{opt.title}</div>
-                    <div className="mt-0.5 text-xs text-[var(--ant-color-text-secondary)]">
-                      {opt.desc}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* 2. 员工垫付子卡（部分/全额显示，保留草稿） */}
-            {advanceMode !== 'NONE' && (
-              <div className="mb-4 rounded-lg border border-[var(--ant-color-success-border)] bg-[var(--ant-color-success-bg)] p-4">
-                <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-[var(--ant-color-success-text-active)]">
-                    {t('purchase.employeeAdvanceCard', '员工垫付信息')}
+            <div className={cx(styles.cardBody, styles.paymentBody)}>
+              {/* 1. 员工垫付方式三态单选卡片 */}
+              <fieldset className={styles.choiceGroup}>
+                <legend>
+                  {t('purchase.advanceModeLabel', '员工垫付方式')}
+                  <span className={styles.requiredMark} aria-hidden="true">
+                    *
                   </span>
-                  <span className="text-xs font-medium text-[var(--ant-color-success-text-active)]">
-                    {t('purchase.employeeAdvanceBadge', '审批后自动生成报销单')}
-                  </span>
-                </div>
-                <p className={`${styles.muted} mb-3`}>
-                  {t(
-                    'purchase.employeeAdvanceSubtitle',
-                    '登记员工已实际支付的金额、时间与凭证，审批后自动生成报销单',
-                  )}
-                </p>
-                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                  <Field
-                    label={t(
-                      'purchase.employeeAdvanceAmount',
-                      '员工实际垫付金额（CNY）',
-                    )}
-                    required
-                  >
-                    {(id) => (
-                      <div>
-                        <Input
-                          id={id}
-                          prefix={currencySymbol('CNY')}
-                          inputMode="decimal"
-                          readOnly={advanceMode === 'FULL'}
-                          value={
-                            advanceMode === 'FULL'
-                              ? centsText(totalCents)
-                              : partialAdvanceRaw
-                          }
-                          onChange={(e) => {
-                            if (advanceMode === 'PARTIAL') {
-                              setPartialAdvanceRaw(e.target.value);
-                              setDirty(true);
-                            }
+                </legend>
+                <div className={styles.choiceGrid}>
+                  {(
+                    [
+                      {
+                        value: 'NONE' as const,
+                        title: t('purchase.advanceNone', '不垫付'),
+                        desc: t(
+                          'purchase.advanceNoneDesc',
+                          '公司全额直付供应商',
+                        ),
+                      },
+                      {
+                        value: 'PARTIAL' as const,
+                        title: t('purchase.advancePartial', '部分垫付'),
+                        desc: t(
+                          'purchase.advancePartialDesc',
+                          '员工先付部分，余款公司直付',
+                        ),
+                      },
+                      {
+                        value: 'FULL' as const,
+                        title: t('purchase.advanceFull', '全额垫付'),
+                        desc: t(
+                          'purchase.advanceFullDesc',
+                          '员工已全额支付，审批后报销',
+                        ),
+                      },
+                    ] as const
+                  ).map((opt) => {
+                    const checked = advanceMode === opt.value;
+                    return (
+                      <label
+                        key={opt.value}
+                        className={cx(
+                          styles.choiceCard,
+                          checked && styles.choiceCardChecked,
+                        )}
+                      >
+                        <input
+                          type="radio"
+                          name="purchaseAdvanceMode"
+                          value={opt.value}
+                          checked={checked}
+                          onChange={() => {
+                            setAdvanceMode(opt.value);
+                            setDirty(true);
                           }}
                         />
-                        <div className="mt-1 text-xs text-[var(--ant-color-text-secondary)]">
-                          {advanceMode === 'FULL'
+                        <span
+                          className={cx(
+                            styles.choiceRadio,
+                            checked && styles.choiceRadioChecked,
+                          )}
+                          aria-hidden="true"
+                        />
+                        <span className={styles.choiceCopy}>
+                          <strong
+                            className={
+                              checked ? styles.choiceTitleChecked : undefined
+                            }
+                          >
+                            {opt.title}
+                          </strong>
+                          <small>{opt.desc}</small>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              {/* 2. 员工垫付子卡（部分/全额显示，切换保留草稿） */}
+              {advanceMode !== 'NONE' && (
+                <section
+                  className={styles.subcard}
+                  aria-labelledby="po-employee-title"
+                >
+                  <header className={styles.subhead}>
+                    <div>
+                      <h4 id="po-employee-title">
+                        {t('purchase.employeeAdvanceCard', '员工垫付信息')}
+                      </h4>
+                      <p>
+                        {t(
+                          'purchase.employeeAdvanceSubtitle',
+                          '登记员工已实际支付的金额、时间与凭证，审批后自动生成报销单',
+                        )}
+                      </p>
+                    </div>
+                    <span className={styles.softBadge}>
+                      {advanceMode === 'FULL'
+                        ? t(
+                            'purchase.employeeAdvanceBadgeFull',
+                            '自动等于采购总额',
+                          )
+                        : t(
+                            'purchase.employeeAdvanceBadge',
+                            '审批后自动生成报销单',
+                          )}
+                    </span>
+                  </header>
+
+                  <div className={styles.empGrid}>
+                    <div className={styles.fieldBlock}>
+                      <Field
+                        label={t(
+                          'purchase.employeeAdvanceAmount',
+                          '员工实际垫付金额（CNY）',
+                        )}
+                        required
+                      >
+                        {(id) => (
+                          <div
+                            className={styles.moneyEntry}
+                            data-readonly={advanceMode === 'FULL'}
+                            data-invalid={Boolean(paymentPreview.advanceError)}
+                          >
+                            <span
+                              className={styles.moneyPrefix}
+                              aria-hidden="true"
+                            >
+                              {currencySymbol('CNY')}
+                            </span>
+                            <Input
+                              id={id}
+                              variant="borderless"
+                              inputMode="decimal"
+                              readOnly={advanceMode === 'FULL'}
+                              placeholder={t(
+                                'purchase.employeeAdvanceAmountPlaceholder',
+                                '输入已实际垫付金额',
+                              )}
+                              value={
+                                advanceMode === 'FULL'
+                                  ? totalCents != null
+                                    ? centsText(totalCents)
+                                    : ''
+                                  : partialAdvanceRaw
+                              }
+                              onChange={(e) => {
+                                if (advanceMode === 'PARTIAL') {
+                                  setPartialAdvanceRaw(e.target.value);
+                                  setDirty(true);
+                                }
+                              }}
+                            />
+                          </div>
+                        )}
+                      </Field>
+                      <p
+                        className={cx(
+                          styles.fieldHint,
+                          paymentPreview.advanceError && styles.fieldHintErr,
+                        )}
+                      >
+                        {employeeAmountHint}
+                      </p>
+                    </div>
+
+                    <Field
+                      label={t('purchase.advanceEmployee', '实际垫付员工')}
+                      required
+                    >
+                      {(id) => (
+                        <Select
+                          id={id}
+                          showSearch={{ optionFilterProp: 'label' }}
+                          placeholder={t(
+                            'purchase.advanceEmployeePlaceholder',
+                            '请选择实际垫付员工',
+                          )}
+                          value={employeeId || undefined}
+                          options={employeeOptions}
+                          onChange={(v) => {
+                            setEmployeeId(v);
+                            setDirty(true);
+                          }}
+                        />
+                      )}
+                    </Field>
+
+                    <Field
+                      label={t('purchase.advanceTime', '实际垫付时间')}
+                      required
+                    >
+                      {(id) => (
+                        <DatePicker
+                          id={id}
+                          showTime
+                          className="w-full"
+                          placeholder={t(
+                            'purchase.advanceTimePlaceholder',
+                            '请选择实际垫付时间',
+                          )}
+                          value={advancedAt}
+                          disabledDate={(d) => d.isAfter(dayjs(), 'day')}
+                          onChange={(v) => {
+                            setAdvancedAt(v);
+                            setDirty(true);
+                          }}
+                        />
+                      )}
+                    </Field>
+                  </div>
+
+                  <div
+                    className={cx(
+                      styles.proofCard,
+                      advanceVoucherReady && styles.proofCardReady,
+                    )}
+                  >
+                    <div className={styles.proofLead}>
+                      <span
+                        className={cx(
+                          styles.proofIcon,
+                          advanceVoucherReady && styles.proofIconReady,
+                        )}
+                        aria-hidden="true"
+                      >
+                        {advanceVoucherReady ? (
+                          <CheckOutlined />
+                        ) : (
+                          <PaperClipOutlined />
+                        )}
+                      </span>
+                      <div className={styles.proofCopy}>
+                        <strong>
+                          {t('purchase.advanceVoucher', '员工垫付凭证')}
+                          <span
+                            className={styles.requiredMark}
+                            aria-hidden="true"
+                          >
+                            *
+                          </span>
+                        </strong>
+                        <p
+                          className={
+                            advanceVoucherReady
+                              ? styles.proofTextReady
+                              : undefined
+                          }
+                        >
+                          {advanceVoucherReady
                             ? t(
-                                'purchase.advanceFullReadonlyHint',
-                                '全额垫付自动等于采购总额',
+                                'purchase.vouchersUploadedSummary',
+                                '已上传 {count} 份员工垫付凭证',
+                                { count: advanceFiles.length },
                               )
                             : t(
-                                'purchase.advancePartialHint',
-                                '须大于 0 且小于采购总额，剩余部分自动计为公司直付',
+                                'purchase.advanceVoucherEmpty',
+                                '尚未添加员工实际付款凭证',
                               )}
-                        </div>
+                        </p>
+                        <small>
+                          {t(
+                            'purchase.advanceVoucherHint',
+                            '支持图片或 PDF 文件；审批后用于财务报销核对。',
+                          )}
+                        </small>
                       </div>
-                    )}
-                  </Field>
-
-                  <Field
-                    label={t('purchase.advanceEmployee', '实际垫付员工')}
-                    required
-                  >
-                    {(id) => (
-                      <Select
-                        id={id}
-                        showSearch={{ optionFilterProp: 'label' }}
-                        value={employeeId || undefined}
-                        options={employeeOptions}
-                        onChange={(v) => {
-                          setEmployeeId(v);
-                          setDirty(true);
-                        }}
-                      />
-                    )}
-                  </Field>
-
-                  <Field
-                    label={t('purchase.advanceTime', '实际垫付时间')}
-                    required
-                  >
-                    {(id) => (
-                      <DatePicker
-                        id={id}
-                        showTime
-                        className="w-full"
-                        value={advancedAt}
-                        disabledDate={(d) => d.isAfter(dayjs(), 'day')}
-                        onChange={(v) => {
-                          setAdvancedAt(v);
-                          setDirty(true);
-                        }}
-                      />
-                    )}
-                  </Field>
-                </div>
-                <div className="mt-3">
-                  <Field
-                    label={t('purchase.advanceVoucher', '员工垫付凭证')}
-                    required
-                  >
-                    {() => (
+                    </div>
+                    <div className={styles.proofUploadWrap}>
                       <VoucherUpload
                         model={PURCHASE_VOUCHER_MODEL}
                         files={advanceFiles}
@@ -1135,249 +1566,400 @@ export default function PurchaseOrderFormModal({
                           setDirty(true);
                         }}
                       />
-                    )}
-                  </Field>
-                </div>
-              </div>
-            )}
-
-            {/* 3. 公司直付供应商子卡（不垫付/部分垫付显示） */}
-            {advanceMode !== 'FULL' && (
-              <div className="mb-4 rounded-lg border border-[var(--ant-color-primary-border)] bg-[var(--ant-color-primary-bg)] p-4">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <span className="font-semibold text-[var(--ant-color-primary-text)]">
-                      {t('purchase.companyDirectCard', '公司直付供应商')}
-                    </span>
-                    <p className={`${styles.muted} mt-1`}>
-                      {t(
-                        'purchase.companyDirectSubtitle',
-                        '剩余款项（采购总额 − 员工垫付）由公司按约定条件直接支付给供应商',
-                      )}
-                    </p>
+                    </div>
                   </div>
-                  <span className="text-sm font-semibold text-[var(--ant-color-primary-text)]">
-                    {t(
-                      'purchase.companyDirectAmountLabelAuto',
-                      '公司直付金额 · 自动计算（CNY）',
-                    )}
-                    ：
-                    {split.directCents != null
-                      ? cny(centsText(split.directCents))
-                      : t('purchase.directWaitingCalc', '待计算')}
-                  </span>
-                </div>
+                </section>
+              )}
 
-                <div className="mb-2 text-xs font-medium text-[var(--ant-color-text)]">
-                  {t('purchase.supplierPaymentTerm', '供应商付款约定')}
-                </div>
-                <div className="mb-3 grid gap-3 sm:grid-cols-3">
-                  {(
-                    [
-                      {
-                        value: 'PREPAID' as const,
-                        title: t('purchase.termPrepaid', '先付款后收货'),
-                        hint: t(
-                          'purchase.termPrepaidHint',
-                          '业务审批通过后自动生成全款待付',
-                        ),
-                      },
-                      {
-                        value: 'ON_ACCEPTANCE' as const,
-                        title: t('purchase.termOnAcceptance', '验收后付款'),
-                        hint: t(
-                          'purchase.termOnAcceptanceHint',
-                          '审批及验收通过后自动生成全款待付',
-                        ),
-                      },
-                      {
-                        value: 'SPLIT' as const,
-                        title: t('purchase.termSplit', '订金＋尾款'),
-                        hint: t(
-                          'purchase.termSplitHint',
-                          '审批通过生成订金，验收通过生成尾款',
-                        ),
-                      },
-                    ] as const
-                  ).map((opt) => {
-                    const active = paymentTerm === opt.value;
-                    return (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        className={`cursor-pointer rounded-lg border p-3 text-left transition ${
-                          active
-                            ? 'border-[var(--ant-color-primary)] bg-[var(--ant-color-primary-bg)]'
-                            : 'border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-bg-container)] hover:border-[var(--ant-color-primary-border-hover)]'
-                        }`}
-                        onClick={() => {
-                          setPaymentTerm(opt.value);
-                          setDirty(true);
-                        }}
-                      >
-                        <div className="font-semibold">{opt.title}</div>
-                        <div className="mt-0.5 text-xs text-[var(--ant-color-text-secondary)]">
-                          {opt.hint}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {paymentTerm === 'SPLIT' && (
-                  <div className="mb-3 grid items-end gap-3 lg:grid-cols-[1fr_auto_1fr_auto_1fr]">
+              {/* 3. 公司直付供应商子卡（不垫付/部分垫付显示） */}
+              {advanceMode !== 'FULL' && (
+                <section
+                  className={styles.subcard}
+                  aria-labelledby="po-company-title"
+                >
+                  <header className={cx(styles.subhead, styles.companyHead)}>
                     <div>
-                      <Field
-                        label={t('purchase.depositAmount', '订金金额（CNY）')}
-                        required
+                      <h4 id="po-company-title">
+                        {t('purchase.companyDirectCard', '公司直付供应商')}
+                      </h4>
+                      <p>
+                        {t(
+                          'purchase.companyDirectSubtitle',
+                          '剩余款项（采购总额 − 员工垫付）由公司按约定条件直接支付给供应商',
+                        )}
+                      </p>
+                    </div>
+                    <div className={styles.readout}>
+                      <span className={styles.readoutLabel}>
+                        {t(
+                          'purchase.companyDirectAmountLabelAuto',
+                          '公司直付金额（CNY） · 自动计算',
+                        )}
+                      </span>
+                      <strong
+                        className={cx(
+                          styles.readoutValue,
+                          companyReadout.empty && styles.readoutValueEmpty,
+                        )}
                       >
-                        {(id) => (
-                          <Input
-                            id={id}
-                            prefix={currencySymbol('CNY')}
-                            inputMode="decimal"
-                            value={depositRaw}
-                            onChange={(e) => {
-                              setDepositRaw(e.target.value);
-                              setDirty(true);
-                            }}
+                        {companyReadout.text}
+                      </strong>
+                    </div>
+                  </header>
+
+                  <fieldset className={styles.choiceGroup}>
+                    <legend>
+                      {t('purchase.supplierPaymentTerm', '供应商付款约定')}
+                      <span className={styles.requiredMark} aria-hidden="true">
+                        *
+                      </span>
+                    </legend>
+                    <div className={styles.choiceGrid}>
+                      {(
+                        [
+                          {
+                            value: 'PREPAID' as const,
+                            title: t('purchase.termPrepaid', '先付款后收货'),
+                            hint: t(
+                              'purchase.termPrepaidShortHint',
+                              '审批通过后生成全款',
+                            ),
+                          },
+                          {
+                            value: 'ON_ACCEPTANCE' as const,
+                            title: t('purchase.termOnAcceptance', '验收后付款'),
+                            hint: t(
+                              'purchase.termOnAcceptanceShortHint',
+                              '验收通过后生成全款',
+                            ),
+                          },
+                          {
+                            value: 'SPLIT' as const,
+                            title: t('purchase.termSplit', '订金＋尾款'),
+                            hint: t(
+                              'purchase.termSplitShortHint',
+                              '审批付订金 · 验收付尾款',
+                            ),
+                          },
+                        ] as const
+                      ).map((opt) => {
+                        const checked = paymentTerm === opt.value;
+                        return (
+                          <label
+                            key={opt.value}
+                            className={cx(
+                              styles.choiceCard,
+                              checked && styles.choiceCardChecked,
+                            )}
+                          >
+                            <input
+                              type="radio"
+                              name="purchasePaymentTerm"
+                              value={opt.value}
+                              checked={checked}
+                              onChange={() => {
+                                setPaymentTerm(opt.value);
+                                setDirty(true);
+                              }}
+                            />
+                            <span
+                              className={cx(
+                                styles.choiceRadio,
+                                checked && styles.choiceRadioChecked,
+                              )}
+                              aria-hidden="true"
+                            />
+                            <span className={styles.choiceCopy}>
+                              <strong
+                                className={
+                                  checked
+                                    ? styles.choiceTitleChecked
+                                    : undefined
+                                }
+                              >
+                                {opt.title}
+                              </strong>
+                              <small>{opt.hint}</small>
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+
+                  {paymentTerm === 'SPLIT' && (
+                    <div className={styles.depositBox}>
+                      <div className={styles.fieldBlock}>
+                        <Field
+                          label={t('purchase.depositAmount', '订金金额（CNY）')}
+                          required
+                        >
+                          {(id) => (
+                            <div
+                              className={styles.moneyEntry}
+                              data-invalid={Boolean(
+                                paymentPreview.depositError,
+                              )}
+                            >
+                              <span
+                                className={styles.moneyPrefix}
+                                aria-hidden="true"
+                              >
+                                {currencySymbol('CNY')}
+                              </span>
+                              <Input
+                                id={id}
+                                variant="borderless"
+                                inputMode="decimal"
+                                placeholder={t(
+                                  'purchase.depositAmountPlaceholder',
+                                  '输入订金金额',
+                                )}
+                                value={depositRaw}
+                                onChange={(e) => {
+                                  setDepositRaw(e.target.value);
+                                  setDirty(true);
+                                }}
+                              />
+                            </div>
+                          )}
+                        </Field>
+                        <p
+                          className={cx(
+                            styles.fieldHint,
+                            paymentPreview.depositError && styles.fieldHintErr,
+                          )}
+                        >
+                          {depositHintText}
+                        </p>
+                      </div>
+
+                      <span className={styles.depositOp} aria-hidden="true">
+                        +
+                      </span>
+
+                      <div className={styles.calcPill}>
+                        <span>
+                          {t(
+                            'purchase.balanceAmountAuto',
+                            '尾款金额（CNY · 验收后生成）',
+                          )}
+                        </span>
+                        <strong>{balanceReadout}</strong>
+                      </div>
+
+                      <span className={styles.depositOp} aria-hidden="true">
+                        =
+                      </span>
+
+                      <div
+                        className={cx(styles.calcPill, styles.calcPillTotal)}
+                      >
+                        <span>
+                          {t(
+                            'purchase.directTotalLabel',
+                            '公司直付总额（CNY）',
+                          )}
+                        </span>
+                        <strong>{companyReadout.text}</strong>
+                      </div>
+                    </div>
+                  )}
+
+                  <label
+                    htmlFor={invoiceCheckId}
+                    className={cx(
+                      styles.checkCard,
+                      invoiceRequired && styles.checkCardChecked,
+                    )}
+                  >
+                    <Checkbox
+                      id={invoiceCheckId}
+                      checked={invoiceRequired}
+                      onChange={(e) => {
+                        setInvoiceRequired(e.target.checked);
+                        setDirty(true);
+                      }}
+                    />
+                    <span className={styles.checkCopy}>
+                      <strong>
+                        {paymentTerm === 'SPLIT'
+                          ? t(
+                              'purchase.invoiceRequiredSplitLabel',
+                              '尾款须票后付款（订金不等票）',
+                            )
+                          : t('purchase.invoiceRequiredLabel', '须票后付款')}
+                      </strong>
+                      <small>
+                        {paymentTerm === 'SPLIT'
+                          ? t(
+                              'purchase.invoiceRequiredSplitHint',
+                              '订金在审批通过后即可支付；勾选后，尾款须验收通过且核对发票一致后才生成。',
+                            )
+                          : t(
+                              'purchase.invoiceRequiredHint',
+                              '未勾选时发票可后补，不阻断已满足条件的付款。',
+                            )}
+                      </small>
+                    </span>
+                  </label>
+                </section>
+              )}
+
+              {/* 4. 拆分比例与实时汇总卡 */}
+              <div
+                className={cx(
+                  styles.splitCard,
+                  paymentPreview.kind === 'ok' && styles.splitCardOk,
+                  (paymentPreview.kind === 'error_advance' ||
+                    paymentPreview.kind === 'error_deposit') &&
+                    styles.splitCardError,
+                )}
+                role="status"
+                aria-live="polite"
+              >
+                {paymentPreview.kind === 'pending_items' ? (
+                  <div className={styles.splitMsg}>
+                    <strong>
+                      {t('purchase.splitPendingTitle', '待完善采购明细')}
+                    </strong>
+                    <span>{itemsSummary.message}</span>
+                  </div>
+                ) : paymentPreview.kind === 'pending_advance' &&
+                  totalCents != null ? (
+                  <div className={styles.splitMsg}>
+                    <strong>
+                      {t(
+                        'purchase.splitPendingAdvanceTitle',
+                        '采购总额 {total}',
+                        {
+                          total: cny(centsText(totalCents)),
+                        },
+                      )}
+                    </strong>
+                    <span>
+                      {t(
+                        'purchase.splitPendingAdvanceMsg',
+                        '请先填写员工实际垫付金额，系统将自动计算公司直付供应商金额。',
+                      )}
+                    </span>
+                  </div>
+                ) : paymentPreview.kind === 'error_advance' ? (
+                  <div className={cx(styles.splitMsg, styles.splitMsgError)}>
+                    <strong>
+                      {t(
+                        'purchase.splitErrorAdvanceTitle',
+                        '垫付拆分校验未通过',
+                      )}
+                    </strong>
+                    <span>{paymentPreview.advanceError}</span>
+                  </div>
+                ) : (
+                  totalCents != null &&
+                  paymentPreview.advanceCents != null &&
+                  paymentPreview.directCents != null && (
+                    <>
+                      <div className={styles.splitBar} aria-hidden="true">
+                        {paymentPreview.empPct > 0 && (
+                          <span
+                            className={styles.splitBarEmp}
+                            style={{ width: `${paymentPreview.empPct}%` }}
                           />
                         )}
-                      </Field>
-                      <div className={`${styles.muted} mt-1`}>
-                        {t(
-                          'purchase.depositHint',
-                          '须大于 0 且小于公司直付额，审批通过后生成',
+                        {paymentPreview.compPct > 0 && (
+                          <span
+                            className={styles.splitBarComp}
+                            style={{ width: `${paymentPreview.compPct}%` }}
+                          />
                         )}
                       </div>
-                    </div>
-                    <span className="hidden pb-2 text-center font-semibold text-[var(--ant-color-text-tertiary)] lg:block">
-                      +
-                    </span>
-                    <div className="rounded border border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-bg-container)] px-3 py-2">
-                      <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                        {t(
-                          'purchase.balanceAmountAuto',
-                          '尾款金额（验收后生成）（CNY）',
-                        )}
+                      <div className={styles.splitMetrics}>
+                        <div className={styles.splitMetric}>
+                          <span>
+                            {t('purchase.splitSummaryTotal', '采购总额（CNY）')}
+                          </span>
+                          <strong>{cny(centsText(totalCents))}</strong>
+                          <small>
+                            {t(
+                              'purchase.splitTotalHint',
+                              '审批后总额与拆分锁定',
+                            )}
+                          </small>
+                        </div>
+                        <div className={styles.splitMetric}>
+                          <span>
+                            <i
+                              className={cx(styles.dot, styles.dotEmp)}
+                              aria-hidden="true"
+                            />
+                            {t(
+                              'purchase.splitSummaryEmployee',
+                              '员工垫付（CNY）',
+                            )}
+                          </span>
+                          <strong>
+                            {cny(centsText(paymentPreview.advanceCents))}
+                          </strong>
+                          <small>
+                            {paymentPreview.advanceCents > 0n
+                              ? t(
+                                  'purchase.splitSummaryEmployeeRatioHint',
+                                  '占比 {percent}% · 审批后报销',
+                                  { percent: paymentPreview.empPct },
+                                )
+                              : t(
+                                  'purchase.splitSummaryEmployeeNoneHint',
+                                  '无员工垫付',
+                                )}
+                          </small>
+                        </div>
+                        <div className={styles.splitMetric}>
+                          <span>
+                            <i
+                              className={cx(styles.dot, styles.dotComp)}
+                              aria-hidden="true"
+                            />
+                            {t(
+                              'purchase.splitSummaryDirect',
+                              '公司直付供应商（CNY）',
+                            )}
+                          </span>
+                          <strong>
+                            {cny(centsText(paymentPreview.directCents))}
+                          </strong>
+                          <small>
+                            {paymentPreview.directCents > 0n ? (
+                              paymentPreview.depositError ? (
+                                <span className={styles.inlineErr}>
+                                  {paymentPreview.depositError}
+                                </span>
+                              ) : depositSummaryText ? (
+                                depositSummaryText
+                              ) : (
+                                t(
+                                  'purchase.splitSummaryDirectRatioHint',
+                                  '占比 {percent}% · {term}',
+                                  {
+                                    percent: paymentPreview.compPct,
+                                    term: paymentTermLabel,
+                                  },
+                                )
+                              )
+                            ) : (
+                              t(
+                                'purchase.splitSummaryDirectNoneHint',
+                                '无需公司直付',
+                              )
+                            )}
+                          </small>
+                        </div>
                       </div>
-                      <div className="font-semibold tabular-nums">
-                        {split.balanceCents != null
-                          ? cny(centsText(split.balanceCents))
-                          : t('purchase.directWaitingCalc', '待计算')}
-                      </div>
-                    </div>
-                    <span className="hidden pb-2 text-center font-semibold text-[var(--ant-color-text-tertiary)] lg:block">
-                      =
-                    </span>
-                    <div className="rounded border border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-bg-container)] px-3 py-2">
-                      <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                        {t('purchase.directTotalLabel', '公司直付总额（CNY）')}
-                      </div>
-                      <div className="font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
-                        {split.directCents != null
-                          ? cny(centsText(split.directCents))
-                          : t('purchase.directWaitingCalc', '待计算')}
-                      </div>
-                    </div>
-                  </div>
+                    </>
+                  )
                 )}
-
-                <div className="rounded-lg border border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-bg-container)] p-3">
-                  <Checkbox
-                    checked={invoiceRequired}
-                    onChange={(e) => {
-                      setInvoiceRequired(e.target.checked);
-                      setDirty(true);
-                    }}
-                  >
-                    <span className="text-sm font-medium">
-                      {paymentTerm === 'SPLIT'
-                        ? t(
-                            'purchase.invoiceRequiredSplitLabel',
-                            '尾款须票后付款（订金不等票）',
-                          )
-                        : t('purchase.invoiceRequiredLabel', '须票后付款')}
-                    </span>
-                  </Checkbox>
-                  <div className="mt-1 pl-6 text-xs text-[var(--ant-color-text-secondary)]">
-                    {t(
-                      'purchase.invoiceRequiredHint',
-                      '未勾选时发票可后补，不阻断已满足条件的付款。',
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* 4. 拆分比例条 */}
-            <div className="rounded-lg border border-[var(--ant-color-border-secondary)] bg-[var(--ant-color-bg-container)] p-3">
-              <div className="mb-2 flex h-2.5 overflow-hidden rounded-full bg-black/5">
-                {split.advancePercent > 0 && (
-                  <div
-                    className="bg-emerald-500 transition-all"
-                    style={{ width: `${split.advancePercent}%` }}
-                  />
-                )}
-                {split.directPercent > 0 && (
-                  <div
-                    className="bg-blue-500 transition-all"
-                    style={{ width: `${split.directPercent}%` }}
-                  />
-                )}
-              </div>
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div>
-                  <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {t('purchase.splitSummaryTotal', '采购总额（CNY）')}
-                  </div>
-                  <div className="font-semibold tabular-nums">
-                    {cny(centsText(totalCents))}
-                  </div>
-                  <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {t('purchase.splitTotalHint', '审批后锁定')} ·{' '}
-                    {split.advancePercent}% / {split.directPercent}%
-                  </div>
-                </div>
-                <div>
-                  <div className="inline-flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
-                    <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
-                    {t('purchase.splitSummaryEmployee', '员工垫付（CNY）')}
-                  </div>
-                  <div className="font-semibold tabular-nums text-[var(--ant-color-success)]">
-                    {split.advanceCents != null
-                      ? cny(centsText(split.advanceCents))
-                      : t('purchase.directWaitingCalc', '待计算')}
-                  </div>
-                  <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {t(
-                      'purchase.splitSummaryEmployeeHint',
-                      '审批后自动生成报销单',
-                    )}
-                  </div>
-                </div>
-                <div>
-                  <div className="inline-flex items-center gap-1.5 text-xs text-[var(--ant-color-text-secondary)]">
-                    <span className="inline-block h-2 w-2 rounded-full bg-blue-500" />
-                    {t('purchase.splitSummaryDirect', '公司直付（CNY）')}
-                  </div>
-                  <div className="font-semibold tabular-nums text-[var(--ant-color-primary-text)]">
-                    {split.directCents != null
-                      ? cny(centsText(split.directCents))
-                      : t('purchase.directWaitingCalc', '待计算')}
-                  </div>
-                  <div className="text-xs text-[var(--ant-color-text-secondary)]">
-                    {t(
-                      'purchase.splitSummaryDirectHint',
-                      '按供应商付款约定生成待付',
-                    )}
-                  </div>
-                </div>
               </div>
             </div>
           </section>
-
-          {error && <Alert showIcon type="error" title={error} />}
         </div>
       </Modal>
 
@@ -1391,6 +1973,12 @@ export default function PurchaseOrderFormModal({
           onSelect={(selected) => {
             setPickingOrder(false);
             requestAnimationFrame(() => orderTriggerRef.current?.focus());
+            if (
+              linkedOrderId != null &&
+              String(selected.id) === String(linkedOrderId)
+            ) {
+              return;
+            }
             const label = `${selected.orderNumber}${selected.customerName ? ` · ${selected.customerName}` : ''}`;
             confirmAndImportOrder(selected.id, label);
           }}

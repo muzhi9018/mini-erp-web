@@ -1,3 +1,4 @@
+import { SearchOutlined } from '@ant-design/icons';
 import { type ProColumns, ProTable } from '@ant-design/pro-components';
 import { useQuery } from '@tanstack/react-query';
 import { useAccess } from '@umijs/max';
@@ -22,6 +23,7 @@ import { listPurchaseOrderOptions } from '@/services/purchase/purchaseOrder';
 import { listSalespeople } from '@/services/team/salesperson';
 import { dateText } from '@/utils/date';
 import { money } from '@/utils/money';
+import { usePurchaseFormModalStyles } from './purchaseFormModal.style';
 
 export default function OrderPickerModal({
   currentOrderId,
@@ -34,6 +36,7 @@ export default function OrderPickerModal({
 }) {
   const t = useI18n();
   const { styles } = useStyles();
+  const { styles: poStyles } = usePurchaseFormModalStyles();
   const { hasPermission } = useAccess();
   const scopeKey = useUserScopeKey();
   useRestoreFocus();
@@ -68,8 +71,10 @@ export default function OrderPickerModal({
       search: false,
       render: (_, item) => (
         <>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <strong className="font-mono">{item.orderNumber}</strong>
+          <div className="flex flex-wrap items-center gap-2">
+            <strong className="font-mono font-semibold tabular-nums">
+              {item.orderNumber}
+            </strong>
             {currentOrderId != null &&
               String(currentOrderId) === String(item.id) && (
                 <Tag color="blue">
@@ -89,7 +94,7 @@ export default function OrderPickerModal({
       search: false,
       render: (_, item) => (
         <>
-          <div>{item.customerName || '—'}</div>
+          <div className="font-semibold">{item.customerName || '—'}</div>
           <div className={styles.muted}>{item.contactName || '—'}</div>
         </>
       ),
@@ -107,7 +112,11 @@ export default function OrderPickerModal({
       render: (_, item) => {
         const goods = (item as Purchase.OrderOption & { goodsSummary?: string })
           .goodsSummary;
-        return goods || '—';
+        return (
+          <div className="max-w-[240px] truncate" title={goods || undefined}>
+            {goods || '—'}
+          </div>
+        );
       },
     },
     {
@@ -138,7 +147,7 @@ export default function OrderPickerModal({
         ).taxAmount;
         return (
           <>
-            <strong className="whitespace-nowrap tabular-nums">
+            <strong className="whitespace-nowrap font-semibold tabular-nums">
               {money(item.totalAmount, item.currency)}
             </strong>
             {taxAmount != null && (
@@ -164,35 +173,52 @@ export default function OrderPickerModal({
   return (
     <Modal
       open
+      centered
       destroyOnHidden
       width="min(1040px, calc(100vw - 40px))"
-      title={t('purchase.orderPickerTitle', '选择关联订单')}
-      styles={{
-        body: {
-          maxHeight: 'calc(min(760px, 100dvh - 48px) - 130px)',
-          overflowY: 'auto',
-        },
+      classNames={{
+        mask: poStyles.pickerMask,
+        root: poStyles.modalRoot,
+        container: poStyles.pickerContainer,
+        header: poStyles.modalHeader,
+        body: poStyles.pickerBody,
+        footer: poStyles.modalFooter,
+        close: poStyles.modalClose,
       }}
+      title={
+        <div className={poStyles.modalHeadCopy}>
+          <h2 className={poStyles.modalTitleText}>
+            {t('purchase.orderPickerTitle', '选择关联订单')}
+          </h2>
+          <p className={poStyles.modalSubtitleText}>
+            {t(
+              'purchase.orderPickerHint',
+              '仅展示未完结订单；选定后将自动带入该订单的商品明细作为采购起点（双击行可快速选用）。',
+            )}
+          </p>
+        </div>
+      }
       onCancel={onCancel}
       footer={
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="text-left text-xs text-[var(--ant-color-text-secondary)]">
-            {picker.selected
-              ? t(
-                  'purchase.orderPickerSelectedSummary',
-                  '已选：{orderNumber} · {customer} · {total}',
-                  {
-                    orderNumber: picker.selected.orderNumber,
-                    customer: picker.selected.customerName || '—',
-                    total: money(
-                      picker.selected.totalAmount,
-                      picker.selected.currency,
-                    ),
-                  },
-                )
-              : t('purchase.orderPickerNoneSelected', '请先选择一张订单')}
+        <div className={poStyles.modalFooterRow}>
+          <div className={poStyles.pickerSelectedText} aria-live="polite">
+            {picker.selected ? (
+              <>
+                {t('purchase.orderPickerSelectedPrefix', '已选：')}
+                <strong>{picker.selected.orderNumber}</strong>
+                {` · ${picker.selected.customerName || '—'} · ${money(
+                  picker.selected.totalAmount,
+                  picker.selected.currency,
+                )}`}
+              </>
+            ) : (
+              t(
+                'purchase.orderPickerNoneSelected',
+                '请点击列表中的订单进行选择',
+              )
+            )}
           </div>
-          <div className="flex gap-2">
+          <div className={poStyles.footerActions}>
             <Button onClick={onCancel}>{t('purchase.cancel', '取消')}</Button>
             <Button
               type="primary"
@@ -205,18 +231,15 @@ export default function OrderPickerModal({
         </div>
       }
     >
-      <div className={styles.stack}>
-        <div className="-mt-2 text-xs text-[var(--ant-color-text-secondary)]">
-          {t(
-            'purchase.orderPickerHint',
-            '仅展示未完结订单；选定后将自动带入该订单的商品明细作为采购起点（双击行可快速选用）。',
-          )}
-        </div>
-        <div className="grid items-end gap-2 sm:grid-cols-2 lg:grid-cols-[minmax(220px,2fr)_repeat(3,minmax(120px,1fr))_auto]">
-          <div className="erp-query-field !max-w-none">
-            <span>{t('purchase.orderPickerKeywordLabel', '关键字搜索')}</span>
+      <div className={poStyles.pickerBar}>
+        <div className={poStyles.pickerFilters}>
+          <div className={poStyles.fieldBlock}>
+            <div className={poStyles.fieldLabelRow}>
+              <span>{t('purchase.orderPickerKeywordLabel', '关键字搜索')}</span>
+            </div>
             <Input
-              className="w-full max-w-full"
+              className="w-full"
+              prefix={<SearchOutlined aria-hidden="true" />}
               allowClear
               placeholder={t(
                 'purchase.orderPickerKeyword',
@@ -228,8 +251,10 @@ export default function OrderPickerModal({
               }
             />
           </div>
-          <div className="erp-query-field !max-w-none">
-            <span>{t('purchase.orderPickerSalesperson', '归属销售')}</span>
+          <div className={poStyles.fieldBlock}>
+            <div className={poStyles.fieldLabelRow}>
+              <span>{t('purchase.orderPickerSalesperson', '归属销售')}</span>
+            </div>
             <Select
               className="w-full"
               allowClear
@@ -245,8 +270,10 @@ export default function OrderPickerModal({
               }
             />
           </div>
-          <div className="erp-query-field !max-w-none">
-            <span>{t('purchase.orderPickerStatus', '订单状态')}</span>
+          <div className={poStyles.fieldBlock}>
+            <div className={poStyles.fieldLabelRow}>
+              <span>{t('purchase.orderPickerStatus', '订单状态')}</span>
+            </div>
             <Select
               className="w-full"
               allowClear
@@ -273,8 +300,10 @@ export default function OrderPickerModal({
               onChange={(status) => picker.updateFilters({ status })}
             />
           </div>
-          <div className="erp-query-field !max-w-none">
-            <span>{t('purchase.orderPickerCurrency', '币种')}</span>
+          <div className={poStyles.fieldBlock}>
+            <div className={poStyles.fieldLabelRow}>
+              <span>{t('purchase.orderPickerCurrency', '订单币种')}</span>
+            </div>
             <Select
               className="w-full"
               allowClear
@@ -292,7 +321,7 @@ export default function OrderPickerModal({
           </Button>
         </div>
         {ordersQuery.data && (
-          <div className="text-xs text-[var(--ant-color-text-tertiary)]">
+          <div className={poStyles.pickerMeta}>
             {hasFilters
               ? t(
                   'purchase.orderPickerMetaFiltered',
@@ -306,7 +335,9 @@ export default function OrderPickerModal({
                 })}
           </div>
         )}
+      </div>
 
+      <div className={poStyles.pickerResults}>
         {ordersQuery.data?.records.length ? (
           <ProTable<Purchase.OrderOption>
             rowKey={(item) => String(item.id)}
@@ -326,7 +357,11 @@ export default function OrderPickerModal({
               preserveSelectedRowKeys: true,
               onSelect: (record) => picker.setSelected(record),
             }}
-            rowClassName="cursor-pointer"
+            rowClassName={(item) =>
+              picker.selected && String(picker.selected.id) === String(item.id)
+                ? 'cursor-pointer po-picker-row-selected'
+                : 'cursor-pointer'
+            }
             onRow={(item) => ({
               tabIndex: 0,
               onClick: () => picker.setSelected(item),
@@ -348,28 +383,30 @@ export default function OrderPickerModal({
             scroll={{ x: 820 }}
           />
         ) : ordersQuery.data ? (
-          <div className="grid justify-items-center gap-2 py-8 text-center">
+          <div className={poStyles.pickerEmpty}>
             <strong>
               {t('purchase.orderPickerEmptyTitle', '没有符合条件的未完结订单')}
             </strong>
-            <span className={styles.muted}>
+            <span>
               {t(
                 'purchase.orderPickerEmptyHint',
                 '可调整关键字或筛选条件；仅未完结且未取消的订单可关联。',
               )}
             </span>
             {hasFilters && (
-              <Button size="small" onClick={() => picker.updateFilters()}>
+              <Button onClick={() => picker.updateFilters()}>
                 {t('purchase.reset', '重置筛选')}
               </Button>
             )}
           </div>
         ) : (
-          <QueryStatus
-            pending={ordersQuery.isPending}
-            error={ordersQuery.error}
-            retry={() => ordersQuery.refetch()}
-          />
+          <div className="p-6">
+            <QueryStatus
+              pending={ordersQuery.isPending}
+              error={ordersQuery.error}
+              retry={() => ordersQuery.refetch()}
+            />
+          </div>
         )}
       </div>
     </Modal>

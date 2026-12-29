@@ -1,6 +1,7 @@
 import {
   centsText,
   financeRoleAllowed,
+  parseAmountResult,
   toCents,
 } from '@/pages/finance-manager/shared';
 
@@ -93,6 +94,69 @@ export function calcLineAmountCents(
 
 export function centsToNumber(cents: bigint): number {
   return Number(centsText(cents));
+}
+
+/** 确定采购项数量允许的最大小数位：订单带入 SKU 沿用其精度，无 SKU 手工采购最多 2 位小数。 */
+export function resolvePurchaseLineScale(line: {
+  orderItemId?: Purchase.Id | null;
+  quantityScale?: number | null;
+}): number {
+  return line.orderItemId && line.quantityScale != null
+    ? line.quantityScale
+    : 2;
+}
+
+export type PurchaseLineCheck =
+  | {
+      ok: true;
+      quantity: number;
+      unitPrice: number;
+      amountCents: bigint;
+      maxScale: number;
+    }
+  | {
+      ok: false;
+      reason: 'qty_invalid' | 'qty_scale' | 'price_missing' | 'price_invalid';
+      maxScale: number;
+    };
+
+/**
+ * 统一校验单条采购明细的数量与采购单价并计算精确到分的行小计。
+ * 供行小计展示、整单实时汇总及提交校验共用，避免非法输入经静默舍入参与计算。
+ */
+export function evaluatePurchaseLine(line: {
+  orderItemId?: Purchase.Id | null;
+  quantityScale?: number | null;
+  quantity: string;
+  unitPrice: string;
+}): PurchaseLineCheck {
+  const maxScale = resolvePurchaseLineScale(line);
+  const qtyCheck = validateQuantity(line.quantity, maxScale);
+  if (!qtyCheck.ok) {
+    return {
+      ok: false,
+      reason: qtyCheck.reason === 'scale' ? 'qty_scale' : 'qty_invalid',
+      maxScale: qtyCheck.maxScale,
+    };
+  }
+  if (!line.unitPrice.trim()) {
+    return { ok: false, reason: 'price_missing', maxScale: qtyCheck.scale };
+  }
+  const priceRes = parseAmountResult(line.unitPrice, { allowZero: true });
+  if (priceRes.value == null) {
+    return { ok: false, reason: 'price_invalid', maxScale: qtyCheck.scale };
+  }
+  const amountCents = calcLineAmountCents(line.quantity, line.unitPrice);
+  if (amountCents == null) {
+    return { ok: false, reason: 'price_invalid', maxScale: qtyCheck.scale };
+  }
+  return {
+    ok: true,
+    quantity: qtyCheck.value,
+    unitPrice: priceRes.value,
+    amountCents,
+    maxScale: qtyCheck.scale,
+  };
 }
 
 export type SplitCalculation = {
