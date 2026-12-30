@@ -1,6 +1,6 @@
 import { createStyles } from 'antd-style';
 
-// 全局弹窗用内联样式设置间距，通过语义插槽仅覆盖收款明细。
+// 全局弹窗用内联样式设置间距，通过语义插槽仅覆盖收款审核与明细弹窗。
 export const receiptModalStyles = {
   container: { maxHeight: 'var(--receipt-height)', borderRadius: 14 },
   header: {
@@ -49,16 +49,18 @@ export const useReceiptStyles = createStyles(({ css }) => ({
     .proof-name a:hover {text-decoration:underline;}
     .card-body > *, .proof-list, .proof-item, .proof-stage, .account-head > strong {min-width:0;overflow-wrap:anywhere;}
     .edits {overflow:auto;}
-    .edits table {width:100%;min-width:680px;text-align:left;}
+    .edits table {width:100%;min-width:680px;text-align:left;border-collapse:collapse;}
     .edits th {background:var(--ant-color-fill-alter);font-size:12px;padding:10px 16px;}
     .edits td {vertical-align:top;padding:11px 16px;border-top:1px solid var(--ant-color-border-secondary);}
     .edits td.mono {white-space:nowrap;}
     .edits td:last-child {overflow-wrap:anywhere;min-width:210px;}
+    .edits.has-top-border {border-top:1px solid var(--ant-color-border-secondary);}
     .head-sub { font-weight:400;letter-spacing:normal; margin:3px 0 0; color:var(--ant-color-text-secondary); font-size:12px; line-height:1.5; }
     .pill { display:inline-flex; align-items:center; padding:1px 8px; border-radius:999px; background:var(--ant-color-fill-alter); border:1px solid var(--ant-color-border-secondary); color:var(--ant-color-text-secondary); font-size:12px; font-weight:500; font-variant-numeric:tabular-nums; white-space:nowrap; }
     .layout { line-height:20px; display:grid; gap:14px; min-width:0; }
     .card { border:1px solid var(--ant-color-border-secondary); border-radius:12px; background:var(--ant-color-bg-container); min-width:0; overflow:hidden; }
     .card-head { display:flex; align-items:center; justify-content:space-between; gap:10px 14px; flex-wrap:wrap; padding:12px 18px; border-bottom:1px solid var(--ant-color-border-secondary); }
+    .card-head-actions { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
     .card-title { min-width:0; }
     .card-title h3 { margin:0; font-size:14px; line-height:1.35; font-weight:600; color:var(--ant-color-text); }
     .card-title p { margin:2px 0 0; font-size:12px; line-height:1.45; color:var(--ant-color-text-secondary); }
@@ -92,14 +94,16 @@ export const useReceiptStyles = createStyles(({ css }) => ({
     .account-head > strong { font-size:14px; font-weight:600; color:var(--ant-color-text); }
     .kv { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px 18px; margin:0; }
     .kv.is-account { grid-template-columns:minmax(0,1.15fr) minmax(0,1.2fr) minmax(0,1.15fr) minmax(0,.7fr); }
+    .kv.is-refund { grid-template-columns:repeat(3,minmax(0,1fr)); }
     .kv > div { display:grid; gap:3px; min-width:0; align-content:start; }
     .kv dt { margin:0; font-size:12px; color:var(--ant-color-text-secondary); }
     .kv dd { margin:0; font-size:13px; line-height:1.5; color:var(--ant-color-text); overflow-wrap:anywhere; white-space:normal; }
     .mono { font-family:var(--ant-font-family-code); font-variant-numeric:tabular-nums; }
-    .acct-num { font-family:var(--ant-font-family-code);  font-weight:600; letter-spacing:.02em; font-variant-numeric:tabular-nums; }
+    .acct-num { font-family:var(--ant-font-family-code); font-size:14px; font-weight:600; letter-spacing:.02em; font-variant-numeric:tabular-nums; }
     .note-box { display:grid; gap:4px; padding:10px 14px; border:1px solid var(--ant-color-border-secondary); border-radius:9px; background:var(--ant-color-fill-alter); }
     .note-box > span { font-size:12px; font-weight:500; color:var(--ant-color-text-secondary); }
     .note-box > p { margin:0; font-size:13px; line-height:1.55; color:var(--ant-color-text); white-space:pre-wrap; overflow-wrap:anywhere; }
+    .refund-notice { padding:10px 14px; border:1px solid var(--ant-color-border-secondary); border-radius:9px; background:var(--ant-color-fill-alter); font-size:12px; line-height:1.55; color:var(--ant-color-text-secondary); }
     .proof-list { display:grid; gap:12px; }
     .proof-item { border:1px solid var(--ant-color-border-secondary); border-radius:10px; overflow:hidden; background:var(--ant-color-bg-container); }
     .proof-meta { display:flex; align-items:center; justify-content:space-between; gap:8px 12px; flex-wrap:wrap; padding:8px 14px; border-bottom:1px solid var(--ant-color-border-secondary); background:var(--ant-color-fill-alter); font-size:12px; color:var(--ant-color-text-secondary); }
@@ -136,7 +140,8 @@ export const useReceiptStyles = createStyles(({ css }) => ({
     }
     @media(max-width:520px) {
       .kv,
-      .kv.is-account { grid-template-columns:minmax(0,1fr); }
+      .kv.is-account,
+      .kv.is-refund { grid-template-columns:minmax(0,1fr); }
     }
   `,
 }));

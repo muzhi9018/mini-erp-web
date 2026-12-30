@@ -1,12 +1,24 @@
+import { DownOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { history, useAccess, useModel } from '@umijs/max';
-import { Alert, App, Button, Dropdown, Input, Modal, Tooltip } from 'antd';
+import {
+  Alert,
+  App,
+  Button,
+  Dropdown,
+  Input,
+  type MenuProps,
+  Modal,
+  Tooltip,
+} from 'antd';
 import { useRef, useState } from 'react';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
 import orderZh from '@/locales/zh-CN/order';
-import { ReviewModal } from '@/pages/finance-manager/sales-order-payment';
+import { useFinanceRefresh } from '@/pages/finance-manager/refresh';
+import PaymentReviewModal from '@/pages/finance-manager/sales-order-payment/PaymentReviewModal';
+import PurchaseOrderFormModal from '@/pages/purchase-manager/purchase-order/PurchaseOrderFormModal';
 import { listCostItemOptions } from '@/services/finance/costItem';
 import { listPaymentAccountOptions } from '@/services/finance/paymentAccount';
 import { getCompletion } from '@/services/finance/salesOrderFinance';
@@ -46,6 +58,7 @@ import { orderModalStyles, useOrderStyles } from './style';
 
 type Operation =
   | 'payment'
+  | 'purchase'
   | 'cost'
   | 'complete'
   | 'revise'
@@ -77,6 +90,7 @@ export function useOrderPermissions() {
       has('finance-manager:sales-order-payment:query') &&
       has('finance-manager:sales-order-payment:review'),
     cost: finance && has('finance-manager:sales-order-cost:create'),
+    purchase: role !== 'AGENT' && has('purchase-manager:purchase-order:create'),
     complete: finance && has('finance-manager:sales-order-completion:create'),
     revise: finance && has('finance-manager:sales-order-completion:revise'),
     post: finance && has('finance-manager:sales-order-completion:post'),
@@ -114,6 +128,8 @@ export default function SalesOrderActions({
   const { styles: orderStyles } = useOrderStyles();
   const permissions = useOrderPermissions();
   const client = useQueryClient();
+  const refreshFinance = useFinanceRefresh();
+  const [moreOpen, setMoreOpen] = useState(false);
   const [operation, setOperation] = useState<Operation>();
   const [reviewId, setReviewId] = useState<Finance.Id>();
   const [pendingErrorOpen, setPendingErrorOpen] = useState(false);
@@ -151,7 +167,7 @@ export default function SalesOrderActions({
   if (!detail)
     actions.push({
       key: 'detail',
-      label: t('order.view', '查看详情'),
+      label: t('order.rowDetail', '详情'),
       run: () => history.push(orderDetailPath(order.id)),
     });
   const add = (
@@ -325,14 +341,15 @@ export default function SalesOrderActions({
       add('complete', 'completeOrder');
     if (open && permissions.pay) add('payment', 'recordPayment');
     if (open && permissions.cost) add('cost', 'addCost');
+    if (open && permissions.purchase) add('purchase', 'rowPurchase');
     if (order.status === 'COMPLETED') {
       const pendingPosting = order.postingStatus === 'PENDING_POSTING';
       const retry =
         Boolean(order.canRetryPosting) || Boolean(order.hasPostingFailure);
       if (pendingPosting && permissions.post && order.canPost)
-        add('post', retry ? 'retryPosting' : 'manualPost');
+        add('post', retry ? 'rowRetryPosting' : 'manualPost');
       if (pendingPosting && permissions.revise && order.canRevise)
-        add('revise', 'reviseBeforePosting');
+        add('revise', 'rowRevise');
       if (order.postingStatus)
         add(
           'result',
@@ -348,8 +365,32 @@ export default function SalesOrderActions({
   const { visible, more } = detail
     ? { visible: actions, more: [] }
     : splitRowActions(actions, 2);
+  const moreLabel = t('order.rowMore', '更多操作 · {number}', {
+    number: order.orderNumber,
+  });
+  const menuItems: MenuProps['items'] = more.map((action) => ({
+    key: action.key,
+    label: action.label,
+    danger: action.danger,
+    onClick: () => {
+      returnFocus.current = moreTrigger.current;
+      action.run();
+    },
+  }));
+  const dangerIndex = more.findIndex((action) => action.danger);
+  if (dangerIndex > 0) menuItems.splice(dangerIndex, 0, { type: 'divider' });
+
   const saved = async () => {
     setOperation(undefined);
+    if (operation === 'purchase') {
+      await Promise.all([
+        refreshFinance(['purchase']),
+        client.invalidateQueries({ queryKey: ['orders'] }),
+        client.invalidateQueries({ queryKey: ['order-stat'] }),
+      ]);
+      restoreFocus(true);
+      return;
+    }
     await Promise.all(
       [
         'orders',
@@ -380,7 +421,7 @@ export default function SalesOrderActions({
       className={`inline-flex items-center ${
         detail
           ? `flex-wrap gap-2 ${orderStyles.detailActions}`
-          : 'flex-nowrap gap-1'
+          : orderStyles.rowActions
       }`}
     >
       {visible.map((action) => {
@@ -409,23 +450,30 @@ export default function SalesOrderActions({
       })}
       {more.length > 0 && (
         <Dropdown
+          autoFocus
+          placement="bottomRight"
           trigger={['click']}
+          onOpenChange={setMoreOpen}
           menu={{
-            items: more.map((action) => ({
-              key: action.key,
-              label: action.label,
-              danger: action.danger,
-              onClick: () => {
-                returnFocus.current = moreTrigger.current;
-                action.run();
-              },
-            })),
+            'aria-label': moreLabel,
+            className: orderStyles.rowMenu,
+            items: menuItems,
+            onKeyDown: (event) => {
+              // Menu 已处理回车，阻止浏览器再次点击刚获焦的弹窗关闭按钮。
+              if (event.key === 'Enter') event.preventDefault();
+              if (event.key === 'Escape') moreTrigger.current?.focus();
+            },
           }}
         >
           <Button
             ref={moreTrigger}
-            type={detail ? 'default' : 'link'}
-            size={detail ? 'middle' : 'small'}
+            type="link"
+            size="small"
+            aria-label={moreLabel}
+            aria-haspopup="menu"
+            aria-expanded={moreOpen}
+            icon={<DownOutlined aria-hidden="true" />}
+            iconPlacement="end"
           >
             {t('order.more', '更多')}
           </Button>
@@ -446,15 +494,15 @@ export default function SalesOrderActions({
         />
       )}
       {reviewId && (
-        <ReviewModal
+        <PaymentReviewModal
           id={reviewId}
+          order={order}
           canReview
           onClose={() => {
             setReviewId(undefined);
             restoreFocus();
           }}
           onSaved={() => {
-            setReviewId(undefined);
             void saved();
           }}
         />
@@ -630,6 +678,7 @@ function OrderOperation({
   if (
     (operation === 'payment' ||
       operation === 'cost' ||
+      operation === 'purchase' ||
       operation === 'complete') &&
     (order.status === 'COMPLETED' || order.status === 'CANCELLED')
   )
@@ -649,6 +698,15 @@ function OrderOperation({
           )}
         />
       </Modal>
+    );
+  if (operation === 'purchase')
+    return (
+      <PurchaseOrderFormModal
+        mode="create"
+        presetOrder={order}
+        onCancel={onClose}
+        onSaved={onSaved}
+      />
     );
   if (operation === 'payment')
     return (

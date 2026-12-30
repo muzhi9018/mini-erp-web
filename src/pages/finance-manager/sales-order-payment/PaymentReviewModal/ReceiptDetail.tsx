@@ -1,18 +1,20 @@
 import { useQuery } from '@tanstack/react-query';
+import { Button, Tag } from 'antd';
 import { type ReactNode, useState } from 'react';
 import { QueryStatus } from '@/components/QueryStatus';
 import { type TranslateFn, useI18n } from '@/hooks/useI18n';
 import zh from '@/locales/zh-CN/order';
 import { payoutRoleLabel } from '@/pages/finance-manager/payouts/shared';
 import { centsText, toCents } from '@/pages/finance-manager/shared';
-import { listOrderChanges } from '@/services/sales/salesOrder';
-import { dateText } from '@/utils/date';
 import {
   orderMoney,
   paymentCategoryKey,
   paymentMethodKey,
   type TextKey,
-} from '../shared';
+} from '@/pages/sales-manager/sales-order/shared';
+import { listOrderChanges } from '@/services/sales/salesOrder';
+import { dateText } from '@/utils/date';
+import Voucher from './Voucher';
 
 type Payment = Finance.SalesOrderPayment;
 
@@ -96,16 +98,20 @@ function Card({
   title,
   hint,
   meta,
+  headerExtra,
   children,
   className = '',
   table = false,
+  rawBody = false,
 }: {
   title: string;
   hint?: string;
   meta?: string;
+  headerExtra?: ReactNode;
   children: ReactNode;
   className?: string;
   table?: boolean;
+  rawBody?: boolean;
 }) {
   return (
     <section className={`card ${className}`} aria-label={title}>
@@ -114,9 +120,17 @@ function Card({
           <h3>{title}</h3>
           {hint && <p>{hint}</p>}
         </div>
-        {meta && <span className="pill">{meta}</span>}
+        {headerExtra ? (
+          <div className="card-head-actions">{headerExtra}</div>
+        ) : (
+          meta && <span className="pill">{meta}</span>
+        )}
       </header>
-      <div className={table ? 'edits' : 'card-body'}>{children}</div>
+      {rawBody ? (
+        children
+      ) : (
+        <div className={table ? 'edits' : 'card-body'}>{children}</div>
+      )}
     </section>
   );
 }
@@ -129,8 +143,13 @@ function Progress({
   payment: Payment;
 }) {
   const t = useI18n();
-  const due = order.receivableAmount ?? order.totalAmount + order.taxAmount;
-  const amount = (value?: number | string) => orderMoney(value, order.currency);
+  const due =
+    order.receivableAmount ??
+    (order.totalAmount != null && order.taxAmount != null
+      ? order.totalAmount + order.taxAmount
+      : undefined);
+  const currency = order.currency ?? payment.orderCurrency;
+  const amount = (value?: number | string) => orderMoney(value, currency);
   const row = (key: TextKey, value: string, tone?: string) => (
     <div className="order-row">
       <span>{label(t, key)}</span>
@@ -188,7 +207,7 @@ function Account({
   order,
   payment: p,
 }: {
-  order: Sales.Order;
+  order?: Sales.Order;
   payment: Payment;
 }) {
   const t = useI18n();
@@ -227,7 +246,7 @@ function Account({
         {field(label(t, 'receiptCreated'), dateText(p.gmtCreate), 'mono')}
         {field(
           label(t, 'receiptMethod'),
-          order.paymentMethod
+          order?.paymentMethod
             ? label(t, paymentMethodKey(order.paymentMethod))
             : '—',
         )}
@@ -323,33 +342,211 @@ function Changes({
   );
 }
 
+function CustomerRefundCard({
+  payment: p,
+  canRecordProviderRefund,
+  onRecordProviderRefund,
+  onRetryRefundVoucher,
+}: {
+  payment: Payment;
+  canRecordProviderRefund: boolean;
+  onRecordProviderRefund?: () => void;
+  onRetryRefundVoucher?: () => void;
+}) {
+  const t = useI18n();
+  const refunds = p.providerRefunds ?? [];
+  const refundedCents = toCents(p.providerRefundedAmount ?? 0) ?? 0n;
+  const remainingAmount =
+    p.providerRemainingRefundableAmount ??
+    Math.max(0, p.amount - (p.providerRefundedAmount ?? 0));
+  const remainingCents = toCents(remainingAmount) ?? 0n;
+
+  return (
+    <Card
+      title={label(t, 'receiptRefunds')}
+      hint={label(t, 'receiptRefundHint')}
+      rawBody
+      headerExtra={
+        <>
+          <Tag
+            color={
+              refundedCents === 0n
+                ? 'default'
+                : remainingCents === 0n
+                  ? 'orange'
+                  : 'gold'
+            }
+          >
+            {refundedCents === 0n
+              ? t('finance.providerRefundStatusNone', '无服务商退款')
+              : remainingCents === 0n
+                ? t('finance.providerRefundStatusFull', '已全额原币退款')
+                : t('finance.providerRefundStatusPartial', '部分原币退款')}
+          </Tag>
+          <span className="pill">
+            {label(t, 'receiptRefundCount', { count: refunds.length })}
+          </span>
+          {canRecordProviderRefund && onRecordProviderRefund && (
+            <Button
+              size="small"
+              type="primary"
+              onClick={onRecordProviderRefund}
+            >
+              {t('finance.providerRefundRecordBtn', '登记服务商侧原币退款')}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div className="card-body">
+        <div className="refund-notice" role="note">
+          {t(
+            'finance.providerRefundBoundaryNotice',
+            '本记录仅用于核对服务商侧原币（{currency}）客户退款，保留原已生效收款历史只读，不生成公司人民币资金流水、不增减公司余额、不按参考汇率自动折算；若公司实际退人民币，请在「资金流水」单独登记。',
+            { currency: p.orderCurrency },
+          )}
+        </div>
+        <dl className="kv is-refund">
+          <div>
+            <dt>
+              {t('finance.providerRefundOriginalAmt', '原已生效收款金额')}
+            </dt>
+            <dd className="mono font-semibold">
+              {orderMoney(p.amount, p.orderCurrency)}
+            </dd>
+          </div>
+          <div>
+            <dt>
+              {t('finance.providerRefundRecordedAmt', '已核对服务商退款')}
+            </dt>
+            <dd className="mono font-semibold text-[var(--ant-color-warning-text-active)]">
+              {orderMoney(p.providerRefundedAmount ?? 0, p.orderCurrency)}
+            </dd>
+          </div>
+          <div>
+            <dt>{t('finance.providerRefundRemainingAmt', '剩余可核对退款')}</dt>
+            <dd className="mono font-semibold text-[var(--ant-color-primary-text)]">
+              {orderMoney(remainingAmount, p.orderCurrency)}
+            </dd>
+          </div>
+        </dl>
+        {refunds.length === 0 && (
+          <div className="empty-line">
+            {t(
+              'finance.providerRefundEmpty',
+              '当前收款暂无服务商侧原币退款核对记录',
+            )}
+          </div>
+        )}
+      </div>
+      {refunds.length > 0 && (
+        <div className="edits has-top-border">
+          <table>
+            <thead>
+              <tr>
+                <th>{label(t, 'refundCheckNo')}</th>
+                <th className="text-right">
+                  {label(t, 'refundOriginalCurrencyAmount')} ({p.orderCurrency})
+                </th>
+                <th>
+                  {t('finance.providerRefundTimeLabel', '服务商侧实际退款时间')}
+                </th>
+                <th>{label(t, 'refundActorReason')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {refunds.map((ref) => {
+                const actorText = [
+                  ref.operatorName || '—',
+                  ref.operatorRoleCode
+                    ? payoutRoleLabel(t, ref.operatorRoleCode)
+                    : '',
+                  ref.gmtCreate ? dateText(ref.gmtCreate) : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ');
+                return (
+                  <tr key={ref.id}>
+                    <td className="mono">{ref.id}</td>
+                    <td className="mono text-right font-semibold">
+                      {orderMoney(ref.amount, ref.currency)}
+                    </td>
+                    <td className="mono">{dateText(ref.refundedAt)}</td>
+                    <td>
+                      <div className="grid gap-1">
+                        <div className="text-xs text-[var(--ant-color-text-secondary)]">
+                          {actorText}
+                        </div>
+                        <div>
+                          {ref.reason}
+                          {ref.remark ? `（${ref.remark}）` : ''}
+                        </div>
+                        {ref.accountTitle && (
+                          <div className="text-xs text-[var(--ant-color-text-secondary)]">
+                            {ref.accountTitle} · {ref.accountName || '—'} ·{' '}
+                            <span className="mono">{ref.accountNo || '—'}</span>
+                          </div>
+                        )}
+                        {ref.attachments && ref.attachments.length > 0 && (
+                          <div className="mt-1 grid gap-1.5">
+                            {ref.attachments.map((file) => (
+                              <Voucher
+                                key={`pr-${ref.id}-${file.id}`}
+                                file={file}
+                                onStatus={() => {}}
+                                onRetry={() => onRetryRefundVoucher?.()}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Card>
+  );
+}
+
 export default function ReceiptDetail({
   order,
   payment: p,
   proofs,
-  refund,
   decision,
+  canOrderQuery = true,
+  canRecordProviderRefund = false,
+  onRecordProviderRefund,
+  onRetryRefundVoucher,
 }: {
-  order: Sales.Order;
+  order?: Sales.Order;
   payment: Payment;
   proofs: ReactNode;
-  refund: ReactNode;
   decision: ReactNode;
+  canOrderQuery?: boolean;
+  canRecordProviderRefund?: boolean;
+  onRecordProviderRefund?: () => void;
+  onRetryRefundVoucher?: () => void;
 }) {
   const t = useI18n();
+  const orderId = order?.id ?? p.orderId;
   const history = useQuery({
-    queryKey: ['order-changes', order.id, 'receipts'],
+    queryKey: ['order-changes', orderId, 'receipts'],
     queryFn: async ({ signal }) => {
       // 订单历史按整单分页，不能只在第一页查找本笔的早期快照。
       const entries: Sales.OrderChange[] = [];
       for (let page = 1; ; page++) {
         signal.throwIfAborted();
-        const { records, total } = await listOrderChanges(order.id, page);
+        const { records, total } = await listOrderChanges(orderId, page);
         entries.push(...records);
         if (!records.length || entries.length >= total) break;
       }
       return entries.filter((e) => e.targetType === 'PAYMENT');
     },
+    enabled: Boolean(orderId) && canOrderQuery,
     retry: false,
   });
   const events = (history.data ?? []).filter(
@@ -369,6 +566,10 @@ export default function ReceiptDetail({
     ]
       .filter(Boolean)
       .join(' · ');
+  const showRefundCard =
+    p.status === 'EFFECTIVE' &&
+    (Boolean(p.providerRefunds?.length) || canRecordProviderRefund);
+
   return (
     <>
       <section
@@ -406,7 +607,7 @@ export default function ReceiptDetail({
             <strong>{orderMoney(p.amount, p.orderCurrency)}</strong>
             <small>{label(t, 'receiptBoundary')}</small>
           </div>
-          <Progress order={order} payment={p} />
+          {order && <Progress order={order} payment={p} />}
         </div>
       </section>
       <Account order={order} payment={p} />
@@ -488,43 +689,13 @@ export default function ReceiptDetail({
           </table>
         </Card>
       )}
-      {p.status === 'EFFECTIVE' && !!p.providerRefunds?.length && (
-        <Card
-          title={label(t, 'receiptRefunds')}
-          hint={label(t, 'receiptRefundHint')}
-          table
-        >
-          <table>
-            <thead>
-              <tr>
-                <th>{label(t, 'refundCheckNo')}</th>
-                <th className="text-right">
-                  {label(t, 'refundOriginalCurrencyAmount')} ({p.orderCurrency})
-                </th>
-                <th>
-                  {t('finance.providerRefundTimeLabel', '服务商侧实际退款时间')}
-                </th>
-                <th>{label(t, 'refundActorReason')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {p.providerRefunds.map((ref) => (
-                <tr key={ref.id}>
-                  <td className="mono">{ref.id}</td>
-                  <td className="text-right font-semibold">
-                    {orderMoney(ref.amount, ref.currency)}
-                  </td>
-                  <td className="mono">{dateText(ref.refundedAt)}</td>
-                  <td>
-                    {[ref.operatorName, ref.reason, ref.remark]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+      {showRefundCard && (
+        <CustomerRefundCard
+          payment={p}
+          canRecordProviderRefund={canRecordProviderRefund}
+          onRecordProviderRefund={onRecordProviderRefund}
+          onRetryRefundVoucher={onRetryRefundVoucher}
+        />
       )}
       <Card
         title={label(t, 'receiptHistory')}
@@ -534,7 +705,9 @@ export default function ReceiptDetail({
             : undefined
         }
       >
-        {history.isPending || history.isError ? (
+        {!canOrderQuery ? (
+          <div className="empty-line">{label(t, 'receiptHistoryNoAccess')}</div>
+        ) : history.isPending || history.isError ? (
           <QueryStatus
             pending={history.isPending}
             error={history.error}
@@ -558,14 +731,6 @@ export default function ReceiptDetail({
           <div className="empty-line">{label(t, 'emptyHistory')}</div>
         )}
       </Card>
-      {p.status === 'EFFECTIVE' && (
-        <details className="fold">
-          <summary>
-            {t('finance.providerRefundSectionTitle', '服务商侧原币退款核对')}
-          </summary>
-          <div className="fold-body">{refund}</div>
-        </details>
-      )}
       {decision && (
         <Card
           className="decision"

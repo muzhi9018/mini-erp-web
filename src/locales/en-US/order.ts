@@ -164,6 +164,11 @@ export default {
   progress: 'Effective payments / receivable',
   createdAt: 'Created',
   actions: 'Actions',
+  rowDetail: 'Details',
+  rowPurchase: 'New purchase',
+  rowRetryPosting: 'Retry posting',
+  rowRevise: 'Revise before posting',
+  rowMore: 'More actions for {number}',
   view: 'View',
   pendingPaid: 'Pending',
   notFilled: 'No contact',
@@ -1022,6 +1027,9 @@ export default {
   receiptEditHint: 'Values and versions before and after each edit',
   receiptRefundHint:
     'Provider refunds in the original currency · No company CNY ledger entry',
+  receiptRefundCount: '{count} record(s)',
+  receiptHistoryNoAccess:
+    'No permission to view order change history. You can still verify and review this payment.',
   paymentEditTitle: 'Edit pending payment · {number} (current V{version})',
   paymentCategoryReadonly: 'Payment category (read-only)',
   paymentLimitSummary: 'Maximum {amount}',

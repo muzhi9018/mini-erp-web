@@ -19,7 +19,7 @@ import {
   rememberOrderDetailReturn,
 } from '@/models/orderFilters';
 import { payoutRoleLabel } from '@/pages/finance-manager/payouts/shared';
-import { ReviewModal } from '@/pages/finance-manager/sales-order-payment';
+import PaymentReviewModal from '@/pages/finance-manager/sales-order-payment/PaymentReviewModal';
 import ProviderRefundModal from '@/pages/finance-manager/sales-order-payment/ProviderRefundModal';
 import { centsText, toCents } from '@/pages/finance-manager/shared';
 import { purchaseDetailPath } from '@/pages/purchase-manager/shared/ui';
@@ -1652,7 +1652,7 @@ export default function OrderDetail() {
         />
       )}
       {viewingPayment && (
-        <ReviewModal
+        <PaymentReviewModal
           id={viewingPayment.id}
           order={order}
           onEdit={

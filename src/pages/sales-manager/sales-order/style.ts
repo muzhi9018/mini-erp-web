@@ -214,6 +214,62 @@ export const useOrderStyles = createStyles(({ css, token }) => ({
   `,
   orderWide: css`grid-column: 1 / -1; min-width: 0;`,
   orderEditor: css`width: 100%; max-width: 1760px; margin-inline: auto;`,
+  rowActions: css`
+    gap: inherit;
+    && .ant-btn-link:not(:disabled) {
+      border: 0;
+      color: var(--erp-action);
+      &.ant-btn-dangerous { color: var(--erp-danger); }
+      &[aria-haspopup="menu"] {
+        gap: 3px;
+        color: ${token.colorTextSecondary};
+        &:hover, &[aria-expanded="true"] { color: var(--erp-action); }
+        .anticon { font-size: 12px; transition: transform 160ms ease; }
+        .anticon svg { scale: 0.7; }
+        &[aria-expanded="true"] .anticon { transform: rotate(180deg); }
+        @media (prefers-reduced-motion: reduce) {
+          &, .anticon { transition: none; }
+        }
+      }
+    }
+  `,
+  rowMenu: css`
+    &&.ant-dropdown-menu {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 148px;
+      padding: 6px;
+      border: 1px solid ${token.colorBorder};
+      border-radius: 10px;
+      background: ${token.colorBgElevated};
+      box-shadow: 0 10px 30px light-dark(rgb(16 32 57 / 12%), rgb(0 0 0 / 42%));
+    }
+    &&.ant-dropdown-menu .ant-dropdown-menu-item {
+      min-height: 34px;
+      padding: 7px 12px;
+      border-radius: 6px;
+      color: ${token.colorText};
+      font-size: 13px;
+      line-height: 20px;
+      background: transparent;
+      &:hover, &:focus-visible {
+        background: var(--erp-surface-muted);
+        color: var(--erp-action);
+      }
+      &:focus-visible { outline: 2px solid var(--erp-action); outline-offset: -2px; }
+      &.ant-dropdown-menu-item-danger:not(.ant-dropdown-menu-item-disabled) {
+        &, &:hover, &:focus-visible { color: var(--erp-danger); }
+        &:hover, &:focus-visible {
+          background: color-mix(in srgb, var(--erp-danger) 8%, ${token.colorBgElevated});
+        }
+      }
+    }
+    && .ant-dropdown-menu-item-divider {
+      margin: 4px 6px;
+      background: ${token.colorBorder};
+    }
+  `,
   orderListTable: css`
     table td { white-space: nowrap; }
     table td.whitespace-normal { white-space: normal; }

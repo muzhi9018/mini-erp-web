@@ -29,7 +29,7 @@ export default {
   recorder: '录入人',
   actions: '操作',
   actionFailed: '操作失败，请重试。',
-  reviewAction: '核对收款',
+  reviewAction: '审核收款',
   viewAction: '查看记录',
   recordCount: '共 {count} 条',
   reviewEmpty: '没有符合条件的收款。',
