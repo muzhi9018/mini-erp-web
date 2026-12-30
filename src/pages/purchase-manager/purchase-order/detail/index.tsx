@@ -1,5 +1,5 @@
 import { type ProColumns, ProTable } from '@ant-design/pro-components';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query';
 import { history, Link, useAccess, useModel, useParams } from '@umijs/max';
 import { Alert, App, Button, Input, Modal, Tag, Tooltip } from 'antd';
 import { useState } from 'react';
@@ -171,9 +171,14 @@ function PurchaseDetailContent({
     retry: false,
   });
 
-  const changesQuery = useQuery({
+  const changesQuery = useInfiniteQuery({
     queryKey: ['purchase-changes', scopeKey, id],
-    queryFn: () => listPurchaseChanges(id, 1, 50),
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => listPurchaseChanges(id, pageParam, 50),
+    getNextPageParam: (lastPage, pages) =>
+      lastPage.records.length && pages.length * 50 < lastPage.total
+        ? pages.length + 1
+        : undefined,
     enabled: Boolean(id),
     retry: false,
   });
@@ -323,9 +328,8 @@ function PurchaseDetailContent({
     Boolean(order.orderId) &&
     order.orderStatus === 'CANCELLED';
 
-  const unlinkedChange = (changesQuery.data?.records ?? []).find(
-    (c) => c.action === 'UNLINK_ORDER',
-  );
+  const changes = changesQuery.data?.pages.flatMap((page) => page.records);
+  const unlinkedChange = changes?.find((c) => c.action === 'UNLINK_ORDER');
   const unlinkedFromOrder =
     (unlinkedChange?.beforeData?.orderNumber as string | undefined) ||
     (unlinkedChange?.beforeData?.orderId as string | undefined);
@@ -1019,7 +1023,25 @@ function PurchaseDetailContent({
 
           <Panel title={t('purchase.auditTimelineTitle', '采购审批及变更记录')}>
             <div className="mt-3">
-              <ChangeTimeline changes={changesQuery.data?.records} />
+              {changes && (
+                <ChangeTimeline changes={changes} revisions={order.revisions} />
+              )}
+              {(changesQuery.isPending || changesQuery.error) && (
+                <QueryStatus
+                  pending={changesQuery.isPending}
+                  error={changesQuery.error}
+                  retry={() => void changesQuery.refetch()}
+                />
+              )}
+              {changesQuery.hasNextPage && (
+                <Button
+                  type="link"
+                  loading={changesQuery.isFetchingNextPage}
+                  onClick={() => void changesQuery.fetchNextPage()}
+                >
+                  {t('purchase.loadEarlierChanges', '加载更早记录')}
+                </Button>
+              )}
             </div>
           </Panel>
         </div>

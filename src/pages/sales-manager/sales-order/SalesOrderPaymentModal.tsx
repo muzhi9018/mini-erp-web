@@ -1,17 +1,12 @@
 import { useMutation } from '@tanstack/react-query';
 import type { UploadFile } from 'antd';
-import {
-  Alert,
-  App,
-  Button,
-  DatePicker,
-  Input,
-  Modal,
-  Select,
-  Upload,
-} from 'antd';
+import { Alert, App, Button, DatePicker, Input, Modal, Select } from 'antd';
 import dayjs, { type Dayjs } from 'dayjs';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import VoucherUpload, {
+  uploadedIds,
+  uploadsReady,
+} from '@/components/VoucherUpload';
 import { useDirtyClose } from '@/hooks/useDirtyClose';
 import { useI18n } from '@/hooks/useI18n';
 import { useRestoreFocus } from '@/hooks/useRestoreFocus';
@@ -23,10 +18,7 @@ import {
   updatePayment,
 } from '@/services/finance/salesOrderPayment';
 import { getOrder } from '@/services/sales/salesOrder';
-import {
-  ORDER_PAYMENT_VOUCHER_MODEL,
-  uploadAttachment,
-} from '@/services/system/attachment';
+import { ORDER_PAYMENT_VOUCHER_MODEL } from '@/services/system/attachment';
 import { createUuidV4 } from '@/utils/uuid';
 import { errorMessage, Field, money } from '../shared/ui';
 import {
@@ -69,7 +61,6 @@ export default function SalesOrderPaymentModal({
 }) {
   useRestoreFocus();
   const t = useI18n();
-  const uploadId = useId();
   const { styles: orderStyles } = useOrderStyles();
   const { message } = App.useApp();
   const [base, setBase] = useState(correct);
@@ -116,8 +107,15 @@ export default function SalesOrderPaymentModal({
             file.originalName ||
             `${t('order.voucher', '收款凭证')} #${file.id}`,
           status: 'done',
+          type: file.contentType ?? undefined,
+          size: file.fileSize ?? undefined,
           url: file.previewUrl ?? undefined,
-          response: { id: file.id },
+          response: {
+            id: file.id,
+            previewUrl: file.previewUrl ?? undefined,
+            contentType: file.contentType ?? undefined,
+            fileSize: file.fileSize ?? undefined,
+          },
         }))
       : [];
   const [files, setFiles] = useState<UploadFile[]>(() => initialFiles(correct));
@@ -140,10 +138,8 @@ export default function SalesOrderPaymentModal({
     const key = paymentCategoryKey(value);
     return t(`order.${key}`, orderZh[key]);
   };
-  const doneIds = files
-    .filter((file) => file.status === 'done' && file.response?.id)
-    .map((file) => String(file.response.id));
-  const vouchersReady = files.length > 0 && doneIds.length === files.length;
+  const doneIds = uploadedIds(files);
+  const vouchersReady = uploadsReady(files);
   const totalCents = toCents(orderSummary.totalAmount);
   const taxCents = toCents(orderSummary.taxAmount);
   const receivableCents =
@@ -371,10 +367,16 @@ export default function SalesOrderPaymentModal({
         ...orderModalStyles,
         container: {
           ...orderModalStyles.container,
-          display: 'block',
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'hidden',
+        },
+        body: {
+          ...orderModalStyles.body,
+          flex: 1,
+          minHeight: 0,
           overflowY: 'auto',
         },
-        body: { ...orderModalStyles.body, overflow: 'visible' },
       }}
       closable={false}
       width="min(680px, calc(100vw - 32px))"
@@ -650,84 +652,26 @@ export default function SalesOrderPaymentModal({
             </Field>
           </div>
         </div>
-        <div className="payment-upload">
-          <strong>{t('order.voucher', '收款凭证')} *</strong>
-          <small>
-            {editing
+        <VoucherUpload
+          title={t('order.voucher', '收款凭证')}
+          required
+          hint={
+            editing
               ? t(
                   'order.paymentEditVoucherHint',
                   orderZh.paymentEditVoucherHint,
                 )
-              : t('order.voucherHint', orderZh.voucherHint)}
-          </small>
-          <label htmlFor={uploadId}>
-            {t('order.chooseFile', '选择凭证文件')}
-          </label>
-          <Upload
-            id={uploadId}
-            aria-required
-            hasControlInside
-            openFileDialogOnClick={false}
-            itemRender={(_, file, __, actions) => (
-              <div className="payment-file">
-                <div>
-                  {file.url ? (
-                    <a href={file.url} target="_blank" rel="noreferrer">
-                      {file.name}
-                    </a>
-                  ) : (
-                    <span>{file.name}</span>
-                  )}
-                  <Button
-                    type="link"
-                    danger
-                    disabled={mutation.isPending}
-                    onClick={actions.remove}
-                  >
-                    {t('order.remove', '移除')}
-                  </Button>
-                </div>
-                <small role="status">
-                  {file.status === 'done'
-                    ? t('order.paymentProofReady', orderZh.paymentProofReady)
-                    : file.status === 'error'
-                      ? t('order.paymentProofError', orderZh.paymentProofError)
-                      : t(
-                          'order.paymentProofUploading',
-                          orderZh.paymentProofUploading,
-                        )}
-                </small>
-              </div>
-            )}
-            multiple
-            disabled={mutation.isPending}
-            accept="image/png,image/jpeg,image/webp,application/pdf"
-            fileList={files}
-            onChange={({ fileList }) => {
-              setFiles(fileList);
-              setDirty(true);
-            }}
-            customRequest={async ({ file, onSuccess, onError }) => {
-              try {
-                const attachment = await uploadAttachment(
-                  file as File,
-                  ORDER_PAYMENT_VOUCHER_MODEL,
-                );
-                onSuccess?.(attachment);
-              } catch (cause) {
-                setError(
-                  errorMessage(
-                    cause,
-                    t('order.uploadFailed', '凭证上传失败，请重试。'),
-                  ),
-                );
-                onError?.(cause as Error);
-              }
-            }}
-          >
-            <small className="payment-types">PNG · JPEG · WebP · PDF</small>
-          </Upload>
-        </div>
+              : t('order.voucherHint', orderZh.voucherHint)
+          }
+          model={ORDER_PAYMENT_VOUCHER_MODEL}
+          files={files}
+          disabled={mutation.isPending}
+          onChange={(nextFiles) => {
+            setFiles(nextFiles);
+            setDirty(true);
+          }}
+          onUploadError={(errText) => setError(errText)}
+        />
         {shownError && <Alert showIcon type="error" title={shownError} />}
       </div>
     </Modal>

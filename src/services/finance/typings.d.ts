@@ -276,6 +276,8 @@ declare namespace Finance {
     orderId: Id;
     orderNumber?: string | null;
     orderStatus: Sales.OrderStatus;
+    pendingPaymentCount: number;
+    pendingPaymentAmount: number;
     completable: boolean;
     blockers: OrderCompletionBlocker[];
   };

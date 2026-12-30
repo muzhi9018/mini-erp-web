@@ -164,6 +164,13 @@ declare namespace Purchase {
     sortOrder?: number;
   };
 
+  type ReviewReference = {
+    id: Id;
+    orderId?: Id;
+    revisionId: Id;
+    revisionVersion: number;
+  };
+
   type PurchaseOrderRevision = {
     id: Id;
     purchaseOrderId: Id;
@@ -193,6 +200,7 @@ declare namespace Purchase {
     reviewRoleCode?: string | null;
     reviewedAt?: string | null;
     rejectReason?: string | null;
+    reviewComment?: string | null;
     version: number;
     directAmount: number;
     balanceAmount: number;
@@ -400,7 +408,9 @@ declare namespace Purchase {
     operatorName?: string | null;
     recordType?: string | null;
     beforeData?: Record<string, unknown> | null;
-    afterData?: Record<string, unknown> | null;
+    afterData?:
+      | (Record<string, unknown> & { reviewComment?: string | null })
+      | null;
     beforeAttachments?: Attachment[];
     afterAttachments?: Attachment[];
     requestId?: string | null;
@@ -418,12 +428,18 @@ declare namespace Purchase {
     purchaseOrderId: Id;
     purchaseNumber?: string | null;
     externalNumber?: string | null;
+    createUser?: Id | null;
+    purchaserName?: string | null;
     supplierId?: Id | null;
     supplierName?: string | null;
     revisionStatus?: RevisionStatus | null;
     hasPendingChange: boolean;
     totalAmount: number;
+    advanceAmount: number;
+    directAmount: number;
     paidAmount: number;
+    companyReimbursedAmount: number;
+    companyDirectPaidAmount: number;
     unpaidAmount: number;
     writeoffStatus?: WriteoffStatus | null;
     receiptStatus?: ReceiptStatus | null;
@@ -442,7 +458,10 @@ declare namespace Purchase {
     activePurchaseCount: number;
     closedPurchaseCount: number;
     cancelledPurchaseCount: number;
+    totalAmount: number;
     totalApprovedAmount: number;
+    totalUnapprovedAmount: number;
+    totalFormalUnpaidAmount: number;
     totalPaidAmount: number;
     totalConfirmedCostAmount: number;
     completable: boolean;

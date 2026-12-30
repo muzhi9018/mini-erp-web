@@ -111,6 +111,18 @@ export function PurchaseOrderBasicCard({
           </dt>
           <dd className="m-0 whitespace-pre-wrap">{rev?.remark || '—'}</dd>
         </div>
+        {(rev?.reviewComment || rev?.rejectReason) && (
+          <div className="sm:col-span-2 lg:col-span-3">
+            <dt className="text-xs text-[var(--ant-color-text-secondary)]">
+              {rev.reviewComment
+                ? t('purchase.approvalComment', '审批意见')
+                : t('order.rejectReasonLabel', '驳回原因')}
+            </dt>
+            <dd className="m-0 whitespace-pre-wrap break-words">
+              {rev.reviewComment || rev.rejectReason}
+            </dd>
+          </div>
+        )}
       </dl>
 
       <div className="mt-4 border-t border-[var(--ant-color-border-secondary)] pt-4">

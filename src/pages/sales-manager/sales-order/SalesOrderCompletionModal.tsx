@@ -19,6 +19,7 @@ import { errorMessage } from '../shared/ui';
 import {
   buildSettlementBase,
   CompletionBlockers,
+  canCompleteOrder,
   errorCode,
   SettlementAccountStatus,
   SettlementFields,
@@ -70,8 +71,11 @@ export default function SalesOrderCompletionModal({
   const selectedAccount = accounts.find(
     (account) => String(account.id) === String(accountId),
   );
-  const eligibilityBlocked = eligibilityQuery.data?.completable === false;
-  const pendingPayments = (order.pendingPaymentAmount ?? 0) > 0;
+  const eligibilityBlocked =
+    !eligibilityQuery.isSuccess ||
+    eligibilityQuery.isFetching ||
+    !canCompleteOrder(order, eligibilityQuery.data);
+  const pendingPayments = Boolean(eligibilityQuery.data?.pendingPaymentCount);
 
   const dirty =
     Boolean(

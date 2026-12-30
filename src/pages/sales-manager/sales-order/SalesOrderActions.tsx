@@ -27,6 +27,7 @@ import {
   QueryStatus,
   splitRowActions,
 } from '../shared/ui';
+import { canCompleteOrder } from './completionShared';
 import SalesOrderCompletionModal from './SalesOrderCompletionModal';
 import SalesOrderCostModal from './SalesOrderCostModal';
 import SalesOrderPaymentModal from './SalesOrderPaymentModal';
@@ -92,12 +93,20 @@ export default function SalesOrderActions({
   order,
   detail = false,
   paymentCount,
+  pendingPaymentId,
+  eligibility,
+  eligibilityLoading = false,
+  eligibilityError = false,
   onSaved,
   onShowPayments,
 }: {
   order: Sales.Order;
   detail?: boolean;
   paymentCount?: number;
+  pendingPaymentId?: Finance.Id;
+  eligibility?: Finance.OrderCompletionEligibility;
+  eligibilityLoading?: boolean;
+  eligibilityError?: boolean;
   onSaved?: () => void;
   onShowPayments?: () => void;
 }) {
@@ -126,7 +135,7 @@ export default function SalesOrderActions({
   const pendingQuery = useQuery({
     queryKey: ['order-pending-payments', order.id],
     queryFn: () => listPendingOrderPayments(order.id),
-    enabled: needsPendingCheck,
+    enabled: !detail && needsPendingCheck,
     retry: false,
   });
   const pendingPayments = pendingQuery.data;
@@ -164,30 +173,37 @@ export default function SalesOrderActions({
 
   if (detail) {
     // 详情页头对齐原型直列布局（不折进“更多”）：保留既有收款与审核入口，按角色与状态裁剪。
+    const count = eligibility?.pendingPaymentCount;
     if (
-      needsPendingCheck &&
-      (pendingQuery.isError || (pendingPayments && pendingPayments.length > 0))
+      open &&
+      permissions.review &&
+      (count != null ? count > 0 : needsPendingCheck)
     ) {
-      const count = pendingPayments?.length;
       actions.push({
         key: 'review',
-        label: pendingQuery.isError
-          ? t('order.reviewQueryFailed', '待审收款查询失败，请重试。')
-          : count && count > 1
+        label:
+          count && count > 1
             ? `${t('order.reviewPayments', '审核收款')} (${count})`
             : t('order.reviewPayments', '审核收款'),
-        run: () => {
-          if (pendingQuery.isError) {
-            setPendingErrorOpen(true);
-            return;
+        disabled: pendingQuery.isFetching,
+        run: async () => {
+          if (count === 1) {
+            if (pendingPaymentId != null) {
+              setReviewId(pendingPaymentId);
+              return;
+            }
+            // 仅当唯一待审记录不在当前页时，按需查找审核所需的 ID。
+            const result = await pendingQuery.refetch();
+            if (result.isError) {
+              setPendingErrorOpen(true);
+              return;
+            }
+            if (result.data?.length === 1) {
+              setReviewId(result.data[0].id);
+              return;
+            }
           }
-          if (count === 1 && pendingPayments?.[0]) {
-            setReviewId(pendingPayments[0].id);
-            return;
-          }
-          setOperation(undefined);
-          if (onShowPayments) onShowPayments();
-          else history.push(`${orderDetailPath(order.id)}?tab=payments`);
+          onShowPayments?.();
         },
       });
     }
@@ -201,23 +217,56 @@ export default function SalesOrderActions({
     if (open && permissions.cancel)
       add('cancel', 'cancelOrder', { danger: true });
     if (open && permissions.complete) {
-      const hasPendingPay = (order.pendingPaymentAmount ?? 0) > 0;
+      const blockers = eligibility?.blockers ?? [];
+      const hasPendingPay = Boolean(
+        eligibility?.pendingPaymentCount || eligibility?.pendingPaymentAmount,
+      );
+      const isReceiving =
+        order.status !== 'PENDING_COMPLETION' ||
+        blockers.some((b) => b.code === 'PAYMENT_UNPAID');
       const canCompleteNow =
-        order.status === 'PENDING_COMPLETION' && !hasPendingPay;
+        !eligibilityLoading &&
+        !eligibilityError &&
+        canCompleteOrder(order, eligibility);
+      const purchaseBlockCount = new Set(
+        blockers
+          .filter((b) => b.type === 'PURCHASE')
+          .map((b) => String(b.purchaseOrderId ?? b.purchaseNumber ?? b.code)),
+      ).size;
+      const firstNonPaymentBlocker = blockers.find((b) => b.type !== 'PAYMENT');
       add('complete', 'completeOrder', {
         primary: true,
         disabled: !canCompleteNow,
         disabledReason: canCompleteNow
           ? undefined
-          : hasPendingPay
-            ? t(
-                'order.pendingReviewBlocksCompletion',
-                '仍有待审核收款，核对完成后才能完结。',
-              )
-            : t(
-                'order.completeDisabledUncollected',
-                '同币种生效收款达到含税订单应收后，方可进入财务完结。',
-              ),
+          : eligibilityLoading
+            ? t('order.checkingEligibility', '正在核对完结条件…')
+            : eligibilityError
+              ? t(
+                  'order.eligibilityLoadFailed',
+                  '完结资格核对失败，请重试后再执行完结。',
+                )
+              : hasPendingPay
+                ? t(
+                    'order.pendingReviewBlocksCompletion',
+                    '仍有待审核收款，核对完成后才能完结。',
+                  )
+                : isReceiving
+                  ? t(
+                      'order.completeDisabledUncollected',
+                      '同币种生效收款达到含税订单应收后，方可进入财务完结。',
+                    )
+                  : purchaseBlockCount > 0
+                    ? t(
+                        'order.completeDisabledPurchases',
+                        '尚有 {count} 张关联采购未完成闭环，全部闭环后才可完结。',
+                        { count: purchaseBlockCount },
+                      )
+                    : firstNonPaymentBlocker?.message ||
+                      t(
+                        'order.completeDisabledByEligibility',
+                        '尚有未满足的完结条件，请逐项核对后再执行完结。',
+                      ),
       });
     }
     if (order.status === 'COMPLETED') {

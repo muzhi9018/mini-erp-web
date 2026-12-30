@@ -12,7 +12,11 @@ import {
 import dayjs, { type Dayjs } from 'dayjs';
 import type { ReactNode } from 'react';
 import { useI18n } from '@/hooks/useI18n';
-import { parseAmountResult } from '@/pages/finance-manager/shared';
+import {
+  centsText,
+  parseAmountResult,
+  toCents,
+} from '@/pages/finance-manager/shared';
 import VoucherUpload, {
   uploadedIds,
 } from '@/pages/finance-manager/VoucherUpload';
@@ -522,6 +526,243 @@ export function SettlementFields({
   );
 }
 
+export function orderCostTotals(costs: Finance.SalesOrderCost[]) {
+  let purchase = 0n;
+  let other = 0n;
+  let purchaseCount = 0;
+  for (const cost of costs) {
+    const amount = toCents(cost.amount);
+    if (amount == null) return undefined;
+    if (cost.source === 'PURCHASE') {
+      purchase += amount;
+      purchaseCount++;
+    } else {
+      other += amount;
+    }
+  }
+  return {
+    purchase: centsText(purchase),
+    other: centsText(other),
+    total: centsText(purchase + other),
+    purchaseCount,
+    otherCount: costs.length - purchaseCount,
+  };
+}
+
+export function canCompleteOrder(
+  order: Sales.Order,
+  eligibility?: Finance.OrderCompletionEligibility,
+) {
+  const due = toCents(
+    order.receivableAmount ?? order.totalAmount + order.taxAmount,
+  );
+  const received = toCents(order.effectivePaymentAmount);
+  return (
+    order.status === 'PENDING_COMPLETION' &&
+    eligibility?.orderStatus === 'PENDING_COMPLETION' &&
+    eligibility.completable === true &&
+    eligibility.blockers?.length === 0 &&
+    eligibility.pendingPaymentCount === 0 &&
+    toCents(eligibility.pendingPaymentAmount) === 0n &&
+    due != null &&
+    received != null &&
+    received >= due
+  );
+}
+
+export type GroupedPurchaseBlockerTag = {
+  code: string;
+  text: string;
+  tone: 'neutral' | 'warn' | 'err';
+};
+
+export type GroupedPurchaseBlocker = {
+  purchaseOrderId: string;
+  purchaseNumber: string;
+  supplierName?: string;
+  priority: number;
+  hasException: boolean;
+  hasPendingApproval: boolean;
+  tags: GroupedPurchaseBlockerTag[];
+};
+
+/**
+ * 将后端返回的全部采购维度阻断条件按采购单聚合为每单一行，
+ * 完整保留来源成本未确认、成本不一致及未来新增阻断项，按异常 > 待审批 > 正常履约排序。
+ */
+export function groupPurchaseBlockers(
+  blockers: Finance.OrderCompletionBlocker[],
+  summaryPurchases: Purchase.OrderPurchaseItemSummary[] = [],
+  t: (id: string, defaultMessage: string) => string,
+): GroupedPurchaseBlocker[] {
+  const summaryById = new Map(
+    summaryPurchases.map((item) => [String(item.purchaseOrderId), item]),
+  );
+  const map = new Map<
+    string,
+    {
+      purchaseOrderId: string;
+      purchaseNumber: string;
+      supplierName?: string;
+      codes: Set<string>;
+      tags: GroupedPurchaseBlockerTag[];
+      hasException: boolean;
+      hasPendingApproval: boolean;
+    }
+  >();
+
+  for (const blocker of blockers) {
+    if (blocker.type !== 'PURCHASE') continue;
+    const poId = String(
+      blocker.purchaseOrderId ?? blocker.purchaseNumber ?? '',
+    );
+    if (!poId) continue;
+    const item = summaryById.get(poId);
+    let entry = map.get(poId);
+    if (!entry) {
+      entry = {
+        purchaseOrderId: poId,
+        purchaseNumber:
+          blocker.purchaseNumber ||
+          item?.purchaseNumber ||
+          t('purchase.unnumberedDraft', '未编号草稿'),
+        supplierName: item?.supplierName || undefined,
+        codes: new Set(),
+        tags: [],
+        hasException: false,
+        hasPendingApproval: false,
+      };
+      map.set(poId, entry);
+    }
+
+    const code = blocker.code;
+    if (entry.codes.has(code)) continue;
+    entry.codes.add(code);
+
+    let tag: GroupedPurchaseBlockerTag;
+    if (code === 'UNAPPROVED_PURCHASE') {
+      if (item?.revisionStatus === 'DRAFT') {
+        tag = {
+          code,
+          text: t('order.blockerDraftNotSubmitted', '草稿未提交'),
+          tone: 'neutral',
+        };
+      } else if (item?.revisionStatus === 'REJECTED') {
+        tag = {
+          code,
+          text: t('purchase.revRejected', '已驳回'),
+          tone: 'err',
+        };
+        entry.hasException = true;
+      } else {
+        tag = {
+          code,
+          text: t('purchase.revPending', '待审批'),
+          tone: 'warn',
+        };
+        entry.hasPendingApproval = true;
+      }
+    } else if (code === 'PENDING_CHANGE') {
+      tag = {
+        code,
+        text: t('purchase.revPendingChange', '变更待审批'),
+        tone: 'warn',
+      };
+      entry.hasPendingApproval = true;
+    } else if (code === 'UNKNOWN_PAYMENT') {
+      tag = {
+        code,
+        text: t('purchase.payUnknown', '结果待核对'),
+        tone: 'err',
+      };
+      entry.hasException = true;
+    } else if (code === 'UNSETTLED_PAYABLE') {
+      tag = {
+        code,
+        text:
+          item?.writeoffStatus === 'PARTIAL'
+            ? t('purchase.writeoffPartial', '部分付款')
+            : t('purchase.writeoffUnpaid', '未付款'),
+        tone: 'neutral',
+      };
+    } else if (code === 'RECEIPT_NOT_ACCEPTED') {
+      if (item?.receiptStatus === 'EXCEPTION') {
+        tag = {
+          code,
+          text: t('purchase.receiptException', '验收异常'),
+          tone: 'err',
+        };
+        entry.hasException = true;
+      } else {
+        tag = {
+          code,
+          text: t('purchase.receiptPending', '待收货'),
+          tone: 'neutral',
+        };
+      }
+    } else if (code === 'INVOICE_NOT_MATCHED') {
+      if (item?.invoiceStatus === 'MISMATCH') {
+        tag = {
+          code,
+          text: t('purchase.invoiceMismatch', '差异待处理'),
+          tone: 'err',
+        };
+        entry.hasException = true;
+      } else if (item?.invoiceStatus === 'PENDING') {
+        tag = {
+          code,
+          text: t('purchase.invoicePending', '已登记待核票'),
+          tone: 'warn',
+        };
+      } else if (item?.invoiceStatus === 'WAIT_RECEIPT') {
+        tag = {
+          code,
+          text: t('purchase.invoiceWaitReceipt', '已到票待匹配'),
+          tone: 'neutral',
+        };
+      } else {
+        tag = {
+          code,
+          text: t('purchase.invoiceMissing', '待补票'),
+          tone: 'neutral',
+        };
+      }
+    } else if (code === 'COST_MISSING') {
+      tag = {
+        code,
+        text: t('order.blockerCostMissing', '成本未确认'),
+        tone: 'neutral',
+      };
+    } else if (code === 'COST_AMOUNT_MISMATCH') {
+      tag = {
+        code,
+        text: t('order.blockerCostMismatch', '成本金额不一致'),
+        tone: 'err',
+      };
+      entry.hasException = true;
+    } else {
+      tag = {
+        code,
+        text: blocker.message || code,
+        tone: 'warn',
+      };
+    }
+    entry.tags.push(tag);
+  }
+
+  return [...map.values()]
+    .map((entry) => ({
+      purchaseOrderId: entry.purchaseOrderId,
+      purchaseNumber: entry.purchaseNumber,
+      supplierName: entry.supplierName,
+      hasException: entry.hasException,
+      hasPendingApproval: entry.hasPendingApproval,
+      priority: entry.hasException ? 0 : entry.hasPendingApproval ? 1 : 2,
+      tags: entry.tags,
+    }))
+    .sort((a, b) => a.priority - b.priority);
+}
+
 export function CompletionBlockers({
   orderId,
   eligibility,
@@ -555,40 +796,30 @@ export function CompletionBlockers({
       />
     );
   }
+  const blockers = eligibility.blockers ?? [];
+  const nonPurchaseBlockers = blockers.filter((b) => b.type !== 'PURCHASE');
+  const groupedPurchases = groupPurchaseBlockers(blockers, [], t);
+  const shownPurchases = groupedPurchases.slice(0, 4);
+  const hiddenPurchases = Math.max(
+    0,
+    groupedPurchases.length - shownPurchases.length,
+  );
   return (
     <Alert
       showIcon
       type="warning"
       title={t('order.eligibilityBlocked', '暂不可完结')}
       description={
-        eligibility.blockers.length ? (
-          <ul className="m-0 grid gap-1 pl-4">
-            {eligibility.blockers.map((blocker) => (
-              <li
-                key={`${blocker.type}-${blocker.code}-${blocker.purchaseOrderId ?? ''}-${blocker.message}`}
-              >
+        nonPurchaseBlockers.length || groupedPurchases.length ? (
+          <ul className="m-0 grid gap-1.5 pl-4">
+            {nonPurchaseBlockers.map((blocker) => (
+              <li key={`${blocker.type}-${blocker.code}-${blocker.message}`}>
                 <strong>
-                  {blocker.type === 'PURCHASE'
-                    ? t('order.completionBlockerPurchase', '采购')
-                    : blocker.type === 'PAYMENT'
-                      ? t('order.completionBlockerPayment', '收款')
-                      : t('order.completionBlockerOrder', '订单')}
+                  {blocker.type === 'PAYMENT'
+                    ? t('order.completionBlockerPayment', '收款')
+                    : t('order.completionBlockerOrder', '订单')}
                 </strong>
                 : {blocker.message}
-                {blocker.type === 'PURCHASE' &&
-                  blocker.purchaseOrderId &&
-                  canOpenPurchase && (
-                    <>
-                      {' '}
-                      <a
-                        className="underline"
-                        href={purchaseDetailPath(blocker.purchaseOrderId)}
-                      >
-                        {blocker.purchaseNumber ||
-                          t('order.viewPurchase', '查看采购单')}
-                      </a>
-                    </>
-                  )}
                 {blocker.type === 'PAYMENT' &&
                   (onShowPayments ? (
                     <>
@@ -615,6 +846,57 @@ export function CompletionBlockers({
                   ))}
               </li>
             ))}
+            {groupedPurchases.length > 0 && (
+              <li>
+                <strong>{t('order.completionBlockerPurchase', '采购')}</strong>
+                ：
+                <div className="mt-1 grid gap-1">
+                  {shownPurchases.map((po) => (
+                    <div
+                      key={po.purchaseOrderId}
+                      className="flex flex-wrap items-center gap-1.5"
+                    >
+                      {canOpenPurchase ? (
+                        <a
+                          className="font-mono text-xs underline"
+                          href={purchaseDetailPath(po.purchaseOrderId)}
+                        >
+                          {po.purchaseNumber}
+                        </a>
+                      ) : (
+                        <span className="font-mono text-xs">
+                          {po.purchaseNumber}
+                        </span>
+                      )}
+                      {po.tags.map((tag) => (
+                        <Tag
+                          key={tag.code}
+                          className="!m-0"
+                          color={
+                            tag.tone === 'err'
+                              ? 'red'
+                              : tag.tone === 'warn'
+                                ? 'orange'
+                                : 'default'
+                          }
+                        >
+                          {tag.text}
+                        </Tag>
+                      ))}
+                    </div>
+                  ))}
+                  {hiddenPurchases > 0 && (
+                    <div className="text-xs text-[var(--ant-color-text-secondary)]">
+                      {t(
+                        'order.completionModalMoreUnclosed',
+                        '其余 {count} 单请前往「完结与入账」或「关联采购」逐单核对。',
+                        { count: hiddenPurchases },
+                      )}
+                    </div>
+                  )}
+                </div>
+              </li>
+            )}
           </ul>
         ) : (
           t('order.eligibilityEmpty', '当前无完结阻断项。')

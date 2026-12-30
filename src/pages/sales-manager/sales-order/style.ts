@@ -701,25 +701,6 @@ export const useOrderStyles = createStyles(({ css, token }) => ({
       .account-detail {font-size:12px;line-height:20px;color:${token.colorTextSecondary};overflow-wrap:anywhere;}
       @media (max-width:800px) {grid-template-columns:minmax(0,1fr);gap:16px;}
     }
-    .payment-upload {
-      border:1px dashed ${token.colorBorderSecondary};border-radius:8px;padding:16px;margin-top:12px;
-      small {display:block;font-size:12px;line-height:20px;margin-top:4px;color:${token.colorTextSecondary};}
-      > label {display:block;margin:12px 0 5px;font-size:12px;font-weight:500;line-height:18px;letter-spacing:.01em;}
-      .ant-upload-wrapper,.ant-upload {display:block;min-width:0;line-height:20px;}
-      /* 使用 Upload 的原生选择器，保留组件的上传、重试和移除流程。 */
-      input[type=file] {
-        display:block !important; width:100%;height:40px;padding:7px 11px;background:${token.colorBgContainer};
-        border:1px solid ${token.colorBorderSecondary};border-radius:8px;color:${token.colorText};font:inherit;
-      }
-      input[type=file]::file-selector-button {all:revert;cursor:pointer;}
-      .payment-types {margin:0;display:flex;align-items:center;min-height:36px;}
-      .ant-upload-list {margin-top:12px;}
-      .payment-file {padding:10px 0;border-bottom:1px solid ${token.colorBorderSecondary};overflow-wrap:anywhere;}
-      .payment-file > div {display:flex;align-items:center;justify-content:space-between;gap:10px;}
-      .payment-file a {color:inherit;}
-      .payment-file a:hover {text-decoration:underline;}
-      .payment-file .ant-btn {padding:0;height:36px;flex:none;}
-    }
   `,
   orderModal: css`
     max-width: calc(100vw - 32px);
@@ -730,6 +711,554 @@ export const useOrderStyles = createStyles(({ css, token }) => ({
     && .ant-modal-footer {display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;}
     && .ant-modal-footer > .ant-btn + .ant-btn {margin-inline-start:0}
     @media(max-width:800px){--order-body-padding:16px;}
+  `,
+
+  // ── 订单详情：关联采购紧凑摘要、状态点、已付拆分与行高亮 ──
+  ordPoSummary: css`
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    flex-wrap: wrap;
+    padding: 11px 22px;
+    border-top: 1px solid ${token.colorBorderSecondary};
+    border-bottom: 1px solid ${token.colorBorderSecondary};
+    background: ${token.colorFillAlter};
+    font-size: 12px;
+    line-height: 18px;
+    color: ${token.colorTextSecondary};
+    font-variant-numeric: tabular-nums;
+    @media (max-width: 800px) {
+      padding: 10px 16px;
+    }
+  `,
+  ordPoMetrics: css`
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+    strong {
+      color: ${token.colorText};
+      font-weight: 600;
+    }
+  `,
+  ordPoSep: css`
+    color: color-mix(in srgb, ${token.colorTextSecondary} 45%, transparent);
+  `,
+  ordPoPills: css`
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  `,
+  ordPoPill: css`
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 16px;
+    white-space: nowrap;
+  `,
+  ordPoPillWarn: css`
+    color: ${token.colorWarningText};
+    background: color-mix(in srgb, ${token.colorWarning} 12%, ${token.colorBgContainer});
+  `,
+  ordPoPillErr: css`
+    color: ${token.colorError};
+    background: color-mix(in srgb, ${token.colorError} 10%, ${token.colorBgContainer});
+  `,
+  ordPoPillOk: css`
+    color: ${token.colorSuccess};
+    background: color-mix(in srgb, ${token.colorSuccess} 11%, ${token.colorBgContainer});
+  `,
+  ordPoTable: css`
+    .ant-table-thead > tr > th {
+      white-space: nowrap;
+    }
+    .ant-table-tbody > tr.ord-po-row-muted > td {
+      opacity: 0.68;
+    }
+    .ant-table-tbody > tr.ord-po-row-highlight > td {
+      background: color-mix(in srgb, ${token.colorPrimary} 9%, ${token.colorBgContainer}) !important;
+      transition: background-color 0.25s ease;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .ant-table-tbody > tr.ord-po-row-highlight > td {
+        transition: none;
+      }
+    }
+  `,
+  poBadge: css`
+    display: inline-flex;
+    align-items: center;
+    height: 20px;
+    padding: 2px 8px;
+    border-radius: 5px;
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+    white-space: nowrap;
+  `,
+  poBadgeSuccess: css`
+    color: ${token.colorSuccess};
+    background: color-mix(in srgb, ${token.colorSuccess} 10%, ${token.colorBgContainer});
+  `,
+  poBadgeWarning: css`
+    color: ${token.colorWarningText};
+    background: color-mix(in srgb, ${token.colorWarning} 12%, ${token.colorBgContainer});
+  `,
+  poBadgeDanger: css`
+    color: ${token.colorError};
+    background: color-mix(in srgb, ${token.colorError} 9%, ${token.colorBgContainer});
+  `,
+  poBadgeNeutral: css`
+    color: ${token.colorTextSecondary};
+    background: ${token.colorFillAlter};
+    border: 1px solid ${token.colorBorderSecondary};
+  `,
+  poSubOk: css`
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 500;
+    color: ${token.colorSuccess};
+  `,
+  poSubWarn: css`
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 500;
+    color: ${token.colorWarningText};
+  `,
+  poDotStatus: css`
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    line-height: 20px;
+    white-space: nowrap;
+    > i {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex: none;
+      background: ${token.colorTextSecondary};
+    }
+  `,
+  poDotOk: css`
+    color: ${token.colorText};
+    > i {
+      background: ${token.colorSuccess};
+    }
+  `,
+  poDotProgress: css`
+    color: ${token.colorTextSecondary};
+    > i {
+      background: color-mix(in srgb, ${token.colorPrimary} 55%, ${token.colorTextSecondary});
+    }
+  `,
+  poDotWarn: css`
+    color: ${token.colorWarningText};
+    font-weight: 500;
+    > i {
+      background: ${token.colorWarning};
+    }
+  `,
+  poDotErr: css`
+    color: ${token.colorError};
+    font-weight: 500;
+    > i {
+      background: ${token.colorError};
+    }
+  `,
+  poDotMuted: css`
+    color: ${token.colorTextSecondary};
+  `,
+  poPaidSplit: css`
+    display: inline-grid;
+    gap: 2px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    > div {
+      display: flex;
+      align-items: baseline;
+      justify-content: flex-end;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 18px;
+      white-space: nowrap;
+    }
+    span {
+      color: ${token.colorTextSecondary};
+      font-weight: 400;
+    }
+    b {
+      color: ${token.colorText};
+      font-weight: 500;
+    }
+  `,
+  poZeroAmount: css`
+    color: ${token.colorTextSecondary};
+    font-weight: 500;
+  `,
+  poCancelledBanner: css`
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 16px;
+    border: 1px solid color-mix(in srgb, ${token.colorWarning} 35%, ${token.colorBorderSecondary});
+    border-radius: 10px;
+    background: color-mix(in srgb, ${token.colorWarning} 6%, ${token.colorBgContainer});
+    font-size: 13px;
+    line-height: 1.55;
+    > span {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      flex: none;
+      color: ${token.colorWarningText};
+      background: color-mix(in srgb, ${token.colorWarning} 14%, ${token.colorBgContainer});
+    }
+    > p {
+      margin: 0;
+      min-width: 0;
+      flex: 1;
+      color: ${token.colorText};
+    }
+  `,
+
+  // ── 订单详情：完结与入账「完结条件检查」面板与双栏数据核对 ──
+  closeTitleRow: css`
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  `,
+  readyPill: css`
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 18px;
+    white-space: nowrap;
+  `,
+  readyPillOk: css`
+    color: ${token.colorSuccess};
+    background: color-mix(in srgb, ${token.colorSuccess} 11%, ${token.colorBgContainer});
+  `,
+  readyPillPending: css`
+    color: ${token.colorTextSecondary};
+    background: ${token.colorFillAlter};
+    border: 1px solid ${token.colorBorderSecondary};
+  `,
+  checkList: css`
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid ${token.colorBorderSecondary};
+  `,
+  checkItem: css`
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px 20px;
+    padding: 15px 22px;
+    border-bottom: 1px solid color-mix(in srgb, ${token.colorBorderSecondary} 78%, transparent);
+    &:last-child {
+      border-bottom: 0;
+    }
+    @media (max-width: 800px) {
+      flex-direction: column;
+      gap: 10px;
+      padding: 14px 16px;
+    }
+  `,
+  checkMain: css`
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    min-width: 0;
+    flex: 1;
+    width: 100%;
+  `,
+  checkIcon: css`
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    margin-top: 1px;
+    border-radius: 50%;
+    flex: none;
+    font-size: 12px;
+  `,
+  checkIconOk: css`
+    color: ${token.colorSuccess};
+    background: color-mix(in srgb, ${token.colorSuccess} 12%, ${token.colorBgContainer});
+  `,
+  checkIconWarn: css`
+    color: ${token.colorWarningText};
+    background: color-mix(in srgb, ${token.colorWarning} 14%, ${token.colorBgContainer});
+  `,
+  checkIconPending: css`
+    color: ${token.colorTextSecondary};
+    background: ${token.colorFillAlter};
+  `,
+  checkCopy: css`
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    flex: 1;
+    > p {
+      margin: 0;
+      font-size: 13px;
+      line-height: 20px;
+      color: ${token.colorTextSecondary};
+      overflow-wrap: anywhere;
+    }
+  `,
+  checkHead: css`
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    strong {
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 600;
+      color: ${token.colorText};
+    }
+  `,
+  checkState: css`
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 500;
+  `,
+  checkStateOk: css`
+    color: ${token.colorSuccess};
+  `,
+  checkStateWarn: css`
+    color: ${token.colorWarningText};
+  `,
+  checkStatePending: css`
+    color: ${token.colorTextSecondary};
+  `,
+  checkAct: css`
+    flex: none;
+    padding-top: 1px;
+    .ant-btn-link {
+      height: auto;
+      padding: 0;
+      font-size: 13px;
+    }
+    @media (max-width: 800px) {
+      padding-left: 32px;
+    }
+  `,
+  closePoList: css`
+    margin-top: 8px;
+    border: 1px solid ${token.colorBorderSecondary};
+    border-radius: 9px;
+    background: ${token.colorFillAlter};
+    overflow: hidden;
+  `,
+  closePoRow: css`
+    display: grid;
+    grid-template-columns: minmax(220px, auto) minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 14px;
+    padding: 9px 14px;
+    border-bottom: 1px solid color-mix(in srgb, ${token.colorBorderSecondary} 75%, transparent);
+    font-size: 13px;
+    &:last-child {
+      border-bottom: 0;
+    }
+    @media (max-width: 800px) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      padding: 10px 12px;
+    }
+  `,
+  closePoId: css`
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
+    flex-wrap: wrap;
+  `,
+  closePoNum: css`
+    font-family: ${token.fontFamilyCode};
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
+    color: ${token.colorPrimary};
+    text-decoration: none;
+    &:hover {
+      text-decoration: underline;
+    }
+  `,
+  closePoNumText: css`
+    font-family: ${token.fontFamilyCode};
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: ${token.colorText};
+  `,
+  closePoSup: css`
+    font-size: 12px;
+    color: ${token.colorTextSecondary};
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 168px;
+  `,
+  closePoTags: css`
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    @media (max-width: 800px) {
+      grid-column: 1 / -1;
+    }
+  `,
+  closeTag: css`
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 8px;
+    border-radius: 5px;
+    font-size: 12px;
+    line-height: 18px;
+    font-weight: 500;
+    white-space: nowrap;
+  `,
+  closeTagNeutral: css`
+    background: ${token.colorBgContainer};
+    border: 1px solid ${token.colorBorderSecondary};
+    color: ${token.colorTextSecondary};
+  `,
+  closeTagWarn: css`
+    background: color-mix(in srgb, ${token.colorWarning} 12%, ${token.colorBgContainer});
+    color: ${token.colorWarningText};
+  `,
+  closeTagErr: css`
+    background: color-mix(in srgb, ${token.colorError} 9%, ${token.colorBgContainer});
+    color: ${token.colorError};
+  `,
+  closePoAct: css`
+    .ant-btn-link {
+      height: auto;
+      padding: 0;
+      font-size: 12px;
+    }
+    @media (max-width: 800px) {
+      grid-row: 1;
+      grid-column: 2;
+    }
+  `,
+  closePoMore: css`
+    padding: 8px 14px;
+    border-top: 1px solid ${token.colorBorderSecondary};
+    background: ${token.colorBgContainer};
+    .ant-btn-link {
+      height: auto;
+      padding: 0;
+      font-size: 12px;
+    }
+  `,
+  closeDataGrid: css`
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    @media (max-width: 800px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  `,
+  closeDataCard: css`
+    padding: 16px 18px;
+    border: 1px solid ${token.colorBorderSecondary};
+    border-radius: 10px;
+    background: ${token.colorFillAlter};
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    min-width: 0;
+  `,
+  closeDataHead: css`
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    h3 {
+      margin: 0;
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 600;
+      color: ${token.colorText};
+    }
+    .ant-btn-link {
+      height: auto;
+      padding: 0;
+      font-size: 12px;
+    }
+  `,
+  closeKv: css`
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 18px;
+    margin: 0;
+    > div {
+      display: grid;
+      gap: 3px;
+      min-width: 0;
+      align-content: start;
+    }
+    dt {
+      margin: 0;
+      font-size: 12px;
+      line-height: 18px;
+      color: ${token.colorTextSecondary};
+    }
+    dd {
+      margin: 0;
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: ${token.colorText};
+      overflow-wrap: anywhere;
+      small {
+        display: block;
+        margin-top: 2px;
+        font-size: 12px;
+        line-height: 18px;
+        font-weight: 400;
+        color: ${token.colorTextSecondary};
+      }
+    }
+    @media (max-width: 800px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  `,
+  closeTextOk: css`
+    color: ${token.colorSuccess} !important;
+  `,
+  closeTextWarn: css`
+    color: ${token.colorWarningText} !important;
+  `,
+  closeTextMuted: css`
+    font-size: 13px !important;
+    font-weight: 400 !important;
+    color: ${token.colorTextSecondary} !important;
   `,
 }));
 

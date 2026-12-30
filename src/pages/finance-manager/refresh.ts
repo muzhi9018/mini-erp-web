@@ -129,6 +129,7 @@ const SCOPE_KEYS: Record<FinanceCacheScope, string[]> = {
     'payment-order-changes',
     'order-purchase-summary',
     'order-purchase-changes',
+    'order-completion-eligibility',
     'order-costs',
     'order-completion',
   ],

@@ -949,92 +949,6 @@ export const usePurchaseFormModalStyles = createStyles(({ token, css }) => ({
       grid-template-columns: minmax(0, 1fr);
     }
   `,
-  proofCard: css`
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 10px 16px;
-    align-items: center;
-    padding: 12px 14px;
-    border: 1px dashed color-mix(in srgb, ${token.colorTextSecondary} 35%, ${token.colorBorder});
-    border-radius: 9px;
-    background: ${token.colorBgContainer};
-    transition: border-color 0.15s ease, background-color 0.15s ease;
-    @media (max-width: 800px) {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  `,
-  proofCardReady: css`
-    border-style: solid;
-    border-color: color-mix(in srgb, ${token.colorSuccess} 38%, ${token.colorBorder});
-    background: color-mix(in srgb, ${token.colorSuccess} 4%, ${token.colorBgContainer});
-  `,
-  proofLead: css`
-    display: flex;
-    align-items: flex-start;
-    gap: 11px;
-    min-width: 0;
-  `,
-  proofIcon: css`
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    background: ${token.colorFillAlter};
-    color: ${token.colorTextSecondary};
-    font-size: 15px;
-  `,
-  proofIconReady: css`
-    background: color-mix(in srgb, ${token.colorSuccess} 13%, ${token.colorBgContainer});
-    color: ${token.colorSuccess};
-  `,
-  proofCopy: css`
-    min-width: 0;
-    strong {
-      display: block;
-      font-size: 13px;
-      line-height: 1.35;
-      font-weight: 600;
-      color: ${token.colorText};
-    }
-    p {
-      margin: 2px 0 0;
-      font-size: 13px;
-      line-height: 1.45;
-      color: ${token.colorTextSecondary};
-      overflow-wrap: anywhere;
-    }
-    small {
-      display: block;
-      margin: 2px 0 0;
-      font-size: 12px;
-      line-height: 1.45;
-      color: ${token.colorTextSecondary};
-    }
-  `,
-  proofTextReady: css`
-    && {
-      color: ${token.colorSuccess};
-      font-weight: 500;
-    }
-  `,
-  proofUploadWrap: css`
-    display: contents;
-    .ant-upload-wrapper {
-      display: contents;
-    }
-    .ant-upload-select {
-      justify-self: end;
-      @media (max-width: 800px) {
-        justify-self: start;
-      }
-    }
-    .ant-upload-list {
-      grid-column: 1 / -1;
-      margin-top: 2px;
-    }
-  `,
   readout: css`
     display: flex;
     align-items: baseline;
@@ -1414,6 +1328,233 @@ export const usePurchaseFormModalStyles = createStyles(({ token, css }) => ({
       padding-bottom: 6px;
       border-bottom: 1px solid ${token.colorBorderSecondary};
       font-size: 12px;
+    }
+  `,
+
+  // ── 共享采购审批弹窗（业务审批 & 变更审批） ──
+  reviewCardHeadBar: css`
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    flex-wrap: wrap;
+    padding: 12px 18px;
+    border-bottom: 1px solid ${token.colorBorderSecondary};
+    background: ${token.colorFillAlter};
+    @media (max-width: 800px) {
+      padding: 11px 14px;
+    }
+  `,
+  reviewDocMeta: css`
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+  `,
+  reviewSupplierName: css`
+    font-size: 13px;
+    font-weight: 600;
+    color: ${token.colorText};
+  `,
+  reviewChips: css`
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    min-width: 0;
+  `,
+  reviewChip: css`
+    display: inline-flex;
+    align-items: baseline;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 6px;
+    border: 1px solid ${token.colorBorderSecondary};
+    background: ${token.colorBgContainer};
+    font-size: 12px;
+    line-height: 18px;
+    white-space: nowrap;
+    > span {
+      color: ${token.colorTextSecondary};
+    }
+    > strong {
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: ${token.colorText};
+    }
+  `,
+  reviewSummaryBody: css`
+    display: grid;
+    gap: 12px;
+    padding: 14px 18px 16px;
+    @media (max-width: 800px) {
+      padding: 12px 14px 14px;
+    }
+  `,
+  reviewAmountGrid: css`
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 14px;
+    @media (max-width: 800px) {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+    }
+  `,
+  reviewMetric: css`
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+    align-content: start;
+    padding: 11px 13px;
+    border: 1px solid ${token.colorBorderSecondary};
+    border-radius: 9px;
+    background: ${token.colorFillAlter};
+    > span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      line-height: 18px;
+      color: ${token.colorTextSecondary};
+    }
+    > strong {
+      font-size: 18px;
+      line-height: 24px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: ${token.colorText};
+      overflow-wrap: anywhere;
+    }
+    > small {
+      margin: 0;
+      font-size: 12px;
+      line-height: 18px;
+      color: ${token.colorTextSecondary};
+      overflow-wrap: anywhere;
+    }
+  `,
+  reviewDotEmp: css`
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+    background: ${token.colorSuccess};
+  `,
+  reviewDotComp: css`
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: none;
+    background: ${token.colorPrimary};
+  `,
+  reviewStageBox: css`
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 14px;
+    padding: 11px 14px;
+    border: 1px solid color-mix(in srgb, ${token.colorPrimary} 20%, ${token.colorBorderSecondary});
+    border-radius: 9px;
+    background: color-mix(in srgb, ${token.colorPrimary} 3.5%, ${token.colorBgContainer});
+    @media (max-width: 800px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  `,
+  reviewStageCol: css`
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    > span {
+      font-size: 12px;
+      line-height: 18px;
+      color: ${token.colorTextSecondary};
+    }
+    > strong {
+      font-size: 14px;
+      line-height: 20px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: ${token.colorText};
+    }
+    > small {
+      margin: 0;
+      font-size: 12px;
+      line-height: 18px;
+      color: ${token.colorTextSecondary};
+    }
+  `,
+  reviewDiffBody: css`
+    padding: 14px 18px 16px;
+    @media (max-width: 800px) {
+      padding: 12px 14px 14px;
+    }
+  `,
+  reviewDiffGrid: css`
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 14px;
+    @media (max-width: 800px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  `,
+  reviewDiffItem: css`
+    display: grid;
+    gap: 4px;
+    padding: 10px 12px;
+    border: 1px solid ${token.colorBorderSecondary};
+    border-radius: 9px;
+    background: ${token.colorBgContainer};
+    min-width: 0;
+    > span {
+      font-size: 12px;
+      line-height: 18px;
+      color: ${token.colorTextSecondary};
+    }
+  `,
+  reviewDiffItemChanged: css`
+    border-color: color-mix(in srgb, ${token.colorWarning} 42%, ${token.colorBorderSecondary});
+    background: color-mix(in srgb, ${token.colorWarning} 5%, ${token.colorBgContainer});
+  `,
+  reviewDiffVals: css`
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 13px;
+    line-height: 20px;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  `,
+  reviewDiffBefore: css`
+    color: ${token.colorTextSecondary};
+    text-decoration: line-through;
+    font-size: 12px;
+  `,
+  reviewDiffUnchanged: css`
+    color: ${token.colorTextSecondary};
+    font-size: 12px;
+  `,
+  reviewDiffArrow: css`
+    color: ${token.colorTextSecondary};
+    font-size: 12px;
+  `,
+  reviewDiffAfter: css`
+    color: ${token.colorWarningText};
+    font-weight: 600;
+  `,
+  reviewItemsTable: css`
+    .ant-table-thead > tr > th {
+      padding: 10px 16px !important;
+      font-size: 12px;
+      font-weight: 500;
+      border-top: 0;
+    }
+    .ant-table-tbody > tr > td {
+      padding: 11px 16px !important;
+      font-size: 13px;
     }
   `,
 }));

@@ -38,21 +38,18 @@ export function submitPurchaseOrder(
   return doPost('/purchaseOrder/submit', data, write);
 }
 
-export function approvePurchaseOrder(data: {
-  id: Purchase.Id;
-  revisionId: Purchase.Id;
-  revisionVersion: number;
-  requestId?: string;
-}): Promise<Purchase.PurchaseOrder> {
+export function approvePurchaseOrder(
+  data: Purchase.ReviewReference & {
+    reviewComment?: string;
+    requestId?: string;
+  },
+): Promise<Purchase.PurchaseOrder> {
   return doPost('/purchaseOrder/approve', data, write);
 }
 
-export function rejectPurchaseOrder(data: {
-  id: Purchase.Id;
-  revisionId: Purchase.Id;
-  revisionVersion: number;
-  rejectReason: string;
-}): Promise<Purchase.PurchaseOrder> {
+export function rejectPurchaseOrder(
+  data: Purchase.ReviewReference & { rejectReason: string },
+): Promise<Purchase.PurchaseOrder> {
   return doPost('/purchaseOrder/reject', data, write);
 }
 

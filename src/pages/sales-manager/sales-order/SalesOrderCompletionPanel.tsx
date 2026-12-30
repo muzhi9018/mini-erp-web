@@ -1,16 +1,21 @@
-import { useQuery } from '@tanstack/react-query';
-import { history, useAccess, useModel } from '@umijs/max';
-import { Alert, Button, Tag } from 'antd';
+import { CheckOutlined, ExclamationOutlined } from '@ant-design/icons';
+import { type UseQueryResult, useQuery } from '@tanstack/react-query';
+import { history, Link, useAccess, useModel } from '@umijs/max';
+import { Alert, Button, Tag, Tooltip } from 'antd';
 import { type ReactNode, useState } from 'react';
 import { useI18n } from '@/hooks/useI18n';
 import { useUserScopeKey } from '@/hooks/useUserScopeKey';
 import { rememberOrderDetailReturn } from '@/models/orderFilters';
 import FundDetailModal from '@/pages/finance-manager/fund-transaction/FundDetailModal';
 import { payoutRoleLabel } from '@/pages/finance-manager/payouts/shared';
-import { financeRoleAllowed } from '@/pages/finance-manager/shared';
+import {
+  centsText,
+  financeRoleAllowed,
+  toCents,
+} from '@/pages/finance-manager/shared';
+import { purchaseDetailPath } from '@/pages/purchase-manager/shared/ui';
 import { getFundTransaction } from '@/services/finance/fundTransaction';
 import {
-  getCompletionEligibility,
   listCompletionRevisions,
   listPostingFailures,
 } from '@/services/finance/salesOrderFinance';
@@ -18,12 +23,14 @@ import { listOrderPayments } from '@/services/finance/salesOrderPayment';
 import { useStyles as useOrderStyles } from '../shared/style';
 import { dateText, Paginator, Panel, QueryStatus } from '../shared/ui';
 import {
-  CompletionBlockers,
   CompletionBreakdown,
   CompletionCostsTable,
   CompletionDiff,
+  canCompleteOrder,
   cnyTrimmed,
   type DiffRow,
+  groupPurchaseBlockers,
+  type orderCostTotals,
   PostingStatusTag,
   revisionTime,
   VoucherLinks,
@@ -45,12 +52,18 @@ export default function SalesOrderCompletionPanel({
   completionError,
   retryCompletion,
   costs,
+  costTotals,
   costsPending,
   costsError,
   retryCosts,
   refresh,
   onShowPayments,
+  onShowPurchases,
+  onShowCosts,
+  onLocatePurchase,
   purchaseNumbers,
+  purchaseSummary,
+  eligibilityQuery,
   canReadPayments,
   knownUserNames,
 }: {
@@ -61,12 +74,18 @@ export default function SalesOrderCompletionPanel({
   completionError?: unknown;
   retryCompletion: () => void;
   costs?: Finance.SalesOrderCost[];
+  costTotals?: ReturnType<typeof orderCostTotals>;
   costsPending: boolean;
   costsError?: unknown;
   retryCosts: () => void;
   refresh: () => void;
   onShowPayments: () => void;
+  onShowPurchases?: () => void;
+  onShowCosts?: () => void;
+  onLocatePurchase?: (purchaseOrderId: string) => void;
   purchaseNumbers: Map<string, string>;
+  purchaseSummary?: Purchase.OrderPurchaseSummary;
+  eligibilityQuery: UseQueryResult<Finance.OrderCompletionEligibility>;
   canReadPayments: boolean;
   knownUserNames: Record<string, string>;
 }) {
@@ -94,6 +113,9 @@ export default function SalesOrderCompletionPanel({
     finance && hasPermission('finance-manager:fund-transaction:correct');
   const canRefund =
     finance && hasPermission('finance-manager:fund-transaction:refund');
+  const canOpenPurchase = hasPermission(
+    'purchase-manager:purchase-order:query',
+  );
 
   const [completing, setCompleting] = useState(false);
   const [revising, setRevising] = useState(false);
@@ -101,16 +123,8 @@ export default function SalesOrderCompletionPanel({
   const [ledgerId, setLedgerId] = useState<Finance.Id>();
   const [revisionPage, setRevisionPage] = useState(1);
   const [failurePage, setFailurePage] = useState(1);
+  const [expandedUnclosed, setExpandedUnclosed] = useState(false);
 
-  const eligibilityQuery = useQuery({
-    queryKey: ['order-completion-eligibility', order.id],
-    queryFn: () => getCompletionEligibility(order.id),
-    enabled:
-      !completion &&
-      order.status !== 'CANCELLED' &&
-      order.status !== 'COMPLETED',
-    retry: false,
-  });
   const revisionsQuery = useQuery({
     queryKey: ['order-completion-revisions', order.id, revisionPage],
     queryFn: () => listCompletionRevisions(order.id, revisionPage, 15),
@@ -124,7 +138,7 @@ export default function SalesOrderCompletionPanel({
     retry: false,
   });
 
-  const { styles: ui } = useDetailStyles();
+  const { styles: ui, cx } = useDetailStyles();
   const scope = useUserScopeKey();
   const fundId =
     finance && canFund && completion?.fundTransactionId
@@ -252,51 +266,656 @@ export default function SalesOrderCompletionPanel({
         </Panel>
       );
     }
+
+    const eligibility = eligibilityQuery.isSuccess
+      ? eligibilityQuery.data
+      : undefined;
+    const pendingPaymentCount = eligibility?.pendingPaymentCount;
+    const pendingPaymentAmount = eligibility?.pendingPaymentAmount;
+    const blockers = eligibility?.blockers ?? [];
+    const paymentBlockers = blockers.filter((b) => b.type === 'PAYMENT');
+    const receivable =
+      order.receivableAmount ?? order.totalAmount + order.taxAmount;
+    const receivableCents = toCents(receivable) ?? 0n;
+    const effectiveCents = toCents(order.effectivePaymentAmount ?? 0) ?? 0n;
+    const shortfallCents =
+      receivableCents > effectiveCents ? receivableCents - effectiveCents : 0n;
+    const overpaidCents =
+      effectiveCents > receivableCents ? effectiveCents - receivableCents : 0n;
+    const pendingPayCents = toCents(pendingPaymentAmount);
+    const hasPendingPay =
+      (pendingPaymentCount != null && pendingPaymentCount > 0) ||
+      (pendingPayCents != null && pendingPayCents > 0n) ||
+      paymentBlockers.some((b) => b.code === 'PAYMENT_PENDING_REVIEW');
+    const receiptOk =
+      paymentBlockers.length === 0 &&
+      pendingPaymentCount === 0 &&
+      pendingPayCents === 0n &&
+      order.effectivePaymentAmount != null &&
+      shortfallCents === 0n;
+
+    const summaryPurchases = purchaseSummary?.purchases ?? [];
+    const activeCount = purchaseSummary?.activePurchaseCount;
+    const closedSummaryCount = purchaseSummary?.closedPurchaseCount;
+    const excludedSummaryCount = purchaseSummary?.cancelledPurchaseCount;
+    const groupedPurchases = groupPurchaseBlockers(
+      blockers,
+      summaryPurchases,
+      t,
+    );
+    const purchasesOk = groupedPurchases.length === 0;
+    const hasPurchaseException = groupedPurchases.some((p) => p.hasException);
+    const hasPurchasePendingApproval = groupedPurchases.some(
+      (p) => p.hasPendingApproval,
+    );
+
+    const snapshotOk =
+      order.salespersonCommissionRate != null &&
+      (!order.agentId ||
+        (order.agentCommissionShareRate != null &&
+          order.agentProfitShareRate != null));
+
+    // 保留服务端返回的非预期订单级阻断，避免丢失任何业务阻断原因。
+    const extraOrderBlockers = blockers.filter(
+      (b) => b.type === 'ORDER' && !(b.code === 'ORDER_STATUS' && !receiptOk),
+    );
+
+    const ready = canCompleteOrder(order, eligibility);
+    const rawUnmetCount = [
+      !receiptOk,
+      !purchasesOk,
+      !snapshotOk,
+      extraOrderBlockers.length > 0,
+    ].filter(Boolean).length;
+    const unmetCount = ready
+      ? 0
+      : rawUnmetCount > 0
+        ? rawUnmetCount
+        : Math.max(1, blockers.length);
+
+    const receiptTone: 'ok' | 'warn' | 'pending' = receiptOk
+      ? 'ok'
+      : hasPendingPay
+        ? 'warn'
+        : 'pending';
+    const purchaseTone: 'ok' | 'warn' | 'pending' = purchasesOk
+      ? 'ok'
+      : hasPurchaseException || hasPurchasePendingApproval
+        ? 'warn'
+        : 'pending';
+    const snapshotTone: 'ok' | 'warn' = snapshotOk ? 'ok' : 'warn';
+
+    const completeDisabledReason =
+      eligibilityQuery.isFetching || eligibilityQuery.isPending
+        ? t('order.checkingEligibility', '正在核对完结条件…')
+        : eligibilityQuery.error
+          ? t(
+              'order.eligibilityLoadFailed',
+              '完结资格核对失败，请重试后再执行完结。',
+            )
+          : hasPendingPay
+            ? t(
+                'order.pendingReviewBlocksCompletion',
+                '仍有待审核收款，核对完成后才能完结。',
+              )
+            : !receiptOk
+              ? t(
+                  'order.completeDisabledUncollected',
+                  '同币种生效收款达到含税订单应收后，方可进入财务完结。',
+                )
+              : !purchasesOk
+                ? t(
+                    'order.completeDisabledPurchases',
+                    '尚有 {count} 张关联采购未完成闭环，全部闭环后才可完结。',
+                    { count: groupedPurchases.length },
+                  )
+                : extraOrderBlockers[0]?.message ||
+                  t(
+                    'order.completeDisabledByEligibility',
+                    '尚有未满足的完结条件，请逐项核对后再执行完结。',
+                  );
+
+    const visibleUnclosed = expandedUnclosed
+      ? groupedPurchases
+      : groupedPurchases.slice(0, 3);
+
+    const receiptDescParts: string[] = [
+      t('order.checkReceiptReceivable', '订单应收 {amount}', {
+        amount: orderMoney(receivable, order.currency),
+      }),
+      t('order.checkReceiptEffective', '已生效收款 {amount}', {
+        amount: orderMoney(order.effectivePaymentAmount, order.currency),
+      }),
+    ];
+    if (shortfallCents > 0n) {
+      receiptDescParts.push(
+        t('order.checkReceiptShortfall', '未收差额 {amount}', {
+          amount: orderMoney(centsText(shortfallCents), order.currency),
+        }),
+      );
+    } else if (overpaidCents > 0n) {
+      receiptDescParts.push(
+        t('order.checkReceiptOverpaid', '超收 {amount}', {
+          amount: orderMoney(centsText(overpaidCents), order.currency),
+        }),
+      );
+    }
+    if (hasPendingPay) {
+      receiptDescParts.push(
+        pendingPaymentCount != null && pendingPaymentCount > 0
+          ? t(
+              'order.checkReceiptPendingWithCount',
+              '待审核 {count} 笔（{amount}）',
+              {
+                count: pendingPaymentCount,
+                amount: orderMoney(pendingPaymentAmount, order.currency),
+              },
+            )
+          : t('order.checkReceiptPending', '待审核收款 {amount}', {
+              amount: orderMoney(pendingPaymentAmount, order.currency),
+            }),
+      );
+    } else if (pendingPaymentCount === 0 && pendingPayCents === 0n) {
+      receiptDescParts.push(t('order.checkReceiptNoPending', '无待审收款'));
+    }
+
+    const purchaseDesc = purchasesOk
+      ? activeCount == null || excludedSummaryCount == null
+        ? '—'
+        : activeCount === 0
+          ? excludedSummaryCount > 0
+            ? t(
+                'order.checkPurchaseNoneWithHistory',
+                '无有效关联采购（含 {excluded} 张已取消历史记录），不阻塞完结。',
+                { excluded: excludedSummaryCount },
+              )
+            : t('order.checkPurchaseNone', '无有效关联采购，不阻塞完结。')
+          : excludedSummaryCount > 0
+            ? t(
+                'order.checkPurchaseAllClosedWithHistory',
+                '有效关联采购 {active} 张，已全部完成审批、验收、付款与核票闭环（另含 {excluded} 张已取消历史记录）。',
+                {
+                  active: activeCount,
+                  excluded: excludedSummaryCount,
+                },
+              )
+            : t(
+                'order.checkPurchaseAllClosed',
+                '有效关联采购 {active} 张，已全部完成审批、验收、付款与核票闭环。',
+                { active: activeCount },
+              )
+      : activeCount != null && activeCount > 0 && closedSummaryCount != null
+        ? t(
+            'order.checkPurchaseUnclosedSummary',
+            '有效关联采购 {active} 张（已闭环 {closed} 张，未闭环 {unclosed} 张）；全部有效关联采购闭环后才可完结。',
+            {
+              active: activeCount,
+              closed: closedSummaryCount,
+              unclosed: groupedPurchases.length,
+            },
+          )
+        : t(
+            'order.checkPurchaseUnclosedFallback',
+            '尚有 {unclosed} 张关联采购未完成闭环；全部有效关联采购闭环后才可完结。',
+            { unclosed: groupedPurchases.length },
+          );
+
+    const snapshotDescParts = [
+      t('order.checkSnapshotSales', '销售员：{name} · 销售提成 {rate}', {
+        name: order.salespersonName || '—',
+        rate:
+          order.salespersonCommissionRate != null
+            ? `${order.salespersonCommissionRate}%`
+            : '—',
+      }),
+      order.agentId
+        ? t(
+            'order.checkSnapshotAgent',
+            '下单代理：{name}（销售分配 {salesRate}% / 公司分配 {profitRate}%）',
+            {
+              name: order.agentName || '—',
+              salesRate: order.agentCommissionShareRate ?? '—',
+              profitRate: order.agentProfitShareRate ?? '—',
+            },
+          )
+        : t('order.checkSnapshotNoAgent', '无代理（代理佣金 0）'),
+    ];
+
+    const renderCheckIcon = (tone: 'ok' | 'warn' | 'pending') => (
+      <span
+        className={cx(
+          ui.checkIcon,
+          tone === 'ok'
+            ? ui.checkIconOk
+            : tone === 'warn'
+              ? ui.checkIconWarn
+              : ui.checkIconPending,
+        )}
+        aria-hidden="true"
+      >
+        {tone === 'ok' ? (
+          <CheckOutlined />
+        ) : tone === 'warn' ? (
+          <ExclamationOutlined />
+        ) : (
+          '○'
+        )}
+      </span>
+    );
+
+    const checkStateClass = (tone: 'ok' | 'warn' | 'pending') =>
+      cx(
+        ui.checkState,
+        tone === 'ok'
+          ? ui.checkStateOk
+          : tone === 'warn'
+            ? ui.checkStateWarn
+            : ui.checkStatePending,
+      );
+
     return (
       <div className={styles.stack}>
-        <Panel title={t('order.eligibilityTitle', '完结资格与阻断')}>
-          <div className={`${styles.stack} pt-4`}>
-            <Alert
-              showIcon
-              type="info"
-              title={t('order.completionNotYet', '尚未完结')}
-              description={t(
-                'order.completionNotYetHint',
-                '订单尚未财务完结；此处不显示正式入账结果。',
+        <DetailPanel
+          title={
+            <span className={ui.closeTitleRow}>
+              <span>{t('order.closingCheckTitle', '完结条件检查')}</span>
+              {eligibility && (
+                <span
+                  className={cx(
+                    ui.readyPill,
+                    ready ? ui.readyPillOk : ui.readyPillPending,
+                  )}
+                >
+                  {ready
+                    ? t('order.closingReadyAll', '已满足全部完结条件')
+                    : t(
+                        'order.closingUnmetCount',
+                        '尚有 {count} 项条件未满足',
+                        {
+                          count: unmetCount,
+                        },
+                      )}
+                </span>
               )}
-            />
-            <p className={styles.muted}>
-              {t(
-                'order.completionReceiptNote',
-                '客户收款仅作订单收款核对，审核通过不产生公司内部流水或余额变化。',
-              )}
-            </p>
-            {receiptSummary}
-            <CompletionBlockers
-              orderId={order.id}
-              eligibility={eligibilityQuery.data}
-              pending={eligibilityQuery.isPending}
-              error={eligibilityQuery.error}
-              retry={() => void eligibilityQuery.refetch()}
-              onShowPayments={onShowPayments}
-            />
-            <div>
-              <h3 className="mb-3 font-semibold">
-                {t('order.completionIdentityTitle', '业务身份与比例快照')}
-              </h3>
-              {identitySnapshot}
+            </span>
+          }
+          description={t(
+            'order.closingCheckDesc',
+            '财务完结前逐项核对客户收款、关联采购闭环与建单比例快照；最终完结资格以服务端校验为准。',
+          )}
+          action={
+            canCreate ? (
+              ready && !eligibilityQuery.isFetching ? (
+                <Button type="primary" onClick={() => setCompleting(true)}>
+                  {t('order.completeOrder', '完结订单')}
+                </Button>
+              ) : (
+                <Tooltip title={completeDisabledReason}>
+                  <span className="inline-flex">
+                    <Button type="primary" disabled>
+                      {t('order.completeOrder', '完结订单')}
+                    </Button>
+                  </span>
+                </Tooltip>
+              )
+            ) : (
+              <span className={styles.muted}>
+                {t(
+                  'order.closingFinanceOnlyHint',
+                  '由财务或管理员执行完结与入账',
+                )}
+              </span>
+            )
+          }
+        >
+          {eligibilityQuery.isPending || eligibilityQuery.error ? (
+            <div className={ui.detailPanelBody}>
+              <QueryStatus
+                pending={eligibilityQuery.isPending}
+                error={eligibilityQuery.error}
+                retry={() => void eligibilityQuery.refetch()}
+              />
             </div>
-            {order.status === 'PENDING_COMPLETION' &&
-              canCreate &&
-              eligibilityQuery.data?.completable && (
-                <div>
-                  <Button type="primary" onClick={() => setCompleting(true)}>
-                    {t('order.completeOrder', '完结订单')}
-                  </Button>
+          ) : (
+            <ul className={ui.checkList}>
+              <li className={ui.checkItem}>
+                <div className={ui.checkMain}>
+                  {renderCheckIcon(receiptTone)}
+                  <div className={ui.checkCopy}>
+                    <div className={ui.checkHead}>
+                      <strong>
+                        {t('order.checkReceiptTitle', '客户收款与审核')}
+                      </strong>
+                      <span className={checkStateClass(receiptTone)}>
+                        {receiptOk
+                          ? t('order.checkStatePassed', '已满足')
+                          : hasPendingPay
+                            ? t('order.checkStatePendingReview', '待审核')
+                            : t('order.checkStateUncollected', '待收齐')}
+                      </span>
+                    </div>
+                    <p>{receiptDescParts.join(' · ')}</p>
+                  </div>
                 </div>
+                {canReadPayments && (
+                  <div className={ui.checkAct}>
+                    <Button type="link" onClick={onShowPayments}>
+                      {t('order.locatePayments', '定位收款记录')}
+                    </Button>
+                  </div>
+                )}
+              </li>
+
+              <li className={ui.checkItem}>
+                <div className={ui.checkMain}>
+                  {renderCheckIcon(purchaseTone)}
+                  <div className={ui.checkCopy}>
+                    <div className={ui.checkHead}>
+                      <strong>
+                        {t('order.checkPurchaseTitle', '关联采购闭环')}
+                      </strong>
+                      <span className={checkStateClass(purchaseTone)}>
+                        {purchasesOk
+                          ? t('order.checkStatePassed', '已满足')
+                          : hasPurchaseException
+                            ? t('order.checkStateHasException', '含异常')
+                            : hasPurchasePendingApproval
+                              ? t('order.checkStatePendingApproval', '待审批')
+                              : t('order.checkStateFulfilling', '履约中')}
+                      </span>
+                    </div>
+                    <p>{purchaseDesc}</p>
+                    {!purchasesOk && (
+                      <div className={ui.closePoList}>
+                        {visibleUnclosed.map((po) => (
+                          <div
+                            key={po.purchaseOrderId}
+                            className={ui.closePoRow}
+                          >
+                            <div className={ui.closePoId}>
+                              {canOpenPurchase ? (
+                                <Link
+                                  className={ui.closePoNum}
+                                  to={purchaseDetailPath(po.purchaseOrderId)}
+                                  onClick={() =>
+                                    rememberOrderDetailReturn({
+                                      orderId: String(order.id),
+                                      tab: 'closing',
+                                    })
+                                  }
+                                >
+                                  {po.purchaseNumber}
+                                </Link>
+                              ) : (
+                                <span className={ui.closePoNumText}>
+                                  {po.purchaseNumber}
+                                </span>
+                              )}
+                              {po.supplierName && (
+                                <span
+                                  className={ui.closePoSup}
+                                  title={po.supplierName}
+                                >
+                                  {po.supplierName}
+                                </span>
+                              )}
+                            </div>
+                            <div className={ui.closePoTags}>
+                              {po.tags.map((tag) => (
+                                <span
+                                  key={tag.code}
+                                  className={cx(
+                                    ui.closeTag,
+                                    tag.tone === 'err'
+                                      ? ui.closeTagErr
+                                      : tag.tone === 'warn'
+                                        ? ui.closeTagWarn
+                                        : ui.closeTagNeutral,
+                                  )}
+                                >
+                                  {tag.text}
+                                </span>
+                              ))}
+                            </div>
+                            {onLocatePurchase && (
+                              <div className={ui.closePoAct}>
+                                <Button
+                                  type="link"
+                                  onClick={() =>
+                                    onLocatePurchase(po.purchaseOrderId)
+                                  }
+                                >
+                                  {t('order.locatePurchaseRow', '定位')}
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                        {groupedPurchases.length > 3 && (
+                          <div className={ui.closePoMore}>
+                            <Button
+                              type="link"
+                              onClick={() =>
+                                setExpandedUnclosed((prev) => !prev)
+                              }
+                            >
+                              {expandedUnclosed
+                                ? t(
+                                    'order.collapseUnclosedPurchases',
+                                    '收起（仅显示前 3 张）',
+                                  )
+                                : t(
+                                    'order.expandAllUnclosedPurchases',
+                                    '展开全部 {count} 张未闭环采购',
+                                    { count: groupedPurchases.length },
+                                  )}
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                {onShowPurchases &&
+                  (summaryPurchases.length > 0 ||
+                    groupedPurchases.length > 0) && (
+                    <div className={ui.checkAct}>
+                      <Button type="link" onClick={onShowPurchases}>
+                        {t('order.viewLinkedPurchases', '查看关联采购')}
+                      </Button>
+                    </div>
+                  )}
+              </li>
+
+              <li className={ui.checkItem}>
+                <div className={ui.checkMain}>
+                  {renderCheckIcon(snapshotTone)}
+                  <div className={ui.checkCopy}>
+                    <div className={ui.checkHead}>
+                      <strong>
+                        {t('order.checkSnapshotTitle', '建单比例快照')}
+                      </strong>
+                      <span className={checkStateClass(snapshotTone)}>
+                        {snapshotOk
+                          ? t('order.checkStateFrozen', '已冻结')
+                          : t('order.checkStateSnapshotMissing', '待核对')}
+                      </span>
+                    </div>
+                    <p>{snapshotDescParts.join(' · ')}</p>
+                  </div>
+                </div>
+              </li>
+
+              {extraOrderBlockers.length > 0 && (
+                <li className={ui.checkItem}>
+                  <div className={ui.checkMain}>
+                    {renderCheckIcon('warn')}
+                    <div className={ui.checkCopy}>
+                      <div className={ui.checkHead}>
+                        <strong>
+                          {t('order.checkExtraOrderTitle', '其他完结校验')}
+                        </strong>
+                        <span className={checkStateClass('warn')}>
+                          {t('order.checkStateBlocked', '未满足')}
+                        </span>
+                      </div>
+                      <p>
+                        {extraOrderBlockers.map((b) => b.message).join('；')}
+                      </p>
+                    </div>
+                  </div>
+                </li>
               )}
+            </ul>
+          )}
+        </DetailPanel>
+
+        <DetailPanel
+          title={t('order.preCompletionDataTitle', '完结前业务数据核对')}
+          description={t(
+            'order.preCompletionDataDesc',
+            '客户收款仅作订单收款核对，不产生公司内部流水；尚未完结不生成正式入账结果、收入流水或最终利润。',
+          )}
+          padded
+        >
+          <div className={ui.closeDataGrid}>
+            <div className={ui.closeDataCard}>
+              <div className={ui.closeDataHead}>
+                <h3>
+                  {t(
+                    'order.preCompletionReceiptCardTitle',
+                    '客户原币收款（{currency}）',
+                    { currency: order.currency },
+                  )}
+                </h3>
+                {canReadPayments && (
+                  <Button type="link" onClick={onShowPayments}>
+                    {t('order.receiptDetailLink', '收款明细')}
+                  </Button>
+                )}
+              </div>
+              <dl className={ui.closeKv}>
+                <div>
+                  <dt>{t('order.receivableTaxIncluded', '含税订单应收')}</dt>
+                  <dd>{orderMoney(receivable, order.currency)}</dd>
+                </div>
+                <div>
+                  <dt>{t('order.effectivePaid', '已生效收款')}</dt>
+                  <dd
+                    className={
+                      effectiveCents >= receivableCents && receivableCents > 0n
+                        ? ui.closeTextOk
+                        : undefined
+                    }
+                  >
+                    {orderMoney(order.effectivePaymentAmount, order.currency)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t('order.completionPendingPayments', '待审核收款')}</dt>
+                  <dd className={hasPendingPay ? ui.closeTextWarn : undefined}>
+                    {orderMoney(pendingPaymentAmount, order.currency)}
+                    {pendingPaymentCount != null && pendingPaymentCount > 0 && (
+                      <small>
+                        {t('order.pendingPaymentCountNote', '{count} 笔待审', {
+                          count: pendingPaymentCount,
+                        })}
+                      </small>
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt>
+                    {overpaidCents > 0n
+                      ? t('order.overpaid', '超收金额')
+                      : t('order.uncollectedDiff', '未收差额')}
+                  </dt>
+                  <dd>
+                    {orderMoney(
+                      centsText(
+                        overpaidCents > 0n ? overpaidCents : shortfallCents,
+                      ),
+                      order.currency,
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className={ui.closeDataCard}>
+              <div className={ui.closeDataHead}>
+                <h3>
+                  {t(
+                    'order.preCompletionCostCardTitle',
+                    '已确认订单成本（CNY）',
+                  )}
+                </h3>
+                {onShowCosts && (
+                  <Button type="link" onClick={onShowCosts}>
+                    {t('order.costDetailLink', '成本明细')}
+                  </Button>
+                )}
+              </div>
+              {costsPending || costsError ? (
+                <QueryStatus
+                  pending={costsPending}
+                  error={costsError}
+                  retry={retryCosts}
+                />
+              ) : (
+                <dl className={ui.closeKv}>
+                  <div>
+                    <dt>{t('order.purchaseSourceCost', '采购来源成本')}</dt>
+                    <dd>
+                      {orderCny(costTotals?.purchase)}
+                      <small>
+                        {costTotals?.purchaseCount
+                          ? t(
+                              'order.purchaseCostConfirmedCount',
+                              '已验收归集 {count} 项',
+                              { count: costTotals.purchaseCount },
+                            )
+                          : t(
+                              'order.purchaseCostConfirmedHint',
+                              '采购验收通过后按来源归集一次',
+                            )}
+                      </small>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t('order.otherManualCost', '其他人工成本')}</dt>
+                    <dd>
+                      {orderCny(costTotals?.other)}
+                      <small>
+                        {costTotals?.otherCount
+                          ? t(
+                              'order.otherCostItemCount',
+                              '共 {count} 项人工录入',
+                              { count: costTotals.otherCount },
+                            )
+                          : t('order.noManualCost', '暂无人工成本')}
+                      </small>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t('order.confirmedTotalCost', '当前已确认总成本')}</dt>
+                    <dd>{orderCny(costTotals?.total)}</dd>
+                  </div>
+                  <div>
+                    <dt>{t('order.formalPostingResult', '正式入账与利润')}</dt>
+                    <dd className={ui.closeTextMuted}>
+                      {t(
+                        'order.notPostedYetValue',
+                        '尚未完结，完结并入账后确认',
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+              )}
+            </div>
           </div>
-        </Panel>
+        </DetailPanel>
+
         {relatedHistory}
         {completing && (
           <SalesOrderCompletionModal

@@ -27,6 +27,7 @@ import { listCostItemOptions } from '@/services/finance/costItem';
 import { listPaymentAccountOptions } from '@/services/finance/paymentAccount';
 import {
   getCompletion,
+  getCompletionEligibility,
   listOrderCosts,
 } from '@/services/finance/salesOrderFinance';
 import {
@@ -39,6 +40,7 @@ import { money } from '@/utils/money';
 import { rateToFold, scaled, trimDecimal } from '../../shared/model';
 import { useStyles } from '../../shared/style';
 import { dateText, QueryStatus } from '../../shared/ui';
+import { orderCostTotals } from '../completionShared';
 import { summarizeOrderAmounts } from '../model';
 import SalesOrderActions, {
   MaintenanceModal,
@@ -103,6 +105,7 @@ export default function OrderDetail() {
   const [highlightPurchaseId, setHighlightPurchaseId] = useState<
     string | undefined
   >(() => returnStateRef.current?.purchaseOrderId);
+  const tabsHostRef = useRef<HTMLDivElement>(null);
   const [paymentPage, setPaymentPage] = useState(1);
   const [paying, setPaying] = useState(false);
   const [correcting, setCorrecting] = useState<Finance.SalesOrderPayment>();
@@ -176,10 +179,18 @@ export default function OrderDetail() {
   const purchaseSummaryQuery = useQuery({
     queryKey: ['order-purchase-summary', id],
     queryFn: () => getOrderPurchaseSummary(id),
+    enabled: readable && canPurchaseQuery,
+    retry: false,
+  });
+  const eligibilityQuery = useQuery({
+    queryKey: ['order-completion-eligibility', id],
+    queryFn: () => getCompletionEligibility(id),
     enabled:
       readable &&
-      canPurchaseQuery &&
-      (tab === 'costs' || (tab === 'closing' && canCost && !!completion.data)),
+      !cancelled &&
+      order?.status !== 'COMPLETED' &&
+      !completion.data &&
+      (canCost || permissions.complete),
     retry: false,
   });
   const accounts = useQuery({
@@ -195,6 +206,13 @@ export default function OrderDetail() {
 
   useEffect(() => {
     if (tab !== 'purchases') setHighlightPurchaseId(undefined);
+    const activeTabEl = tabsHostRef.current?.querySelector<HTMLElement>(
+      '.ant-tabs-tab-active',
+    );
+    activeTabEl?.scrollIntoView?.({
+      block: 'nearest',
+      inline: 'nearest',
+    });
   }, [tab]);
 
   // 操作组件已刷新自身负责的查询，详情只需补刷关联的采购与问题单。
@@ -265,8 +283,12 @@ export default function OrderDetail() {
       : breakdown.discountedAmount != null
         ? money(breakdown.discountedAmount, order.currency)
         : undefined;
-  const effective = order.effectivePaymentAmount ?? 0;
-  const pending = order.pendingPaymentAmount;
+  const effective = order.effectivePaymentAmount;
+  const pending = eligibilityQuery.isEnabled
+    ? eligibilityQuery.isSuccess
+      ? eligibilityQuery.data?.pendingPaymentAmount
+      : undefined
+    : order.pendingPaymentAmount;
   const receivableCents = toCents(receivable) ?? 0n;
   const effectiveCents = toCents(effective) ?? 0n;
   const closed = order.status === 'COMPLETED' || Boolean(cancelled);
@@ -340,8 +362,9 @@ export default function OrderDetail() {
       )
     : '—';
 
-  // 若全部收款已加载在当前页，可精确汇总取消前待审金额；避免分页不全时估算。
+  // 取消前的历史状态仅在收款记录完整时汇总。
   const allPaymentsLoaded =
+    cancelled &&
     payments.data != null &&
     payments.data.records.length === payments.data.total;
   const pendingBeforeCancelCents = allPaymentsLoaded
@@ -349,19 +372,16 @@ export default function OrderDetail() {
         .filter((p) => p.statusBeforeVoid === 'PENDING')
         .reduce((sum, p) => sum + (toCents(p.amount) ?? 0n), 0n)
     : null;
+  const purchaseSummary =
+    canPurchaseQuery && purchaseSummaryQuery.isSuccess
+      ? purchaseSummaryQuery.data
+      : undefined;
+  const purchaseTabCount = purchaseSummary?.purchases?.length;
 
-  const cents = (
-    list: Finance.SalesOrderCost[] | undefined,
-    purchase: boolean,
-  ) =>
-    (list ?? [])
-      .filter((cost) => (cost.source === 'PURCHASE') === purchase)
-      .reduce((sum, cost) => sum + Math.round(cost.amount * 100), 0) / 100;
-  const purchaseCost = cents(costs.data, true);
-  const otherCost = cents(costs.data, false);
+  const costTotals = costs.isSuccess ? orderCostTotals(costs.data) : undefined;
 
   const purchaseNumberById = new Map(
-    (purchaseSummaryQuery.data?.purchases ?? [])
+    (purchaseSummary?.purchases ?? [])
       .filter((p) => p.purchaseOrderId && p.purchaseNumber)
       .map((p) => [String(p.purchaseOrderId), p.purchaseNumber as string]),
   );
@@ -872,6 +892,18 @@ export default function OrderDetail() {
             order={order}
             detail
             paymentCount={paymentTotal}
+            eligibility={
+              eligibilityQuery.isSuccess ? eligibilityQuery.data : undefined
+            }
+            eligibilityLoading={
+              eligibilityQuery.isPending || eligibilityQuery.isFetching
+            }
+            eligibilityError={eligibilityQuery.isError}
+            pendingPaymentId={
+              payments.data?.records.find(
+                (payment) => payment.status === 'PENDING',
+              )?.id
+            }
             onShowPayments={() => setTab('payments')}
             onSaved={() => refresh(true)}
           />
@@ -1005,27 +1037,36 @@ export default function OrderDetail() {
           ))}
         </section>
         <SalesOrderBasicInfo order={order} />
-        <WorkspaceTabs
-          className={orderStyles.detailTabs}
-          activeKey={tab}
-          aria-label={t('order.sections', '订单详情分区')}
-          items={[
-            { key: 'goods', label: t('order.goodsDetail', '商品与客户') },
-            ...(permissions.receipt
-              ? [
-                  {
-                    key: 'payments',
-                    label: t('order.paymentRecords', '收款记录'),
-                    count: payments.data?.total,
-                  },
-                ]
-              : []),
-            { key: 'costs', label: t('order.costRecords', '订单成本') },
-            { key: 'purchases', label: t('order.purchaseTab', '关联采购') },
-            { key: 'closing', label: t('order.closingTab', '完结与入账') },
-          ]}
-          onChange={setTab}
-        />
+        <div ref={tabsHostRef}>
+          <WorkspaceTabs
+            className={orderStyles.detailTabs}
+            activeKey={tab}
+            aria-label={t('order.sections', '订单详情分区')}
+            items={[
+              { key: 'goods', label: t('order.goodsDetail', '商品与客户') },
+              ...(permissions.receipt
+                ? [
+                    {
+                      key: 'payments',
+                      label: t('order.paymentRecords', '收款记录'),
+                      count: payments.data?.total,
+                    },
+                  ]
+                : []),
+              { key: 'costs', label: t('order.costRecords', '订单成本') },
+              {
+                key: 'purchases',
+                label: t('order.purchaseTab', '关联采购'),
+                count:
+                  purchaseTabCount && purchaseTabCount > 0
+                    ? purchaseTabCount
+                    : undefined,
+              },
+              { key: 'closing', label: t('order.closingTab', '完结与入账') },
+            ]}
+            onChange={setTab}
+          />
+        </div>
         {tab === 'goods' && (
           <>
             <DetailPanel
@@ -1410,17 +1451,17 @@ export default function OrderDetail() {
                 {[
                   {
                     label: t('order.purchaseCost', '采购成本（CNY）'),
-                    value: orderCny(purchaseCost),
+                    value: orderCny(costTotals?.purchase),
                     note: t('order.purchaseCostHint', '按已完成采购来源归集'),
                   },
                   {
                     label: t('order.otherCost', '其他成本（CNY）'),
-                    value: orderCny(otherCost),
+                    value: orderCny(costTotals?.other),
                     note: t('order.otherCostHint', '人工成本项'),
                   },
                   {
                     label: t('order.totalCost', '总成本（CNY）'),
-                    value: orderCny(purchaseCost + otherCost),
+                    value: orderCny(costTotals?.total),
                     note: t('order.totalCostHint', '采购成本仅计入一次'),
                   },
                   {
@@ -1504,7 +1545,8 @@ export default function OrderDetail() {
             <SalesOrderPurchasePanel
               order={order}
               highlightPurchaseId={highlightPurchaseId}
-              onSaved={refresh}
+              onClearHighlight={() => setHighlightPurchaseId(undefined)}
+              summaryQuery={purchaseSummaryQuery}
             />
           ) : (
             <DetailPanel title={t('order.purchaseTab', '关联采购')}>
@@ -1540,12 +1582,27 @@ export default function OrderDetail() {
               completionError={completion.error}
               retryCompletion={() => void completion.refetch()}
               costs={costs.data}
+              costTotals={costTotals}
               costsPending={costs.isPending}
               costsError={costs.error}
               retryCosts={() => void costs.refetch()}
               refresh={refresh}
               onShowPayments={() => setTab('payments')}
+              onShowPurchases={
+                canPurchaseQuery ? () => setTab('purchases') : undefined
+              }
+              onShowCosts={() => setTab('costs')}
+              onLocatePurchase={
+                canPurchaseQuery
+                  ? (purchaseOrderId) => {
+                      setHighlightPurchaseId(purchaseOrderId);
+                      setTab('purchases');
+                    }
+                  : undefined
+              }
               purchaseNumbers={purchaseNumberById}
+              purchaseSummary={purchaseSummary}
+              eligibilityQuery={eligibilityQuery}
               canReadPayments={permissions.receipt}
               knownUserNames={knownUserNames}
             />

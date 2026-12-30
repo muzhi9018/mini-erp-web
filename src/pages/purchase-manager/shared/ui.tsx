@@ -420,9 +420,9 @@ const CHANGE_ACTION_KEYS: Record<string, PurchaseTextKey> = {
   SUBMIT: 'changeActionSubmit',
   APPROVE: 'changeActionApprove',
   REJECT: 'changeActionReject',
-  SUBMIT_CHANGE: 'changeActionSubmitChange',
-  APPROVE_CHANGE: 'changeActionApproveChange',
-  REJECT_CHANGE: 'changeActionRejectChange',
+  CHANGE_SUBMIT: 'changeActionSubmitChange',
+  CHANGE_APPROVE: 'changeActionApproveChange',
+  CHANGE_REJECT: 'changeActionRejectChange',
   UPDATE_EXTERNAL_NUMBER: 'changeActionUpdateExternalNumber',
   RECORD_RECEIPT: 'changeActionRecordReceipt',
   UPDATE_RECEIPT: 'changeActionUpdateReceipt',
@@ -447,8 +447,10 @@ const CHANGE_TARGET_KEYS: Record<string, PurchaseTextKey> = {
 
 export function ChangeTimeline({
   changes,
+  revisions,
 }: {
   changes?: Purchase.PurchaseChange[];
+  revisions?: Purchase.PurchaseOrderRevision[];
 }) {
   const t = useI18n();
   if (!changes?.length) {
@@ -471,6 +473,13 @@ export function ChangeTimeline({
           (entry.afterData?.cancelReason as string | undefined) ||
           (entry.afterData?.remark as string | undefined) ||
           (entry.afterData?.differenceReason as string | undefined);
+        const revision = revisions?.find(
+          (rev) => String(rev.id) === String(entry.targetId),
+        );
+        const reviewComment =
+          entry.action === 'APPROVE' || entry.action === 'CHANGE_APPROVE'
+            ? (entry.afterData?.reviewComment ?? revision?.reviewComment)
+            : undefined;
         const actionKey = CHANGE_ACTION_KEYS[entry.action];
         const targetKey = CHANGE_TARGET_KEYS[entry.targetType];
         return {
@@ -507,6 +516,19 @@ export function ChangeTimeline({
                 String(beforeTotal) !== String(afterTotal) && (
                   <div className="text-xs text-[var(--ant-color-text-secondary)]">
                     {String(beforeTotal)} → {String(afterTotal)}
+                  </div>
+                )}
+              {reviewComment && (
+                <div className="whitespace-pre-wrap break-words text-xs">
+                  {t('purchase.approvalComment', '审批意见')} · {reviewComment}
+                </div>
+              )}
+              {entry.action === 'CHANGE_REJECT' &&
+                revision?.rejectReason &&
+                revision.rejectReason !== reason && (
+                  <div className="whitespace-pre-wrap break-words text-xs">
+                    {t('order.rejectReasonLabel', '驳回原因')} ·{' '}
+                    {revision.rejectReason}
                   </div>
                 )}
               {reason && (

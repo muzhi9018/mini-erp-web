@@ -1161,4 +1161,55 @@ export default {
   compProblemConfirmedTotal: 'Problem confirmed compensation (CNY)',
   compProblemPaidTotal: 'Problem cumulative paid (CNY)',
   compProblemRemainingTotal: 'Problem remaining unpaid (CNY)',
+
+  // Purchase approval & change approval modal optimization
+  noDirectPaymentNeeded: 'No company direct payment needed',
+  notApplicable: 'N/A',
+  depositShort: 'Deposit',
+  balanceShort: 'Balance',
+  reviewStageAmountsDiff: 'Deposit / balance stage amounts',
+  itemFromOrder: 'From order',
+  itemManual: 'Manual',
+  itemQty: 'Qty',
+  reviewSummaryAria: 'Purchase approval summary',
+  reviewExternalNoShort: 'External no.',
+  standaloneShort: 'Standalone purchase',
+  reviewProposedTotal: 'Proposed purchase total (CNY)',
+  reviewApprovalTotal: 'Approval purchase total (CNY)',
+  reviewTotalItemsLockHint: '{count} item(s) · locked after approval',
+  reviewStageBreakdownAria: 'Deposit and balance breakdown',
+  reviewDirectTotalLabel: 'Company direct total (CNY)',
+  reviewStageSplitSumHint: 'Generates deposit and balance payment orders',
+  reviewDepositConditionHint: 'Generated after approval (no invoice required)',
+  reviewBalanceConditionInvoiceHint:
+    'Generated after acceptance and invoice match',
+  reviewBalanceConditionHint:
+    'Generated after acceptance (no invoice required)',
+  reviewChangeDiffAria: 'Purchase change comparison',
+  reviewChangeDiffTitle: 'Previously approved → Proposed change',
+  reviewChangePausedBadge: 'Downstream paused during change review',
+  reviewUnchangedSuffix: ' (unchanged)',
+  reviewItemsAria: 'Purchase items check',
+  reviewProposedItemsTitle: 'Proposed purchase items',
+  sectionItems: 'Purchase items',
+  reviewItemsSubtitle:
+    'Unit prices and subtotals are in CNY; items and split lock upon approval',
+  reviewItemsTotalBadge: '{count} item(s) · Total {total}',
+  changeApprovedSuccess:
+    'Purchase change approved and downstream quotas updated',
+  changeRejectedSuccess:
+    'Purchase change rejected; previously approved terms remain',
+  reviewDecisionTitle: 'Approval decision',
+  reviewDecisionSubtitle:
+    'Approval locks purchase terms and triggers downstream flows only; it does not complete payment, receiving, or invoice matching',
+  approvalComment: 'Approval comment',
+  reviewCommentInvalid:
+    'Use up to 1,024 characters without null characters for the comment or rejection reason.',
+  reviewUnavailable:
+    'Purchase status changed. Close and refresh the list before reviewing.',
+  loadEarlierChanges: 'Load earlier records',
+  previousItems: 'Previously approved items',
+  reviewCommentLabel: 'Approval note / Rejection reason (required to reject)',
+  reviewCommentPlaceholder:
+    'Optional note on approval; specific reason required when rejecting…',
 };

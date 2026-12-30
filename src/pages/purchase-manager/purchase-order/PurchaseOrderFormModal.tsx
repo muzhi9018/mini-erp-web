@@ -1,4 +1,3 @@
-import { CheckOutlined, PaperClipOutlined } from '@ant-design/icons';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useModel } from '@umijs/max';
 import {
@@ -879,8 +878,6 @@ export default function PurchaseOrderFormModal({
     currentUser?.username ||
     '—';
 
-  const advanceVoucherReady = uploadsReady(advanceFiles);
-
   const paymentTermLabel =
     paymentTerm === 'PREPAID'
       ? t('purchase.termPrepaid', '先付款后收货')
@@ -1501,73 +1498,20 @@ export default function PurchaseOrderFormModal({
                     </Field>
                   </div>
 
-                  <div
-                    className={cx(
-                      styles.proofCard,
-                      advanceVoucherReady && styles.proofCardReady,
+                  <VoucherUpload
+                    title={t('purchase.advanceVoucher', '员工垫付凭证')}
+                    required
+                    hint={t(
+                      'purchase.advanceVoucherHint',
+                      '支持图片或 PDF 文件；审批后用于财务报销核对。',
                     )}
-                  >
-                    <div className={styles.proofLead}>
-                      <span
-                        className={cx(
-                          styles.proofIcon,
-                          advanceVoucherReady && styles.proofIconReady,
-                        )}
-                        aria-hidden="true"
-                      >
-                        {advanceVoucherReady ? (
-                          <CheckOutlined />
-                        ) : (
-                          <PaperClipOutlined />
-                        )}
-                      </span>
-                      <div className={styles.proofCopy}>
-                        <strong>
-                          {t('purchase.advanceVoucher', '员工垫付凭证')}
-                          <span
-                            className={styles.requiredMark}
-                            aria-hidden="true"
-                          >
-                            *
-                          </span>
-                        </strong>
-                        <p
-                          className={
-                            advanceVoucherReady
-                              ? styles.proofTextReady
-                              : undefined
-                          }
-                        >
-                          {advanceVoucherReady
-                            ? t(
-                                'purchase.vouchersUploadedSummary',
-                                '已上传 {count} 份员工垫付凭证',
-                                { count: advanceFiles.length },
-                              )
-                            : t(
-                                'purchase.advanceVoucherEmpty',
-                                '尚未添加员工实际付款凭证',
-                              )}
-                        </p>
-                        <small>
-                          {t(
-                            'purchase.advanceVoucherHint',
-                            '支持图片或 PDF 文件；审批后用于财务报销核对。',
-                          )}
-                        </small>
-                      </div>
-                    </div>
-                    <div className={styles.proofUploadWrap}>
-                      <VoucherUpload
-                        model={PURCHASE_VOUCHER_MODEL}
-                        files={advanceFiles}
-                        onChange={(files) => {
-                          setAdvanceFiles(files);
-                          setDirty(true);
-                        }}
-                      />
-                    </div>
-                  </div>
+                    model={PURCHASE_VOUCHER_MODEL}
+                    files={advanceFiles}
+                    onChange={(nextFiles) => {
+                      setAdvanceFiles(nextFiles);
+                      setDirty(true);
+                    }}
+                  />
                 </section>
               )}
 
